@@ -9,6 +9,7 @@ using Retaguardia.Core.Json;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Systems;
 using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data;
@@ -472,26 +473,27 @@ namespace Retaguardia.Tests
             Assert.IsTrue(model.Visible);
             string block = model.Depots[0].BuildBlock;
             StringAssert.Contains("FALTAN 700 CHATARRA", block);
+            int compositions = model.Compositions;
 
             // Por encima de una cisterna sobre la reserva, lo que se cargaría no cambia: el panel no recompone.
             SetStock(ItemKeys.Fuel, keep + tanker + 3.25);
             model.Refresh(_game);
-            Assert.AreSame(block, model.Depots[0].BuildBlock, "El gasóleo sobrante no cambia lo que se cargaría.");
+            Assert.AreEqual(compositions, model.Compositions, "El gasóleo sobrante no cambia lo que se cargaría.");
             SetStock(ItemKeys.Fuel, keep + tanker);
             model.Refresh(_game);
-            Assert.AreSame(block, model.Depots[0].BuildBlock, "Justo una cisterna: la misma carga.");
+            Assert.AreEqual(compositions, model.Compositions, "Justo una cisterna: la misma carga.");
 
             // Por debajo, la carga baja un litro entero y el panel recompone; dentro del mismo litro, no.
             SetStock(ItemKeys.Fuel, keep + tanker - 0.5);
             model.Refresh(_game);
-            Assert.AreNotSame(block, model.Depots[0].BuildBlock, "Una cisterna saldría con un litro menos.");
-            block = model.Depots[0].BuildBlock;
+            Assert.AreEqual(++compositions, model.Compositions, "Una cisterna saldría con un litro menos.");
+            Assert.AreSame(block, model.Depots[0].BuildBlock, "Lo que dice lo mismo conserva su cadena (0.0.90).");
             SetStock(ItemKeys.Fuel, keep + tanker - 0.75);
             model.Refresh(_game);
-            Assert.AreSame(block, model.Depots[0].BuildBlock, "El mismo litro entero de carga.");
+            Assert.AreEqual(compositions, model.Compositions, "El mismo litro entero de carga.");
             SetStock(ItemKeys.Fuel, keep + 0.5);
             model.Refresh(_game);
-            Assert.AreNotSame(block, model.Depots[0].BuildBlock, "Por debajo de un litro sobre la reserva no sale cisterna.");
+            Assert.AreEqual(++compositions, model.Compositions, "Por debajo de un litro sobre la reserva no sale cisterna.");
         }
 
         [Test]
@@ -569,13 +571,13 @@ namespace Retaguardia.Tests
         {
             var model = new DepotModel();
             Form();
-            model.Refresh(_game);
+            CheckDepots(model, "panel, paso 1");
             Assert.IsFalse(model.Visible, "Sin autorización no hay panel.");
             Assert.AreEqual(string.Empty, DepotModel.DashboardText(_game));
 
             Grant(DepotState.Unlock);
             SetStock(ItemKeys.Scrap, 0);
-            model.Refresh(_game);
+            CheckDepots(model, "panel, paso 2");
             Assert.IsTrue(model.Visible);
             Assert.AreEqual(3, model.Depots.Count);
             DepotRow row = model.Depots[0];
@@ -587,7 +589,7 @@ namespace Retaguardia.Tests
             Assert.IsFalse(row.CanBuild);
             StringAssert.Contains("FALTAN 700 CHATARRA", row.BuildBlock);
             string block = row.BuildBlock;
-            model.Refresh(_game);
+            CheckDepots(model, "panel, paso 3");
             Assert.AreSame(block, row.BuildBlock, "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
             StringAssert.Contains("DEPÓSITO NO OPERATIVO", row.StationBlock(StationKind.Cargo));
             Assert.IsFalse(row.CanSupplyPallets);
@@ -599,13 +601,13 @@ namespace Retaguardia.Tests
 
             SetStock(ItemKeys.Scrap, 700);
             SetStock(ItemKeys.SpareParts, 50);
-            model.Refresh(_game);
+            CheckDepots(model, "panel, paso 4");
             Assert.IsTrue(row.CanBuild, row.BuildBlock);
             BuildDepotCommand build = DepotModel.Build(_game, row);
             _game.Step(1);
             Assert.AreEqual(DepotOrderResult.Done, build.Result);
             Minutes(60);
-            model.Refresh(_game);
+            CheckDepots(model, "panel, paso 5");
             Assert.AreEqual(DepotStatus.Building, row.Status);
             StringAssert.StartsWith("EN OBRA ", row.StatusText);
             Assert.That(row.Progress, Is.GreaterThan(0).And.LessThan(1));
@@ -613,7 +615,7 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("DEPÓSITOS AVANZADOS: 0/3 OPERATIVOS · OBRA EN DIN ", DepotModel.DashboardText(_game), "Sin operativos no se abre la lista.");
 
             Until(() => North.Operational, 19 * 60, "Depósito avanzado norte operativo.");
-            model.Refresh(_game);
+            CheckDepots(model, "panel, paso 6");
             Assert.AreEqual(structure, model.StructureRevision, "Las filas no cambian al terminar la obra.");
             Assert.IsTrue(row.Operational);
             StringAssert.StartsWith("OPERATIVO", row.StatusText);
@@ -632,7 +634,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(ConvoyOrderResult.Done, station.Result, station.Detail);
             Assert.AreEqual(Unit("TTE-01").Serial, station.Serial);
             SetStock(Plt, 4);
-            model.Refresh(_game);
+            CheckDepots(model, "panel, paso 7");
             Assert.IsTrue(row.CanSupplyPallets, row.SupplyPalletsBlock);
             StringAssert.Contains("1 EN TRASLADO", row.GarrisonText);
             QuickConvoyCommand trunk = DepotModel.SupplyPallets(_game, row);
@@ -642,7 +644,7 @@ namespace Retaguardia.Tests
 
             Until(() => Unit("TTE-01").Stationed && North.Stock.Get(Item(Plt)) >= 4, 240, "Camión destacado y palés transbordados en DIN.");
             Minutes(1);
-            model.Refresh(_game);
+            CheckDepots(model, "panel, paso 8");
             StringAssert.Contains("1 TTE", row.GarrisonText);
             Assert.AreEqual(Unit("TTE-01").TankLiters, row.KeepLiters, 1e-9, "Reserva: el depósito completo de la guarnición.");
             Assert.IsTrue(row.Alert, "Guarnición sin gasóleo en el depósito.");
@@ -661,7 +663,7 @@ namespace Retaguardia.Tests
             Convoy c = _convoys.Find(local.Number);
             Assert.AreEqual(Din, c.Origin.Id);
             CollectionAssert.AreEqual(new[] { Unit("TTE-01").Serial }, c.Serials);
-            model.Refresh(_game);
+            CheckDepots(model, "panel, paso 9");
             StringAssert.Contains("EXPEDIDO", row.RecordText);
             StringAssert.Contains("1 VEHÍCULO DESTACADO", model.StatusText);
             StringAssert.StartsWith("EN CAMPAÑA: 1 OBRA TERMINADA", model.SummaryText);
@@ -1234,6 +1236,602 @@ namespace Retaguardia.Tests
             foreach (string mark in Marks) Assert.IsTrue(_seen.Contains(mark), "El panel no llegó a escribir «" + mark + "».");
             Assert.Greater(_checks, 800);
             Assert.Greater(_kept, 10 * _changed, "Lo que dice lo mismo se conserva: " + _kept + " conservados, " + _changed + " cambiados.");
+        }
+
+        [Test]
+        public void TheDepotPanelWritesAsBeforeAndKeepsWhatItSays()
+        {
+            // DIN con plaza para dos vehículos, para llenar su guarnición, y DIS con su propia autorización.
+            InMemoryCatalogSource src = ChangeDepot(ProjectCopy(), "dep.north", o => o.Set("garrison", 2));
+            GameCatalog catalog = GameCatalog.Load(ChangeDepot(src, "dep.south", o => o.Set("unlock", "unl.recycling")));
+            _game.Dispose();
+            Create(catalog);
+            TestGames.NoUpkeep(_game);
+            var model = new DepotModel();
+            Form();
+            CheckDepots(model, "sin autorización");
+
+            Grant(DepotState.Unlock);
+            SetStock(ItemKeys.Scrap, 0);
+            CheckDepots(model, "sin material");
+            Grant("unl.fleet.escort");
+            SetStock(ItemKeys.Scrap, 9000);
+            SetStock(ItemKeys.Brass, 60);
+            SetStock(ItemKeys.SpareParts, 300);
+            SetStock(ItemKeys.Fuel, 6000);
+            SetStock(Box, 4); // La escolta sale con media dotación y se rearma en DIN.
+            CheckDepots(model, "con material");
+            Assert.AreEqual(FleetOrderResult.Done, Run(new OrderVehicleCommand("veh.escort")).Result);
+            Assert.AreEqual(DepotOrderResult.Done, Run(new BuildDepotCommand("dep.north")).Result);
+            Assert.AreEqual(DepotOrderResult.Done, Run(new BuildDepotCommand("dep.east")).Result);
+            CheckDepots(model, "obras ordenadas");
+            for (int h = 0; h < 30 && !North.Operational; h++)
+            {
+                Minutes(59);
+                CheckDepots(model, "obras, hora " + h);
+            }
+
+            Assert.IsTrue(North.Operational);
+            WatchDepots(model, 3, "DIN operativo");
+
+            // Sin cisternas en el parque, y con el muelle vacío.
+            SetStock(Plt, 0);
+            CheckDepots(model, "muelle vacío");
+
+            // Tronco de palés a DIN, y existencias de uno y de varios palés, cajas, repuestos y palés vacíos.
+            SetStock(Plt, 6);
+            WatchDepots(model, 240, "camión listo", () => Unit("TTE-01").Ready);
+            CheckDepots(model, "tronco posible");
+            QuickConvoyCommand trunk = Run(new QuickConvoyCommand(Din, ConvoyKind.Pallets));
+            Assert.AreEqual(ConvoyOrderResult.Done, trunk.Result, trunk.Detail);
+            int tn = trunk.Number;
+            WatchDepots(model, 600, "tronco", () => _convoys.Find(tn) == null);
+            SetStock(North.Stock, Plt, 1);
+            SetStock(North.Stock, ItemKeys.EmptyPallet, 1);
+            CheckDepots(model, "un palé");
+            SetStock(North.Stock, Plt, 3);
+            SetStock(North.Stock, ItemKeys.EmptyPallet, 3);
+            SetStock(North.Stock, Box, 2);
+            SetStock(North.Stock, ItemKeys.SpareParts, 4);
+            CheckDepots(model, "varios palés");
+
+            // Guarnición: el camión y la escolta, sin gasóleo ni cajas en DIN (dos alertas), y llena.
+            SetStock(North.Stock, Box, 0);
+            SetStock(North.Stock, ItemKeys.Fuel, 0);
+            FleetUnit esc = null;
+            WatchDepots(model, 11 * 60, "escolta de alta", () => (esc = Unit("ESC-01")) != null && esc.Ready && Unit("TTE-01").Ready);
+            StationUnitCommand cargo = Run(new StationUnitCommand(Din, StationKind.Cargo, Unit("TTE-01").Serial));
+            Assert.AreEqual(ConvoyOrderResult.Done, cargo.Result, cargo.Detail);
+            CheckDepots(model, "un traslado");
+            StationUnitCommand guard = Run(new StationUnitCommand(Din, StationKind.Escort));
+            Assert.AreEqual(ConvoyOrderResult.Done, guard.Result, guard.Detail);
+            CheckDepots(model, "guarnición completa en traslado");
+            WatchDepots(model, 240, "destacados", () => Unit("TTE-01").Stationed && esc.Stationed && _convoys.Convoys.Count == 0);
+            _fleet.Burn(Unit("TTE-01"), 20);
+            WatchDepots(model, 30, "dos alertas", () => North.DryAlerted && North.AmmoAlerted);
+            SetStock(North.Stock, ItemKeys.Fuel, 900);
+            SetStock(North.Stock, Box, 1);
+            WatchDepots(model, 30, "una caja", () => North.AmmoLoaded >= 1);
+            SetStock(North.Stock, Box, 20);
+            WatchDepots(model, 30, "rearmada", () => esc.Ammo >= esc.Loadout);
+
+            // Convoyes cortos de DIN a PN: uno y dos expedidos.
+            SetStock(North.Stock, Plt, 4);
+            WatchDepots(model, 120, "guarnición lista", () => Unit("TTE-01").Ready && esc.Ready);
+            QuickConvoyCommand local = Run(new QuickConvoyCommand(Pn, ConvoyKind.Pallets, 0, Din));
+            Assert.AreEqual(ConvoyOrderResult.Done, local.Result, local.Detail);
+            int ln = local.Number;
+            WatchDepots(model, 600, "convoy corto", () => _convoys.Find(ln) == null);
+            SetStock(_convoys.Depot(_catalog.Sectors.Require(Pn)), ItemKeys.SpareParts, 5);
+            SetStock(North.Stock, Plt, 4);
+            WatchDepots(model, 120, "guarnición lista", () => Unit("TTE-01").Ready && esc.Ready);
+            local = Run(new QuickConvoyCommand(Pn, ConvoyKind.Pallets, 0, Din));
+            Assert.AreEqual(ConvoyOrderResult.Done, local.Result, local.Detail);
+            ln = local.Number;
+            WatchDepots(model, 600, "segundo convoy corto", () => _convoys.Find(ln) == null);
+
+            // Riesgo alto, con y sin escolta por política.
+            Factor(StatKeys.LogisticsRisk, 1000);
+            Assert.AreEqual(EscortPolicy.HighRisk, _convoys.EscortPolicy, "La política de partida.");
+            CheckDepots(model, "riesgo alto con escolta");
+            Assert.AreEqual(ConvoyOrderResult.Done, Run(new SetEscortPolicyCommand(EscortPolicy.Never, 1)).Result);
+            CheckDepots(model, "riesgo alto sin escolta");
+            Factor(StatKeys.LogisticsRisk, 1);
+
+            // DIN aislado: sin ruta desde Base Central ni a sus puestos.
+            RouteNetworkState routes = _game.Context.Services.Get<RouteNetworkState>();
+            List<string> closed = routes.EdgesOf(North.Node).Where(e => e.Opened).Select(e => e.Definition.Id).ToList();
+            foreach (string id in closed) Assert.AreEqual(RouteOrderResult.Done, Run(new SetRouteClosedCommand(id, true)).Result);
+            CheckDepots(model, "DIN aislado");
+            foreach (string id in closed) Assert.AreEqual(RouteOrderResult.Done, Run(new SetRouteClosedCommand(id, false)).Result);
+            CheckDepots(model, "DIN de nuevo en la red");
+
+            // Tanques y palés de DIN llenos; Base Central por debajo de la reserva.
+            ItemId fuel = Item(ItemKeys.Fuel);
+            North.Stock.SetAmount(fuel, North.Stock.Capacity(fuel));
+            DockState dock = _game.Context.Services.Get<DockState>();
+            foreach (PalletRule rule in dock.Rules) North.Stock.SetAmount(rule.Pallet, North.Stock.Capacity(rule.Pallet));
+            SetStock(Plt, 4);
+            CheckDepots(model, "DIN lleno");
+            foreach (PalletRule rule in dock.Rules) North.Stock.SetAmount(rule.Pallet, 0);
+
+            // Base Central sin vehículos de carga listos: todos salen con palés a PN.
+            SetStock(Plt, 40);
+            int[] all = _fleet.Units.Where(u => u.Ready && u.StationedAt(null) && !u.Definition.EscortOnly && u.Definition.Cargo == CargoRestriction.General).Select(u => u.Serial).ToArray();
+            Assert.Greater(all.Length, 0);
+            DispatchConvoyCommand away = Run(new DispatchConvoyCommand(Pn, all, new[] { (Plt, (double)all.Length) }));
+            Assert.AreEqual(ConvoyOrderResult.Done, away.Result, away.Detail);
+            int an = away.Number;
+            CheckDepots(model, "Base Central sin vehículos de carga listos");
+            WatchDepots(model, 600, "de vuelta", () => _convoys.Find(an) == null);
+
+            // Una cisterna: primero en Base Central, después destacada en DIN en lugar de la escolta.
+            Grant("unl.lines.diesel");
+            SetStock(ItemKeys.Scrap, 9000);
+            Assert.AreEqual(FleetOrderResult.Done, Run(new OrderVehicleCommand("veh.tanker")).Result);
+            WatchDepots(model, 40 * 60, "cisterna de alta", () => _fleet.Units.Any(u => u.Definition.Id == "veh.tanker" && u.Ready));
+            SetStock(ItemKeys.Fuel, 10);
+            CheckDepots(model, "Base Central por debajo de la reserva");
+            SetStock(ItemKeys.Fuel, 6000);
+            North.Stock.SetAmount(fuel, 900);
+            CheckDepots(model, "cisterna posible");
+            QuickConvoyCommand fuelTrunk = Run(new QuickConvoyCommand(Din, ConvoyKind.Fuel));
+            Assert.AreEqual(ConvoyOrderResult.Done, fuelTrunk.Result, fuelTrunk.Detail);
+            int fn = fuelTrunk.Number;
+            WatchDepots(model, 600, "cisterna a DIN", () => _convoys.Find(fn) == null);
+            WatchDepots(model, 120, "cisterna lista", () => _fleet.Units.Any(u => u.Definition.Id == "veh.tanker" && u.Ready));
+            WithdrawUnitCommand back = Run(new WithdrawUnitCommand(Din, StationKind.Escort));
+            Assert.AreEqual(ConvoyOrderResult.Done, back.Result, back.Detail);
+            int bn = back.Number;
+            WatchDepots(model, 240, "repliegue de la escolta", () => _convoys.Find(bn) == null);
+            StationUnitCommand tanker = Run(new StationUnitCommand(Din, StationKind.Tanker));
+            Assert.AreEqual(ConvoyOrderResult.Done, tanker.Result, tanker.Detail);
+            int sn = tanker.Number;
+            WatchDepots(model, 240, "cisterna destacada", () => _convoys.Find(sn) == null);
+            North.Stock.SetAmount(fuel, 3000);
+            WatchDepots(model, 60, "cisterna lista en DIN", () => _fleet.Units.Any(u => u.Definition.Id == "veh.tanker" && u.Ready && u.Stationed));
+            CheckDepots(model, "gasóleo a los puestos");
+            North.Stock.SetAmount(fuel, 10);
+            CheckDepots(model, "DIN por debajo de la reserva de su guarnición");
+            North.Stock.SetAmount(fuel, 3000);
+
+            // Las obras de DIE, hasta tener dos depósitos operativos.
+            WatchDepots(model, 24 * 60, "DIE operativo", () => _depots.Find("node.depot_east").Operational);
+            WatchDepots(model, 3, "dos operativos");
+
+            // Los vehículos de carga de Base Central, destacados en DIE: dos del mismo tipo, y Base Central sin carga lista.
+            List<FleetUnit> cargoAtBase = _fleet.Units.Where(u => u.StationedAt(null) && !u.Definition.Airborne && !u.Definition.EscortOnly && u.Definition.Cargo == CargoRestriction.General).ToList();
+            Assert.That(cargoAtBase.Count, Is.InRange(2, 6), "Caben en la guarnición de DIE.");
+            WatchDepots(model, 240, "carga lista en Base Central", () => cargoAtBase.All(u => u.Ready));
+            foreach (FleetUnit u in cargoAtBase)
+            {
+                StationUnitCommand toEast = Run(new StationUnitCommand("dep.east", StationKind.Cargo, u.Serial));
+                Assert.AreEqual(ConvoyOrderResult.Done, toEast.Result, toEast.Detail);
+                CheckDepots(model, "destaca " + u.Callsign + " en DIE");
+            }
+
+            WatchDepots(model, 240, "destacados en DIE", () => cargoAtBase.All(u => u.Stationed) && _convoys.Convoys.Count == 0);
+            StringAssert.Contains(" LIG", model.Depots[1].GarrisonText);
+            Assert.IsFalse(model.Depots[1].GarrisonText.Contains("1 LIG"), model.Depots[1].GarrisonText);
+
+            // Doce convoyes en marcha: no se admite ninguno más.
+            Factor(StatKeys.FleetCapacity, 4);
+            Factor(StatKeys.FleetBays, 4);
+            Minutes(1);
+            Assert.GreaterOrEqual(_fleet.FreeSlots, 2 * FleetState.MaxQueue);
+            for (int round = 0; round < 2; round++)
+            {
+                SetStock(ItemKeys.Scrap, 9000);
+                SetStock(ItemKeys.SpareParts, 300);
+                for (int i = 0; i < FleetState.MaxQueue; i++) Assert.AreEqual(FleetOrderResult.Done, Run(new OrderVehicleCommand("veh.pickup")).Result);
+                Until(() => _fleet.Queue.Count == 0, 24 * 60, "Camionetas de alta.");
+            }
+
+            SetStock(Plt, 40);
+            Until(() => _fleet.Units.Count(u => u.Ready && u.StationedAt(null) && u.Definition.Id == "veh.pickup") >= ConvoyState.MaxConvoys, 240, "Camionetas listas.");
+            foreach (FleetUnit u in _fleet.Units.Where(u => u.Ready && u.StationedAt(null) && u.Definition.Id == "veh.pickup").Take(ConvoyState.MaxConvoys).ToList())
+            {
+                DispatchConvoyCommand one = Run(new DispatchConvoyCommand(Pn, new[] { u.Serial }, new[] { (Plt, 1.0) }));
+                Assert.AreEqual(ConvoyOrderResult.Done, one.Result, one.Detail);
+            }
+
+            Assert.AreEqual(ConvoyState.MaxConvoys, _convoys.Convoys.Count);
+            CheckDepots(model, "doce convoyes en marcha");
+
+            var required = new[]
+            {
+                "oculto", "previsto", "en obra", "operativo desde", "sin autorizar", "sin material", "obra posible", "ruta", "sin ruta desde BC",
+                "puesto sin ruta", "riesgo bajo", "escolta si hay", "escolta recomendada", "un listo", "listos 2", "en traslado", "guarnición completa",
+                "sin gasóleo", "sin munición", "dos alertas", "una caja", "cajas", "sin cajas", "un convoy recibido", "convoyes recibidos 2",
+                "un convoy expedido", "convoyes expedidos 2", "repuestos en el puesto", "un operativo", "operativos 2", "obras en curso", "sin obras",
+                "un destacado", "destacados 2", "una obra terminada", "obras terminadas 2",
+                "tronco de palés: sale", "tronco de palés: obra en curso", "tronco de palés: DEPÓSITO NO OPERATIVO", "tronco de palés: SIN RUTA TERRESTRE",
+                "tronco de palés: SIN PALÉS EN EL MUELLE", "tronco de palés: DEPÓSITO LLENO DE PALÉS", "tronco de palés: SIN VEHÍCULOS DE CARGA LISTOS EN BASE CENTRAL",
+                "cisterna: sale", "cisterna: SIN CISTERNAS EN EL PARQUE", "cisterna: SIN CISTERNAS LISTAS EN BASE CENTRAL", "cisterna: TANQUES DEL DEPÓSITO LLENOS",
+                "cisterna: GASÓLEO DE BASE CENTRAL POR DEBAJO DE LA RESERVA",
+                "destacar Cargo", "destacar Escort", "destacar Tanker", "sin Cargo en BC", "sin Escort en BC", "sin Tanker en BC",
+                "replegar Cargo", "replegar Escort", "replegar Tanker", "sin Cargo en el depósito", "sin Escort en el depósito", "sin Tanker en el depósito",
+                "demasiados convoyes", "palés al puesto: salen", "palés al puesto: SIN PALÉS EN EL DEPÓSITO", "palés al puesto: SIN VEHÍCULOS DE CARGA LISTOS EN X",
+                "palés al puesto: SIN RUTA TERRESTRE", "palés al puesto: obra en curso", "palés al puesto: DEPÓSITO NO OPERATIVO",
+                "gasóleo al puesto: sale", "gasóleo al puesto: SIN CISTERNAS LISTAS EN X", "gasóleo al puesto: GASÓLEO DEL DEPÓSITO POR DEBAJO DE LA RESERVA DE LA GUARNICIÓN",
+                "gasóleo al puesto: SIN RUTA TERRESTRE", "gasóleo al puesto: obra en curso", "gasóleo al puesto: DEPÓSITO NO OPERATIVO",
+            };
+            CollectionAssert.IsSubsetOf(required, _depotSeen, string.Join(", ", _depotSeen.OrderBy(x => x)));
+            Assert.Greater(_depotChecks, 1000);
+            Assert.Greater(_depotKept, 10 * _depotChanged, "Lo que dice lo mismo se conserva: " + _depotKept + " conservados, " + _depotChanged + " cambiados.");
+        }
+
+        [Test]
+        public void TheDepotPanelRecomposesWithoutAllocatingWhenWhatItSaysHoldsStill()
+        {
+            ForwardDepot din = BuildNorth();
+            DockState dock = _game.Context.Services.Get<DockState>();
+            foreach (PalletRule rule in dock.Rules)
+            {
+                _eco.Base.SetAmount(rule.Pallet, 0);
+                din.Stock.SetAmount(rule.Pallet, 0);
+            }
+
+            var model = new DepotModel();
+            CheckDepots(model, "antes");
+            RouteNetworkState network = _game.Context.Services.Get<RouteNetworkState>();
+            RouteEdgeState edge = network.Edges[0];
+            Dictionary<string, string> before = DepotTexts(model);
+            int compositions = model.Compositions;
+            long start = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 200; i++)
+            {
+                // Una actividad enemiga ínfima: el panel recompone y escribe lo mismo.
+                network.RaiseActivity(edge, 1e-12);
+                model.Refresh(_game);
+            }
+
+            long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+            Assert.AreEqual(compositions + 200, model.Compositions, "Recompone en cada refresco.");
+            Dictionary<string, string> now = DepotTexts(model);
+            foreach (KeyValuePair<string, string> text in before) Assert.AreSame(text.Value, now[text.Key], text.Key);
+            Assert.Less(bytes, 64, "Sin reservas al recomponer lo que dice lo mismo: " + bytes + " B en 200 recomposiciones.");
+            CheckDepots(model, "después");
+        }
+
+        // ---------------------------------------------------------------- 0.0.90: el panel de depósitos compuesto en un búfer
+
+        private int _depotChecks;
+        private int _depotKept;
+        private int _depotChanged;
+        private Dictionary<string, string> _depotLast;
+        private readonly HashSet<string> _depotSeen = new HashSet<string>();
+        private RoutePlan[] _depotPlans;
+        private RoutePlan[][] _outpostPlans;
+        private int _depotPlansRevision = -1;
+        private RouteCriterion _depotPlansCriterion;
+        private DepotModel _depotModel;
+        private GameManager _depotGame;
+
+        private static readonly StationKind[] StationKinds = { StationKind.Cargo, StationKind.Tanker, StationKind.Escort };
+
+        /// <summary>Los textos del panel de depósitos, con los motivos de destacar y replegar de cada clase.</summary>
+        private static Dictionary<string, string> DepotTexts(DepotModel model)
+        {
+            Dictionary<string, string> texts = PanelTexts.Of(model);
+            for (int i = 0; i < model.Depots.Count; i++)
+            {
+                foreach (StationKind kind in StationKinds)
+                {
+                    texts[".Depots[" + i + "].Station" + kind] = model.Depots[i].StationBlock(kind);
+                    texts[".Depots[" + i + "].Withdraw" + kind] = model.Depots[i].WithdrawBlock(kind);
+                }
+            }
+
+            return texts;
+        }
+
+        /// <summary>
+        /// Refresca el panel de depósitos y lo compara con uno recién creado y con lo que escribía antes de componer en el
+        /// búfer; lo que dice lo mismo que en el refresco anterior tiene que ser la misma cadena.
+        /// </summary>
+        private void CheckDepots(DepotModel model, string where)
+        {
+            // Una sola instancia para todas las pruebas de la clase: con otro panel u otra partida se empieza de cero.
+            if (!ReferenceEquals(model, _depotModel) || !ReferenceEquals(_game, _depotGame))
+            {
+                _depotModel = model;
+                _depotGame = _game;
+                _depotLast = null;
+                _depotPlans = null;
+            }
+
+            model.Refresh(_game);
+            var fresh = new DepotModel();
+            fresh.Refresh(_game);
+            Assert.AreEqual(fresh.Visible, model.Visible, where);
+            if (!model.Visible)
+            {
+                _depotSeen.Add("oculto");
+                return;
+            }
+
+            Dictionary<string, string> now = DepotTexts(model);
+            // Los itinerarios se guardan mientras no cambia la red (como en el panel de convoyes): un panel recién creado
+            // puede escribir otra marcha y otro riesgo. Esos los compara el oráculo, que guarda los itinerarios igual.
+            Dictionary<string, string> expected = DepotTexts(fresh);
+            foreach (string key in expected.Keys.Where(k => k.EndsWith(".RouteText", StringComparison.Ordinal) || k.EndsWith(".RiskText", StringComparison.Ordinal)).ToList())
+            {
+                expected[key] = now[key];
+            }
+
+            PanelTexts.AreEqual(expected, now, where + " (recién creado) ");
+            DepotsAsBefore(model, where);
+            PanelTexts.Kept(_depotLast, now, where + " ", ref _depotKept, ref _depotChanged);
+            _depotLast = now;
+            _depotChecks++;
+        }
+
+        private void WatchDepots(DepotModel model, int minutes, string where, Func<bool> until = null)
+        {
+            for (int i = 0; i < minutes; i++)
+            {
+                if (until != null && until()) return;
+                Minutes(1);
+                CheckDepots(model, where + " +" + (i + 1) + " MIN");
+            }
+
+            if (until != null) Assert.IsTrue(until(), where);
+        }
+
+        private static string Whole(double v) => v.ToString("0", CultureInfo.InvariantCulture);
+
+        private static bool AnyReadyBefore(FleetState fleet, CargoRestriction cargo, RouteNodeDefinition home) =>
+            fleet.Units.Any(u => u.Ready && u.StationedAt(home) && !u.Definition.Airborne && u.Definition.Cargo == cargo);
+
+        private static bool AnyOwnedBefore(FleetState fleet, CargoRestriction cargo) =>
+            fleet.Units.Any(u => !u.Definition.Airborne && u.Definition.Cargo == cargo);
+
+        private static string NotReadyBefore(ForwardDepot depot)
+            => depot.Status == DepotStatus.Building ? "OBRA EN CURSO " + FleetSystem.Percent(depot.Progress) : "DEPÓSITO NO OPERATIVO";
+
+        private string Tag(string tag, string text)
+        {
+            _depotSeen.Add(tag);
+            return text;
+        }
+
+        /// <summary>Los textos del panel de depósitos como los concatenaba la 0.0.90 antes de componerlos en el búfer.</summary>
+        private void DepotsAsBefore(DepotModel m, string where)
+        {
+            SimulationContext context = _game.Context;
+            DepotState state = _depots;
+            FleetState fleet = _fleet;
+            ConvoyState convoys = _convoys;
+            EconomyState economy = _eco;
+            RouteNetworkState network = context.Services.Get<RouteNetworkState>();
+            DockState dock;
+            context.Services.TryGet(out dock);
+            double speed = RouteNetworkSystem.ReferenceSpeed(network);
+            if (_depotPlans == null || _depotPlansRevision != network.Revision || _depotPlansCriterion != network.Criterion)
+            {
+                _depotPlansRevision = network.Revision;
+                _depotPlansCriterion = network.Criterion;
+                _depotPlans = new RoutePlan[state.Depots.Count];
+                _outpostPlans = new RoutePlan[state.Depots.Count][];
+                for (int i = 0; i < state.Depots.Count; i++)
+                {
+                    RouteNodeDefinition node = state.Depots[i].Node;
+                    _depotPlans[i] = network.HasNetwork ? RoutePlanner.Plan(network, network.Base, node, speed) : null;
+                    _outpostPlans[i] = DepotState.Served(state.Catalog, node).Where(n => n.Sector != null)
+                        .Select(n => network.HasNetwork ? RoutePlanner.Plan(network, node, n, speed) : null).ToArray();
+                }
+            }
+
+            double keep = ConvoyModel.ReserveOf(_game);
+            bool full = convoys.Convoys.Count >= ConvoyState.MaxConvoys;
+            bool generalOwned = AnyOwnedBefore(fleet, CargoRestriction.General);
+            bool tankerOwned = AnyOwnedBefore(fleet, CargoRestriction.LiquidOnly);
+            bool generalReady = AnyReadyBefore(fleet, CargoRestriction.General, null);
+            bool tankerReady = AnyReadyBefore(fleet, CargoRestriction.LiquidOnly, null);
+            var serials = new List<int>();
+            var cargo = new List<ConvoyLoad>();
+            int basePallets = ConvoyPlanner.ComposePallets(state.Catalog, fleet, economy.Base, dock, convoys.PalletsPerConvoy, serials, cargo);
+            double baseFuel = fleet.HasFuelItem ? economy.Base.View(fleet.FuelItem, ConvoyPlanner.TankerLoad, keep, convoys.LitersPerTanker) : 0;
+            double baseLiters = fleet.HasFuelItem ? ConvoyPlanner.ComposeFuel(fleet, baseFuel, fleet.FuelItem, convoys.LitersPerTanker, serials, cargo) : 0;
+            string phase = network.Phase.ToLabel();
+            int stationed = 0;
+            double received = 0;
+            double shipped = 0;
+            double pumped = 0;
+            Assert.AreEqual(state.Depots.Count, m.Depots.Count, where);
+            for (int i = 0; i < state.Depots.Count; i++)
+            {
+                ForwardDepot depot = state.Depots[i];
+                DepotRow row = m.Depots[i];
+                DepotDefinition def = depot.Definition;
+                string w = where + " · " + depot.Callsign + " ";
+                Assert.AreEqual(depot.Callsign + " · " + depot.Node.Name, row.PlaceText, w + "lugar");
+                string status;
+                switch (depot.Status)
+                {
+                    case DepotStatus.Building:
+                        status = Tag("en obra", "EN OBRA " + FleetSystem.Percent(depot.Progress) + " · QUEDAN " + FleetSystem.Hours(depot.Remaining));
+                        break;
+                    case DepotStatus.Operational:
+                        status = Tag(depot.Since >= 0 ? "operativo desde" : "operativo", "OPERATIVO" + (depot.Since >= 0 ? " DESDE HACE " + FleetSystem.Hours(Math.Max(0, state.Minute - depot.Since)) : string.Empty));
+                        break;
+                    default:
+                        status = Tag("previsto", "PREVISTO · OBRA SIN ORDENAR");
+                        break;
+                }
+
+                Assert.AreEqual(status, row.StatusText, w + "situación");
+                Assert.AreEqual("GUARNICIÓN " + def.Garrison + " VEHÍCULOS · SURTIDOR " + Whole(def.PumpRate) + " L/MIN · " + DepotSystem.CapacityText(depot), row.SpecText, w + "ficha");
+                Assert.AreEqual("SIRVE A " + DepotState.ServedText(state.Catalog, depot.Node), row.ServedText, w + "servidos");
+                RoutePlan plan = _depotPlans[i];
+                bool reachable = plan != null && plan.Reachable;
+                string route = reachable
+                    ? Tag("ruta", "DESDE BASE CENTRAL: " + plan.Path + " · " + Whole(plan.DistanceKm) + " KM · " + FleetSystem.Hours(plan.Hours * 60) + " DE MARCHA · RIESGO DE CONTACTO "
+                        + RouteNetworkSystem.Percent(ConvoyHazards.RoundTrip(ConvoyHazards.PathRisk(network, plan.Legs))) + " IDA Y VUELTA · " + phase)
+                    : Tag("sin ruta desde BC", "SIN RUTA TERRESTRE DESDE BASE CENTRAL");
+                Assert.AreEqual(route, row.RouteText, w + "ruta");
+                Assert.AreEqual(def.Cost.Describe(state.Catalog.Items) + " · OBRA " + FleetSystem.Hours(depot.TotalMinutes), row.CostText, w + "coste");
+                string build;
+                if (!DepotSystem.Authorized(context, def))
+                {
+                    UnlockDefinition unlock;
+                    build = Tag("sin autorizar", "REQUIERE AUTORIZACIÓN: " + (state.Catalog.Unlocks.TryGet(def.Unlock, out unlock) ? unlock.Name : def.Unlock));
+                }
+                else if (depot.Status == DepotStatus.Building) build = "OBRA EN CURSO";
+                else if (depot.Status == DepotStatus.Operational) build = "DEPÓSITO OPERATIVO";
+                else if (!economy.Base.CanAfford(def.Cost)) build = Tag("sin material", "MATERIAL INSUFICIENTE: FALTAN " + BuildDepotCommand.Missing(economy, def.Cost));
+                else build = Tag("obra posible", string.Empty);
+                Assert.AreEqual(build, row.BuildBlock, w + "obra");
+                Assert.AreEqual(build.Length == 0, row.CanBuild, w);
+                Assert.AreEqual(depot.Operational ? "EXISTENCIAS: " + DepotSystem.StockSummary(depot) : string.Empty, row.StockText, w + "existencias");
+                int garrison = fleet.StationedCount(depot.Node);
+                int incoming = ConvoyNodes.Incoming(convoys, depot.Node);
+                int ready = DepotSystem.ReadyAt(fleet, depot.Node);
+                if (garrison > 0) Tag(ready == 1 ? "un listo" : "listos " + Math.Min(ready, 2), null);
+                if (incoming > 0) Tag("en traslado", null);
+                Assert.AreEqual(depot.Status == DepotStatus.Planned && garrison == 0 && incoming == 0
+                    ? string.Empty
+                    : "GUARNICIÓN " + garrison + "/" + def.Garrison + ": " + Garrisons.Composition(fleet, depot.Node) + (garrison > 0 ? " · " + ready + (ready == 1 ? " LISTO" : " LISTOS") : string.Empty)
+                        + (incoming > 0 ? " · " + incoming + " EN TRASLADO" : string.Empty), row.GarrisonText, w + "guarnición");
+                if (depot.Operational)
+                {
+                    Tag(depot.ConvoysIn == 1 ? "un convoy recibido" : "convoyes recibidos " + Math.Min(depot.ConvoysIn, 2), null);
+                    Tag(depot.ConvoysOut == 1 ? "un convoy expedido" : "convoyes expedidos " + Math.Min(depot.ConvoysOut, 2), null);
+                    Tag(Math.Round(depot.AmmoLoaded) == 1 ? "una caja" : depot.AmmoLoaded > 0 ? "cajas" : "sin cajas", null);
+                }
+
+                Assert.AreEqual(depot.Operational
+                    ? "RECIBIDO " + FleetSystem.Tonnes(depot.ReceivedKg) + " EN " + depot.ConvoysIn + (depot.ConvoysIn == 1 ? " CONVOY" : " CONVOYES") + " · EXPEDIDO "
+                        + FleetSystem.Tonnes(depot.ShippedKg) + " EN " + depot.ConvoysOut + (depot.ConvoysOut == 1 ? " CONVOY" : " CONVOYES") + " · " + FleetSystem.L(depot.FuelPumped)
+                        + " L REPOSTADOS · " + Whole(depot.AmmoLoaded) + (Math.Round(depot.AmmoLoaded) == 1 ? " CAJA A LAS ESCOLTAS" : " CAJAS A LAS ESCOLTAS")
+                    : string.Empty, row.RecordText, w + "registro");
+                var alert = new System.Text.StringBuilder();
+                if (depot.Operational && depot.DryAlerted) alert.Append(Tag("sin gasóleo", "SIN GASÓLEO PARA LA GUARNICIÓN"));
+                if (depot.Operational && depot.AmmoAlerted) alert.Append(alert.Length > 0 ? " · " : string.Empty).Append(Tag("sin munición", "SIN MUNICIÓN PARA LAS ESCOLTAS"));
+                if (depot.Operational && depot.DryAlerted && depot.AmmoAlerted) Tag("dos alertas", null);
+                Assert.AreEqual(alert.ToString(), row.AlertText, w + "alerta");
+                double keepLiters = DepotModel.GarrisonReserve(fleet, depot.Node);
+                Assert.AreEqual(keepLiters, row.KeepLiters, 1e-9, w);
+
+                string SupplyBefore(bool owned, bool isReady, string noStock, string noOwned, string noReady, string noRoom)
+                {
+                    if (!depot.Operational) return NotReadyBefore(depot);
+                    if (full) return Tag("demasiados convoyes", "DEMASIADOS CONVOYES EN MARCHA");
+                    if (!reachable) return "SIN RUTA TERRESTRE";
+                    if (!owned) return noOwned;
+                    if (!isReady) return noReady;
+                    if (noStock.Length > 0) return noStock;
+                    return noRoom;
+                }
+
+                bool palletRoom = dock == null || dock.Rules.Any(r => depot.Stock.Free(r.Pallet) >= 1);
+                string pallets = SupplyBefore(generalOwned, generalReady, basePallets > 0 ? string.Empty : "SIN PALÉS EN EL MUELLE",
+                    "SIN VEHÍCULOS DE CARGA", "SIN VEHÍCULOS DE CARGA LISTOS EN BASE CENTRAL", palletRoom ? string.Empty : "DEPÓSITO LLENO DE PALÉS");
+                Tag("tronco de palés: " + (pallets.Length == 0 ? "sale" : pallets.StartsWith("OBRA EN CURSO ", StringComparison.Ordinal) ? "obra en curso" : pallets), null);
+                Assert.AreEqual(pallets, row.SupplyPalletsBlock, w + "tronco de palés");
+                string fuel = !fleet.HasFuelItem ? "SIN COMBUSTIBLE EN CATÁLOGO"
+                    : SupplyBefore(tankerOwned, tankerReady, baseLiters > 0 ? string.Empty : "GASÓLEO DE BASE CENTRAL POR DEBAJO DE LA RESERVA",
+                        "SIN CISTERNAS EN EL PARQUE", "SIN CISTERNAS LISTAS EN BASE CENTRAL",
+                        depot.Stock.Free(fleet.FuelItem) >= 1 ? string.Empty : "TANQUES DEL DEPÓSITO LLENOS");
+                Tag("cisterna: " + (fuel.Length == 0 ? "sale" : fuel.StartsWith("OBRA EN CURSO ", StringComparison.Ordinal) ? "obra en curso" : fuel), null);
+                Assert.AreEqual(fuel, row.SupplyFuelBlock, w + "cisterna");
+
+                bool room = garrison + incoming < def.Garrison;
+                foreach (StationKind kind in StationKinds)
+                {
+                    string common = !depot.Operational ? NotReadyBefore(depot) : full ? "DEMASIADOS CONVOYES EN MARCHA" : !reachable ? "SIN RUTA TERRESTRE" : string.Empty;
+                    string station = common.Length > 0 ? common
+                        : !room ? Tag("guarnición completa", "GUARNICIÓN COMPLETA (" + (garrison + incoming) + "/" + def.Garrison + ")")
+                        : StationUnitCommand.Pick(fleet, null, kind) == null ? Tag("sin " + kind + " en BC", "SIN " + DepotModel.KindLabel(kind) + " LISTO EN BASE CENTRAL")
+                        : Tag("destacar " + kind, string.Empty);
+                    Assert.AreEqual(station, row.StationBlock(kind), w + "destacar " + kind);
+                    string withdraw = common.Length > 0 ? common
+                        : StationUnitCommand.Pick(fleet, depot.Node, kind) == null ? Tag("sin " + kind + " en el depósito", "SIN " + DepotModel.KindLabel(kind) + " LISTO EN " + depot.Callsign)
+                        : Tag("replegar " + kind, string.Empty);
+                    Assert.AreEqual(withdraw, row.WithdrawBlock(kind), w + "replegar " + kind);
+                }
+
+                int local = depot.Operational ? ConvoyPlanner.ComposePallets(state.Catalog, fleet, depot.Stock, dock, convoys.PalletsPerConvoy, serials, cargo, depot.Node) : 0;
+                double available = depot.Operational && fleet.HasFuelItem ? Math.Max(0, depot.Stock.Get(fleet.FuelItem) - keepLiters) : 0;
+                double liters = available > 0 ? ConvoyPlanner.ComposeFuel(fleet, available, fleet.FuelItem, convoys.LitersPerTanker, serials, cargo, depot.Node) : 0;
+                bool localGeneral = AnyReadyBefore(fleet, CargoRestriction.General, depot.Node);
+                bool localTanker = AnyReadyBefore(fleet, CargoRestriction.LiquidOnly, depot.Node);
+                Assert.AreEqual(_outpostPlans[i].Length, row.Outposts.Count, w + "puestos");
+                for (int o = 0; o < row.Outposts.Count; o++)
+                {
+                    DepotOutpostRow outpost = row.Outposts[o];
+                    RouteNodeDefinition node = DepotState.Served(state.Catalog, depot.Node).Where(n => n.Sector != null).ElementAt(o);
+                    SectorDefinition sector = node.Sector;
+                    string ow = w + sector.Callsign + " ";
+                    Assert.AreEqual(sector.Callsign + " · " + sector.Name, outpost.Name, ow + "nombre");
+                    RoutePlan op = _outpostPlans[i][o];
+                    bool opReachable = op != null && op.Reachable;
+                    if (opReachable)
+                    {
+                        double risk = ConvoyHazards.RoundTrip(ConvoyHazards.PathRisk(network, op.Legs));
+                        bool high = ConvoyHazards.HighRiskTrip(risk);
+                        Assert.AreEqual(op.Path + " · " + Whole(op.DistanceKm) + " KM · " + FleetSystem.Hours(op.Hours * 60) + " DE MARCHA", outpost.RouteText, ow + "ruta");
+                        Assert.AreEqual("RIESGO DE CONTACTO " + RouteNetworkSystem.Percent(risk) + " IDA Y VUELTA · " + phase
+                            + (high ? (ConvoyModel.PolicyApplies(convoys.EscortPolicy, risk) ? Tag("escolta si hay", " · ESCOLTA DE " + depot.Callsign + " SI HAY LISTA") : Tag("escolta recomendada", " · ESCOLTA RECOMENDADA")) : Tag("riesgo bajo", string.Empty)),
+                            outpost.RiskText, ow + "riesgo");
+                    }
+                    else
+                    {
+                        Assert.AreEqual(Tag("puesto sin ruta", "SIN RUTA TERRESTRE DESDE " + depot.Callsign), outpost.RouteText, ow + "ruta");
+                        Assert.AreEqual(string.Empty, outpost.RiskText, ow + "riesgo");
+                    }
+
+                    Stockpile there = convoys.Depot(sector);
+                    var sb = new System.Text.StringBuilder("DEPÓSITO DEL PUESTO: ");
+                    double boxes = 0;
+                    if (there != null && dock != null)
+                    {
+                        for (int r = 0; r < dock.Rules.Count; r++) boxes += there.Get(dock.Rules[r].Box);
+                    }
+
+                    sb.Append(Whole(boxes)).Append(" CAJAS");
+                    if (there != null && fleet.HasFuelItem) sb.Append(" · ").Append(FleetSystem.L(there.Get(fleet.FuelItem))).Append(" L");
+                    ItemId parts;
+                    if (there != null && economy.Catalog.TryGet(ItemKeys.SpareParts, out parts) && there.Get(parts) >= 1)
+                    {
+                        sb.Append(" · ").Append(Whole(there.Get(parts))).Append(" LOTES DE REPUESTOS");
+                        Tag("repuestos en el puesto", null);
+                    }
+
+                    Assert.AreEqual(sb.ToString(), outpost.StockText, ow + "existencias");
+                    string common = !depot.Operational ? NotReadyBefore(depot) : full ? "DEMASIADOS CONVOYES EN MARCHA" : !opReachable ? "SIN RUTA TERRESTRE" : string.Empty;
+                    string palletBlock = common.Length > 0 ? common
+                        : !localGeneral ? "SIN VEHÍCULOS DE CARGA LISTOS EN " + depot.Callsign
+                        : local <= 0 ? "SIN PALÉS EN EL DEPÓSITO" : string.Empty;
+                    string fuelBlock = !fleet.HasFuelItem ? "SIN COMBUSTIBLE EN CATÁLOGO"
+                        : common.Length > 0 ? common
+                        : !localTanker ? "SIN CISTERNAS LISTAS EN " + depot.Callsign
+                        : liters <= 0 ? "GASÓLEO DEL DEPÓSITO POR DEBAJO DE LA RESERVA DE LA GUARNICIÓN" : string.Empty;
+                    Tag("palés al puesto: " + (palletBlock.Length == 0 ? "salen" : palletBlock.StartsWith("OBRA EN CURSO ", StringComparison.Ordinal) ? "obra en curso" : palletBlock.Replace(depot.Callsign, "X")), null);
+                    Tag("gasóleo al puesto: " + (fuelBlock.Length == 0 ? "sale" : fuelBlock.StartsWith("OBRA EN CURSO ", StringComparison.Ordinal) ? "obra en curso" : fuelBlock.Replace(depot.Callsign, "X")), null);
+                    Assert.AreEqual(palletBlock, outpost.PalletBlock, ow + "palés");
+                    Assert.AreEqual(fuelBlock, outpost.FuelBlock, ow + "gasóleo");
+                }
+
+                stationed += fleet.StationedCount(depot.Node);
+                received += depot.ReceivedKg;
+                shipped += depot.ShippedKg;
+                pumped += depot.FuelPumped;
+            }
+
+            int operational = state.OperationalCount;
+            int building = state.Depots.Count(d => d.Status == DepotStatus.Building);
+            Tag(operational == 1 ? "un operativo" : "operativos " + Math.Min(operational, 2), null);
+            Tag(building > 0 ? "obras en curso" : "sin obras", null);
+            Tag(stationed == 1 ? "un destacado" : "destacados " + Math.Min(stationed, 2), null);
+            Tag(state.TotalBuilt == 1 ? "una obra terminada" : "obras terminadas " + Math.Min(state.TotalBuilt, 2), null);
+            Assert.AreEqual("DEPÓSITOS AVANZADOS: " + operational + "/" + state.Depots.Count + (operational == 1 ? " OPERATIVO" : " OPERATIVOS")
+                + (building > 0 ? " · " + building + " EN OBRA" : string.Empty) + " · " + stationed + (stationed == 1 ? " VEHÍCULO DESTACADO" : " VEHÍCULOS DESTACADOS"), m.StatusText, where + " situación");
+            Assert.AreEqual("ABASTECIMIENTO DESDE BASE CENTRAL: " + convoys.PalletsPerConvoy + " PALÉS POR CONVOY · " + FleetSystem.L(convoys.LitersPerTanker)
+                + " L POR CISTERNA · RESERVA DEL PARQUE " + FleetSystem.L(keep) + " L", m.OrderText, where + " abastecimiento");
+            Assert.AreEqual("EN CAMPAÑA: " + state.TotalBuilt + (state.TotalBuilt == 1 ? " OBRA TERMINADA · " : " OBRAS TERMINADAS · ") + FleetSystem.Tonnes(received)
+                + " RECIBIDAS · " + FleetSystem.Tonnes(shipped) + " EXPEDIDAS · " + FleetSystem.L(pumped) + " L REPOSTADOS A GUARNICIONES", m.SummaryText, where + " resumen");
         }
     }
 }

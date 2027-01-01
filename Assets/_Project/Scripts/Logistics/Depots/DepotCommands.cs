@@ -354,5 +354,26 @@ namespace Retaguardia.Logistics.Depots
 
             return sb.Length > 0 ? sb.ToString() : "SIN VEHÍCULOS";
         }
+
+        /// <summary>El mismo texto que <see cref="Composition"/>, compuesto en <paramref name="into"/> sin crear listas ni cadenas (0.0.90).</summary>
+        public static TextComposer AddComposition(TextComposer into, FleetState fleet, RouteNodeDefinition node)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            int start = into.Length;
+            foreach (VehicleDefinition def in fleet.Catalog.Vehicles)
+            {
+                int n = 0;
+                for (int i = 0; i < fleet.Units.Count; i++)
+                {
+                    if (fleet.Units[i].Definition == def && fleet.Units[i].StationedAt(node)) n++;
+                }
+
+                if (n == 0) continue;
+                if (into.Length > start) into.Add(", ");
+                into.Add(n).Add(' ').Add(def.Code);
+            }
+
+            return into.Length > start ? into : into.Add("SIN VEHÍCULOS");
+        }
     }
 }

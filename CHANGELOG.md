@@ -406,6 +406,20 @@ anterior, el panel conserva lo que ya mostraba.
   algo, lo que de verdad cambia: lo entregado, los ciclos, los porcentajes), el tablero de mando, de
   2,2 a 2,0 KB, y el Puesto de Mando entero, de 33,9 a 29,8 KB en la fase 3. En la fase 4 y en la
   campaña 2 no hay líneas construidas.
+- **Depósitos avanzados al recomponer** (`DepotModel`): concatenaba cada texto de cada depósito
+  (situación, ficha, puestos servidos, ruta, coste, obra, existencias, guarnición, registro y
+  alertas), los motivos de sus órdenes y de cada puesto que sirve, la situación, el abastecimiento y
+  el resumen. Para los puestos servidos creaba su lista, y para la guarnición, una lista de clases.
+  Ahora los compone en un búfer, conserva la cadena que dice lo mismo y cuenta lo que recompone en
+  `Compositions`. La capacidad, las existencias y los puestos servidos de un depósito y la
+  composición de su guarnición tienen versiones compuestas (`DepotSystem.AddCapacityText` y
+  `AddStockSummary`, `DepotState.AddServedText` y `Garrisons.AddComposition`). Medido igual, los
+  depósitos pasan de 4,5 KB por refresco a 0,3 KB en la fase 3 (14 de 60 refrescos asignan algo) y
+  de 1,8 KB a 0,0 KB en la campaña 2 (ninguno asigna). En la fase 4 no recomponen. Lo que queda en
+  la fase 3 son los itinerarios, que se recalculan cuando cambia la red, y la composición de prueba
+  del convoy de palés que dice si sale uno (`ConvoyPlanner.ComposePallets`, que comparte con las
+  órdenes). El Puesto de Mando entero pasa de 29,8 a 25,5 KB en la fase 3 y de 19,7 a 17,9 KB en la
+  campaña 2.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -829,7 +843,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.89 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1290/1290, de ellas 143 nuevas:
+**Pruebas:** 1292/1292, de ellas 145 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1158,6 +1172,19 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   en almacén;
 - con cinco líneas en marcha y una cola, el panel de líneas recompone en cada ciclo y no asigna
   memoria en ninguno en que no cambie lo que dice (459 de 600);
+- el panel de depósitos avanzados dice en cada comprobación lo mismo que un panel recién creado y que
+  la concatenación de siempre, en 1.413 comprobaciones por 73 situaciones de tres depósitos: sin
+  autorizar, sin material, con la obra posible, en obra y operativos; con ruta desde Base Central y
+  sin ella, y puestos sin ruta; riesgo bajo y alto, con la escolta del depósito por política y sin
+  ella; guarnición con uno y con varios listos, en traslado, completa, con dos del mismo tipo, sin
+  gasóleo, sin munición y con las dos alertas; uno y varios convoyes recibidos y expedidos, una y
+  varias cajas a las escoltas, repuestos en un puesto, uno y dos depósitos operativos; y cada motivo
+  del tronco de palés, de la cisterna, de destacar y replegar cada clase y de los palés y el gasóleo
+  a cada puesto, con doce convoyes en marcha. Lo que no cambia sigue siendo la misma cadena (24
+  conservadas por cada una que se renueva). La prueba del panel de depósitos compara también cada
+  paso con uno recién creado y con la concatenación de siempre;
+- el panel de depósitos recompone 200 veces seguidas sin asignar memoria cuando lo que dice no
+  cambia;
 - los topes compuestos dicen lo mismo que con cadena (enteros, decimales, millones y más), también
   detrás de otro texto, y las versiones compuestas de la ficha rechazan un búfer nulo;
 - la jefatura de operaciones, la inteligencia y el reconocimiento dicen en cada ciclo lo mismo que un
