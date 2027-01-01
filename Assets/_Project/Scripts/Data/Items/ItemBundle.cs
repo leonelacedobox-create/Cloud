@@ -131,6 +131,42 @@ namespace Retaguardia.Data.Items
         }
 
         /// <summary>
+        /// El mismo texto que <c>new ItemBundle(entries).Describe(catalog, style)</c>, compuesto en <paramref name="into"/> sin crear
+        /// el lote (0.0.91): cada artículo una vez, de menor a mayor índice, con la suma de sus entradas en el orden en que llegan,
+        /// y solo los que suman algo.
+        /// </summary>
+        public static TextComposer AddDescribe(TextComposer into, ItemCatalog catalog, IReadOnlyList<ItemAmount> entries, NotationStyle style = NotationStyle.SiPrefix)
+        {
+            Guard.NotNull(entries, nameof(entries));
+            int written = 0, last = -1;
+            while (true)
+            {
+                int next = int.MaxValue;
+                for (int i = 0; i < entries.Count; i++)
+                {
+                    int index = entries[i].Item.Index;
+                    if (index > last && index < next) next = index;
+                }
+
+                if (next == int.MaxValue) break;
+                last = next;
+                double amount = 0;
+                bool any = false;
+                for (int i = 0; i < entries.Count; i++)
+                {
+                    if (entries[i].Item.Index != next) continue;
+                    if (!any && !(entries[i].Amount > 0)) continue;
+                    amount = any ? amount + entries[i].Amount : entries[i].Amount;
+                    any = true;
+                }
+
+                if (any) AddEntry(into, catalog, new ItemId(next), written++ == 0, amount, style);
+            }
+
+            return written == 0 ? into.Add("NADA") : into;
+        }
+
+        /// <summary>
         /// El mismo texto que <c>Scale(factor).Describe(catalog, style)</c>, compuesto en <paramref name="into"/> sin crear el
         /// lote escalado ni cadenas (0.0.91). Como el lote escalado, deja fuera lo que no queda en positivo.
         /// </summary>

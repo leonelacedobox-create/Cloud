@@ -82,6 +82,9 @@ namespace Retaguardia.Presentation
         // 0.0.91: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa.
         private readonly TextComposer _text = new TextComposer();
 
+        // 0.0.91: el plan se recalcula en los mismos búferes; Plan es siempre el mismo objeto y PlanRevision cuenta los cálculos.
+        private readonly PlanBuffers _buffers = new PlanBuffers();
+
         // 0.0.91: lo proyectado de los artículos del plan en vigor, tal como estaba al calcularlo, y cuántas veces se movió.
         private ItemId[] _planItems = new ItemId[16];
         private long[] _planProjected = new long[16];
@@ -116,6 +119,9 @@ namespace Retaguardia.Presentation
 
         /// <summary>Último plan calculado (para pruebas e inspección).</summary>
         public ProductionPlan Plan { get; private set; }
+
+        /// <summary>Planes calculados desde que se creó el panel (0.0.91): el plan se reescribe en el mismo objeto.</summary>
+        public int PlanRevision { get; private set; }
 
         public void Select(string itemKey)
         {
@@ -201,7 +207,8 @@ namespace Retaguardia.Presentation
             ItemCatalog catalog = economy.Catalog;
             ItemId item = catalog.Require(target.ItemKey);
             Amount = target.PerCycle * Multiplier;
-            Plan = planning.PlanManual(game.Context, item, Amount);
+            Plan = planning.PlanManual(game.Context, item, Amount, _buffers);
+            PlanRevision++;
             Sign(planning, economy.Base, Plan);
             Feasible = Plan.Feasible;
             CanOrder = Feasible && Plan.TotalCycles > 0 && game.State == GameState.Running;
@@ -209,7 +216,7 @@ namespace Retaguardia.Presentation
             SummaryText = _text.Begin().Add(Plan.Stations).Add(" PUESTOS · ").Add(Plan.TotalCycles).Add(" CICLOS · PLAZO MÁXIMO ")
                 .Add(Plan.LeadSeconds, "0").Add(" MIN (SIN SOLAPE DE FASES)").Text(SummaryText);
             StatusText = Feasible ? "CADENA VIABLE CON MEDIOS DE BASE CENTRAL"
-                : new ItemBundle(Plan.Missing).AddDescribe(_text.Begin().Add("CADENA INVIABLE: SIN MEDIOS PARA "), catalog).Text(StatusText);
+                : ItemBundle.AddDescribe(_text.Begin().Add("CADENA INVIABLE: SIN MEDIOS PARA "), catalog, Plan.Missing).Text(StatusText);
 
             while (_rows.Count < Plan.Steps.Count) _rows.Add(new PlanRow());
             if (_rows.Count > Plan.Steps.Count) _rows.RemoveRange(Plan.Steps.Count, _rows.Count - Plan.Steps.Count);

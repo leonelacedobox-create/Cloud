@@ -307,6 +307,51 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void AListOfAmountsDescribesAsTheBundleItWouldMake()
+        {
+            // 0.0.91: lo que falta de un plan se escribe sin crear el lote: artículos repetidos, ceros delante y detrás, en
+            // cualquier orden, y listas vacías o solo con ceros.
+            var t = new TextComposer(2);
+            using (GameManager game = GameComposition.CreateGame(TestGames.Config()))
+            {
+                ItemCatalog catalog = game.Context.Services.Get<EconomyState>().Catalog;
+                IReadOnlyList<ItemId> order = catalog.DisplayOrder;
+                double[] amounts = { 0, 1e-9, 0.1, 0.2, 0.5, 1, 2.25, 9.999, 10, 99.5, 999.995, 1000, 1500, 123456.789, 1e21, double.MaxValue };
+                var lists = new List<List<ItemAmount>> { new List<ItemAmount>(), new List<ItemAmount> { new ItemAmount(order[0], 0) } };
+                for (int i = 0; i < order.Count; i++)
+                {
+                    int n = order.Count;
+                    ItemId a = order[i], b = order[(i * 7 + 3) % n], c = order[(i * 13 + 5) % n];
+                    double x = amounts[i % amounts.Length], y = amounts[(i + 5) % amounts.Length], z = amounts[(i + 11) % amounts.Length];
+                    lists.Add(new List<ItemAmount> { new ItemAmount(a, x) });
+                    lists.Add(new List<ItemAmount> { new ItemAmount(c, z), new ItemAmount(a, x), new ItemAmount(b, y) });
+                    lists.Add(new List<ItemAmount> { new ItemAmount(a, 0), new ItemAmount(b, y), new ItemAmount(a, x), new ItemAmount(b, 0), new ItemAmount(a, z), new ItemAmount(c, 0) });
+                    lists.Add(new List<ItemAmount> { new ItemAmount(b, 0.1), new ItemAmount(b, 0.2), new ItemAmount(b, x), new ItemAmount(a, 0), new ItemAmount(a, 0) });
+                }
+
+                int merged = 0, dropped = 0, none = 0;
+                foreach (List<ItemAmount> list in lists)
+                {
+                    var bundle = new ItemBundle(list);
+                    if (bundle.Count < list.Count) merged++;
+                    if (list.Exists(e => e.Amount == 0)) dropped++;
+                    if (bundle.IsEmpty) none++;
+                    foreach (NotationStyle style in new[] { NotationStyle.SiPrefix, NotationStyle.Scientific, NotationStyle.Full })
+                    {
+                        Assert.AreEqual(bundle.Describe(catalog, style), ItemBundle.AddDescribe(t.Begin(), catalog, list, style).ToString(), style + " " + list.Count);
+                    }
+
+                    Assert.AreEqual("SIN MEDIOS PARA " + bundle.Describe(catalog), ItemBundle.AddDescribe(t.Begin().Add("SIN MEDIOS PARA "), catalog, list).ToString());
+                }
+
+                Assert.Greater(merged, 100, "Artículos repetidos que se suman.");
+                Assert.Greater(dropped, 100, "Ceros que no cuentan.");
+                Assert.Greater(none, 1, "Listas que no dicen nada.");
+                Assert.Throws<ArgumentNullException>(() => ItemBundle.AddDescribe(t.Begin(), catalog, null));
+            }
+        }
+
+        [Test]
         public void TheHoursOfTheFactoryFuelAndPlantsReadExactlyAsTheirStrings()
         {
             // Las horas que el plano, el combustible y las plantas componen sin crear cadenas (0.0.91), en los bordes de cada formato.

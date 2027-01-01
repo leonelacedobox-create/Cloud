@@ -270,8 +270,8 @@ namespace Retaguardia.Tests
             // 0.0.91: el plan no se recalcula en cada ciclo, solo cuando cambia lo que lee; los textos se componen.
             var model = new PlannerModel();
             Dictionary<string, string> before = null;
-            int kept = 0, changed = 0, cycles = 0, plans = 0;
-            ProductionPlan last = null;
+            ProductionPlan plan0 = null;
+            int kept = 0, changed = 0, cycles = 0, plans = 0, last = 0;
             void Check(string where)
             {
                 model.Refresh(_game);
@@ -284,8 +284,10 @@ namespace Retaguardia.Tests
                 AsBefore(model, where);
                 PanelTexts.Kept(before, now, where, ref kept, ref changed);
                 before = now;
-                if (!ReferenceEquals(last, model.Plan)) plans++;
-                last = model.Plan;
+                // 0.0.91: el plan se reescribe en el mismo objeto; lo que cuenta los recálculos es su revisión.
+                Assert.AreSame(plan0 ?? (plan0 = model.Plan), model.Plan, where + ": siempre el mismo plan");
+                if (last != model.PlanRevision) plans++;
+                last = model.PlanRevision;
                 cycles++;
             }
 
@@ -304,13 +306,14 @@ namespace Retaguardia.Tests
 
             // Lo que no entra en el plan no lo recalcula; lo que entra, sí, también fuera de un ciclo.
             ProductionPlan plan = model.Plan;
+            int revision = model.PlanRevision;
             ItemId outside = _eco.Catalog.DisplayOrder.First(id => plan.StepFor(id) == null && _eco.Base.Capacity(id) > 10);
             _eco.Base.SetAmount(outside, _eco.Base.Get(outside) + 3);
             Check("otro artículo");
-            Assert.AreSame(plan, model.Plan, "Un artículo que el plan no pide no lo recalcula.");
+            Assert.AreEqual(revision, model.PlanRevision, "Un artículo que el plan no pide no lo recalcula.");
             _eco.Base.SetAmount(Id("cmp.casing.light"), 1000);
             Check("vainas");
-            Assert.AreNotSame(plan, model.Plan);
+            Assert.AreEqual(revision + 1, model.PlanRevision);
             StringAssert.StartsWith("NECESARIO 1000 · EN BASE 1000 · FABRICAR 0", model.Rows.Single(r => r.ItemKey == "cmp.casing.light").NeedText);
 
             // Una cadena que espera turno: el libro y los puestos avanzan; el plan sigue lo proyectado.
@@ -348,6 +351,179 @@ namespace Retaguardia.Tests
             Watch(5, "sin pólvora");
             TestContext.WriteLine(cycles + " refrescos · " + plans + " planes · conservó " + kept + ", cambió " + changed);
             Assert.Greater(kept, changed, "Lo que dice lo mismo sigue siendo la misma cadena.");
+        }
+
+        [Test]
+        public void ThePlanInItsBuffersSaysWhatAFreshPlanSaysAndRecomputesWithoutAllocating()
+        {
+            // 0.0.91: el planificador reescribe el plan en sus búferes. Dice lo mismo que uno nuevo con cada producto y cantidad,
+            // con la base vacía, llena, con rendimientos y velocidades, con autorizaciones y con una cadena en espera de turno;
+            // recalcularlo no asigna.
+            var buffers = new PlanBuffers();
+            Retaguardia.Core.Systems.SimulationContext context = _game.Context;
+            int plans = 0, empty = 0, infeasible = 0, covered = 0, surplus = 0, produced = 0, deep = 0;
+            void Same(ProductionPlan a, ProductionPlan b, string where)
+            {
+                Assert.AreEqual(a.Target.Index, b.Target.Index, where);
+                Assert.AreEqual(a.Amount, b.Amount, where);
+                Assert.AreEqual(a.Feasible, b.Feasible, where);
+                Assert.AreEqual(a.TotalCycles, b.TotalCycles, where);
+                Assert.AreEqual(a.Stations, b.Stations, where);
+                Assert.AreEqual(a.LeadSeconds, b.LeadSeconds, where);
+                Assert.AreEqual(a.Missing.Count, b.Missing.Count, where);
+                for (int i = 0; i < a.Missing.Count; i++)
+                {
+                    Assert.AreEqual(a.Missing[i].Item.Index, b.Missing[i].Item.Index, where + " falta " + i);
+                    Assert.AreEqual(a.Missing[i].Amount, b.Missing[i].Amount, where + " falta " + i);
+                }
+
+                Assert.AreEqual(a.Steps.Count, b.Steps.Count, where);
+                for (int i = 0; i < a.Steps.Count; i++)
+                {
+                    PlanStep x = a.Steps[i], y = b.Steps[i];
+                    string at = where + " paso " + i;
+                    Assert.AreEqual(x.Item.Index, y.Item.Index, at);
+                    Assert.AreSame(x.Recipe, y.Recipe, at);
+                    Assert.AreEqual(x.Required, y.Required, at);
+                    Assert.AreEqual(x.FromStock, y.FromStock, at);
+                    Assert.AreEqual(x.ToProduce, y.ToProduce, at);
+                    Assert.AreEqual(x.Cycles, y.Cycles, at);
+                    Assert.AreEqual(x.Produced, y.Produced, at);
+                    Assert.AreEqual(x.Missing, y.Missing, at);
+                    Assert.AreEqual(x.StationSeconds, y.StationSeconds, at);
+                    Assert.AreEqual(x.LeadSeconds, y.LeadSeconds, at);
+                    Assert.AreEqual(x.Depth, y.Depth, at);
+                    Assert.AreEqual(x.Tier, y.Tier, at);
+                    Assert.AreEqual(Graph.TierOf(y.Item), y.Tier, at + ": el escalón del artículo");
+                    Assert.AreSame(y, b.StepFor(y.Item), at);
+                    if (x.Surplus > 1e-9) surplus++;
+                    if (x.Depth >= 3) deep++;
+                    if (x.FromStock > 0 && x.ToProduce == 0 && x.Missing == 0) covered++;
+                }
+            }
+
+            // El contexto como lo creaba PlanManual antes de 0.0.91, con sus cierres: lo que dice el plan no depende de cómo se lea.
+            ManualProductionState manual = context.Services.Get<ManualProductionState>();
+            ProductionPlan Reference(ItemId target, double amount)
+            {
+                var projected = new double[Graph.Items.Count];
+                for (int i = 0; i < projected.Length; i++) projected[i] = _planning.Projected(_eco.Base, new ItemId(i));
+                Retaguardia.Core.Systems.IUnlockQuery unlocked;
+                context.Services.TryGet(out unlocked);
+                ModifierRegistry modifiers = context.Modifiers;
+                var planning = new PlanningContext(Graph)
+                {
+                    Available = item => projected[item.Index],
+                    Allowed = r =>
+                    {
+                        ManualStation st;
+                        return manual.TryGet(r.Id, out st) && (r.RequiredUnlock == null || (unlocked != null && unlocked.IsUnlocked(r.RequiredUnlock)));
+                    },
+                    Yield = r => r.YieldStat != null ? modifiers.Factor(r.YieldStat) : 1,
+                    CycleSeconds = r =>
+                    {
+                        double speed = r.SpeedStat != null ? modifiers.Factor(r.SpeedStat) : 1;
+                        return speed > 0 ? r.Seconds / speed : double.PositiveInfinity;
+                    },
+                };
+                return ProductionPlanner.Plan(planning, target, amount);
+            }
+
+            double[] amounts = { 0, -1, double.NaN, double.PositiveInfinity, 0.5, 1, 3.5, 40, 1000, 2.5e5 };
+            void Each(string where)
+            {
+                IReadOnlyList<ItemId> items = Graph.ItemsByTier;
+                for (int i = 0; i < items.Count; i++)
+                {
+                    foreach (double amount in amounts)
+                    {
+                        string at = where + " · " + _eco.Catalog.KeyOf(items[i]) + " ×" + amount;
+                        ProductionPlan fresh = _planning.PlanManual(context, items[i], amount);
+                        ProductionPlan reused = _planning.PlanManual(context, items[i], amount, buffers);
+                        Assert.AreSame(buffers.Plan, reused, at);
+                        Assert.AreEqual(items[i].Index, reused.Target.Index, at + ": lo pedido");
+                        Assert.AreEqual(amount, reused.Amount, at + ": la cantidad pedida");
+                        Assert.AreNotSame(fresh, reused, at);
+                        Same(Reference(items[i], amount), fresh, at + " (como antes)");
+                        Same(fresh, reused, at);
+                        plans++;
+                        if (fresh.Steps.Count == 0) empty++;
+                        else if (!fresh.Feasible) infeasible++;
+                        else produced++;
+                    }
+                }
+
+                // Ya con el tamaño del grafo y pasos de sobra: recalcular cada plan otra vez no asigna.
+                long before = System.GC.GetAllocatedBytesForCurrentThread();
+                for (int i = 0; i < items.Count; i++)
+                {
+                    foreach (double amount in amounts) _planning.PlanManual(context, items[i], amount, buffers);
+                }
+
+                long bytes = System.GC.GetAllocatedBytesForCurrentThread() - before;
+                Assert.AreEqual(0, bytes, where + ": recalcular en los búferes no asigna");
+            }
+
+            // El panel: lo proyectado se mueve sin cambiar lo que dice el plan, y recalcularlo no asigna.
+            var model = new PlannerModel();
+            _eco.Base.SetAmount(Id("cmp.casing.light"), 1000);
+            model.Refresh(_game);
+            model.Refresh(_game);
+            int revision = model.PlanRevision;
+            ProductionPlan plan = model.Plan;
+            string[] texts = model.Rows.Select(r => r.NeedText + r.ActionText).ToArray();
+            long panelBefore = System.GC.GetAllocatedBytesForCurrentThread();
+            for (int k = 1; k <= 20; k++)
+            {
+                _eco.Base.SetAmount(Id("cmp.casing.light"), 1000 + k);
+                model.Refresh(_game);
+            }
+
+            long panelBytes = System.GC.GetAllocatedBytesForCurrentThread() - panelBefore;
+            Assert.AreEqual(revision + 20, model.PlanRevision, "Cada cambio de lo proyectado recalcula el plan.");
+            Assert.AreSame(plan, model.Plan);
+            CollectionAssert.AreEqual(texts, model.Rows.Select(r => r.NeedText + r.ActionText).ToArray());
+            Assert.AreEqual(0, panelBytes, "Recalcular un plan que dice lo mismo no asigna.");
+
+            Each("inicio");
+            foreach (ItemId id in _eco.Catalog.DisplayOrder) _eco.Base.SetAmount(id, 0);
+            Each("base vacía");
+            foreach (ItemId id in _eco.Catalog.DisplayOrder) _eco.Base.SetAmount(id, System.Math.Min(_eco.Base.Capacity(id), 700));
+            Each("base llena");
+            var stats = new List<StatModifier>();
+            var unlocks = new HashSet<string>();
+            foreach (ItemId id in Graph.ItemsByTier)
+            {
+                foreach (Data.Definitions.RecipeDefinition r in Graph.ProducersOf(id))
+                {
+                    if (r.YieldStat != null && !stats.Any(m => m.Stat == r.YieldStat)) stats.Add(new StatModifier(r.YieldStat, ModifierKind.Multiply, 1.3));
+                    if (r.SpeedStat != null && !stats.Any(m => m.Stat == r.SpeedStat)) stats.Add(new StatModifier(r.SpeedStat, ModifierKind.Multiply, 0.5));
+                    if (r.RequiredUnlock != null) unlocks.Add(r.RequiredUnlock);
+                }
+            }
+
+            Assert.Greater(stats.Count, 2, "Recetas con rendimiento y con velocidad.");
+            context.Modifiers.SetSource("test.planner.buffers", stats);
+            Each("rendimientos y velocidades");
+            context.Modifiers.SetSource("test.planner.buffers", stats.Select(m => m.Stat.EndsWith(".speed") ? new StatModifier(m.Stat, ModifierKind.Multiply, 0) : m).ToArray());
+            Each("puestos parados");
+            context.Modifiers.SetSource("test.planner.buffers", new StatModifier[0]);
+            var granted = context.Services.Get<Retaguardia.Progression.Unlocks.UnlockState>();
+            foreach (string u in unlocks) granted.GrantSilently(u);
+            Each("todo autorizado");
+            Assert.IsNotNull(PlannerModel.Order(_game, ItemKeys.Box9, 40));
+            _game.Step(1);
+            Assert.Greater(_game.Context.Services.Get<ChainOrderBook>().Orders.Count, 0, "Una cadena en el libro.");
+            Each("cadena en espera de turno");
+
+            TestContext.WriteLine(plans + " planes · vacíos " + empty + " · inviables " + infeasible + " · viables " + produced
+                + " · pasos con sobrante " + surplus + " · a tres o más de profundidad " + deep + " · pasos cubiertos con existencias " + covered);
+            Assert.Greater(empty, 0);
+            Assert.Greater(infeasible, 0);
+            Assert.Greater(covered, 0);
+            Assert.Greater(produced, 0);
+            Assert.Greater(surplus, 0);
+            Assert.Greater(deep, 0);
         }
 
         /// <summary>Los textos del planificador tal como se escribían antes de 0.0.91.</summary>
