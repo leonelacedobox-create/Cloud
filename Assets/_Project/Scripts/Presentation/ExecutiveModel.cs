@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 using Retaguardia.Core;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Progression.Executive;
 using Retaguardia.Progression.Unlocks;
@@ -62,8 +62,12 @@ namespace Retaguardia.Presentation
         private readonly List<ExecutiveOrderRow> _rows = new List<ExecutiveOrderRow>();
         private readonly List<string> _journal = new List<string>();
         private readonly RefreshGate _gate = new RefreshGate();
+        private readonly TextComposer _text = new TextComposer(256);
 
         public bool Visible { get; private set; }
+
+        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.91): la cadena que dice lo mismo ya no lo delata.</summary>
+        public int Compositions { get; private set; }
 
         /// <summary>"GABINETE DEL MANDO · PLAZAS 1 DE 2 EN USO · ENFRIAMIENTO ×0,90".</summary>
         public string HeaderText { get; private set; } = string.Empty;
@@ -112,33 +116,63 @@ namespace Retaguardia.Presentation
             _gate.Watch(s.Economy.Base);
             if (!_gate.End()) return;
             using RefreshGate.Reading reads = _gate.Record();
+            Compositions++;
+
+            // Cada texto se compone en el búfer y conserva su cadena si dice lo mismo (0.0.91).
+            TextComposer t = _text;
             int active = s.ActiveCount, slots = s.Slots;
             double cool = s.CooldownFactor;
-            HeaderText = "GABINETE DEL MANDO · PLAZAS " + active + " DE " + slots + " EN USO"
-                         + (Math.Abs(cool - 1) > 1e-9 ? " · ENFRIAMIENTO ×" + cool.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',') : string.Empty);
-            var on = new StringBuilder();
-            var after = new StringBuilder();
+            t.Begin().Add("GABINETE DEL MANDO · PLAZAS ").Add(active).Add(" DE ").Add(slots).Add(" EN USO");
+            if (Math.Abs(cool - 1) > 1e-9)
+            {
+                t.Add(" · ENFRIAMIENTO ×");
+                int at = t.Length;
+                t.Add(cool, "0.00").Replace(at, '.', ',');
+            }
+
+            HeaderText = t.Text(HeaderText);
+            t.Begin();
+            int on = 0, after = 0;
             for (int i = 0; i < s.Orders.Count; i++)
             {
                 ExecutiveOrder o = s.Orders[i];
-                if (o.Active) on.Append(on.Length == 0 ? string.Empty : ", ").Append(o.Abbr).Append(" HASTA ").Append(ExecutiveState.When(o.Until));
-                if (o.InAftermath) after.Append(after.Length == 0 ? string.Empty : ", ").Append(o.Abbr).Append(" HASTA ").Append(ExecutiveState.When(o.AfterUntil));
+                if (o.Active) ExecutiveState.AddWhen(t.Add(on++ == 0 ? "EN VIGOR: " : ", ").Add(o.Abbr).Add(" HASTA "), o.Until);
             }
 
-            ActiveText = (on.Length > 0 ? "EN VIGOR: " + on : "SIN ÓRDENES EN VIGOR") + (after.Length > 0 ? " · SECUELAS: " + after : string.Empty);
-            TotalsText = "CURSADAS " + s.TotalIssued + " · CUMPLIDAS " + s.TotalExpired + " · REVOCADAS " + s.TotalRevoked + " · CADUCADAS " + s.TotalLapsed;
+            if (on == 0) t.Add("SIN ÓRDENES EN VIGOR");
+            for (int i = 0; i < s.Orders.Count; i++)
+            {
+                ExecutiveOrder o = s.Orders[i];
+                if (o.InAftermath) ExecutiveState.AddWhen(t.Add(after++ == 0 ? " · SECUELAS: " : ", ").Add(o.Abbr).Add(" HASTA "), o.AfterUntil);
+            }
+
+            ActiveText = t.Text(ActiveText);
+            TotalsText = t.Begin().Add("CURSADAS ").Add(s.TotalIssued).Add(" · CUMPLIDAS ").Add(s.TotalExpired).Add(" · REVOCADAS ").Add(s.TotalRevoked).Add(" · CADUCADAS ")
+                .Add(s.TotalLapsed).Text(TotalsText);
             while (_rows.Count < s.Orders.Count) _rows.Add(new ExecutiveOrderRow());
             while (_rows.Count > s.Orders.Count) _rows.RemoveAt(_rows.Count - 1);
-            for (int i = 0; i < s.Orders.Count; i++) Fill(s, s.Orders[i], _rows[i], now);
-            _journal.Clear();
-            for (int i = 0; i < s.Journal.Count && _journal.Count < MaxJournalRows; i++)
+            for (int i = 0; i < s.Orders.Count; i++) Fill(s, s.Orders[i], _rows[i], now, t);
+
+            // El diario mete lo nuevo arriba: de abajo arriba, la línea de una fila estaba antes en esa fila o en una de encima,
+            // que todavía no se ha reescrito, y si dice lo mismo conserva su cadena.
+            int n = Math.Min(MaxJournalRows, s.Journal.Count);
+            while (_journal.Count < n) _journal.Add(string.Empty);
+            if (_journal.Count > n) _journal.RemoveRange(n, _journal.Count - n);
+            for (int i = n - 1; i >= 0; i--)
             {
                 ExecutiveEntry e = s.Journal[i];
-                _journal.Add(ExecutiveState.When(e.Minute) + " · " + e.Text);
+                ExecutiveState.AddWhen(t.Begin(), e.Minute).Add(" · ").Add(e.Text);
+                string line = null;
+                for (int j = i; j >= 0 && line == null; j--)
+                {
+                    if (t.Matches(_journal[j])) line = _journal[j];
+                }
+
+                _journal[i] = line ?? t.ToString();
             }
         }
 
-        private static void Fill(ExecutiveState s, ExecutiveOrder o, ExecutiveOrderRow r, long now)
+        private static void Fill(ExecutiveState s, ExecutiveOrder o, ExecutiveOrderRow r, long now, TextComposer t)
         {
             ExecutiveOrderDefinition d = o.Definition;
             r.Id = o.Id;
@@ -147,38 +181,43 @@ namespace Retaguardia.Presentation
             r.BranchText = Branch(d.Branch);
             r.Status = s.StatusOf(o);
             r.LegendText = d.Legend;
-            r.AfterText = d.Aftermath > 0 ? "SECUELA AL CESAR: " + d.AfterLegend + " DURANTE " + ExecutiveState.Span(d.Aftermath) : string.Empty;
-            r.TermsText = "VIGENCIA " + ExecutiveState.Span(d.Duration) + " · ENFRIAMIENTO " + ExecutiveState.Span(s.CooldownMinutes(o))
-                          + (d.Cost.IsEmpty ? " · SIN COSTE" : " · COSTE " + s.Describe(d.Cost)) + (d.Upkeep.IsEmpty ? string.Empty : " · MANTENIMIENTO " + s.Describe(d.Upkeep) + " POR HORA")
-                          + (d.Group.Length > 0 ? " · EXCLUYENTE EN SU GRUPO" : string.Empty)
-                          + (o.Issued > 0 ? " · CURSADA " + o.Issued + (o.Issued == 1 ? " VEZ" : " VECES") : string.Empty);
+            r.AfterText = d.Aftermath > 0 ? ExecutiveState.AddSpan(t.Begin().Add("SECUELA AL CESAR: ").Add(d.AfterLegend).Add(" DURANTE "), d.Aftermath).Text(r.AfterText) : string.Empty;
+            ExecutiveState.AddSpan(ExecutiveState.AddSpan(t.Begin().Add("VIGENCIA "), d.Duration).Add(" · ENFRIAMIENTO "), s.CooldownMinutes(o));
+            if (d.Cost.IsEmpty) t.Add(" · SIN COSTE");
+            else s.AddDescribe(t.Add(" · COSTE "), d.Cost);
+            if (!d.Upkeep.IsEmpty) s.AddDescribe(t.Add(" · MANTENIMIENTO "), d.Upkeep).Add(" POR HORA");
+            if (d.Group.Length > 0) t.Add(" · EXCLUYENTE EN SU GRUPO");
+            if (o.Issued > 0) t.Add(" · CURSADA ").Add(o.Issued).Add(o.Issued == 1 ? " VEZ" : " VECES");
+            r.TermsText = t.Text(r.TermsText);
             r.Description = d.Description;
-            string reason;
-            ExecutiveResult can = s.CanIssue(o, out reason);
+            ExecutiveResult can = s.CanIssue(o, t.Begin());
             r.CanIssue = can == ExecutiveResult.Ok;
             r.CanRevoke = o.Active;
-            r.Reason = r.CanIssue ? string.Empty : reason;
+            r.Reason = r.CanIssue ? string.Empty : t.Text(r.Reason);
             r.ActionLabel = o.Active ? "REVOCAR" : "CURSAR";
             switch (r.Status)
             {
                 case ExecutiveStatus.Active:
-                    r.StatusText = "EN VIGOR HASTA " + ExecutiveState.When(o.Until) + " · QUEDAN " + ExecutiveState.Span(o.Until - now)
-                                   + (o.NextUpkeep >= 0 ? " · PRÓXIMO MANTENIMIENTO " + ExecutiveState.When(o.NextUpkeep) : string.Empty);
+                    ExecutiveState.AddSpan(ExecutiveState.AddWhen(t.Begin().Add("EN VIGOR HASTA "), o.Until).Add(" · QUEDAN "), o.Until - now);
+                    if (o.NextUpkeep >= 0) ExecutiveState.AddWhen(t.Add(" · PRÓXIMO MANTENIMIENTO "), o.NextUpkeep);
+                    r.StatusText = t.Text(r.StatusText);
                     r.Fill = d.Duration > 0 ? Math.Max(0, Math.Min(1, (o.Until - now) / (double)d.Duration)) : 0;
                     break;
                 case ExecutiveStatus.Aftermath:
                 case ExecutiveStatus.Cooldown:
-                    r.StatusText = (r.Status == ExecutiveStatus.Aftermath ? "SECUELA HASTA " + ExecutiveState.When(o.AfterUntil) + " · " : string.Empty)
-                                   + (o.Ended ? Ended(o.LastEnd) + " · " : string.Empty) + "DISPONIBLE " + ExecutiveState.When(o.ReadyAt);
+                    t.Begin();
+                    if (r.Status == ExecutiveStatus.Aftermath) ExecutiveState.AddWhen(t.Add("SECUELA HASTA "), o.AfterUntil).Add(" · ");
+                    if (o.Ended) t.Add(Ended(o.LastEnd)).Add(" · ");
+                    r.StatusText = ExecutiveState.AddWhen(t.Add("DISPONIBLE "), o.ReadyAt).Text(r.StatusText);
                     long span = Math.Max(1, o.ReadyAt - o.Until);
                     r.Fill = Math.Max(0, Math.Min(1, (now - o.Until) / (double)span));
                     break;
                 case ExecutiveStatus.Ready:
-                    r.StatusText = r.CanIssue ? "DISPONIBLE" : "DISPONIBLE · " + reason;
+                    r.StatusText = r.CanIssue ? "DISPONIBLE" : t.Begin().Add("DISPONIBLE · ").Add(r.Reason).Text(r.StatusText);
                     r.Fill = 1;
                     break;
                 default:
-                    r.StatusText = "SIN AUTORIZACIÓN DEL ALTO MANDO: " + s.UnlockName(d.Unlock);
+                    r.StatusText = t.Begin().Add("SIN AUTORIZACIÓN DEL ALTO MANDO: ").Add(s.UnlockName(d.Unlock)).Text(r.StatusText);
                     r.Fill = 0;
                     break;
             }

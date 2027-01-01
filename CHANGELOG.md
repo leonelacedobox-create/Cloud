@@ -544,6 +544,17 @@ anterior, el panel conserva lo que ya mostraba.
   y de 1,4 KB a 0,0 KB en la campaña 2 (asigna solo el refresco que trae el análisis de la cadena, que
   la recalcula cada 10 minutos). El Puesto de Mando entero pasa de 10,3 a 8,4 KB en la fase 3, de 4,2
   a 2,9 KB en la fase 4 y de 4,1 a 2,8 KB en la campaña 2.
+- **Gabinete del Mando al recomponer** (`ExecutiveModel`): concatenaba su cabecera (con el factor de
+  enfriamiento en una cadena más), las órdenes en vigor y las secuelas (con dos `StringBuilder`) y los
+  totales; de cada orden, su secuela, sus condiciones, el motivo por el que no se puede cursar y su
+  situación; y cada línea del diario, aunque solo hubiera bajado de fila. Ahora compone todo en un
+  búfer y conserva la cadena que dice lo mismo; la línea del diario que baja de fila conserva la suya;
+  y cuenta lo que recompone en `Compositions`. La fecha, el lapso, la cifra, el coste, lo que falta en
+  Base Central y el motivo de cursar tienen versiones compuestas en `ExecutiveState` (`AddWhen`,
+  `AddSpan`, `AddNumber`, `AddDescribe`, `AddShortfall` y `CanIssue` con búfer). Medido igual, el
+  gabinete pasa de 0,9 KB por refresco a 0,0 KB en la fase 3 y de 0,7 KB a 0,0 KB en la fase 4 y en la
+  campaña 2, sin ningún refresco que asigne. El Puesto de Mando entero pasa de 8,4 a 7,6 KB en la
+  fase 3, de 2,9 a 2,2 KB en la fase 4 y de 2,8 a 2,0 KB en la campaña 2.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -975,7 +986,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.90 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1328/1328, de ellas 172 nuevas:
+**Pruebas:** 1331/1331, de ellas 175 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1456,6 +1467,23 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - el panel de la cadena de suministro recompone 200 veces seguidas sin asignar memoria cuando lo que
   dice no cambia, con una actividad enemiga ínfima en cada una: en servicio, tras el primer
   análisis, con la Jefatura, un veto y su diario, y en rojo con el gasóleo propio y partes;
+- el gabinete del mando dice en cada comprobación lo mismo que un panel recién creado y que la
+  concatenación de siempre, en más de 80 comprobaciones: oculto y constituido; sin existencias y con
+  ellas; órdenes sin autorizar, autorizadas, en vigor con mantenimiento y sin él, excluyentes, sin
+  plaza, con una plaza más y el enfriamiento a la mitad, revocadas, caducadas por falta de
+  combustible, cumplidas con secuela, y cursadas una y varias veces; el diario lleno; y una partida
+  de antes del gabinete, que lo vacía. Cursar con el motivo compuesto responde lo mismo que con
+  cadena, y también la orden que no está en el catálogo. Lo que no cambia sigue siendo la misma
+  cadena, las filas se reutilizan y la línea del diario que baja de fila conserva la suya;
+- las versiones compuestas del gabinete (la fecha y el lapso en un barrido de minutos con negativos
+  y extremos, la cifra con decimales, infinitos y NaN, el coste de cada orden y un paquete de cuatro
+  artículos, y lo que falta en Base Central con existencias que cubren, no cubren o casi cubren)
+  dicen lo mismo que con cadena, también detrás de otro texto, un gabinete sin catálogo responde
+  igual al cursar, y rechazan un búfer nulo;
+- el gabinete del mando recompone 200 veces seguidas sin asignar memoria cuando lo que dice no
+  cambia, con unas raciones que faltan y cambian sin que cambie lo que falta en cada una: recién
+  constituido, con una orden en vigor y su mantenimiento, y con secuela, enfriamientos y el diario
+  lleno;
 - los topes compuestos dicen lo mismo que con cadena (enteros, decimales, millones y más), también
   detrás de otro texto, y las versiones compuestas de la ficha rechazan un búfer nulo;
 - la jefatura de operaciones, la inteligencia y el reconocimiento dicen en cada ciclo lo mismo que un
