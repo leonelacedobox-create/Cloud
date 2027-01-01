@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
 using Retaguardia.Core;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy.Personnel;
 using Retaguardia.Progression.Doctrine;
@@ -86,7 +85,8 @@ namespace Retaguardia.Presentation
         private readonly List<string> _journal = new List<string>();
         private readonly Dictionary<string, DoctrineDocumentRow> _rows = new Dictionary<string, DoctrineDocumentRow>(StringComparer.Ordinal);
         private readonly RefreshGate _gate = new RefreshGate();
-        private string _shape;
+        private readonly TextComposer _text = new TextComposer(256);
+        private string _shape, _shapeLast;
 
         public bool Visible { get; private set; }
 
@@ -152,8 +152,12 @@ namespace Retaguardia.Presentation
             if (_shape != null) return _shape;
             int documents = 0;
             for (int i = 0; i < _branches.Count; i++) documents += _branches[i].DocumentList.Count;
-            return _shape = Visible + ":" + _branches.Count + ":" + documents + ":" + _inForce.Count + ":" + _journal.Count;
+            _text.Begin().Add(Visible ? "True" : "False").Add(':').Add(_branches.Count).Add(':').Add(documents).Add(':').Add(_inForce.Count).Add(':').Add(_journal.Count);
+            return _shape = _shapeLast = _text.Text(_shapeLast);
         }
+
+        /// <summary>Veces que el panel ha recompuesto sus textos tras pasar la puerta (0.0.91).</summary>
+        public int Compositions { get; private set; }
 
         public void Refresh(GameManager game)
         {
@@ -176,25 +180,33 @@ namespace Retaguardia.Presentation
             DoctrineSignature.Add(_gate, game.Context);
             if (!_gate.End()) return;
             using RefreshGate.Reading reads = _gate.Record();
+            Compositions++;
             _shape = null;
             Open = s.Open;
+
+            // Cada texto se compone en el búfer y conserva su cadena si dice lo mismo (0.0.91).
+            TextComposer t = _text;
             double rate = s.Rate;
-            OfficeText = s.Office.Name + ": " + s.Officers + (s.Officers == 1 ? " OFICIAL" : " OFICIALES") + " · " + DoctrineState.Number(rate) + " H DE REDACCIÓN POR HORA";
-            RateText = "POR OFICIAL " + DoctrineState.Number(s.Office.HoursPerOfficer) + " H/H · VELOCIDAD DE REDACCIÓN " + Percent(s.Speed) + " · TOPE " + s.Office.MaxOfficers + " OFICIALES";
+            t.Begin().Add(s.Office.Name).Add(": ").Add(s.Officers).Add(s.Officers == 1 ? " OFICIAL" : " OFICIALES").Add(" · ");
+            OfficeText = DoctrineState.AddNumber(t, rate).Add(" H DE REDACCIÓN POR HORA").Text(OfficeText);
+            DoctrineState.AddNumber(t.Begin().Add("POR OFICIAL "), s.Office.HoursPerOfficer).Add(" H/H · VELOCIDAD DE REDACCIÓN ");
+            RateText = AddPercent(t, s.Speed).Add(" · TOPE ").Add(s.Office.MaxOfficers).Add(" OFICIALES").Text(RateText);
             int codified = s.CodifiedCount();
             Fill = s.Documents.Count > 0 ? (double)codified / s.Documents.Count : 0;
             int ready = s.CountOf(DoctrineStatus.Available) + s.CountOf(DoctrineStatus.Suspended);
-            SummaryText = "CODIFICADOS " + codified + " DE " + s.Documents.Count + " · EN REDACCIÓN " + s.CountOf(DoctrineStatus.Drafting) + " · CON PRUEBAS " + ready
-                + " · FALTAN PRUEBAS " + s.CountOf(DoctrineStatus.Gathering) + " · BLOQUEADOS " + s.CountOf(DoctrineStatus.Locked);
+            SummaryText = t.Begin().Add("CODIFICADOS ").Add(codified).Add(" DE ").Add(s.Documents.Count).Add(" · EN REDACCIÓN ").Add(s.CountOf(DoctrineStatus.Drafting))
+                .Add(" · CON PRUEBAS ").Add(ready).Add(" · FALTAN PRUEBAS ").Add(s.CountOf(DoctrineStatus.Gathering)).Add(" · BLOQUEADOS ").Add(s.CountOf(DoctrineStatus.Locked))
+                .Text(SummaryText);
 
             DoctrineDocument d = s.Drafting;
             Idle = Open && d == null && ready > 0;
             CanSuspend = d != null;
             if (d != null)
             {
-                DraftTitle = "EN REDACCIÓN: " + d.Title;
-                DraftText = Pct(d.Fraction) + " · " + DoctrineState.Number(d.Progress) + " DE " + DoctrineState.Number(d.Definition.Hours) + " H · CODIFICACIÓN EN "
-                    + DoctrineState.Hours(s.HoursToCodify(d)) + " · " + d.Definition.Measures;
+                DraftTitle = d.AddTitle(t.Begin().Add("EN REDACCIÓN: ")).Text(DraftTitle);
+                DoctrineState.AddNumber(AddPct(t.Begin(), d.Fraction).Add(" · "), d.Progress).Add(" DE ");
+                DoctrineState.AddHours(DoctrineState.AddNumber(t, d.Definition.Hours).Add(" H · CODIFICACIÓN EN "), s.HoursToCodify(d));
+                DraftText = t.Add(" · ").Add(d.Definition.Measures).Text(DraftText);
                 DraftFill = d.Fraction;
             }
             else
@@ -203,74 +215,64 @@ namespace Retaguardia.Presentation
                 DraftText = !Open
                     ? "LA OFICINA SE CONSTITUYE TRAS DOS JORNADAS DE CAMPAÑA."
                     : ready > 0
-                        ? ready + (ready == 1 ? " EXPEDIENTE CON PRUEBAS REUNIDAS" : " EXPEDIENTES CON PRUEBAS REUNIDAS") + ": LA OFICINA PIERDE " + DoctrineState.Number(rate) + " H DE REDACCIÓN CADA HORA."
+                        ? DoctrineState.AddNumber(t.Begin().Add(ready).Add(ready == 1 ? " EXPEDIENTE CON PRUEBAS REUNIDAS" : " EXPEDIENTES CON PRUEBAS REUNIDAS").Add(": LA OFICINA PIERDE "), rate)
+                            .Add(" H DE REDACCIÓN CADA HORA.").Text(DraftText)
                         : codified == s.Documents.Count
                             ? "TODA LA DOCTRINA DEL CATÁLOGO ESTÁ CODIFICADA."
                             : "NINGÚN EXPEDIENTE TIENE SUS PRUEBAS: SE REÚNEN EN LA CAMPAÑA.";
                 DraftFill = 0;
             }
 
-            CampaignText = "CAMPAÑA " + s.Campaign + " · " + (s.InheritedCount > 0
-                ? s.InheritedCount + (s.InheritedCount == 1 ? " EXPEDIENTE CODIFICADO RECIBIDO" : " EXPEDIENTES CODIFICADOS RECIBIDOS") + " DE CAMPAÑAS ANTERIORES"
-                : "SIN DOCTRINA HEREDADA");
+            t.Begin().Add("CAMPAÑA ").Add(s.Campaign).Add(" · ");
+            if (s.InheritedCount > 0)
+            {
+                t.Add(s.InheritedCount).Add(s.InheritedCount == 1 ? " EXPEDIENTE CODIFICADO RECIBIDO" : " EXPEDIENTES CODIFICADOS RECIBIDOS").Add(" DE CAMPAÑAS ANTERIORES");
+            }
+            else
+            {
+                t.Add("SIN DOCTRINA HEREDADA");
+            }
+
+            CampaignText = t.Text(CampaignText);
             LegacyText = "LO CODIFICADO PASA A CADA CAMPAÑA NUEVA CON SUS NORMAS EN VIGOR. EL AVANCE DE REDACCIÓN Y LAS PRUEBAS SON DE LA CAMPAÑA Y SE PIERDEN CON EL REPLIEGUE.";
 
-            BuildBranches(s);
+            BuildBranches(s, t);
 
-            _inForce.Clear();
+            int inForce = 0;
             for (int i = 0; i < s.Documents.Count; i++)
             {
                 DoctrineDocument doc = s.Documents[i];
-                if (doc.Codified) _inForce.Add(doc.Code + " · " + doc.Definition.Measures + " · CAMPAÑA " + doc.CodifiedCampaign);
+                if (!doc.Codified) continue;
+                Set(_inForce, inForce++, t.Begin().Add(doc.Code).Add(" · ").Add(doc.Definition.Measures).Add(" · CAMPAÑA ").Add(doc.CodifiedCampaign));
             }
 
+            Trim(_inForce, inForce);
             if (s.Reports.Count > 0)
             {
                 DoctrineReport r = s.Reports[0];
-                ReportTitle = "ÚLTIMO PARTE · " + RearPersonnelState.When(r.Minute);
+                ReportTitle = RearPersonnelState.AddWhen(t.Begin().Add("ÚLTIMO PARTE · "), r.Minute).Text(ReportTitle);
                 ReportText = r.Text;
             }
             else
             {
                 ReportTitle = "ÚLTIMO PARTE";
-                ReportText = Open ? "SIN PARTES TODAVÍA: EL PRIMERO A LAS " + RearPersonnelState.Clock(s.Office.ReportMinute) + "." : "OFICINA SIN CONSTITUIR.";
+                ReportText = Open
+                    ? RearPersonnelState.AddClock(t.Begin().Add("SIN PARTES TODAVÍA: EL PRIMERO A LAS "), s.Office.ReportMinute).Add('.').Text(ReportText)
+                    : "OFICINA SIN CONSTITUIR.";
             }
 
-            _journal.Clear();
-            for (int i = 0; i < s.Journal.Count; i++) _journal.Add(RearPersonnelState.When(s.Journal[i].Minute) + " · " + s.Journal[i].Text);
-            Totals = "EN ESTA CAMPAÑA: " + s.CampaignCodified + " CODIFICADOS · " + DoctrineState.Number(s.CampaignHours) + " H · +" + DoctrineState.Number(s.CampaignReward) + " EXD · "
-                + DoctrineState.Number(s.IdleHours) + " H CON LA MESA LIBRE · EN TOTAL: " + codified + " CODIFICADOS · " + DoctrineState.Number(s.TotalHours) + " H · +"
-                + DoctrineState.Number(s.TotalReward) + " EXD";
+            for (int i = 0; i < s.Journal.Count; i++) Set(_journal, i, RearPersonnelState.AddWhen(t.Begin(), s.Journal[i].Minute).Add(" · ").Add(s.Journal[i].Text));
+            Trim(_journal, s.Journal.Count);
+            DoctrineState.AddNumber(t.Begin().Add("EN ESTA CAMPAÑA: ").Add(s.CampaignCodified).Add(" CODIFICADOS · "), s.CampaignHours).Add(" H · +");
+            DoctrineState.AddNumber(DoctrineState.AddNumber(t, s.CampaignReward).Add(" EXD · "), s.IdleHours).Add(" H CON LA MESA LIBRE · EN TOTAL: ").Add(codified).Add(" CODIFICADOS · ");
+            DoctrineState.AddNumber(DoctrineState.AddNumber(t, s.TotalHours).Add(" H · +"), s.TotalReward).Add(" EXD");
+            Totals = t.Text(Totals);
         }
 
-        private void BuildBranches(DoctrineState s)
+        private void BuildBranches(DoctrineState s, TextComposer t)
         {
             if (_branches.Count != s.Branches.Count) _branches.Clear();
-            if (_branches.Count == 0)
-            {
-                _rows.Clear();
-                for (int i = 0; i < s.Branches.Count; i++) _branches.Add(new DoctrineBranchRow { Id = s.Branches[i].Id });
-                for (int i = 0; i < s.Documents.Count; i++)
-                {
-                    DoctrineDocument doc = s.Documents[i];
-                    var row = new DoctrineDocumentRow { Id = doc.Id };
-                    _rows[doc.Id] = row;
-                    for (int k = 0; k < _branches.Count; k++)
-                    {
-                        if (_branches[k].Id == doc.Definition.Branch) _branches[k].DocumentList.Add(row);
-                    }
-                }
-
-                for (int k = 0; k < _branches.Count; k++)
-                {
-                    _branches[k].DocumentList.Sort((a, b) =>
-                    {
-                        DoctrineDocument da = s.Find(a.Id), db = s.Find(b.Id);
-                        return da.Definition.Tier != db.Definition.Tier ? da.Definition.Tier.CompareTo(db.Definition.Tier) : da.Index.CompareTo(db.Index);
-                    });
-                }
-            }
-
+            if (_branches.Count == 0) CreateBranches(s);
             for (int k = 0; k < _branches.Count; k++)
             {
                 DoctrineBranchRow b = _branches[k];
@@ -278,32 +280,63 @@ namespace Retaguardia.Presentation
                 int done = s.CodifiedCount(d);
                 b.Name = d.Name;
                 b.Fill = b.DocumentList.Count > 0 ? (double)done / b.DocumentList.Count : 0;
-                b.Text = d.Abbr + " · " + d.Name + " · " + done + " DE " + b.DocumentList.Count + " CODIFICADOS";
-                for (int i = 0; i < b.DocumentList.Count; i++) DocumentRow(s, s.Find(b.DocumentList[i].Id), b.DocumentList[i]);
+                b.Text = t.Begin().Add(d.Abbr).Add(" · ").Add(d.Name).Add(" · ").Add(done).Add(" DE ").Add(b.DocumentList.Count).Add(" CODIFICADOS").Text(b.Text);
+                for (int i = 0; i < b.DocumentList.Count; i++) DocumentRow(s, s.Find(b.DocumentList[i].Id), b.DocumentList[i], t);
             }
         }
 
-        private static void DocumentRow(DoctrineState s, DoctrineDocument doc, DoctrineDocumentRow row)
+        /// <summary>
+        /// Las ramas y sus filas, por escalón. Aparte (0.0.91): la comparación del orden captura el estado, y con ella en
+        /// <see cref="BuildBranches"/> cada recomposición creaba su cierre aunque las filas ya estuvieran hechas.
+        /// </summary>
+        private void CreateBranches(DoctrineState s)
+        {
+            _rows.Clear();
+            for (int i = 0; i < s.Branches.Count; i++) _branches.Add(new DoctrineBranchRow { Id = s.Branches[i].Id });
+            for (int i = 0; i < s.Documents.Count; i++)
+            {
+                DoctrineDocument doc = s.Documents[i];
+                var row = new DoctrineDocumentRow { Id = doc.Id };
+                _rows[doc.Id] = row;
+                for (int k = 0; k < _branches.Count; k++)
+                {
+                    if (_branches[k].Id == doc.Definition.Branch) _branches[k].DocumentList.Add(row);
+                }
+            }
+
+            for (int k = 0; k < _branches.Count; k++)
+            {
+                _branches[k].DocumentList.Sort((a, b) =>
+                {
+                    DoctrineDocument da = s.Find(a.Id), db = s.Find(b.Id);
+                    return da.Definition.Tier != db.Definition.Tier ? da.Definition.Tier.CompareTo(db.Definition.Tier) : da.Index.CompareTo(db.Index);
+                });
+            }
+        }
+
+        private static void DocumentRow(DoctrineState s, DoctrineDocument doc, DoctrineDocumentRow row, TextComposer t)
         {
             DoctrineDefinition d = doc.Definition;
             row.Code = d.Code;
-            row.Title = doc.Title;
+            row.Title = doc.AddTitle(t.Begin()).Text(row.Title);
             row.Tier = d.Tier;
             row.Status = s.StatusOf(doc);
             row.Codified = doc.Codified;
             row.Fill = doc.Fraction;
             row.Measures = d.Measures;
             row.Thesis = d.Thesis;
-            var effects = new StringBuilder();
-            for (int i = 0; i < d.Effects.Count; i++) effects.Append(i == 0 ? string.Empty : " · ").Append(StatLabels.DescribeEffect(d.Effects[i]));
-            row.Effects = effects.ToString();
-            row.CostText = DoctrineState.Number(d.Hours) + " H DE REDACCIÓN · +" + DoctrineState.Number(d.Reward) + " EXD AL ARCHIVO";
+            t.Begin();
+            for (int i = 0; i < d.Effects.Count; i++) StatLabels.AddDescribeEffect(i == 0 ? t : t.Add(" · "), d.Effects[i]);
+            row.Effects = t.Text(row.Effects);
+            DoctrineState.AddNumber(DoctrineState.AddNumber(t.Begin(), d.Hours).Add(" H DE REDACCIÓN · +"), d.Reward).Add(" EXD AL ARCHIVO");
+            row.CostText = t.Text(row.CostText);
             if (d.Evidence != null && !doc.Codified)
             {
                 // Hasta la cifra pedida: con las pruebas reunidas, el panel no recompone porque el contador siga subiendo.
                 double have = s.EvidenceUpTo(doc);
                 row.EvidenceFill = s.EvidenceFraction(doc);
-                row.EvidenceText = "PRUEBAS: " + DoctrineState.Number(Math.Min(have, d.Evidence.Amount)) + " DE " + DoctrineState.Number(d.Evidence.Amount) + " " + d.Evidence.Label;
+                DoctrineState.AddNumber(DoctrineState.AddNumber(t.Begin().Add("PRUEBAS: "), Math.Min(have, d.Evidence.Amount)).Add(" DE "), d.Evidence.Amount);
+                row.EvidenceText = t.Add(' ').Add(d.Evidence.Label).Text(row.EvidenceText);
             }
             else
             {
@@ -311,38 +344,51 @@ namespace Retaguardia.Presentation
                 row.EvidenceText = string.Empty;
             }
 
-            string detail;
-            DoctrineResult can = s.CanDraft(doc, out detail);
+            DoctrineResult can = s.CanDraft(doc, t.Begin());
             row.CanDraft = can == DoctrineResult.Ok;
-            row.DraftDetail = row.CanDraft ? string.Empty : detail;
+            row.DraftDetail = row.CanDraft ? string.Empty : t.Text(row.DraftDetail);
             row.DraftLabel = doc.Progress > 1e-9 && !doc.Codified ? "REANUDAR" : "REDACTAR";
             switch (row.Status)
             {
                 case DoctrineStatus.Codified:
-                    row.StatusText = (doc.Inherited ? "HEREDADO · " : string.Empty) + "CODIFICADO EN LA CAMPAÑA " + doc.CodifiedCampaign
-                        + (doc.CodifiedAt >= 0 ? " " + RearPersonnelState.When(doc.CodifiedAt) : string.Empty);
+                    t.Begin();
+                    if (doc.Inherited) t.Add("HEREDADO · ");
+                    t.Add("CODIFICADO EN LA CAMPAÑA ").Add(doc.CodifiedCampaign);
+                    if (doc.CodifiedAt >= 0) RearPersonnelState.AddWhen(t.Add(' '), doc.CodifiedAt);
+                    row.StatusText = t.Text(row.StatusText);
                     break;
                 case DoctrineStatus.Drafting:
-                    row.StatusText = "EN REDACCIÓN " + Pct(doc.Fraction) + " · CODIFICACIÓN EN " + DoctrineState.Hours(s.HoursToCodify(doc));
+                    row.StatusText = DoctrineState.AddHours(AddPct(t.Begin().Add("EN REDACCIÓN "), doc.Fraction).Add(" · CODIFICACIÓN EN "), s.HoursToCodify(doc)).Text(row.StatusText);
                     break;
                 case DoctrineStatus.Suspended:
-                    row.StatusText = "SUSPENDIDO " + Pct(doc.Fraction);
+                    row.StatusText = AddPct(t.Begin().Add("SUSPENDIDO "), doc.Fraction).Text(row.StatusText);
                     break;
                 case DoctrineStatus.Available:
-                    row.StatusText = row.CanDraft ? "PRUEBAS REUNIDAS" : "PRUEBAS REUNIDAS · " + detail;
+                    row.StatusText = row.CanDraft ? "PRUEBAS REUNIDAS" : t.Begin().Add("PRUEBAS REUNIDAS · ").Add(row.DraftDetail).Text(row.StatusText);
                     break;
                 case DoctrineStatus.Gathering:
                     row.StatusText = "FALTAN PRUEBAS";
                     break;
                 default:
-                    row.StatusText = "REQUIERE " + s.MissingRequirements(doc);
+                    row.StatusText = s.AddMissingRequirements(t.Begin().Add("REQUIERE "), doc).Text(row.StatusText);
                     break;
             }
         }
 
-        private static string Pct(double fraction) => Math.Floor(fraction * 100 + 1e-9).ToString("0", CultureInfo.InvariantCulture) + " %";
+        private static TextComposer AddPct(TextComposer into, double fraction) => into.Add(Math.Floor(fraction * 100 + 1e-9), "0").Add(" %");
 
-        private static string Percent(double factor) => Math.Round(factor * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
+        private static TextComposer AddPercent(TextComposer into, double factor) => into.Add(Math.Round(factor * 100), "0").Add(" %");
+
+        private static void Set(List<string> list, int i, TextComposer t)
+        {
+            if (i < list.Count) list[i] = t.Text(list[i]);
+            else list.Add(t.ToString());
+        }
+
+        private static void Trim<T>(List<T> list, int n)
+        {
+            if (list.Count > n) list.RemoveRange(n, list.Count - n);
+        }
 
         // ---------------------------------------------------------------- Órdenes
 

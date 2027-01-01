@@ -1,15 +1,20 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Logging;
+using Retaguardia.Core.Modifiers;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
+using Retaguardia.Economy.Personnel;
 using Retaguardia.Presentation;
 using Retaguardia.Progression.Doctrine;
 using Retaguardia.Progression.Prestige;
@@ -651,6 +656,467 @@ namespace Retaguardia.Tests
             }
 
             Assert.Greater(compared, 150);
+        }
+
+        // ---------------------------------------------------------------- Textos compuestos (0.0.91)
+
+        /// <summary>El catálogo con un expediente que pide dos (DOC-IND-3 pide también DOC-IND-1).</summary>
+        private static GameCatalog DoctrineCatalog()
+        {
+            var src = new InMemoryCatalogSource(new DirectoryCatalogSource(CatalogLocator.FindDirectory()));
+            JsonObject doc = JsonReader.ParseObject(src.Get(CatalogDocuments.Doctrine));
+            JsonArray entries = doc.GetArray("entries");
+            for (int i = 0; i < entries.Count; i++)
+            {
+                JsonObject o = entries[i].AsObject();
+                if (o.GetString("id", string.Empty) == "doc.ind.economy") o.GetArray("requires").Add("doc.ind.press");
+            }
+
+            src.Set(CatalogDocuments.Doctrine, JsonWriter.Write(doc));
+            return GameCatalog.Load(src);
+        }
+
+        private void StartWith(GameCatalog catalog)
+        {
+            _game.Dispose();
+            _game = GameComposition.CreateGame(TestGames.Config(), null, catalog);
+            _game.Start();
+            Bind(_game);
+        }
+
+        private void RegroupInto(GameCatalog catalog)
+        {
+            Count(PrestigeState.DaysCounter, 6);
+            Count("prod.rounds", 45000);
+            Assert.AreEqual(RegroupResult.Ok, Run(new RequestRegroupCommand()).Result);
+            RegroupOutcome outcome = RegroupService.Execute(_game, cfg => GameComposition.CreateGame(cfg, null, catalog));
+            Assert.IsTrue(outcome.Executed, outcome.Detail);
+            _game.Dispose();
+            _game = outcome.Game;
+            Bind(_game);
+        }
+
+        private void CodifyNow(string id)
+        {
+            if (_doctrine.Drafting != Doc(id)) Assert.AreEqual(DoctrineResult.Ok, Run(new DraftDoctrineCommand(id)).Result, id);
+            for (int i = 0; i < 60 && !Doc(id).Codified; i++) Minutes(60);
+            Assert.IsTrue(Doc(id).Codified, id);
+        }
+
+        /// <summary>
+        /// El panel de doctrina (0.0.91) dice en cada paso lo mismo que un panel recién creado y que las concatenaciones de
+        /// siempre, también en su forma, y lo que no cambia sigue siendo la misma cadena: oculto; con la oficina sin
+        /// constituir y constituida; con uno y con varios oficiales, y un ritmo y una velocidad con decimales; la mesa libre
+        /// con uno y con varios expedientes con pruebas o sin ninguno, y un expediente en redacción con un avance con
+        /// decimales y un avance guardado que no es entero; cada situación de un expediente y cada motivo para no redactarlo,
+        /// con uno y con dos requisitos que faltan; pruebas con decimales; tres campañas, sin doctrina heredada, con un
+        /// expediente y con dos; y una partida anterior cargada en el mismo panel, con una norma en vigor donde había dos.
+        /// </summary>
+        [Test]
+        public void ThePanelWritesAsBeforeAndKeepsWhatItSays()
+        {
+            GameCatalog catalog = DoctrineCatalog();
+            StartWith(catalog);
+            var check = new DoctrinePanelCheck();
+            check.Check(null, "sin partida");
+            Minutes(1);
+            check.Check(_game, "oficina sin constituir");
+            Nights();
+            check.Check(_game, "pruebas reunidas con la oficina sin constituir");
+            OpenOffice();
+            check.Check(_game, "oficina constituida");
+            Count("log.convoys.km", 12.5);
+            check.Check(_game, "pruebas con decimales");
+            _game.Context.Modifiers.SetSource("zz.officers", new[]
+            {
+                new StatModifier(StatKeys.DoctrineOfficers, ModifierKind.Add, -1), new StatModifier(StatKeys.DoctrineSpeed, ModifierKind.Percent, 0.357),
+            });
+            Minutes(1);
+            check.Check(_game, "un oficial más rápido");
+            StringAssert.Contains("VELOCIDAD DE REDACCIÓN 136 %", check.Model.RateText, "Un 135,7 % se redondea.");
+            Count("prog.research.closed", 3);
+            check.Check(_game, "dos expedientes con pruebas");
+            Assert.AreEqual(DoctrineResult.Ok, Run(new DraftDoctrineCommand("doc.fre.night")).Result);
+            check.Check(_game, "en redacción");
+            Minutes(90);
+            check.Check(_game, "con avance");
+            Minutes(60);
+            check.Check(_game, "con más avance");
+            StringAssert.Contains(" · 2.7 DE 24 H ", check.Model.DraftText, "Dos horas a 1,357 h/h.");
+
+            // Un avance guardado de 13,92 de 24 h: 0,58 por 100 da 57,999…, y el panel dice el 58 %, como siempre.
+            JsonObject saved = _doctrine.CaptureState();
+            JsonArray documents = saved.GetArray("documents");
+            for (int i = 0; i < documents.Count; i++)
+            {
+                JsonObject o = documents[i].AsObject();
+                if (o.GetString("id", string.Empty) == "doc.fre.night") o.Set("p", 13.92);
+            }
+
+            _doctrine.RestoreState(saved, null);
+            check.Check(_game, "avance guardado");
+            StringAssert.StartsWith("58 % · 13.9 DE 24 H", check.Model.DraftText);
+            Assert.AreEqual(DoctrineResult.Ok, Run(new SuspendDoctrineCommand()).Result);
+            check.Check(_game, "suspendido");
+            Assert.AreEqual("SUSPENDIDO 58 %", check.Model.Find("doc.fre.night").StatusText);
+            CodifyNow("doc.fre.night");
+            check.Check(_game, "codificado");
+            _game.Context.Modifiers.ClearSource("zz.officers");
+            Minutes(1);
+            check.Check(_game, "con la plantilla");
+            RegroupInto(catalog);
+            Minutes(1);
+            check.Check(_game, "segunda campaña");
+            OpenOffice();
+            check.Check(_game, "segunda campaña, oficina constituida");
+            var saves = new SaveGameService(new MemorySaveStorage(), new SaveOptions { ApplyOfflineProgress = false });
+            Assert.IsTrue(saves.Save(_game, SaveReason.Manual));
+            Count("prog.research.closed", 3);
+            CodifyNow("doc.ret.method");
+            check.Check(_game, "segundo codificado");
+            RegroupInto(catalog);
+            Minutes(1);
+            check.Check(_game, "tercera campaña");
+            OpenOffice();
+            check.Check(_game, "tercera campaña, oficina constituida");
+
+            // El mismo panel con una partida anterior cargada: una norma en vigor donde había dos.
+            LoadOutcome load = saves.Load(cfg => GameComposition.CreateGame(cfg, null, catalog), TestGames.Config());
+            try
+            {
+                Assert.AreEqual(LoadStatus.Loaded, load.Status, load.Error);
+                TestGames.NoUpkeep(load.Game);
+                check.Check(load.Game, "partida anterior cargada");
+                Assert.AreEqual(1, check.Model.InForce.Count);
+            }
+            finally
+            {
+                load.Game?.Dispose();
+            }
+
+            check.Check(null, "sin partida otra vez");
+            check.Check(_game, "de vuelta");
+
+            var required = new[]
+            {
+                "oculto", "cerrada", "abierta", "un oficial", "varios oficiales", "ritmo con decimales", "ritmo entero", "mesa libre cerrada",
+                "mesa libre con uno", "mesa libre con varios", "sin pruebas", "en redacción", "sin heredar", "un heredado", "varios heredados",
+                "situación Codified", "situación Drafting", "situación Suspended", "situación Available", "situación Gathering", "situación Locked",
+                "codificado heredado", "codificado en esta campaña", "disponible sin poder redactar", "requiere uno", "requiere dos",
+                "motivo OfficeClosed", "motivo Codified", "motivo Unchanged", "motivo RequirementMissing", "motivo EvidenceMissing", "motivo Ok",
+                "pruebas con decimales", "pruebas enteras", "varios efectos", "con parte", "sin partes", "parte con la oficina sin constituir", "diario",
+                "normas en vigor 0", "normas en vigor 1", "normas en vigor 2",
+            };
+            CollectionAssert.IsSubsetOf(required, check.Seen, string.Join(", ", check.Seen.OrderBy(x => x)));
+            Assert.Greater(check.Checks, 15);
+            Assert.Greater(check.Kept, check.Changed, "Lo que dice lo mismo se conserva: " + check.Kept + " conservados, " + check.Changed + " cambiados.");
+        }
+
+        /// <summary>
+        /// Las versiones compuestas de la doctrina (0.0.91) dicen lo mismo que las de cadena, también detrás de otro texto: el
+        /// título de cada expediente, los requisitos que faltan (ninguno, uno y dos) y cada motivo para no redactar, también
+        /// con un expediente suspendido cuyo contador vuelve a quedar por debajo de lo pedido; y rechazan un búfer nulo.
+        /// </summary>
+        [Test]
+        public void TheComposedDoctrineTextsSayWhatTheStringsSay()
+        {
+            StartWith(DoctrineCatalog());
+            var t = new TextComposer(4);
+            int n = 0;
+            var results = new HashSet<DoctrineResult>();
+            void Documents(string where)
+            {
+                foreach (DoctrineDocument doc in _doctrine.Documents)
+                {
+                    string at = where + " · " + doc.Id;
+                    Assert.AreEqual(doc.Title, doc.AddTitle(t.Begin()).ToString(), at);
+                    Assert.AreEqual("› " + doc.Title, doc.AddTitle(t.Begin().Add("› ")).ToString(), at);
+                    Assert.AreEqual(_doctrine.MissingRequirements(doc), _doctrine.AddMissingRequirements(t.Begin(), doc).ToString(), at);
+                    Assert.AreEqual("› " + _doctrine.MissingRequirements(doc), _doctrine.AddMissingRequirements(t.Begin().Add("› "), doc).ToString(), at);
+                    string detail;
+                    DoctrineResult r = _doctrine.CanDraft(doc, out detail);
+                    Assert.AreEqual(r, _doctrine.CanDraft(doc, t.Begin()), at);
+                    Assert.AreEqual(detail, t.ToString(), at);
+                    Assert.AreEqual(r, _doctrine.CanDraft(doc, t.Begin().Add("› ")), at);
+                    Assert.AreEqual("› " + detail, t.ToString(), at);
+                    results.Add(r);
+                    n++;
+                }
+            }
+
+            Documents("oficina sin constituir");
+            OpenOffice();
+            Documents("oficina constituida");
+            Count("log.convoys.km", 12.5);
+            Count("cal.nights", 2.25);
+            Documents("pruebas con decimales");
+            Nights();
+            Count("prog.research.closed", 3);
+            Assert.AreEqual(DoctrineResult.Ok, Run(new DraftDoctrineCommand("doc.fre.night")).Result);
+            Documents("en redacción");
+            Minutes(90);
+            Assert.AreEqual(DoctrineResult.Ok, Run(new SuspendDoctrineCommand()).Result);
+            _game.Context.Counters.Set("cal.nights", 1);
+            Assert.IsFalse(_doctrine.EvidenceMet(Doc("doc.fre.night")));
+            Documents("suspendido con avance y el contador por debajo de lo pedido");
+            _game.Context.Counters.Set("cal.nights", 3);
+            CodifyNow("doc.fre.night");
+            Documents("uno codificado");
+            string none;
+            Assert.AreEqual(_doctrine.CanDraft(null, out none), _doctrine.CanDraft(null, t.Begin()));
+            Assert.AreEqual(none, t.ToString());
+            results.Add(_doctrine.CanDraft(null, t.Begin()));
+            Assert.Greater(n, 50);
+            CollectionAssert.IsSubsetOf(new[]
+            {
+                DoctrineResult.OfficeClosed, DoctrineResult.Codified, DoctrineResult.Unchanged, DoctrineResult.RequirementMissing, DoctrineResult.EvidenceMissing,
+                DoctrineResult.Ok, DoctrineResult.Unknown,
+            }, results);
+            StringAssert.Contains(", ", _doctrine.MissingRequirements(Doc("doc.ind.economy")), "Faltan dos.");
+
+            DoctrineDocument night = Doc("doc.fre.night");
+            Assert.Throws<ArgumentNullException>(() => night.AddTitle(null));
+            Assert.Throws<ArgumentNullException>(() => _doctrine.CanDraft(night, (TextComposer)null));
+            Assert.Throws<ArgumentNullException>(() => _doctrine.AddMissingRequirements(null, night));
+        }
+
+        /// <summary>
+        /// 0.0.91: con la puerta abierta y lo que dice sin cambiar (una revisión más del cuadro de mando, que la firma común
+        /// también lee, en cada refresco), el
+        /// panel de doctrina recompone sin asignar memoria y cada texto sigue siendo la misma cadena: con la oficina sin
+        /// constituir, constituida con pruebas a medias, con un expediente en redacción, suspendido y codificado, con parte y
+        /// diario.
+        /// </summary>
+        [Test]
+        public void ThePanelRecomposesWithoutAllocatingWhenWhatItSaysHoldsStill()
+        {
+            var model = new DoctrineModel();
+            DoctrineBoardState board = _game.Context.Services.Get<DoctrineBoardState>();
+            void HoldsStill(string where)
+            {
+                model.Refresh(_game);
+                model.Refresh(_game);
+                Dictionary<string, string> before = PanelTexts.Of(model, 6);
+                string shape = model.Shape();
+                int compositions = model.Compositions;
+                long bytes = 0;
+                for (int i = 0; i < 200; i++)
+                {
+                    board.Touch();
+                    long start = GC.GetAllocatedBytesForCurrentThread();
+                    model.Refresh(_game);
+                    bytes += GC.GetAllocatedBytesForCurrentThread() - start;
+                }
+
+                Assert.AreEqual(compositions + 200, model.Compositions, where + ": recompone en cada refresco.");
+                Dictionary<string, string> now = PanelTexts.Of(model, 6);
+                foreach (KeyValuePair<string, string> text in before) Assert.AreSame(text.Value, now[text.Key], where + " · " + text.Key);
+                Assert.AreSame(shape, model.Shape(), where);
+                Assert.Less(bytes, 64, where + ": sin reservas al recomponer lo que dice lo mismo: " + bytes + " B en 200 recomposiciones.");
+            }
+
+            Minutes(1);
+            Nights();
+            HoldsStill("oficina sin constituir");
+            OpenOffice();
+            Count("log.convoys.km", 12.5);
+            HoldsStill("oficina constituida, con pruebas a medias");
+            Assert.AreEqual(DoctrineResult.Ok, Run(new DraftDoctrineCommand("doc.fre.night")).Result);
+            Minutes(90);
+            HoldsStill("en redacción");
+            StringAssert.StartsWith("EN REDACCIÓN ", model.Find("doc.fre.night").StatusText);
+            Assert.AreEqual(DoctrineResult.Ok, Run(new SuspendDoctrineCommand()).Result);
+            HoldsStill("suspendido");
+            StringAssert.StartsWith("SUSPENDIDO ", model.Find("doc.fre.night").StatusText);
+            CodifyNow("doc.fre.night");
+            Assert.Greater(_doctrine.Reports.Count, 0);
+            HoldsStill("codificado, con parte y diario");
+            Assert.AreEqual(1, model.InForce.Count);
+        }
+    }
+
+    /// <summary>
+    /// 0.0.91: refresca un panel de doctrina y lo compara con uno recién creado y con lo que escribía antes de componer en
+    /// el búfer; lo que dice lo mismo que en el refresco anterior tiene que ser la misma cadena.
+    /// </summary>
+    internal sealed class DoctrinePanelCheck
+    {
+        private Dictionary<string, string> _last;
+        public int Checks;
+        public int Kept;
+        public int Changed;
+        public readonly HashSet<string> Seen = new HashSet<string>();
+
+        public DoctrineModel Model { get; } = new DoctrineModel();
+
+        public void Check(GameManager game, string where)
+        {
+            Model.Refresh(game);
+            var fresh = new DoctrineModel();
+            fresh.Refresh(game);
+            Assert.AreEqual(fresh.Visible, Model.Visible, where);
+            Assert.AreEqual(fresh.Shape(), Model.Shape(), where);
+            DoctrineModel m = Model;
+            Assert.AreEqual(m.Visible + ":" + m.Branches.Count + ":" + m.Branches.Sum(b => b.Documents.Count) + ":" + m.InForce.Count + ":" + m.Journal.Count, m.Shape(), where + " · forma");
+            if (!Model.Visible)
+            {
+                Seen.Add("oculto");
+                _last = null;
+                return;
+            }
+
+            Dictionary<string, string> now = PanelTexts.Of(Model, 6);
+            PanelTexts.AreEqual(PanelTexts.Of(fresh, 6), now, where + " (recién creado) ");
+            AsBefore(game, where);
+            PanelTexts.Kept(_last, now, where + " ", ref Kept, ref Changed);
+            _last = now;
+            Checks++;
+        }
+
+        private static void Eq(string old, string now, string where) => Assert.AreEqual(old, now, where);
+
+        private static string Pct(double fraction) => Math.Floor(fraction * 100 + 1e-9).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " %";
+
+        private static string Percent(double factor) => Math.Round(factor * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " %";
+
+        /// <summary>Los textos de doctrina como los concatenaba la 0.0.91 antes de componerlos en el búfer.</summary>
+        private void AsBefore(GameManager game, string where)
+        {
+            DoctrineState s = game.Context.Services.Get<DoctrineState>();
+            DoctrineModel m = Model;
+            Assert.AreEqual(s.Open, m.Open, where);
+            Seen.Add(s.Open ? "abierta" : "cerrada");
+            double rate = s.Rate;
+            Eq(s.Office.Name + ": " + s.Officers + (s.Officers == 1 ? " OFICIAL" : " OFICIALES") + " · " + DoctrineState.Number(rate) + " H DE REDACCIÓN POR HORA", m.OfficeText, where + " · oficina");
+            Seen.Add(s.Officers == 1 ? "un oficial" : "varios oficiales");
+            Seen.Add(DoctrineState.Number(rate).Contains(".") ? "ritmo con decimales" : "ritmo entero");
+            Eq("POR OFICIAL " + DoctrineState.Number(s.Office.HoursPerOfficer) + " H/H · VELOCIDAD DE REDACCIÓN " + Percent(s.Speed) + " · TOPE " + s.Office.MaxOfficers + " OFICIALES", m.RateText, where + " · ritmo");
+            int codified = s.CodifiedCount();
+            int ready = s.CountOf(DoctrineStatus.Available) + s.CountOf(DoctrineStatus.Suspended);
+            Eq("CODIFICADOS " + codified + " DE " + s.Documents.Count + " · EN REDACCIÓN " + s.CountOf(DoctrineStatus.Drafting) + " · CON PRUEBAS " + ready
+               + " · FALTAN PRUEBAS " + s.CountOf(DoctrineStatus.Gathering) + " · BLOQUEADOS " + s.CountOf(DoctrineStatus.Locked), m.SummaryText, where + " · resumen");
+
+            DoctrineDocument d = s.Drafting;
+            if (d != null)
+            {
+                Seen.Add("en redacción");
+                Eq("EN REDACCIÓN: " + d.Title, m.DraftTitle, where + " · mesa");
+                Eq(Pct(d.Fraction) + " · " + DoctrineState.Number(d.Progress) + " DE " + DoctrineState.Number(d.Definition.Hours) + " H · CODIFICACIÓN EN "
+                   + DoctrineState.Hours(s.HoursToCodify(d)) + " · " + d.Definition.Measures, m.DraftText, where + " · redacción");
+            }
+            else
+            {
+                Seen.Add(!s.Open ? "mesa libre cerrada" : ready == 1 ? "mesa libre con uno" : ready > 1 ? "mesa libre con varios" : codified == s.Documents.Count ? "todo codificado" : "sin pruebas");
+                Eq("MESA DE REDACCIÓN LIBRE", m.DraftTitle, where + " · mesa");
+                Eq(!s.Open
+                    ? "LA OFICINA SE CONSTITUYE TRAS DOS JORNADAS DE CAMPAÑA."
+                    : ready > 0
+                        ? ready + (ready == 1 ? " EXPEDIENTE CON PRUEBAS REUNIDAS" : " EXPEDIENTES CON PRUEBAS REUNIDAS") + ": LA OFICINA PIERDE " + DoctrineState.Number(rate) + " H DE REDACCIÓN CADA HORA."
+                        : codified == s.Documents.Count
+                            ? "TODA LA DOCTRINA DEL CATÁLOGO ESTÁ CODIFICADA."
+                            : "NINGÚN EXPEDIENTE TIENE SUS PRUEBAS: SE REÚNEN EN LA CAMPAÑA.", m.DraftText, where + " · mesa libre");
+            }
+
+            Eq("CAMPAÑA " + s.Campaign + " · " + (s.InheritedCount > 0
+                ? s.InheritedCount + (s.InheritedCount == 1 ? " EXPEDIENTE CODIFICADO RECIBIDO" : " EXPEDIENTES CODIFICADOS RECIBIDOS") + " DE CAMPAÑAS ANTERIORES"
+                : "SIN DOCTRINA HEREDADA"), m.CampaignText, where + " · campaña");
+            Seen.Add(s.InheritedCount == 0 ? "sin heredar" : s.InheritedCount == 1 ? "un heredado" : "varios heredados");
+
+            for (int k = 0; k < m.Branches.Count; k++)
+            {
+                DoctrineBranchRow b = m.Branches[k];
+                DoctrineDefinition bd = s.Branches[k];
+                Eq(bd.Abbr + " · " + bd.Name + " · " + s.CodifiedCount(bd) + " DE " + b.Documents.Count + " CODIFICADOS", b.Text, where + " · rama " + bd.Id);
+                for (int i = 0; i < b.Documents.Count; i++) Document(s, s.Find(b.Documents[i].Id), b.Documents[i], where);
+            }
+
+            var inForce = new List<string>();
+            for (int i = 0; i < s.Documents.Count; i++)
+            {
+                DoctrineDocument doc = s.Documents[i];
+                if (doc.Codified) inForce.Add(doc.Code + " · " + doc.Definition.Measures + " · CAMPAÑA " + doc.CodifiedCampaign);
+            }
+
+            CollectionAssert.AreEqual(inForce, m.InForce, where + " · en vigor");
+            Seen.Add("normas en vigor " + Math.Min(inForce.Count, 2));
+            if (s.Reports.Count > 0)
+            {
+                Seen.Add("con parte");
+                Eq("ÚLTIMO PARTE · " + RearPersonnelState.When(s.Reports[0].Minute), m.ReportTitle, where + " · parte");
+                Eq(s.Reports[0].Text, m.ReportText, where + " · parte");
+            }
+            else
+            {
+                Seen.Add(s.Open ? "sin partes" : "parte con la oficina sin constituir");
+                Eq("ÚLTIMO PARTE", m.ReportTitle, where + " · parte");
+                Eq(s.Open ? "SIN PARTES TODAVÍA: EL PRIMERO A LAS " + RearPersonnelState.Clock(s.Office.ReportMinute) + "." : "OFICINA SIN CONSTITUIR.", m.ReportText, where + " · parte");
+            }
+
+            Assert.AreEqual(s.Journal.Count, m.Journal.Count, where);
+            for (int i = 0; i < s.Journal.Count; i++) Eq(RearPersonnelState.When(s.Journal[i].Minute) + " · " + s.Journal[i].Text, m.Journal[i], where + " · diario " + i);
+            if (s.Journal.Count > 0) Seen.Add("diario");
+            Eq("EN ESTA CAMPAÑA: " + s.CampaignCodified + " CODIFICADOS · " + DoctrineState.Number(s.CampaignHours) + " H · +" + DoctrineState.Number(s.CampaignReward) + " EXD · "
+               + DoctrineState.Number(s.IdleHours) + " H CON LA MESA LIBRE · EN TOTAL: " + codified + " CODIFICADOS · " + DoctrineState.Number(s.TotalHours) + " H · +"
+               + DoctrineState.Number(s.TotalReward) + " EXD", m.Totals, where + " · totales");
+        }
+
+        private void Document(DoctrineState s, DoctrineDocument doc, DoctrineDocumentRow row, string where)
+        {
+            DoctrineDefinition d = doc.Definition;
+            where += " · " + doc.Id;
+            Eq(doc.Title, row.Title, where);
+            var effects = new StringBuilder();
+            for (int i = 0; i < d.Effects.Count; i++) effects.Append(i == 0 ? string.Empty : " · ").Append(StatLabels.DescribeEffect(d.Effects[i]));
+            Eq(effects.ToString(), row.Effects, where + " · efectos");
+            if (d.Effects.Count > 1) Seen.Add("varios efectos");
+            Eq(DoctrineState.Number(d.Hours) + " H DE REDACCIÓN · +" + DoctrineState.Number(d.Reward) + " EXD AL ARCHIVO", row.CostText, where + " · coste");
+            if (d.Evidence != null && !doc.Codified)
+            {
+                double have = s.EvidenceUpTo(doc);
+                Eq("PRUEBAS: " + DoctrineState.Number(Math.Min(have, d.Evidence.Amount)) + " DE " + DoctrineState.Number(d.Evidence.Amount) + " " + d.Evidence.Label, row.EvidenceText, where + " · pruebas");
+                Seen.Add(DoctrineState.Number(Math.Min(have, d.Evidence.Amount)).Contains(".") ? "pruebas con decimales" : "pruebas enteras");
+            }
+            else
+            {
+                Eq(string.Empty, row.EvidenceText, where + " · pruebas");
+            }
+
+            string detail;
+            DoctrineResult can = s.CanDraft(doc, out detail);
+            Seen.Add("motivo " + can);
+            Assert.AreEqual(can == DoctrineResult.Ok, row.CanDraft, where);
+            Eq(can == DoctrineResult.Ok ? string.Empty : detail, row.DraftDetail, where + " · motivo");
+            DoctrineStatus status = s.StatusOf(doc);
+            Seen.Add("situación " + status);
+            string text;
+            switch (status)
+            {
+                case DoctrineStatus.Codified:
+                    text = (doc.Inherited ? "HEREDADO · " : string.Empty) + "CODIFICADO EN LA CAMPAÑA " + doc.CodifiedCampaign
+                        + (doc.CodifiedAt >= 0 ? " " + RearPersonnelState.When(doc.CodifiedAt) : string.Empty);
+                    Seen.Add(doc.Inherited ? "codificado heredado" : "codificado en esta campaña");
+                    if (doc.CodifiedAt < 0) Seen.Add("codificado sin minuto");
+                    break;
+                case DoctrineStatus.Drafting:
+                    text = "EN REDACCIÓN " + Pct(doc.Fraction) + " · CODIFICACIÓN EN " + DoctrineState.Hours(s.HoursToCodify(doc));
+                    break;
+                case DoctrineStatus.Suspended:
+                    text = "SUSPENDIDO " + Pct(doc.Fraction);
+                    break;
+                case DoctrineStatus.Available:
+                    text = can == DoctrineResult.Ok ? "PRUEBAS REUNIDAS" : "PRUEBAS REUNIDAS · " + detail;
+                    if (can != DoctrineResult.Ok) Seen.Add("disponible sin poder redactar");
+                    break;
+                case DoctrineStatus.Gathering:
+                    text = "FALTAN PRUEBAS";
+                    break;
+                default:
+                    text = "REQUIERE " + s.MissingRequirements(doc);
+                    Seen.Add(s.MissingRequirements(doc).Contains(", ") ? "requiere dos" : "requiere uno");
+                    break;
+            }
+
+            Eq(text, row.StatusText, where + " · situación");
         }
     }
 }

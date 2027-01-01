@@ -76,6 +76,13 @@ namespace Retaguardia.Progression.Doctrine
         /// <summary>"DOC-IND-1 PROCEDIMIENTO DE PRENSA MANUAL".</summary>
         public string Title => Definition.Code + " " + Definition.Name;
 
+        /// <summary>El mismo texto que <see cref="Title"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        public TextComposer AddTitle(TextComposer into)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            return into.Add(Definition.Code).Add(' ').Add(Definition.Name);
+        }
+
         /// <summary>Horas de redacción acumuladas en esta campaña.</summary>
         public double Progress { get; internal set; }
 
@@ -382,6 +389,67 @@ namespace Retaguardia.Progression.Doctrine
             }
 
             return DoctrineResult.Ok;
+        }
+
+        /// <summary>
+        /// Lo mismo que <see cref="CanDraft(DoctrineDocument, out string)"/>, con el motivo compuesto detrás de lo que ya
+        /// tenga <paramref name="detail"/> (0.0.91); si se puede redactar, no escribe nada.
+        /// </summary>
+        public DoctrineResult CanDraft(DoctrineDocument d, TextComposer detail)
+        {
+            if (detail == null) throw new ArgumentNullException(nameof(detail));
+            if (!Configured) return DoctrineResult.NotReady;
+            if (!Open)
+            {
+                detail.Add("OFICINA DE DOCTRINA SIN CONSTITUIR");
+                return DoctrineResult.OfficeClosed;
+            }
+
+            if (d == null) return DoctrineResult.Unknown;
+            if (d.Codified)
+            {
+                detail.Add("CODIFICADO EN LA CAMPAÑA ").Add(d.CodifiedCampaign);
+                return DoctrineResult.Codified;
+            }
+
+            if (Drafting == d)
+            {
+                detail.Add("YA EN REDACCIÓN");
+                return DoctrineResult.Unchanged;
+            }
+
+            if (!RequirementsMet(d))
+            {
+                AddMissingRequirements(detail.Add("REQUIERE "), d).Add(" CODIFICADO");
+                return DoctrineResult.RequirementMissing;
+            }
+
+            if (d.Progress <= 1e-9 && !EvidenceMet(d))
+            {
+                ResearchEvidence e = d.Definition.Evidence;
+                AddNumber(AddNumber(detail.Add("FALTAN PRUEBAS: "), Evidence(d)).Add(" DE "), e.Amount).Add(' ').Add(e.Label);
+                return DoctrineResult.EvidenceMissing;
+            }
+
+            return DoctrineResult.Ok;
+        }
+
+        /// <summary>El mismo texto que <see cref="MissingRequirements"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        public TextComposer AddMissingRequirements(TextComposer into, DoctrineDocument d)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            IReadOnlyList<string> req = d.Definition.Requires;
+            bool first = true;
+            for (int i = 0; i < req.Count; i++)
+            {
+                DoctrineDocument q = Find(req[i]);
+                if (q == null || q.Codified) continue;
+                if (!first) into.Add(", ");
+                into.Add(q.Code);
+                first = false;
+            }
+
+            return into;
         }
 
         /// <summary>Signaturas de los requisitos sin codificar: "DOC-IND-1".</summary>
