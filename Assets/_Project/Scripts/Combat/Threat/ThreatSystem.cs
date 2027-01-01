@@ -5,6 +5,7 @@ using Retaguardia.Combat.Perimeter;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data.Definitions;
 
@@ -280,6 +281,13 @@ namespace Retaguardia.Combat.Threat
 
         /// <summary>Estimación de la Sección de Inteligencia: el total redondeado a la decena.</summary>
         public static string Estimate(int total) => total < 20 ? total.ToString(CultureInfo.InvariantCulture) : "UNOS " + ((int)Math.Round(total / 10.0) * 10).ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>El mismo texto que <see cref="Estimate"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
+        public static TextComposer AddEstimate(TextComposer into, int total)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            return total < 20 ? into.Add((double)total, "0") : into.Add("UNOS ").Add((double)((int)Math.Round(total / 10.0) * 10), "0");
+        }
 
         private static string Composition(ThreatStageDefinition stage)
         {

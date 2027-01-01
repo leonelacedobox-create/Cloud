@@ -619,6 +619,20 @@ anterior, el panel conserva lo que ya mostraba.
   recompone 8 veces y la recaptura reservaba 520 B en 7 de ellas; ahora, nada. El frente pasa de
   7,7 a 7,2 KB por recomposición (1,3 a 1,2 KB por refresco) y el Puesto de Mando entero, de 5,7 a
   5,6 KB; en la fase 4, de 1,5 a 1,4, y en la campaña 2, de 1,3 a 1,2.
+- **Inteligencia y amenaza** (`ThreatPanel`): concatenaba en cada recomposición la fase, la
+  composición (con un `StringBuilder`), la siguiente fase, el pico, la horda, el preaviso (con sus
+  horas en cadenas sueltas), el plan de alerta, los totales, los abatidos por clase (otro
+  `StringBuilder`) y cada parte y cada horda archivada con su hora. Ahora lo compone todo en un
+  búfer y conserva la cadena que dice lo mismo. Los partes y las hordas entran arriba, así que sus
+  filas se recorren de abajo arriba y cada una toma la cadena de su fila o de una de encima, que
+  todavía no se ha reescrito, si dice lo mismo: un parte nuevo no rehace los que bajan. La
+  composición de una fase tiene versión compuesta en `ThreatState` (`AddMixText`, junto a
+  `MixText`), y la estimación de una horda, en `ThreatSystem` (`AddEstimate`, junto a `Estimate`).
+  Cada recomposición reservaba de 3,3 KB (la fase 1 con un parte) a 7,1 KB (un pico en curso con
+  ocho partes y una horda archivada); ahora, 0 B cuando lo que dice no cambia. En la partida de la
+  fase 3 la amenaza se recompone una vez y reservaba 1.226 B; ahora, 27. El frente pasa de 7,2 a
+  7,1 KB por recomposición (1,2 a 1,1 KB por refresco) y el Puesto de Mando entero, de 5,6 a 5,5 KB;
+  en la fase 4 y en la campaña 2 no cambian.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1031,10 +1045,10 @@ Otras 9 líneas bajan entre 1,8 y 4,7 B; ninguna sube.
 
 En el escenario de estrés de la 0.0.90 (diez horas de juego a x100, sin sondas), la simulación pasa
 de 62–301 B por ciclo según la hora a 48–134, y la consola entera, de 6,2–17,6 KB por cuadro a
-2,4–8,7; el refresco rápido, que este trabajo no toca, se queda igual (1,2–7,2 KB). El parte de
+2,4–8,6; el refresco rápido, que este trabajo no toca, se queda igual (1,2–7,2 KB). El parte de
 rendimiento del juego pasa de 615 a 432 KB/s asignados, y el pico de un cuadro, de 219 a 92 KB. La
 memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que guardan los
-paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.456 KB, sin deriva
+paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.464 KB, sin deriva
 (vigilancia estable).
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
@@ -1050,7 +1064,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.90 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1348/1348, de ellas 192 nuevas:
+**Pruebas:** 1351/1351, de ellas 195 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1638,6 +1652,26 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   en la consolidación con un asiento, y conserva sus cadenas;
 - la relación compuesta dice lo mismo que con cadena, con negativos, límites de redondeo, millones,
   infinito y NaN, también detrás de otro texto, y rechaza un búfer nulo;
+- el panel de inteligencia dice en cada comprobación lo mismo que uno recién creado y que la
+  concatenación de siempre, en 54 comprobaciones: sin enlace (oculto); la fase dispersa el primer y
+  el segundo día; con el plan reforzado; con la amenaza doble y con la general justa en uno; con
+  media hora y con un minuto más de preaviso, y sin él; la fase de grupos con la horda dentro de
+  tres días, mañana y esta noche; la horda anunciada (también pequeña y de una sola oleada), en
+  curso, con un muerto y una infiltración, con varios, con heridos y sin muertos, y rechazada; un
+  registro archivado con un muerto y otro con infiltraciones, y otra horda archivada, con la que
+  baja de fila conservando su cadena; el plan suspendido; un pico anunciado, en curso, con un solo
+  contacto, con varios sectores elevados y terminado; un parte más y diez más, con cada parte que
+  baja de fila conservando su cadena; una carga con menos partes y sin hordas; cada total en uno y
+  en dos; y la fase final (también sin noche de horda programada, como tras cargar), la dispersa
+  en otro día, ninguna y una fase sin picos, que el catálogo no trae. Lo que no cambia sigue
+  siendo la misma cadena, y un segundo refresco sin ciclo de por medio devuelve las mismas;
+- el panel de inteligencia recompone 200 veces seguidas sin asignar memoria cuando lo que dice no
+  cambia, en la fase 1, con el plan reforzado, la víspera de una horda, con ella anunciada y en
+  curso, y con un pico anunciado y en curso, y conserva sus cadenas;
+- la composición de una fase y la estimación de una horda compuestas dicen lo mismo que con
+  cadena, en cada fase del catálogo y sin fase, con totales negativos, por debajo y por encima de
+  20, en la media decena y en los límites del entero, también detrás de otro texto, y rechazan un
+  búfer nulo;
 - el búfer busca lo último compuesto en un tramo de lo anterior igual que `IndexOf` ordinal sobre la
   cadena de antes, en listas vacías, con una parte, con varias, con mayúsculas y acentos, y con
   trozos que solo encajan a medias; y rechaza cada argumento fuera de rango con su nombre;

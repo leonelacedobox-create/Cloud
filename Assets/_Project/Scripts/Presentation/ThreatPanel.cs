@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Text;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Combat.Threat;
@@ -35,6 +34,9 @@ namespace Retaguardia.Presentation
         private readonly RefreshGate _gate = new RefreshGate();
         private readonly List<IntelLine> _reports = new List<IntelLine>();
         private readonly List<IntelLine> _hordes = new List<IntelLine>();
+
+        // 0.0.91: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa.
+        private readonly TextComposer _text = new TextComposer(256);
 
         public bool Visible { get; private set; }
 
@@ -174,102 +176,164 @@ namespace Retaguardia.Presentation
                 return;
             }
 
+            TextComposer t = _text;
             double threat = state.ThreatFactor;
-            StageText = "FASE " + (stage.Index + 1) + " DE " + stages.Count + " · " + stage.Name + " · CONTACTOS ×" + stage.Contacts.ToString("0.00", CultureInfo.InvariantCulture)
-                + (Math.Abs(threat - 1) > 1e-9 ? " · AMENAZA GENERAL ×" + threat.ToString("0.00", CultureInfo.InvariantCulture) : string.Empty) + " · DÍA " + (day + 1) + " DE CAMPAÑA";
-            MixText = "COMPOSICIÓN: " + ThreatState.MixText(stage);
+            t.Begin().Add("FASE ").Add(stage.Index + 1).Add(" DE ").Add(stages.Count).Add(" · ").Add(stage.Name).Add(" · CONTACTOS ×").Add(stage.Contacts, "0.00");
+            if (Math.Abs(threat - 1) > 1e-9) t.Add(" · AMENAZA GENERAL ×").Add(threat, "0.00");
+            StageText = t.Add(" · DÍA ").Add(day + 1).Add(" DE CAMPAÑA").Text(StageText);
+            MixText = ThreatState.AddMixText(t.Begin().Add("COMPOSICIÓN: "), stage).Text(MixText);
             ThreatStageDefinition next = stage.Index + 1 < stages.Count ? stages[stage.Index + 1] : null;
-            if (next == null) NextStageText = "FASE FINAL DE LA AMENAZA";
+            if (next == null)
+            {
+                NextStageText = "FASE FINAL DE LA AMENAZA";
+            }
             else
             {
                 int left = next.FromDay - day;
-                NextStageText = "SIGUIENTE FASE: " + next.Name + " A PARTIR DEL DÍA " + (next.FromDay + 1) + (left <= 1 ? " (MAÑANA)" : " (DENTRO DE " + left + " DÍAS)");
+                t.Begin().Add("SIGUIENTE FASE: ").Add(next.Name).Add(" A PARTIR DEL DÍA ").Add(next.FromDay + 1);
+                if (left <= 1) t.Add(" (MAÑANA)");
+                else t.Add(" (DENTRO DE ").Add(left).Add(" DÍAS)");
+                NextStageText = t.Text(NextStageText);
             }
         }
 
         private void Bind(ThreatState state, int day)
         {
             long now = state.Now;
+            TextComposer t = _text;
             ThreatStageDefinition stage = state.Stage;
             ActivityPeak peak = state.Peak;
             if (peak != null)
             {
-                string where = peak.Sector.Callsign + " (" + peak.Sector.Sector.Name + ")";
-                PeakText = peak.Started
-                    ? "PICO DE ACTIVIDAD EN CURSO EN " + where + " HASTA LAS " + ThreatState.Clock(peak.EndAt) + " · CONTACTOS ×" + peak.Factor.ToString("0.0", CultureInfo.InvariantCulture)
-                      + " · " + peak.Contacts + (peak.Contacts == 1 ? " CONTACTO, " : " CONTACTOS, ") + peak.Infected + " INFECTADOS ABATIDOS"
-                    : "PICO DE ACTIVIDAD ANUNCIADO EN " + where + " A LAS " + ThreatState.Clock(peak.StartAt) + " (DENTRO DE " + PerimeterModel.Ago(peak.StartAt - now) + ")";
+                t.Begin();
+                if (peak.Started)
+                {
+                    ThreatState.AddClock(AddWhere(t.Add("PICO DE ACTIVIDAD EN CURSO EN "), peak.Sector).Add(" HASTA LAS "), peak.EndAt).Add(" · CONTACTOS ×").Add(peak.Factor, "0.0")
+                        .Add(" · ").Add(peak.Contacts).Add(peak.Contacts == 1 ? " CONTACTO, " : " CONTACTOS, ").Add(peak.Infected).Add(" INFECTADOS ABATIDOS");
+                }
+                else
+                {
+                    ThreatState.AddClock(AddWhere(t.Add("PICO DE ACTIVIDAD ANUNCIADO EN "), peak.Sector).Add(" A LAS "), peak.StartAt).Add(" (DENTRO DE ");
+                    PerimeterModel.AddAgo(t, peak.StartAt - now).Add(')');
+                }
+
+                PeakText = t.Text(PeakText);
             }
             else if (stage != null && stage.PeakEvery > 0)
             {
-                PeakText = "SIN PICO ANUNCIADO · FRECUENCIA ESTIMADA: UNO CADA " + stage.PeakEvery.ToString("0.#", CultureInfo.InvariantCulture) + " DÍAS, DE "
-                    + stage.PeakHours.ToString("0.#", CultureInfo.InvariantCulture) + " H, CON CONTACTOS ×" + stage.PeakFactor.ToString("0.0", CultureInfo.InvariantCulture);
+                t.Begin().Add("SIN PICO ANUNCIADO · FRECUENCIA ESTIMADA: UNO CADA ").Add(stage.PeakEvery, "0.#").Add(" DÍAS, DE ").Add(stage.PeakHours, "0.#").Add(" H, CON CONTACTOS ×")
+                    .Add(stage.PeakFactor, "0.0");
+                PeakText = t.Text(PeakText);
             }
-            else PeakText = "SIN PICOS DE ACTIVIDAD EN ESTA FASE";
+            else
+            {
+                PeakText = "SIN PICOS DE ACTIVIDAD EN ESTA FASE";
+            }
 
             Horde h = state.Horde;
             if (h != null && h.Warned)
             {
-                string where = h.Sector.Callsign + " (" + h.Sector.Sector.Name + ")";
-                HordeText = h.Started
-                    ? "HORDA SOBRE " + where + " · OLEADA " + h.Wave + " DE " + h.Waves + " · " + h.Killed + " INFECTADOS ABATIDOS · " + h.Remaining + " POR LLEGAR"
-                      + (h.Casualties > 0 ? " · BAJAS " + h.Casualties + " (" + h.Dead + (h.Dead == 1 ? " MUERTO)" : " MUERTOS)") : string.Empty)
-                      + (h.Breaches > 0 ? " · " + h.Breaches + (h.Breaches == 1 ? " INFILTRACIÓN" : " INFILTRACIONES") : string.Empty)
-                    : "HORDA ANUNCIADA SOBRE " + where + " · " + ThreatSystem.Estimate(h.Total) + " INFECTADOS EN " + h.Waves + (h.Waves == 1 ? " OLEADA" : " OLEADAS")
-                      + " · PRIMER CONTACTO A LAS " + ThreatState.Clock(h.StartAt) + " (DENTRO DE " + PerimeterModel.Ago(h.StartAt - now) + ")";
+                t.Begin();
+                if (h.Started)
+                {
+                    AddWhere(t.Add("HORDA SOBRE "), h.Sector).Add(" · OLEADA ").Add(h.Wave).Add(" DE ").Add(h.Waves).Add(" · ").Add(h.Killed).Add(" INFECTADOS ABATIDOS · ").Add(h.Remaining)
+                        .Add(" POR LLEGAR");
+                    if (h.Casualties > 0) t.Add(" · BAJAS ").Add(h.Casualties).Add(" (").Add(h.Dead).Add(h.Dead == 1 ? " MUERTO)" : " MUERTOS)");
+                    if (h.Breaches > 0) t.Add(" · ").Add(h.Breaches).Add(h.Breaches == 1 ? " INFILTRACIÓN" : " INFILTRACIONES");
+                }
+                else
+                {
+                    ThreatSystem.AddEstimate(AddWhere(t.Add("HORDA ANUNCIADA SOBRE "), h.Sector).Add(" · "), h.Total).Add(" INFECTADOS EN ").Add(h.Waves).Add(h.Waves == 1 ? " OLEADA" : " OLEADAS");
+                    ThreatState.AddClock(t.Add(" · PRIMER CONTACTO A LAS "), h.StartAt).Add(" (DENTRO DE ");
+                    PerimeterModel.AddAgo(t, h.StartAt - now).Add(')');
+                }
+
+                HordeText = t.Text(HordeText);
             }
             else if (stage != null && stage.HordeEvery > 0 && state.NextHordeDay >= 0)
             {
                 int left = state.NextHordeDay - day;
-                HordeText = "SIN HORDA ANUNCIADA · PRÓXIMA NOCHE DE HORDA ESTIMADA: " + (left <= 0 ? "ESTA NOCHE" : left == 1 ? "MAÑANA" : "DENTRO DE " + left + " DÍAS")
-                    + " · DECISIÓN DEL ENEMIGO HACIA LAS 1800, CONTACTO ENTRE LAS 2200 Y LA 0100";
+                t.Begin().Add("SIN HORDA ANUNCIADA · PRÓXIMA NOCHE DE HORDA ESTIMADA: ");
+                if (left <= 0) t.Add("ESTA NOCHE");
+                else if (left == 1) t.Add("MAÑANA");
+                else t.Add("DENTRO DE ").Add(left).Add(" DÍAS");
+                HordeText = t.Add(" · DECISIÓN DEL ENEMIGO HACIA LAS 1800, CONTACTO ENTRE LAS 2200 Y LA 0100").Text(HordeText);
             }
-            else HordeText = "SIN HORDAS NOCTURNAS EN ESTA FASE";
+            else
+            {
+                HordeText = "SIN HORDAS NOCTURNAS EN ESTA FASE";
+            }
 
             HordeAlert = h != null && h.Warned;
             Alert = peak != null || HordeAlert;
             double extra = state.ExtraWarning;
-            WarningText = "PREAVISO DE LA SECCIÓN: PICOS " + Hours(state.PeakWarning) + " · HORDAS " + Hours(state.HordeWarning)
-                + (extra > 0 ? " (+" + Hours(extra) + " DE PUESTOS DE ESCUCHA AVANZADOS)" : " · SIN PUESTOS DE ESCUCHA AVANZADOS");
+            AddHours(AddHours(t.Begin().Add("PREAVISO DE LA SECCIÓN: PICOS "), state.PeakWarning).Add(" · HORDAS "), state.HordeWarning);
+            if (extra > 0) AddHours(t.Add(" (+"), extra).Add(" DE PUESTOS DE ESCUCHA AVANZADOS)");
+            else t.Add(" · SIN PUESTOS DE ESCUCHA AVANZADOS");
+            WarningText = t.Text(WarningText);
             Plan = state.Plan;
             int raised = 0;
             for (int i = 0; i < state.Perimeter.Sectors.Count; i++) if (state.RaisedOn(state.Perimeter.Sectors[i])) raised++;
-            PlanText = state.Plan == AlertPlan.Off
-                ? "PLAN DE ALERTA SUSPENDIDO: LA POSTURA DE LOS SECTORES NO CAMBIA ANTE LOS PREAVISOS"
-                : "PLAN DE ALERTA EN VIGOR: " + ThreatState.Label(state.Plan) + " ANTE CADA PREAVISO" + (raised > 0 ? " · " + raised + (raised == 1 ? " SECTOR ELEVADO" : " SECTORES ELEVADOS") + " EN ESTE MOMENTO" : string.Empty)
-                  + " · " + state.TotalRaised + (state.TotalRaised == 1 ? " ELEVACIÓN" : " ELEVACIONES") + " DESDE EL ENLACE";
-            TotalsText = "DESDE EL ENLACE: " + state.TotalPeaks + (state.TotalPeaks == 1 ? " PICO" : " PICOS") + " · " + state.TotalHordes
-                + (state.TotalHordes == 1 ? " HORDA RECHAZADA" : " HORDAS RECHAZADAS") + " (" + state.TotalWaves + (state.TotalWaves == 1 ? " OLEADA" : " OLEADAS") + ") · "
-                + state.TotalHordeInfected + " INFECTADOS EN HORDAS · " + state.TotalHordeBreaches + (state.TotalHordeBreaches == 1 ? " INFILTRACIÓN" : " INFILTRACIONES") + " EN HORDA";
-            var sb = new StringBuilder("ABATIDOS POR CLASE: ");
+            if (state.Plan == AlertPlan.Off)
+            {
+                PlanText = "PLAN DE ALERTA SUSPENDIDO: LA POSTURA DE LOS SECTORES NO CAMBIA ANTE LOS PREAVISOS";
+            }
+            else
+            {
+                t.Begin().Add("PLAN DE ALERTA EN VIGOR: ").Add(ThreatState.Label(state.Plan)).Add(" ANTE CADA PREAVISO");
+                if (raised > 0) t.Add(" · ").Add(raised).Add(raised == 1 ? " SECTOR ELEVADO" : " SECTORES ELEVADOS").Add(" EN ESTE MOMENTO");
+                PlanText = t.Add(" · ").Add(state.TotalRaised).Add(state.TotalRaised == 1 ? " ELEVACIÓN" : " ELEVACIONES").Add(" DESDE EL ENLACE").Text(PlanText);
+            }
+
+            t.Begin().Add("DESDE EL ENLACE: ").Add(state.TotalPeaks).Add(state.TotalPeaks == 1 ? " PICO" : " PICOS").Add(" · ").Add(state.TotalHordes)
+                .Add(state.TotalHordes == 1 ? " HORDA RECHAZADA" : " HORDAS RECHAZADAS").Add(" (").Add(state.TotalWaves).Add(state.TotalWaves == 1 ? " OLEADA" : " OLEADAS").Add(") · ")
+                .Add(state.TotalHordeInfected).Add(" INFECTADOS EN HORDAS · ").Add(state.TotalHordeBreaches).Add(state.TotalHordeBreaches == 1 ? " INFILTRACIÓN" : " INFILTRACIONES").Add(" EN HORDA");
+            TotalsText = t.Text(TotalsText);
+            t.Begin().Add("ABATIDOS POR CLASE: ");
             for (int i = 0; i < state.Catalog.Infected.Count; i++)
             {
                 InfectedDefinition k = state.Catalog.Infected[i];
-                if (i > 0) sb.Append(" · ");
-                sb.Append(k.Name).Append(' ').Append(state.KilledOf(k));
+                if (i > 0) t.Add(" · ");
+                t.Add(k.Name).Add(' ').Add(state.KilledOf(k));
             }
 
-            KillsText = sb.ToString();
+            KillsText = t.Text(KillsText);
+
+            // Los partes y las hordas entran arriba: de abajo arriba, la línea de una fila estaba antes en esa fila o en una de
+            // encima, que todavía no se ha reescrito, y si dice lo mismo conserva su cadena (0.0.91).
             while (_reports.Count < state.Reports.Count) _reports.Add(new IntelLine());
             while (_reports.Count > state.Reports.Count) _reports.RemoveAt(_reports.Count - 1);
-            for (int i = 0; i < state.Reports.Count; i++)
+            for (int i = state.Reports.Count - 1; i >= 0; i--)
             {
                 IntelReport r = state.Reports[i];
-                _reports[i].Text = r.When + " · " + r.Text;
+                _reports[i].Text = Line(_reports, i, t.Begin().Add(r.When).Add(" · ").Add(r.Text));
                 _reports[i].Warning = r.Warning;
                 _reports[i].Costly = false;
             }
 
             while (_hordes.Count < state.Hordes.Count) _hordes.Add(new IntelLine());
             while (_hordes.Count > state.Hordes.Count) _hordes.RemoveAt(_hordes.Count - 1);
-            for (int i = 0; i < state.Hordes.Count; i++)
+            for (int i = state.Hordes.Count - 1; i >= 0; i--)
             {
                 HordeRecord r = state.Hordes[i];
-                _hordes[i].Text = r.When + " · " + r.Text;
+                _hordes[i].Text = Line(_hordes, i, t.Begin().Add(r.When).Add(" · ").Add(r.Text));
                 _hordes[i].Warning = false;
                 _hordes[i].Costly = r.Dead > 0 || r.Breaches > 0;
             }
         }
+
+        /// <summary>La cadena de la fila <paramref name="row"/> o de una de encima si dice lo compuesto; si no, una nueva.</summary>
+        private static string Line(List<IntelLine> lines, int row, TextComposer t)
+        {
+            for (int j = row; j >= 0; j--)
+            {
+                if (t.Matches(lines[j].Text)) return lines[j].Text;
+            }
+
+            return t.ToString();
+        }
+
+        private static TextComposer AddWhere(TextComposer into, FrontSector s) => into.Add(s.Callsign).Add(" (").Add(s.Sector.Name).Add(')');
 
         /// <summary>El mismo texto que <see cref="SectorMark"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
         internal static TextComposer AddSectorMark(TextComposer into, ThreatState state, FrontSector s, out bool peak, out bool horde)
@@ -367,6 +431,7 @@ namespace Retaguardia.Presentation
             return cmd;
         }
 
-        private static string Hours(double h) => (Math.Abs(h - Math.Round(h)) < 1e-9 ? Math.Round(h).ToString("0", CultureInfo.InvariantCulture) : h.ToString("0.0", CultureInfo.InvariantCulture)) + " H";
+        /// <summary>Horas del preaviso: enteras sin decimales, si no con uno (0.0.91: compuestas en <paramref name="into"/>).</summary>
+        private static TextComposer AddHours(TextComposer into, double h) => (Math.Abs(h - Math.Round(h)) < 1e-9 ? into.Add(Math.Round(h), "0") : into.Add(h, "0.0")).Add(" H");
     }
 }

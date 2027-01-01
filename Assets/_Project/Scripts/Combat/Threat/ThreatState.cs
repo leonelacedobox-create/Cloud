@@ -502,6 +502,20 @@ namespace Retaguardia.Combat.Threat
 
         public static long MinuteOf(CampaignTime time) => time.TotalSeconds / 60;
 
+        /// <summary>El mismo texto que <see cref="MixText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
+        public static TextComposer AddMixText(TextComposer into, ThreatStageDefinition stage)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            if (stage == null) return into;
+            for (int i = 0; i < stage.Mix.Count; i++)
+            {
+                if (i > 0) into.Add(", ");
+                PerimeterState.AddPercent(into.Add(stage.Mix[i].Infected.Name).Add(' '), stage.Mix[i].Weight / stage.MixTotal);
+            }
+
+            return into;
+        }
+
         /// <summary>Composición de una fase: "CAMINANTES 65 %, CORREDORES 22 %, MASA 13 %".</summary>
         public static string MixText(ThreatStageDefinition stage)
         {
