@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using System.Text;
@@ -15,6 +16,7 @@ using Retaguardia.Economy;
 using Retaguardia.Economy.Storage;
 using Retaguardia.Industry.Lines;
 using Retaguardia.Industry.Manual;
+using Retaguardia.Industry.Planning;
 using Retaguardia.Industry.Recycling;
 using Retaguardia.Industry.Telemetry;
 using Retaguardia.Logistics.Dock;
@@ -563,6 +565,179 @@ namespace Retaguardia.Tests
             Assert.Greater(check.Held, 800, counts);
         }
 
+        /// <summary>Todo el catálogo en existencias: cualquier línea se puede construir o reequipar.</summary>
+        private void Plenty()
+        {
+            for (int i = 0; i < _eco.Catalog.Count; i++) _eco.Base.SetAmount(_eco.Catalog.Require(_eco.Catalog[i].Id), 5000);
+        }
+
+        private ProductionLine Raise(string type, string recipe)
+        {
+            Plenty();
+            BuildLineCommand cmd = Run(new BuildLineCommand(type, recipe));
+            Assert.AreEqual(LineOrderStatus.Done, cmd.Status, type + " " + recipe + ": " + cmd.Status);
+            ProductionLine line;
+            Assert.IsTrue(_lines.TryGet(cmd.LineKey, out line));
+            Plenty();
+            return line;
+        }
+
+        private void Retool(ProductionLine line, string recipe)
+        {
+            Plenty();
+            Run(new RetoolLineCommand(line.Key, recipe));
+            Seconds(120);
+            Plenty();
+        }
+
+        /// <summary>
+        /// El plano se redispone (0.0.91) reutilizando sus listas, sus aristas y sus comparaciones: en cada cambio de su
+        /// estructura, al crecer y al menguar, con productores que comparten salida (y dos consumidores que piden sus dos
+        /// artículos en órdenes contrarios), empates de baricentro entre recetas
+        /// distintas y entre la misma, retornos, el muelle, las remesas, un puesto manual que aparece y se va, un escalón
+        /// que se vacía y un filtro de cadena, queda como lo disponía el código de antes y como lo dispone un plano recién
+        /// creado.
+        /// </summary>
+        [Test]
+        public void TheFactoryPlanLaysItselfOutAsBefore()
+        {
+            Grant("unl.lines.foundry", "unl.lines.refinery", "unl.lines.diesel", "unl.lines.workshop", "unl.lines.heavy", "unl.lines.explosives", "unl.press.rifle", "unl.press.127");
+            RecipeGraph graph = _game.Context.Services.Get<ProductionPlanning>().Graph;
+            int checks = 0, shrank = 0, emptied = 0, backward = 0, shared = 0, crowded = 0, revisions = 0, lastEdges = 0, lastColumns = 0, lastRevision = _model.Revision;
+            Action<string> check = where =>
+            {
+                _model.Refresh(_game);
+                var fresh = new FactoryFlowModel();
+                fresh.SelectChain(_model.ChainKey);
+                fresh.Refresh(_game);
+                string now = FactoryLayoutBefore.Now(_model);
+                Assert.AreEqual(FactoryLayoutBefore.Before(_model, graph), now, where);
+                Assert.AreEqual(FactoryLayoutBefore.Now(fresh), now, where + " (recién creado)");
+                checks++;
+                if (_model.Revision != lastRevision) revisions++;
+                if (_model.Edges.Count < lastEdges) shrank++;
+                if (_model.ColumnCount < lastColumns) emptied++;
+                lastRevision = _model.Revision;
+                lastEdges = _model.Edges.Count;
+                lastColumns = _model.ColumnCount;
+                if (_model.Edges.Any(e => e.Backward)) backward++;
+                if (_model.Edges.Any(e => e.FromSlots > 1 && e.ToSlots > 1)) shared++;
+                if (_model.RowCount > 2) crowded++;
+            };
+
+            ProductionLine a = Raise("line.press", Press9);
+            check("una prensa");
+            SetAmount(ItemKeys.Scrap, 100);
+            SetAmount(ItemKeys.Brass, 100); // con sitio para lo que saca: un puesto bloqueado no se va
+            Run(new ManualOrderCommand("rec.manual.scrap", 1));
+            check("una prensa y un puesto manual en el primer escalón");
+            Seconds(71);
+            Plenty();
+            check("el primer escalón se vacía");
+            ProductionLine b = Raise("line.press", Press9);
+            check("dos prensas con la misma receta");
+            Raise("line.pack", Pack9);
+            check("empaquetado");
+            ProductionLine salvage = Raise("line.foundry", "rec.auto.salvage");
+            check("salvamento");
+            ProductionLine smelt = Raise("line.foundry", "rec.auto.smelt.brass");
+            check("fundición de latón");
+            Raise("line.workshop", "rec.auto.parts");
+            check("taller: chatarra y latón del salvamento en el orden contrario al de la prensa");
+            Raise("line.refinery", "rec.auto.reagents");
+            Raise("line.refinery", "rec.auto.powder");
+            check("refinería");
+            ProductionLine c = Raise("line.press", "rec.auto.primer");
+            check("fulminantes");
+            Retool(b, Press556);
+            check("reequipada a 5,56");
+            Raise("line.pack", "rec.auto.pack.556");
+            check("empaquetado de 5,56");
+            Raise("line.diesel", "rec.auto.crude.pump");
+            Raise("line.diesel", "rec.auto.diesel");
+            check("destilería");
+            Raise("line.foundry", "rec.auto.crate");
+            Raise("line.explosives", "rec.auto.tnt");
+            Raise("line.explosives", "rec.auto.warhead");
+            check("cajas y explosivos");
+            Grant(DockState.Unlock, RecyclingState.Unlock);
+            check("muelle y remesas");
+            Raise("line.foundry", "rec.auto.melt.spent");
+            Raise("line.recycling", "rec.auto.recondition.light");
+            check("reciclado");
+            Retool(a, "rec.auto.press.9mm.rc");
+            check("prensa de vainas recuperadas");
+            Run(new ManualOrderCommand("rec.manual.scrap", 1));
+            check("puesto manual");
+            _model.SelectChain(ItemKeys.Box9);
+            check("cadena de 9 mm");
+            Retool(smelt, "rec.auto.link");
+            check("eslabones en vez de latón");
+            Seconds(61);
+            check("el puesto manual se va");
+            _model.SelectChain(null);
+            Retool(salvage, "rec.auto.crate");
+            Retool(c, Press9);
+            check("sin fulminantes ni salvamento");
+            Retool(c, "rec.auto.primer");
+            Retool(smelt, "rec.auto.smelt.brass");
+            check("vuelven");
+
+            string counts = " (" + checks + " comprobaciones, " + revisions + " redisposiciones, " + shrank + " menguas, " + emptied + " columnas vaciadas, " + backward + " con retornos, " + shared + " con puertos compartidos, " + crowded + " con más de dos filas)";
+            Assert.AreEqual(23, checks, counts);
+            Assert.GreaterOrEqual(revisions, 20, counts);
+            Assert.Greater(emptied, 0, counts);
+            Assert.GreaterOrEqual(shrank, 2, counts);
+            Assert.Greater(shared, 5, counts);
+            Assert.Greater(crowded, 5, counts);
+            Assert.Greater(backward, 0, counts);
+        }
+
+        /// <summary>
+        /// Redisponer el plano (0.0.91) no asigna: con trece nodos y sus flujos, 200 redisposiciones seguidas lo dejan como
+        /// estaba, con las mismas aristas.
+        /// </summary>
+        [Test]
+        public void TheFactoryPlanLaysItselfOutAgainWithoutAllocating()
+        {
+            Grant("unl.lines.foundry", "unl.lines.refinery", "unl.lines.heavy", "unl.lines.explosives", "unl.press.rifle", "unl.press.127", "unl.recycling", DockState.Unlock, RecyclingState.Unlock);
+            Raise("line.press", Press9);
+            Raise("line.press", Press556);
+            Raise("line.press", "rec.auto.primer");
+            Raise("line.pack", Pack9);
+            Raise("line.pack", "rec.auto.pack.556");
+            Raise("line.foundry", "rec.auto.salvage");
+            Raise("line.foundry", "rec.auto.smelt.brass");
+            Raise("line.foundry", "rec.auto.melt.spent");
+            Raise("line.refinery", "rec.auto.reagents");
+            Raise("line.refinery", "rec.auto.powder");
+            Raise("line.heavy", "rec.auto.press.127");
+            _model.Refresh(_game);
+            _model.Refresh(_game);
+            var signature = (System.Collections.IList)typeof(FactoryFlowModel).GetField("_signature", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_model);
+            string layout = FactoryLayoutBefore.Now(_model);
+            FlowEdge[] edges = _model.Edges.ToArray();
+            FlowNode[] nodes = _model.Nodes.ToArray();
+            int revision = _model.Revision;
+            Assert.AreEqual(13, nodes.Length);
+            Assert.Greater(edges.Length, 20);
+            long bytes = 0;
+            for (int i = 0; i < 200; i++)
+            {
+                signature.Clear();
+                long start = GC.GetAllocatedBytesForCurrentThread();
+                _model.Refresh(_game);
+                bytes += GC.GetAllocatedBytesForCurrentThread() - start;
+            }
+
+            Assert.AreEqual(revision + 200, _model.Revision, "Cada vuelta redispone el plano.");
+            Assert.AreEqual(layout, FactoryLayoutBefore.Now(_model));
+            Assert.AreEqual(edges.Length, _model.Edges.Count);
+            for (int i = 0; i < edges.Length; i++) Assert.AreSame(edges[i], _model.Edges[i], "arista " + i);
+            for (int i = 0; i < nodes.Length; i++) Assert.AreSame(nodes[i], _model.Nodes[i], "nodo " + i);
+            Assert.Less(bytes, 64, "Sin reservas al redisponer: " + bytes + " B en 200 redisposiciones.");
+        }
+
         [Test]
         public void TheFactoryPlanRecomposesItsCardWithoutAllocatingWhenItSaysTheSame()
         {
@@ -913,6 +1088,244 @@ namespace Retaguardia.Tests
             if (repeated) Seen.Add("vecino repetido");
             Seen.Add(sb.Length > 0 ? (outgoing ? "abastece" : "abastecido") : (outgoing ? "nadie recibe" : "nadie abastece"));
             return sb.Length > 0 ? sb.ToString() : outgoing ? "NADIE EN EL PLANO: VA AL ALMACÉN" : "NADIE EN EL PLANO: SALE DEL ALMACÉN";
+        }
+    }
+
+    /// <summary>
+    /// La disposición del plano tal como la hacía el código de antes (0.0.91, para comparar), sobre una copia de sus nodos:
+    /// columnas por escalón, filas por baricentro y aristas con sus puertos. Lo interno de los nodos se lee por reflexión.
+    /// </summary>
+    internal static class FactoryLayoutBefore
+    {
+        private const BindingFlags Hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+        private static readonly FieldInfo InputsField = typeof(FlowNode).GetField("Inputs", Hidden);
+        private static readonly FieldInfo OutputsField = typeof(FlowNode).GetField("Outputs", Hidden);
+        private static readonly FieldInfo PrimaryField = typeof(FlowNode).GetField("Primary", Hidden);
+        private static readonly FieldInfo ItemField = typeof(FlowEdge).GetField("Item", Hidden);
+
+        private sealed class Node
+        {
+            public FlowNodeKind Kind;
+            public string Id;
+            public List<ItemId> Inputs;
+            public List<ItemId> Outputs;
+            public ItemId Primary;
+            public int Column;
+            public int Row;
+        }
+
+        private sealed class Edge
+        {
+            public int From;
+            public int To;
+            public ItemId Item;
+            public bool Backward;
+            public int FromSlot;
+            public int FromSlots;
+            public int ToSlot;
+            public int ToSlots;
+        }
+
+        /// <summary>Lo que dispone el plano: columnas, filas, títulos, cada nodo y cada arista con su estado.</summary>
+        public static string Now(FactoryFlowModel model)
+        {
+            var b = new StringBuilder();
+            b.Append("COLUMNAS ").Append(model.ColumnCount).Append(" FILAS ").Append(model.RowCount).Append(" · ").Append(string.Join("|", model.ColumnTitles)).Append('\n');
+            foreach (FlowNode n in model.Nodes) b.Append("NODO ").Append(n.Id).Append(' ').Append(n.Column).Append(' ').Append(n.Row).Append('\n');
+            foreach (FlowEdge e in model.Edges)
+            {
+                Slots(b, e.From, e.To, ((ItemId)ItemField.GetValue(e)).Index, e.Backward, e.FromSlot, e.FromSlots, e.ToSlot, e.ToSlots);
+                b.Append(" · ").Append(e.ItemKey).Append(' ').Append(e.Abbreviation).Append(' ').Append(e.State).Append(e.Highlighted ? " RESALTADA" : string.Empty).Append('\n');
+            }
+
+            return b.ToString();
+        }
+
+        /// <summary>Lo mismo, dispuesto con el código de antes a partir de los nodos del plano, y con el estado de sus aristas.</summary>
+        public static string Before(FactoryFlowModel model, RecipeGraph graph)
+        {
+            var nodes = new List<Node>();
+            foreach (FlowNode n in model.Nodes)
+            {
+                nodes.Add(new Node
+                {
+                    Kind = n.Kind,
+                    Id = n.Id,
+                    Inputs = new List<ItemId>((List<ItemId>)InputsField.GetValue(n)),
+                    Outputs = new List<ItemId>((List<ItemId>)OutputsField.GetValue(n)),
+                    Primary = (ItemId)PrimaryField.GetValue(n),
+                });
+            }
+
+            var titles = new List<string>();
+            int columns, rows;
+            Layout(nodes, graph, titles, out columns, out rows);
+            List<Edge> edges = BuildEdges(nodes);
+            var b = new StringBuilder();
+            b.Append("COLUMNAS ").Append(columns).Append(" FILAS ").Append(rows).Append(" · ").Append(string.Join("|", titles)).Append('\n');
+            foreach (Node n in nodes) b.Append("NODO ").Append(n.Id).Append(' ').Append(n.Column).Append(' ').Append(n.Row).Append('\n');
+            for (int i = 0; i < edges.Count; i++)
+            {
+                Edge e = edges[i];
+                Slots(b, e.From, e.To, e.Item.Index, e.Backward, e.FromSlot, e.FromSlots, e.ToSlot, e.ToSlots);
+                FlowEdge shown = i < model.Edges.Count ? model.Edges[i] : null;
+                if (shown != null) b.Append(" · ").Append(shown.ItemKey).Append(' ').Append(shown.Abbreviation).Append(' ').Append(shown.State).Append(shown.Highlighted ? " RESALTADA" : string.Empty);
+                b.Append('\n');
+            }
+
+            return b.ToString();
+        }
+
+        private static void Slots(StringBuilder b, int from, int to, int item, bool backward, int fromSlot, int fromSlots, int toSlot, int toSlots)
+        {
+            b.Append("ARISTA ").Append(from).Append('>').Append(to).Append(' ').Append(item).Append(backward ? " RETORNO " : " ")
+                .Append(fromSlot).Append('/').Append(fromSlots).Append(' ').Append(toSlot).Append('/').Append(toSlots);
+        }
+
+        private static void Layout(List<Node> _nodes, RecipeGraph graph, List<string> titles, out int ColumnCount, out int RowCount)
+        {
+            var tiers = new List<int>();
+            for (int i = 0; i < _nodes.Count; i++)
+            {
+                int tier = TierOf(_nodes[i], graph);
+                if (!tiers.Contains(tier)) tiers.Add(tier);
+            }
+
+            tiers.Sort();
+            ColumnCount = tiers.Count;
+            titles.Clear();
+            for (int c = 0; c < tiers.Count; c++) titles.Add("ESCALÓN " + tiers[c].ToString(CultureInfo.InvariantCulture));
+            for (int i = 0; i < _nodes.Count; i++)
+            {
+                _nodes[i].Column = tiers.IndexOf(TierOf(_nodes[i], graph));
+                _nodes[i].Row = -1;
+            }
+
+            RowCount = 0;
+            var column = new List<Node>();
+            var keys = new Dictionary<Node, double>();
+            for (int c = 0; c < ColumnCount; c++)
+            {
+                column.Clear();
+                keys.Clear();
+                for (int i = 0; i < _nodes.Count; i++)
+                {
+                    if (_nodes[i].Column == c) column.Add(_nodes[i]);
+                }
+
+                foreach (Node n in column) keys[n] = Barycenter(_nodes, n);
+                column.Sort((a, b) =>
+                {
+                    int k = keys[a].CompareTo(keys[b]);
+                    if (k != 0) return k;
+                    k = a.Primary.Index.CompareTo(b.Primary.Index);
+                    if (k != 0) return k;
+                    return string.CompareOrdinal(a.Id, b.Id);
+                });
+                for (int r = 0; r < column.Count; r++) column[r].Row = r;
+                RowCount = Math.Max(RowCount, column.Count);
+            }
+        }
+
+        private static int TierOf(Node n, RecipeGraph graph)
+        {
+            if (n.Kind == FlowNodeKind.Remittance) return 0;
+            int tier = 0;
+            for (int i = 0; i < n.Outputs.Count; i++) tier = Math.Max(tier, graph.TierOf(n.Outputs[i]));
+            return n.Kind == FlowNodeKind.Dock ? tier : graph.TierOf(n.Primary);
+        }
+
+        private static double Barycenter(List<Node> _nodes, Node n)
+        {
+            double sum = 0;
+            int hits = 0;
+            for (int i = 0; i < _nodes.Count; i++)
+            {
+                Node p = _nodes[i];
+                if (p == n || p.Row < 0) continue;
+                for (int k = 0; k < n.Inputs.Count; k++)
+                {
+                    if (!Has(p.Outputs, n.Inputs[k])) continue;
+                    sum += p.Row;
+                    hits++;
+                    break;
+                }
+            }
+
+            return hits > 0 ? sum / hits : -1;
+        }
+
+        private static bool Has(List<ItemId> list, ItemId item)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].Index == item.Index) return true;
+            }
+
+            return false;
+        }
+
+        private static List<Edge> BuildEdges(List<Node> _nodes)
+        {
+            var _edges = new List<Edge>();
+            for (int c = 0; c < _nodes.Count; c++)
+            {
+                Node consumer = _nodes[c];
+                for (int k = 0; k < consumer.Inputs.Count; k++)
+                {
+                    ItemId item = consumer.Inputs[k];
+                    for (int p = 0; p < _nodes.Count; p++)
+                    {
+                        if (p == c || !Has(_nodes[p].Outputs, item)) continue;
+                        _edges.Add(new Edge
+                        {
+                            From = p,
+                            To = c,
+                            Item = item,
+                            Backward = _nodes[p].Column >= consumer.Column,
+                        });
+                    }
+                }
+            }
+
+            for (int n = 0; n < _nodes.Count; n++)
+            {
+                AssignSlots(_nodes, _edges, n, true);
+                AssignSlots(_nodes, _edges, n, false);
+            }
+
+            return _edges;
+        }
+
+        private static void AssignSlots(List<Node> _nodes, List<Edge> _edges, int node, bool outgoing)
+        {
+            var mine = new List<Edge>();
+            for (int i = 0; i < _edges.Count; i++)
+            {
+                if ((outgoing ? _edges[i].From : _edges[i].To) == node) mine.Add(_edges[i]);
+            }
+
+            mine.Sort((a, b) =>
+            {
+                Node x = _nodes[outgoing ? a.To : a.From], y = _nodes[outgoing ? b.To : b.From];
+                int k = x.Column.CompareTo(y.Column);
+                if (k != 0) return k;
+                k = x.Row.CompareTo(y.Row);
+                return k != 0 ? k : a.Item.Index.CompareTo(b.Item.Index);
+            });
+            for (int i = 0; i < mine.Count; i++)
+            {
+                if (outgoing)
+                {
+                    mine[i].FromSlot = i;
+                    mine[i].FromSlots = mine.Count;
+                }
+                else
+                {
+                    mine[i].ToSlot = i;
+                    mine[i].ToSlots = mine.Count;
+                }
+            }
         }
     }
 }

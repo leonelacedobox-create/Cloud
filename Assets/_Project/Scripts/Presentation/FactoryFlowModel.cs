@@ -61,6 +61,7 @@ namespace Retaguardia.Presentation
         internal int TextLoad = -2;
         internal int TextWear = -1;
         internal int TextMissing = -1;
+        internal double SortKey; // baricentro al disponer su columna (0.0.91)
 
         /// <summary>Clave de la línea, id de la receta del puesto, "dock" o "remesas".</summary>
         public string Id { get; internal set; }
@@ -248,6 +249,15 @@ namespace Retaguardia.Presentation
         private readonly Dictionary<int, FlowMaterialRow> _rowOf = new Dictionary<int, FlowMaterialRow>();
         private int _rowStamp;
         private readonly HashSet<int> _chainItems = new HashSet<int>();
+
+        // 0.0.91: la disposición reutiliza sus listas, sus aristas y sus comparaciones; redisponer el plano no asigna.
+        private readonly List<int> _tiers = new List<int>();
+        private readonly List<FlowNode> _column = new List<FlowNode>();
+        private readonly List<FlowEdge> _edgePool = new List<FlowEdge>();
+        private readonly List<FlowEdge> _mine = new List<FlowEdge>();
+        private Comparison<FlowNode> _byBarycenter;
+        private Comparison<FlowEdge> _bySlot;
+        private bool _slotsOutgoing;
         private string _chain;
         // 0.0.91: el último coste de ampliación compuesto, para conservar su cadena entre un nodo y otro.
         private string _expandText;
@@ -598,7 +608,8 @@ namespace Retaguardia.Presentation
         /// </summary>
         private void Layout(RecipeGraph graph)
         {
-            var tiers = new List<int>();
+            List<int> tiers = _tiers;
+            tiers.Clear();
             for (int i = 0; i < _nodes.Count; i++)
             {
                 int tier = TierOf(_nodes[i], graph);
@@ -616,29 +627,31 @@ namespace Retaguardia.Presentation
             }
 
             RowCount = 0;
-            var column = new List<FlowNode>();
-            var keys = new Dictionary<FlowNode, double>();
+            List<FlowNode> column = _column;
+            if (_byBarycenter == null) _byBarycenter = CompareByBarycenter;
             for (int c = 0; c < ColumnCount; c++)
             {
                 column.Clear();
-                keys.Clear();
                 for (int i = 0; i < _nodes.Count; i++)
                 {
                     if (_nodes[i].Column == c) column.Add(_nodes[i]);
                 }
 
-                foreach (FlowNode n in column) keys[n] = Barycenter(n);
-                column.Sort((a, b) =>
-                {
-                    int k = keys[a].CompareTo(keys[b]);
-                    if (k != 0) return k;
-                    k = a.Primary.Index.CompareTo(b.Primary.Index);
-                    if (k != 0) return k;
-                    return string.CompareOrdinal(a.Id, b.Id);
-                });
+                // Todos los baricentros antes de ordenar: la columna aún no tiene filas.
+                for (int i = 0; i < column.Count; i++) column[i].SortKey = Barycenter(column[i]);
+                column.Sort(_byBarycenter);
                 for (int r = 0; r < column.Count; r++) column[r].Row = r;
                 RowCount = Math.Max(RowCount, column.Count);
             }
+        }
+
+        private static int CompareByBarycenter(FlowNode a, FlowNode b)
+        {
+            int k = a.SortKey.CompareTo(b.SortKey);
+            if (k != 0) return k;
+            k = a.Primary.Index.CompareTo(b.Primary.Index);
+            if (k != 0) return k;
+            return string.CompareOrdinal(a.Id, b.Id);
         }
 
         /// <summary>"ESCALÓN 2": la misma cadena cada vez que el plano se redispone (0.0.91).</summary>
@@ -690,13 +703,12 @@ namespace Retaguardia.Presentation
                     for (int p = 0; p < _nodes.Count; p++)
                     {
                         if (p == c || !Has(_nodes[p].Outputs, item)) continue;
-                        _edges.Add(new FlowEdge
-                        {
-                            From = p,
-                            To = c,
-                            Item = item,
-                            Backward = _nodes[p].Column >= consumer.Column,
-                        });
+                        FlowEdge e = NextEdge();
+                        e.From = p;
+                        e.To = c;
+                        e.Item = item;
+                        e.Backward = _nodes[p].Column >= consumer.Column;
+                        _edges.Add(e);
                     }
                 }
             }
@@ -709,22 +721,32 @@ namespace Retaguardia.Presentation
             }
         }
 
+        /// <summary>
+        /// La arista siguiente (0.0.91): la que ocupaba ese puesto en la disposición anterior, o una nueva si hay más que
+        /// nunca. Sus puertos los reescribe <see cref="AssignSlots"/>, y su artículo, su estado y su resalte
+        /// <see cref="BindEdges"/> y <see cref="BindChains"/> en el mismo refresco, antes de que nada los lea; la vista
+        /// las lee por su índice en cada pintado y no guarda ninguna.
+        /// </summary>
+        private FlowEdge NextEdge()
+        {
+            if (_edges.Count < _edgePool.Count) return _edgePool[_edges.Count];
+            var e = new FlowEdge();
+            _edgePool.Add(e);
+            return e;
+        }
+
         private void AssignSlots(int node, bool outgoing)
         {
-            var mine = new List<FlowEdge>();
+            List<FlowEdge> mine = _mine;
+            mine.Clear();
             for (int i = 0; i < _edges.Count; i++)
             {
                 if ((outgoing ? _edges[i].From : _edges[i].To) == node) mine.Add(_edges[i]);
             }
 
-            mine.Sort((a, b) =>
-            {
-                FlowNode x = _nodes[outgoing ? a.To : a.From], y = _nodes[outgoing ? b.To : b.From];
-                int k = x.Column.CompareTo(y.Column);
-                if (k != 0) return k;
-                k = x.Row.CompareTo(y.Row);
-                return k != 0 ? k : a.Item.Index.CompareTo(b.Item.Index);
-            });
+            _slotsOutgoing = outgoing;
+            if (_bySlot == null) _bySlot = CompareBySlot;
+            mine.Sort(_bySlot);
             for (int i = 0; i < mine.Count; i++)
             {
                 if (outgoing)
@@ -738,6 +760,16 @@ namespace Retaguardia.Presentation
                     mine[i].ToSlots = mine.Count;
                 }
             }
+        }
+
+        /// <summary>Por el nodo del otro extremo (columna y fila) y, entre las del mismo, por artículo.</summary>
+        private int CompareBySlot(FlowEdge a, FlowEdge b)
+        {
+            FlowNode x = _nodes[_slotsOutgoing ? a.To : a.From], y = _nodes[_slotsOutgoing ? b.To : b.From];
+            int k = x.Column.CompareTo(y.Column);
+            if (k != 0) return k;
+            k = x.Row.CompareTo(y.Row);
+            return k != 0 ? k : a.Item.Index.CompareTo(b.Item.Index);
         }
 
         // ---------------------------------------------------------------- estados

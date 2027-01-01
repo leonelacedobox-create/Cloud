@@ -681,6 +681,16 @@ anterior, el panel conserva lo que ya mostraba.
   B por minuto y ahora 40, los de la hora de nueve caracteres. En las partidas de la fase 3, de la
   fase 4 y de la campaña 2 pasa de 0,01 KB por refresco a menos de 0,005 (los minutos nuevos
   siguen asignando su hora), y el Puesto de Mando entero de la fase 3, de 4,8 a 4,7 KB.
+- **Plano de fábrica: disposición** (`FactoryFlowModel`): cuando cambiaba su estructura (una línea
+  nueva o reequipada, un puesto manual que aparece o se va, el muelle o las remesas), el plano se
+  redisponía con listas, un diccionario y comparaciones nuevas, y una arista nueva por flujo: con 9
+  nodos y 15 flujos, 4.616 B cada vez (528 de las columnas y 4.088 de los flujos y sus puertos).
+  Ahora reutiliza sus listas, guarda en cada nodo su baricentro, ordena con comparaciones guardadas
+  y reutiliza las aristas de la disposición anterior, que la vista lee por su índice en cada pintado
+  sin guardar ninguna: redisponer ya no reserva. En la fase 3, donde la estructura cambia, el
+  tablero de mando (M.TABLERO, que lleva el plano) pasa de 0,85 KB por refresco, 0,25 fuera de los
+  textos, a 0,62 y 0,03, y el Puesto de Mando entero, de 4,7 a 4,5 KB; en la fase 4 y en la
+  campaña 2 el plano no se redispone y nada cambia.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1093,11 +1103,11 @@ Otras 9 líneas bajan entre 1,8 y 4,7 B; ninguna sube.
 
 En el escenario de estrés de la 0.0.90 (diez horas de juego a x100, sin sondas), la simulación pasa
 de 62–301 B por ciclo según la hora a 47–133, y la consola entera, de 6,2–17,6 KB por cuadro a
-2,4–8,6; el refresco rápido, que este trabajo no toca, se queda igual (1,2–7,2 KB). El parte de
-rendimiento del juego pasa de 615 a 430 KB/s asignados, y el pico de un cuadro, de 219 a 92 KB. La
-memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que guardan los
-paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.466 KB, sin deriva
-(vigilancia estable).
+2,3–8,5; el refresco rápido, del que este trabajo solo toca el reloj, pasa de 1,2–7,2 KB a 1,2–7,1.
+El parte de rendimiento del juego pasa de 615 a 425 KB/s asignados, y el pico de un cuadro, de 219 a
+86 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
+guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.461 KB, sin
+deriva (vigilancia estable).
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
 ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
@@ -1112,7 +1122,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.90 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1361/1361, de ellas 205 nuevas:
+**Pruebas:** 1363/1363, de ellas 207 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1763,7 +1773,13 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - la hora compuesta dice lo mismo que `CampaignTime.ToString` en cada hora y minuto de un día, en
   días de una a siete cifras y con segundos sueltos, también detrás de otro texto y con otras
   culturas activas; y el reloj, ciclo a ciclo durante dos horas, muestra la hora de la partida,
-  solo asigna la cadena de cada hora nueva y dentro del minuto conserva la suya;
+  solo asigna la cadena de cada hora nueva y dentro del minuto, también al cambiar la cadencia,
+  conserva la suya;
+- el plano de fábrica se redispone como lo hacía el código de antes y como uno recién creado en
+  veinte cambios de su estructura, al crecer y al menguar, con productores que comparten salida,
+  empates de baricentro entre recetas distintas y entre la misma, retornos, el muelle, las remesas,
+  un puesto manual que aparece y se va y un filtro de cadena; y con trece nodos, 200
+  redisposiciones seguidas no asignan memoria y lo dejan como estaba, con las mismas aristas;
 - el búfer busca lo último compuesto en un tramo de lo anterior igual que `IndexOf` ordinal sobre la
   cadena de antes, en listas vacías, con una parte, con varias, con mayúsculas y acentos, y con
   trozos que solo encajan a medias; y rechaza cada argumento fuera de rango con su nombre;
