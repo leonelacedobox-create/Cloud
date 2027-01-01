@@ -230,9 +230,25 @@ namespace Retaguardia.Data.Definitions
         /// <summary>Vigilancia de los accesos de un sector, multiplicativa (0.0.67: información de la Sección de Reconocimiento).</summary>
         public static string SectorWatch(string sectorId) => "combat.watch." + sectorId;
 
+        /// <summary>Clave de capacidad de una familia de almacenamiento; precalculada (0.0.91): el refresco de capacidades no asigna.</summary>
         public static string StorageCapacity(StorageClass storageClass)
         {
+            int i = (int)storageClass;
+            string[] keys = _storageKeys;
+            if (keys != null && i >= 0 && i < keys.Length) return keys[i];
             return StoragePrefix + storageClass.ToString().ToLowerInvariant();
+        }
+
+        private static readonly string[] _storageKeys = BuildStorageKeys();
+
+        private static string[] BuildStorageKeys()
+        {
+            Array values = Enum.GetValues(typeof(StorageClass));
+            int max = -1;
+            foreach (object v in values) max = Math.Max(max, (int)v);
+            var keys = new string[max + 1];
+            for (int i = 0; i < keys.Length; i++) keys[i] = StoragePrefix + ((StorageClass)i).ToString().ToLowerInvariant();
+            return keys;
         }
 
         public static bool IsKnown(string stat)

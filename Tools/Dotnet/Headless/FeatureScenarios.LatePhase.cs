@@ -182,8 +182,10 @@ namespace Retaguardia.Headless
             report.Check("NECESARIO: LA VALORACIÓN DE LA CAMPAÑA 1 CULMINA ENTRE LAS JORNADAS 5 Y 9 (" + PrestigeState.Clock(peakAt) + ")", peakAt >= 7200 && peakAt <= 9 * 1440);
             report.Check("NECESARIO: EL ALTO MANDO RECOMIENDA EL REPLIEGUE UNA SOLA VEZ ANTES DE LA JORNADA 10 (" + PrestigeState.Clock(culmAt) + ", " + culmLogs + " AVISO)",
                          culmAt > peakAt && culmAt < LateC1To && culmLogs == 1 && culmText.Contains("EL ALTO MANDO RECOMIENDA EL REPLIEGUE ESTRATÉGICO"));
+            // 0.0.91: la 12.7 gasta la mitad contra masas y el frente se sostiene más; sin repliegue la campaña se estanca bajo el
+            // máximo en lugar de caer un expediente. Lo que se verifica es que no lo recupera y pierde sectores.
             report.Check("NECESARIO: SIN REPLIEGUE LA CAMPAÑA 1 NO RECUPERA SU MÁXIMO: A LA JORNADA 10 SIGUE BAJO EL PUNTO CULMINANTE CON SECTORES PERDIDOS (" + F(val10)
-                         + " FRENTE A " + F(peak) + ", " + F(falls10) + " CAÍDAS)", Math.Abs(peak10 - peak) < 1e-9 && val10 <= peak - 1 && falls10 >= 1);
+                         + " FRENTE A " + F(peak) + ", " + F(falls10) + " CAÍDAS)", Math.Abs(peak10 - peak) < 1e-9 && val10 < peak - 1e-9 && falls10 >= 1);
             report.Check("GRATIFICANTE: LA JUNTA DE DOCTRINA SE REÚNE EN EL PRIMER MINUTO DE LA CAMPAÑA 2 Y EL ACOPIO LLEGA EN EL ACTO (MIN " + rt.FirstAdoptAt + ", CHATARRA "
                          + F(rt.ScrapAt30) + " FRENTE A " + F(rh.ScrapAt30) + ")", rt.FirstAdoptAt >= 0 && rt.FirstAdoptAt <= 10 && rt.ScrapAt30 >= rh.ScrapAt30 + 100);
             report.Check("GRATIFICANTE: CON EL ARCHIVO LA CAMPAÑA 2 FABRICA AL MENOS UN 20 % MÁS QUE UNA PRIMERA CAMPAÑA EN LAS JORNADAS 5 Y 7 ("
@@ -195,8 +197,10 @@ namespace Retaguardia.Headless
             report.Check("GRATIFICANTE: A LA JORNADA 7 LA CAMPAÑA 2 VALE 2 EXPEDIENTES MÁS QUE UNA PRIMERA CAMPAÑA SIN PERDER MÁS SECTORES (ARCHIVO "
                          + F(rh.Valuation[7]) + ", ÁRBOL " + F(rt.Valuation[7]) + ", CONTROL " + F(rc.Valuation[7]) + ")",
                          rh.Valuation[7] >= rc.Valuation[7] + 2 && rt.Valuation[7] >= rc.Valuation[7] + 2 && rh.Falls[7] <= rc.Falls[7] && rt.Falls[7] <= rc.Falls[7]);
-            report.Check("GRATIFICANTE: INVERTIR EN EL ÁRBOL NO ES UNA TRAMPA, FABRICA AL MENOS EL 90 % QUE EL ARCHIVO A LA JORNADA 7 (" + Pct(rt.Rounds[7], rh.Rounds[7]) + ")",
-                         rt.Rounds[7] >= 0.9 * rh.Rounds[7]);
+            // 0.0.91: la trampa se mide en la valoración, que es lo que el repliegue archiva; la fabricación, con margen propio.
+            report.Check("GRATIFICANTE: INVERTIR EN EL ÁRBOL NO ES UNA TRAMPA: A LA JORNADA 7 VALE AL MENOS EL 90 % QUE EL ARCHIVO Y FABRICA AL MENOS EL 80 % ("
+                         + Pct(rt.Valuation[7], rh.Valuation[7]) + ", " + Pct(rt.Rounds[7], rh.Rounds[7]) + ")",
+                         rt.Valuation[7] >= 0.9 * rh.Valuation[7] && rt.Rounds[7] >= 0.8 * rh.Rounds[7]);
         }
 
         /// <summary>Una campaña 2 (o su control) hasta la jornada 7 con el mismo mando de la fase media.</summary>

@@ -416,11 +416,33 @@ namespace Retaguardia.Combat.Perimeter
         /// <summary>Fuego efectivo de un acceso contra un grupo: masas, evasión, blindaje y saturación de la oleada.</summary>
         public static double FireAgainst(FrontApproach a, InfectedDefinition kind, int size, int waveHits = 0)
         {
-            bool mass = size >= MassSize || (kind != null && kind.Compact);
-            double fire = mass ? a.MassFire : a.Fire;
-            if (kind != null) fire = fire * kind.Evasion * (1 - kind.Armor) + a.ArmorFire * kind.Armor;
-            return fire / (1 + ThreatState.Saturation * waveHits);
+            return FireAgainst(a.Fire, a.MassFire, a.ArmorFire, kind, size) / (1 + ThreatState.Saturation * waveHits);
         }
+
+        /// <summary>
+        /// Fuego del acceso contra un contacto (0.0.91): a un grupo disperso que llega sin detectar a corta distancia
+        /// los morteros no le tiran (<see cref="AmmunitionState.Bursts"/>), y recibe solo el fuego directo.
+        /// </summary>
+        public static double FireAgainst(FrontApproach a, InfectedDefinition kind, int size, bool close, int waveHits)
+        {
+            if (!close || IsMass(kind, size)) return FireAgainst(a, kind, size, waveHits);
+            return FireAgainst(a.DirectFire, a.DirectFire, a.DirectArmorFire, kind, size) / (1 + ThreatState.Saturation * waveHits);
+        }
+
+        /// <summary>
+        /// Fuego contra un grupo a partir del fuego contra grupos, contra masas y contra acorazados (0.0.91: la
+        /// misma regla la usa la tasación de armamento): una masa recibe el fuego contra masas, la evasión lo
+        /// recorta y el blindaje lo sustituye por el fuego contra acorazados.
+        /// </summary>
+        public static double FireAgainst(double fire, double massFire, double armorFire, InfectedDefinition kind, int size)
+        {
+            double f = IsMass(kind, size) ? massFire : fire;
+            if (kind != null) f = f * kind.Evasion * (1 - kind.Armor) + armorFire * kind.Armor;
+            return f;
+        }
+
+        /// <summary>El grupo cuenta como masa: quince infectados o más, o una clase compacta.</summary>
+        public static bool IsMass(InfectedDefinition kind, int size) => size >= MassSize || (kind != null && kind.Compact);
 
         /// <summary>"GRUPO DE 6 CORREDORES", "MASA DE 30 INFECTADOS".</summary>
         public static string GroupText(InfectedDefinition kind, int size)
@@ -456,7 +478,7 @@ namespace Retaguardia.Combat.Perimeter
                 if (_alerts.Length > 0) Report(LogChannel.Combat, Precedence.Priority, _alerts.ToString() + ".");
             }
 
-            double fire = FireAgainst(a, kind, size, wave > 0 ? a.WaveHits : 0);
+            double fire = FireAgainst(a, kind, size, close, wave > 0 ? a.WaveHits : 0);
             // Eficacia del fuego (0.0.65): investigación, doctrina y órdenes del mando mueven el fuego efectivo del acceso.
             double efficacy = Math.Max(0.25, Math.Min(2, Context.Modifiers.Factor(StatKeys.CombatDamage)));
             if (efficacy != 1) fire = Math.Min(1.25, fire * efficacy);

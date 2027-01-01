@@ -65,7 +65,8 @@ namespace Retaguardia.Headless
 
             for (int minute = 1; minute <= 120 * 60; minute++)
             {
-                if (minute > 111 * 60 && minute <= 112 * 60)
+                // Seis horas medidas (0.0.91): una ráfaga de partes del frente no decide el coste por ciclo.
+                if (minute > 106 * 60 && minute <= 112 * 60)
                 {
                     StepArm(main, minute, () =>
                     {

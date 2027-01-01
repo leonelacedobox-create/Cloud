@@ -1,5 +1,101 @@
 # Registro de cambios
 
+## 0.0.91: Balance de escuadras pesadas y calibres
+
+- **Coste de fabricación por artículo** (`Economy.Costing.ProductionCost`, servicio del módulo Economía):
+  - Descompone cada artículo por su receta canónica hasta las materias primas. La receta canónica es la primera receta automática que lo da como producto principal (sin puestos manuales, muelle ni reciclaje); si no hay ninguna, la primera manual.
+  - Da por unidad los minutos de máquina de toda la cadena y las materias primas consumidas. Un ciclo de recetas se corta tratando el artículo repetido como materia prima.
+  - Por calibre da el coste de un disparo y el de la caja. El disparo cuesta más cuanto mayor es el calibre: 7.62, 0,27 min (caja de 400 en 109 min); 12.7, 1,32 min (caja de 100 en 132 min); granada de 81 mm, 38,1 min (caja de 4 en 153 min); cohete AT, 51,0 min (caja de 3 en 153 min).
+- **Tasación de armamento** (`Combat.Ammunition.ArmamentAppraisal`, servicio del módulo Combate):
+  - Referencia: un acceso guarnecido por una escuadra de fusileros. Para cada escuadra pesada calcula:
+    - el fuego que añade frente a cinco clases de contacto: grupos, corredores, masas, oleadas y acorazados;
+    - los disparos que gasta en cada contacto, con la misma regla del motor;
+    - los minutos de máquina de esa munición;
+    - el rendimiento: fuego añadido por infectado por cada 100 minutos de máquina;
+    - el fuego por puesto: el mortero cubre todos los accesos y las armas de acceso solo el suyo, ponderado por la exposición del acceso más expuesto.
+  - Contactos de referencia: la tirada de tamaño del motor de amenaza. Son grupos de 3 a 12 por el nivel de amenaza medio de los sectores y el tamaño de la clase, ×1,5 de noche, con los pesos de día (14,6) y de noche (18) y la vigilancia de cada uno (0,6 de día, 0,35 de noche). Los grupos nocturnos grandes llegan a masa. Las oleadas toman el tamaño medio de una oleada de horda.
+  - Empleo de cada escuadra:
+    - mejor rendimiento (R): la que más rinde entre las que añaden al menos un 15 % de fuego;
+    - más fuego por puesto (P): la de mayor fuego por puesto entre las que rinden al menos la mitad que la mejor.
+  - Una escuadra queda superada si otra es igual o mejor en todo (formación, fuego, fuego por puesto y coste en cada clase) y mejor en algo. Sin ningún empleo, su texto es «SIN EMPLEO PREFERENTE».
+- **Gasto por contacto según el calibre** (`AmmunitionState.Bursts`, `Area`, `Groups`):
+  - Contra un grupo disperso, las armas directas gastan una ráfaga por infectado: ×1,5 a corta distancia y ×(1 + 2·blindaje) contra acorazados.
+  - Contra una masa, una ráfaga por cada tantos infectados como el área del calibre:
+    - 12.7: 3, antes 1,5;
+    - cohete: 5, antes 4;
+    - granada: 12.
+  - El contracarro reserva los cohetes para acorazados y masas: contra grupos dispersos tira solo con el arma personal, media escuadra.
+  - El mortero tira granada a granada (ráfaga 1, antes 2), una por cada doce infectados, contra grupos a distancia y contra masas. No tira sobre un grupo disperso que ya está en la alambrada.
+  - Cada acceso guarda su fuego directo (`FrontApproach.DirectFire`, `DirectArmorFire`): los contactos dispersos a corta distancia se resuelven sin el apoyo indirecto (`PerimeterSystem.FireAgainst` con distancia).
+- **Balance del catálogo**:
+  - Ametralladora media (7.62): ráfaga de 15 (antes 25). Queda como el arma económica contra grupos y corredores.
+  - Ametralladora pesada (12.7): área 3 contra masas. Queda como el arma más rentable contra masas y oleadas.
+  - Equipo contracarro:
+    - fuego contra grupos 0,12 (antes 0,22) y contra masas 0,4 (antes 0,68);
+    - dotación de 9 cohetes (antes 6);
+    - área del cohete 5.
+    - Deja de ser la respuesta barata a las masas y queda como el arma de los acorazados.
+  - Mortero de 81 mm:
+    - fuego contra grupos 0,16 (antes 0,24), contra masas 0,7 (antes 0,5) y contra acorazados 0,2 (antes 0,34);
+    - granada con menos explosivo (0,8, antes 0,9) y pólvora (0,5, antes 0,8);
+    - cuerpo con más chatarra (2,8, antes 2,4; 2,9 kg), de modo que la receta conserva la masa.
+    - Queda como el arma que más fuego da por puesto contra grupos a distancia, masas y oleadas.
+  - Resultado de la tasación: cada escuadra pesada tiene empleo y ninguna queda superada.
+    - 7.62: R contra grupos y corredores, P contra corredores.
+    - 12.7: R contra masas.
+    - Cohetes: R y P contra acorazados.
+    - Mortero: R y P contra oleadas, P contra grupos y masas.
+- **Panel RENDIMIENTO POR CALIBRE** en la munición del FRENTE (`AmmunitionPanel.Armament`, `ArmamentLine`):
+  - Contactos de referencia.
+  - Por escuadra pesada:
+    - minutos de máquina por disparo, por caja y del material de formación;
+    - materias primas por caja;
+    - fuego añadido y minutos por contacto en cada clase, con las marcas (R) y (P);
+    - el empleo, con aviso si queda superada en todo por otra;
+    - el gasto del sector seleccionado desde el enlace: escuadras, disparos y minutos de máquina.
+  - Se compone una vez por tasación. La línea de gasto se rehace solo si cambian el sector, las escuadras o los disparos.
+  - Al formar escuadras, cada forma pesada muestra su empleo. El mortero y el contracarro tiran «GRANADA A GRANADA» en lugar de «DISPARO A DISPARO».
+- **Escenario sin cabeza `Calibers`** (10 verificaciones):
+  - Imprime la tasación.
+  - Ensayos de campo en la Estación de Ferrocarril con el motor real:
+    - 60 partidas de 6 días: 4 clases de infectado × (sin pesada y 4 escuadras pesadas) × 3 semillas;
+    - un pelotón de fusileros por acceso y la pesada en el acceso cortado (el mortero, en el asentamiento);
+    - nivel de amenaza medio del frente, sin hordas, puestos abastecidos y vigilancia anulada;
+    - las masas, a la mitad de contactos para que el sector sin pesadas no caiga.
+  - Mide el desgaste que ahorra cada arma frente al ensayo sin ella: las de acceso, en su acceso y por contacto; el mortero, en todo el sector.
+  - Resultados con la semilla por defecto (desgaste ahorrado y rendimiento por cada 100 minutos de máquina):
+    - grupos: 7.62, 345 (13,8); 12.7, 440 (7,8); cohetes, 197 (8,0); mortero, 456 (13,3);
+    - corredores: 7.62, 160 (6,5); 12.7, 191 (2,9); cohetes, 66 (4,6); mortero, 73 (5,5);
+    - masas: 7.62, 557 (19,6); 12.7, 788 (25,1); cohetes, 491 (8,4); mortero, 1011 (21,7);
+    - acorazados: 7.62, 110 (4,0); 12.7, 363 (4,1); cohetes, 602 (6,5); mortero, 17 (1,1).
+  - Cada líder de la tasación es el mejor ensayo de su clase, en rendimiento y en fuego por puesto.
+  - Verifica:
+    - el coste por calibre;
+    - que ninguna escuadra sobra;
+    - el empleo de cada calibre;
+    - el empleo tasado en el campo, con un margen del 10 %;
+    - que cada arma ahorra desgaste donde tiene empleo;
+    - que los cohetes no sirven contra masas y son los mejores contra acorazados;
+    - que el mortero es el mejor contra masas y no aporta contra acorazados;
+    - que la 12.7 supera a la 7.62 contra masas y la 7.62 a la 12.7 contra grupos y corredores;
+    - puesto, munición y sector sostenidos;
+    - el panel del FRENTE.
+- **Tiempo Restante de Combate**: el parte de CRÍTICO da también la hora del perfil de fuego de 24 h cuando la adelanta en una hora o más («AGOTAMIENTO PREVISTO HACIA LAS 0722; CON EL PERFIL DE FUEGO DE 24 H, HACIA LAS 0300»).
+  - Con ráfagas de 15, ZI entra en CRÍTICO a las 23:23 con la noche empezando: el consumo actual daba la hora con 2,7 h de retraso. La hora del perfil llegó con 1,7 h de margen.
+  - El escenario `Endurance` mide el desvío frente a esa hora prudente y comprueba que el parte la da.
+- **Asignaciones por ciclo**:
+  - `StatKeys.StorageCapacity` devuelve claves precalculadas: la contabilidad ya no compone 46 cadenas cada vez que cambian los modificadores.
+  - `ModifierRegistry.SetSource` no copia cuando la fuente repite sus modificadores.
+- **Escenarios sin cabeza ajustados**:
+  - `ExplosivesPlant` y `Palletizing` miden el coste en seis horas, no en una: un contacto del frente dentro de la hora medida (cohetes de ZI contra una masa, alerta del depósito y caída de moral) decidía el coste por ciclo.
+  - `Garrison` anota los partes de formación durante la partida: el diario circular los había desplazado al cierre.
+  - `FleetRepair` compara el riesgo de avería del parque al cierre (26,8 % sin taller frente a 13,7 % con taller). La media de campaña incluye los primeros días con los dos parques nuevos.
+  - `LatePhase`: la 12.7 con área 3 gasta la mitad contra masas y el frente tardío aguanta más. Es el único cambio del catálogo que mueve la fase tardía: con el área 1,5, el escenario sale igual que en 0.0.90.
+    - Sin repliegue, la campaña 1 queda a la jornada 10 en 13,89 frente a un máximo de 14,14, con 2 sectores perdidos. En 0.0.90 caía a 11,77. La comprobación pide ahora que no recupere el máximo y pierda sectores; ya no exige que caiga un expediente. Con tres semillas (por defecto, 11 y 22) se cumple en las tres; con el catálogo de 0.0.90, en una.
+    - La campaña con árbol fabrica a la jornada 7 el 87 % de lo que fabrica la del archivo (antes, 113 %) y vale el 96 % de su valoración. La comprobación mide la valoración (al menos el 90 %) y deja para la fabricación un mínimo del 80 %.
+    - Con las semillas 11 y 22 el árbol fabrica el 66 % y el 94 % del archivo; con el catálogo de 0.0.90, el 102 % y el 101 %. Queda anotado para el balance de dificultad de 0.0.95.
+- **Pruebas**: `ArmamentTests` (11), con el ajuste de `AmmunitionTests` y `FireSupportTests` a la nueva regla de gasto.
+
 ## 0.0.90: Pruebas de estrés de simulación larga
 
 - **Prueba de estrés de diez horas de juego** (escenario sin cabeza `Stress`, 9 verificaciones; opción `--stress-hours N` para otra duración):

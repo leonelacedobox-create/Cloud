@@ -95,7 +95,7 @@
       "armorFire": 0.08,
       "ammo": {
         "load": 1200,
-        "burst": 25,
+        "burst": 15,
         "watch": 80,
         "dryFire": 0.2,
         "sidearm": "cal.9mm",
@@ -192,11 +192,11 @@
           "rank": "rnk.private1"
         }
       ],
-      "firepower": 0.22,
-      "massFire": 0.68,
+      "firepower": 0.12,
+      "massFire": 0.4,
       "armorFire": 0.72,
       "ammo": {
-        "load": 6,
+        "load": 9,
         "burst": 1,
         "watch": 0,
         "dryFire": 0.1,
@@ -218,7 +218,7 @@
       ],
       "formHours": 12,
       "order": 40,
-      "description": "Tres hombres. Granada rompedora contra concentraciones y masas compactas; escaso efecto sobre grupos dispersos."
+      "description": "Tres hombres. Cohete contra acorazados, uno por blanco; contra una masa compacta gasta uno por cada cinco infectados. Escaso efecto sobre grupos dispersos."
     },
     {
       "id": "sqd.mortar",
@@ -254,12 +254,12 @@
           "rank": "rnk.private1"
         }
       ],
-      "firepower": 0.24,
-      "massFire": 0.5,
-      "armorFire": 0.34,
+      "firepower": 0.16,
+      "massFire": 0.7,
+      "armorFire": 0.2,
       "ammo": {
         "load": 16,
-        "burst": 2,
+        "burst": 1,
         "watch": 0.5,
         "dryFire": 0
       },

@@ -138,22 +138,22 @@ namespace Retaguardia.Tests
             SquadDefinition at = _catalog.Squads.Require("sqd.at"), mortar = _catalog.Squads.Require("sqd.mortar");
             Assert.AreEqual(840, rifle.AmmoLoad, "Una caja de 5.56 por escuadra.");
             Assert.AreEqual(1200, mg.AmmoLoad, "Tres cajas de 7.62.");
-            Assert.AreEqual(25, mg.Burst);
+            Assert.AreEqual(15, mg.Burst, "0.0.91: ráfagas cortas de 15: la 7.62, el arma económica contra grupos y corredores.");
             Assert.AreEqual(0.2, mg.DryFire, 1e-12, "Sin 7.62 la ametralladora sigue con las armas cortas al 20 %.");
             Assert.AreEqual("cal.9mm", mg.Sidearm.Id);
             Assert.IsNull(rifle.Sidearm, "Los fusileros no llevan arma personal aparte.");
             Assert.AreEqual(0, rifle.DryFire, 1e-12);
             Assert.IsTrue(at.HeavyOnly, "El contracarro reserva sus cohetes.");
-            Assert.AreEqual(6, at.AmmoLoad);
+            Assert.AreEqual(9, at.AmmoLoad, "0.0.91: tres cajas de cohetes; contra una masa tira uno por cada cinco infectados.");
             Assert.AreEqual(0, at.WatchRounds, 1e-12, "Sin fuego de posición con cohetes.");
             Assert.AreEqual(300, hmg.AmmoLoad);
-            Assert.AreEqual(2, mortar.Burst, "Salvas de dos granadas.");
+            Assert.AreEqual(1, mortar.Burst, "0.0.91: granada a granada, una por cada doce infectados.");
             Assert.IsTrue(mortar.Indirect);
 
             Assert.AreEqual(AmmoStatus.Normal, Squad.AmmoOf(mg, 300));
             Assert.AreEqual(AmmoStatus.Scarce, Squad.AmmoOf(mg, 299), "Menos de la cuarta parte de la dotación.");
-            Assert.AreEqual(AmmoStatus.Scarce, Squad.AmmoOf(mg, 25));
-            Assert.AreEqual(AmmoStatus.Dry, Squad.AmmoOf(mg, 24), "Sin munición para una ráfaga.");
+            Assert.AreEqual(AmmoStatus.Scarce, Squad.AmmoOf(mg, 15));
+            Assert.AreEqual(AmmoStatus.Dry, Squad.AmmoOf(mg, 14), "Sin munición para una ráfaga.");
             Assert.AreEqual(AmmoStatus.Dry, Squad.AmmoOf(at, 0));
             Assert.AreEqual(AmmoStatus.Scarce, Squad.AmmoOf(at, 1));
 
@@ -474,7 +474,7 @@ namespace Retaguardia.Tests
             GarrisonSquadRow mgRow = model.Garrison.Squads.First(r => r.Callsign.StartsWith("AMT-", StringComparison.Ordinal));
             StringAssert.StartsWith("MUNICIÓN: 7.62 ", mgRow.AmmoText);
             StringAssert.Contains("ARMA PERSONAL 9MM", mgRow.AmmoText);
-            StringAssert.Contains("DOTACIÓN 1.200 DE 7.62, RÁFAGAS DE 25", model.Garrison.Forms.First(f => f.Id == "sqd.mg").FireText);
+            StringAssert.Contains("DOTACIÓN 1.200 DE 7.62, RÁFAGAS DE 15", model.Garrison.Forms.First(f => f.Id == "sqd.mg").FireText);
             Assert.AreEqual(string.Empty, model.Sectors.First(s => s.Id == Pn).AmmoText);
 
             OutpostOf(Pn).Stock.SetAmount(Item("box.762"), 0);

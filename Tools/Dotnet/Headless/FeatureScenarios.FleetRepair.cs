@@ -123,7 +123,7 @@ namespace Retaguardia.Headless
             Line("SOSTENIMIENTO SIN TALLER: " + sp.Text);
             Line("SOSTENIMIENTO CON TALLER: " + sa.Text);
             Line("RIESGO MEDIO DE AVERÍA POR 100 KM DE CARRETERA EN CAMPAÑA: SIN TALLER " + F(Math.Round(wear[plain].Risk * 100, 2)) + " % · CON TALLER "
-                + F(Math.Round(wear[shop].Risk * 100, 2)) + " %");
+                + F(Math.Round(wear[shop].Risk * 100, 2)) + " % · AL CIERRE: SIN TALLER " + F(Math.Round(fp.Risk * 100, 2)) + " % · CON TALLER " + F(Math.Round(fa.Risk * 100, 2)) + " %");
             Line("GEMELA GUARDADA Y CARGADA EN EL MIN " + reloadMinute + ": " + reloadState);
             var model = new RepairModel();
             model.Refresh(shop);
@@ -147,8 +147,10 @@ namespace Retaguardia.Headless
                 && rp.TotalJobs == 0 && rp.Jobs.Count == 0 && rp.AutoJobs == 0);
             report.Check("DESGASTE: sin taller el parque cierra con peor chasis, más unidades fuera de revisión y más horas fuera de servicio",
                 fp.Average < fa.Average - 0.1 && fp.Overdue > fa.Overdue && wear[plain].DownHours > wear[shop].DownHours && wear[plain].Average < wear[shop].Average);
-            report.Check("DESGASTE: el chasis desgastado y fuera de revisión eleva el riesgo de avería del parque (más de 1.2 veces sin taller)",
-                wear[plain].Risk > wear[shop].Risk * 1.2);
+            // 0.0.91: el contraste se mide al cierre, con el desgaste ya acumulado; la media de campaña incluye los primeros
+            // días, con los dos parques aún nuevos, y depende de cuántos kilómetros pida el frente.
+            report.Check("DESGASTE: el chasis desgastado y fuera de revisión eleva el riesgo de avería del parque (mayor en campaña y más de 1.2 veces al cierre sin taller)",
+                wear[plain].Risk > wear[shop].Risk && fp.Risk > fa.Risk * 1.2);
             // Las entregas siguen a la demanda de los puestos, que desde 0.0.50 depende también de la fatiga de cada
             // guarnición: el sostenimiento se mide por la demanda desatendida y las entregas solo como margen.
             report.Check("TALLER: el sostenimiento no se resiente por los vehículos en el foso (demanda desatendida no peor; entregas al menos el 95 %)",
@@ -215,6 +217,9 @@ namespace Retaguardia.Headless
             public double Worst;
             public int Overdue;
             public int Down;
+
+            /// <summary>Probabilidad media de avería por 100 km de carretera del parque al cierre (0.0.91).</summary>
+            public double Risk;
             public string Text = string.Empty;
 
             public static FleetSnapshot Of(GameManager g)
@@ -226,6 +231,7 @@ namespace Retaguardia.Headless
                 foreach (FleetUnit u in fleet.Units)
                 {
                     s.Average += u.Condition;
+                    s.Risk += ConvoyHazards.BreakdownChance(u.Condition, RoadClass.Road, 100, 1, u.BreakdownFactor);
                     km += u.Odometer;
                     if (u.ServiceOverdue) s.Overdue++;
                     if (u.Unserviceable) s.Down++;
@@ -237,6 +243,7 @@ namespace Retaguardia.Headless
                 }
 
                 s.Average /= Math.Max(1, fleet.Units.Count);
+                s.Risk /= Math.Max(1, fleet.Units.Count);
                 s.Text = fleet.Units.Count + " UNIDADES · " + F(Math.Round(km)) + " KM · CHASIS MEDIO AL CIERRE " + FleetSystem.Percent(s.Average) + " · PEOR "
                     + worst + " " + FleetSystem.Percent(s.Worst) + " · " + s.Overdue + " FUERA DE REVISIÓN · " + s.Down + " FUERA DE SERVICIO";
                 return s;

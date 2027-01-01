@@ -80,6 +80,9 @@ namespace Retaguardia.Headless
             int reloadMinute = -1;
             string reloadState = string.Empty;
             var dawnReceived = new List<int>();
+            // Partes de formación anotados en la partida (0.0.91): el diario circular puede haberlos desplazado al cierre.
+            var formationParts = new Dictionary<string, string>(StringComparer.Ordinal);
+            string[] formationFragments = { "FORMADA E INSTRUIDA EN BASE CENTRAL", "EN POSICIÓN EN PARQUE DEL PABELLÓN ESTE" };
 
             for (int minute = 1; minute <= GarrisonDays * 1440; minute++)
             {
@@ -91,6 +94,15 @@ namespace Retaguardia.Headless
                 foreach (GameManager g in new[] { baseline, loose, managed, twin }) g.Step(tps);
                 int receivedNow = managed.Context.Services.Get<GarrisonState>().TotalReceived;
                 if (receivedNow > receivedBefore) dawnReceived.Add(receivedNow - receivedBefore);
+                if (minute % 60 == 0)
+                {
+                    foreach (string fragment in formationFragments)
+                    {
+                        if (formationParts.ContainsKey(fragment)) continue;
+                        string found = managed.Log.FindLatestContaining(fragment).Message;
+                        if (found != null) formationParts[fragment] = found;
+                    }
+                }
 
                 foreach (GameManager g in new[] { baseline, loose, managed })
                 {
@@ -192,7 +204,8 @@ namespace Retaguardia.Headless
             Line(pm.LastSitrep);
             foreach (string fragment in new[] { "FORMADA E INSTRUIDA", "EN POSICIÓN EN PARQUE", "REEMPLAZOS EN MARCHA", "INCORPORADOS A ", "ALTA EN EL PUESTO DE SOCORRO", "DEL ALTO MANDO A BASE CENTRAL", "PRIORIDAD DE REEMPLAZOS", " MUERTO", "PIERDE SU FUEGO", "FUEGO DISCONTINUO" })
             {
-                string msg = managed.Log.FindLatestContaining(fragment).Message ?? loose.Log.FindLatestContaining(fragment).Message;
+                string noted = formationParts.Where(kv => kv.Key.StartsWith(fragment, StringComparison.Ordinal)).Select(kv => kv.Value).FirstOrDefault();
+                string msg = managed.Log.FindLatestContaining(fragment).Message ?? noted ?? loose.Log.FindLatestContaining(fragment).Message;
                 Line(msg ?? "SIN MENSAJE: " + fragment);
             }
 
@@ -260,7 +273,7 @@ namespace Retaguardia.Headless
             report.Check("FORMACIÓN: pieza de ametralladora pesada para el parque de HC y equipo anticarro para AD formados, en marcha y en posición; el parque gana fuego",
                 lm.Formed.Count() == GarrisonForms.Length && lm.Formed.All(q => q.Status == SquadStatus.Posted) && gm.TotalFormed == GarrisonForms.Length
                 && lm.ParkFireMinutes > (GarrisonDays - 1) * 1440 && ll.ParkFireMinutes == 0
-                && managed.Log.FindLatestContaining("FORMADA E INSTRUIDA EN BASE CENTRAL").IsValid && managed.Log.FindLatestContaining("EN POSICIÓN EN PARQUE DEL PABELLÓN ESTE").IsValid);
+                && formationFragments.All(formationParts.ContainsKey));
             report.Check("PANEL GUARNICIÓN: reserva, totales, escuadras del sector seleccionado con plantilla y escuadras tipo para formar",
                 panel.Visible && panel.Squads.Count == pm.Find("sec.central_hospital").Squads.Count && panel.Forms.Count == catalog.Squads.Count
                 && panel.ReserveText.StartsWith("RESERVA DE REEMPLAZOS", StringComparison.Ordinal) && panel.Squads.All(r => r.SlotNames.Count == r.SlotStates.Count && r.SlotNames.Count > 0)

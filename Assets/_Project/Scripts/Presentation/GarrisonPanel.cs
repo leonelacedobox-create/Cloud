@@ -153,6 +153,9 @@ namespace Retaguardia.Presentation
         /// <summary>"MATERIAL: 40 REPUESTOS, 160 CHATARRA · INSTRUCCIÓN 14 H · MARCHA 64 MIN".</summary>
         public string CostText { get; internal set; } = string.Empty;
 
+        /// <summary>"EMPLEO: MEJOR RENDIMIENTO CONTRA MASAS Y OLEADAS · …" de la tasación de armamento (0.0.91); vacío en fusileros.</summary>
+        public string RoleText { get; internal set; } = string.Empty;
+
         /// <summary>"PUESTO PREVISTO: PARQUE DEL PABELLÓN ESTE".</summary>
         public string PostText { get; internal set; } = string.Empty;
 
@@ -265,6 +268,8 @@ namespace Retaguardia.Presentation
             IUnlockQuery unlocks;
             game.Context.Services.TryGet(out unlocks);
             var types = state.Catalog.Squads;
+            ArmamentAppraisal appraisal;
+            if (!game.Context.Services.TryGet(out appraisal)) appraisal = null;
             while (_forms.Count < types.Count) _forms.Add(new GarrisonFormRow());
             while (_forms.Count > types.Count) _forms.RemoveAt(_forms.Count - 1);
             FrontApproach post = GarrisonState.DefaultPost(s);
@@ -282,8 +287,10 @@ namespace Retaguardia.Presentation
                     row.SpecText = d.Men + (d.Men == 1 ? " HOMBRE: " : " HOMBRES: ") + Crew(d) + " · " + d.Weapon;
                     row.FireText = "EFICACIA " + PerimeterState.Percent(d.Firepower) + " · CONTRA MASAS " + PerimeterState.Percent(d.MassFire)
                         + (d.WeaponTeam ? " · SIN TIRADOR O CARGADOR " + PerimeterState.Percent(d.CrewPenalty) : string.Empty) + (d.Indirect ? " · FUEGO INDIRECTO SOBRE TODOS LOS ACCESOS" : string.Empty)
-                        + " · DOTACIÓN " + AmmunitionState.Num(d.AmmoLoad) + " DE " + d.Caliber.ShortName + ", " + (d.Burst == 1 ? "DISPARO A DISPARO" : (d.Indirect ? "SALVAS DE " : "RÁFAGAS DE ") + d.Burst)
+                        + " · DOTACIÓN " + AmmunitionState.Num(d.AmmoLoad) + " DE " + d.Caliber.ShortName + ", " + (d.Burst == 1 ? (d.Indirect ? "GRANADA A GRANADA" : "DISPARO A DISPARO") : (d.Indirect ? "SALVAS DE " : "RÁFAGAS DE ") + d.Burst)
                         + (d.Sidearm != null ? " · SIN ELLA, ARMAS CORTAS " + PerimeterState.Percent(d.DryFire) : string.Empty);
+                    ArmamentRow appraised = appraisal != null ? appraisal.Of(d) : null;
+                    row.RoleText = appraised != null ? appraised.RoleText : string.Empty;
                     row.CostSector = null;
                     row.PostSector = null;
                 }

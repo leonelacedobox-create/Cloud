@@ -101,8 +101,6 @@ namespace Retaguardia.Combat.Ammunition
         /// </summary>
         public double AmmoUse => _modifiers != null ? Math.Max(0.25, Math.Min(3, _modifiers.Factor(StatKeys.CombatAmmoUse))) : 1;
 
-        /// <summary>Infectados por salva de mortero.</summary>
-        public const int MortarGroup = 8;
 
         private readonly List<AmmoCaliber> _calibers = new List<AmmoCaliber>();
         private readonly AmmoCaliber[] _byItem;
@@ -321,36 +319,26 @@ namespace Retaguardia.Combat.Ammunition
         }
 
         /// <summary>
-        /// Gasto de un contacto: cada escuadra del acceso hace fuego sobre el grupo (una ráfaga por
-        /// infectado, ×1,5 a corta distancia, ×(1+2·blindaje) contra acorazados, por la eficacia de sus
-        /// hombres); el contracarro solo tira cohetes contra masas y acorazados; los morteros del sector
-        /// baten los grupos detectados a distancia y las masas. Anota en <paramref name="alerts"/> las
+        /// Gasto de un contacto por <see cref="Bursts"/>: cada escuadra del acceso hace fuego sobre el grupo
+        /// (una ráfaga por infectado, ×1,5 a corta distancia, ×(1+2·blindaje) contra acorazados; contra una masa,
+        /// una por cada área del calibre); el contracarro solo tira cohetes contra masas y acorazados; los
+        /// morteros del sector baten los grupos detectados a distancia y las masas. Anota en <paramref name="alerts"/> las
         /// escuadras que pasan a munición escasa o se quedan sin ella. Devuelve si cambió el fuego de alguna.
         /// </summary>
         public bool Engage(FrontSector s, FrontApproach a, InfectedDefinition kind, int size, bool close, StringBuilder alerts)
         {
             if (!Active || size <= 0) return false;
-            bool mass = size >= PerimeterSystem.MassSize || (kind != null && kind.Compact);
-            bool armored = kind != null && kind.Kind == InfectedKind.Armored;
-            double armor = kind != null ? kind.Armor : 0;
+            bool mass = PerimeterSystem.IsMass(kind, size);
             bool changed = false;
             double use = AmmoUse;
             for (int i = 0; i < a.SquadList.Count; i++)
             {
                 Squad q = a.SquadList[i];
                 if (q.Status != SquadStatus.Posted || q.Manning <= 0) continue;
-                SquadDefinition def = q.Definition;
-                if (def.HeavyOnly)
-                {
-                    if (armored || mass) Shoot(q, Math.Max(1, (int)Math.Ceiling((armored ? size : (size + PerimeterSystem.MassSize - 1) / PerimeterSystem.MassSize) * q.FatigueAmmo * use - 1e-9)));
-                    else Shoot(q, 0, Math.Max(1, (int)Math.Ceiling(size * 0.5 * q.Manning * q.FatigueAmmo * use)));
-                }
-                else
-                {
-                    // La fatiga (0.0.50) hace gastar más ráfagas por el mismo efecto.
-                    Shoot(q, Math.Max(1, (int)Math.Ceiling(size * (close ? CloseBursts : 1) * (1 + ArmorBursts * armor) * q.Manning * q.FatigueAmmo * use - 1e-9)));
-                }
-
+                // La fatiga (0.0.50) hace gastar más ráfagas por el mismo efecto.
+                int side;
+                int main = Bursts(q.Definition, kind, size, close, q.Manning, q.FatigueAmmo, use, out side);
+                Shoot(q, main, side);
                 changed |= Settle(q, alerts);
                 changed |= q.AmmoStale;
             }
@@ -360,12 +348,57 @@ namespace Retaguardia.Combat.Ammunition
             {
                 Squad q = s.SquadList[i];
                 if (!q.Definition.Indirect || q.Status != SquadStatus.Posted || q.Manning <= 0) continue;
-                Shoot(q, Math.Max(1, (int)Math.Ceiling((size + MortarGroup - 1) / MortarGroup * q.FatigueAmmo * use - 1e-9)));
+                int side;
+                Shoot(q, Bursts(q.Definition, kind, size, close, q.Manning, q.FatigueAmmo, use, out side), side);
                 changed |= Settle(q, alerts);
                 changed |= q.AmmoStale;
             }
 
             return changed;
+        }
+
+        /// <summary>
+        /// Infectados que bate cada ráfaga, cohete o granada del arma contra una masa (0.0.91): el área del
+        /// calibre (<see cref="CaliberDefinition.AreaFactor"/>), al menos uno.
+        /// </summary>
+        public static double Area(SquadDefinition def) => def.Caliber != null ? Math.Max(1, def.Caliber.AreaFactor) : 1;
+
+        /// <summary>Tiros del arma contra una masa: uno por cada <see cref="Area"/> infectados.</summary>
+        public static int Groups(SquadDefinition def, int size) => Math.Max(1, (int)Math.Ceiling(size / Area(def) - 1e-9));
+
+        /// <summary>
+        /// Ráfagas del arma principal de una escuadra contra un grupo y, en <paramref name="sideBursts"/>, las
+        /// de su arma personal (0.0.91: una sola regla para el gasto de la partida y la tasación de armamento).
+        /// <list type="bullet">
+        /// <item>Armas de acceso: una ráfaga por infectado, ×1,5 a corta distancia y ×(1+2·blindaje); contra una
+        /// masa, una por cada área del calibre. Por la eficacia de sus hombres, la fatiga y el gasto ordenado.</item>
+        /// <item>Contracarro: un cohete por acorazado; contra una masa, uno por cada área; contra grupos
+        /// dispersos, solo el arma personal.</item>
+        /// <item>Mortero: una granada por cada área del calibre, salvo a grupos dispersos a corta distancia.</item>
+        /// </list>
+        /// </summary>
+        public static int Bursts(SquadDefinition def, InfectedDefinition kind, int size, bool close, double manning, double fatigue, double use, out int sideBursts)
+        {
+            sideBursts = 0;
+            bool mass = PerimeterSystem.IsMass(kind, size);
+            if (def.Indirect)
+            {
+                if (close && !mass) return 0;
+                return Math.Max(1, (int)Math.Ceiling(Groups(def, size) * fatigue * use - 1e-9));
+            }
+
+            if (def.HeavyOnly)
+            {
+                bool armored = kind != null && kind.Kind == InfectedKind.Armored;
+                if (armored) return Math.Max(1, (int)Math.Ceiling(size * fatigue * use - 1e-9));
+                if (mass) return Math.Max(1, (int)Math.Ceiling(Groups(def, size) * fatigue * use - 1e-9));
+                sideBursts = Math.Max(1, (int)Math.Ceiling(size * 0.5 * manning * fatigue * use));
+                return 0;
+            }
+
+            double armor = kind != null ? kind.Armor : 0;
+            double per = mass ? Area(def) : 1;
+            return Math.Max(1, (int)Math.Ceiling(size * (close ? CloseBursts : 1) * (1 + ArmorBursts * armor) * manning * fatigue * use / per - 1e-9));
         }
 
         /// <summary>Compara el estado de munición con el último parte; anota el paso a escasa o sin munición. Devuelve si cambió.</summary>

@@ -140,17 +140,18 @@ namespace Retaguardia.Core.Modifiers
                 return;
             }
 
+            // Sin copia si la fuente repite sus modificadores (0.0.91): las fuentes que se reescriben cada ciclo no asignan.
+            StatModifier[] existing;
+            bool known = _bySource.TryGetValue(sourceId, out existing);
+            if (known && SameModifiers(existing, modifiers))
+            {
+                return;
+            }
+
             var copy = new StatModifier[modifiers.Count];
             for (int i = 0; i < copy.Length; i++)
             {
                 copy[i] = modifiers[i];
-            }
-
-            StatModifier[] existing;
-            bool known = _bySource.TryGetValue(sourceId, out existing);
-            if (known && SameModifiers(existing, copy))
-            {
-                return;
             }
 
             _bySource[sourceId] = copy;
@@ -288,9 +289,9 @@ namespace Retaguardia.Core.Modifiers
             return aggregate;
         }
 
-        private static bool SameModifiers(StatModifier[] a, StatModifier[] b)
+        private static bool SameModifiers(StatModifier[] a, IReadOnlyList<StatModifier> b)
         {
-            if (a.Length != b.Length) return false;
+            if (a.Length != b.Count) return false;
             for (int i = 0; i < a.Length; i++)
             {
                 if (!string.Equals(a[i].Stat, b[i].Stat, StringComparison.Ordinal) || a[i].Kind != b[i].Kind || a[i].Value != b[i].Value)

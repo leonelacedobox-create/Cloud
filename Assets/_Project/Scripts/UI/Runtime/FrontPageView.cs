@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Retaguardia.Combat.Ammunition;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Combat.Threat;
@@ -255,6 +256,10 @@ namespace Retaguardia.UI
         private readonly Label _aSource;
         private readonly Label _aTotals;
         private readonly VisualElement _ammoHost;
+        private readonly Label _armText;
+        private readonly Label _armProfile;
+        private readonly VisualElement _armHost;
+        private readonly List<ArmamentBlock> _armBlocks = new List<ArmamentBlock>();
         private readonly List<AmmoBlock> _ammoBlocks = new List<AmmoBlock>();
         private readonly VisualElement _intelPanel;
         private readonly Label _iStage;
@@ -664,6 +669,16 @@ namespace Retaguardia.UI
             ammo.Add(_ammoHost);
             _aTotals = Ui.Text(string.Empty, "front__note");
             ammo.Add(_aTotals);
+            ammo.Add(Ui.Text("RENDIMIENTO POR CALIBRE", "front__heading"));
+            _armText = Ui.Text(string.Empty, "front__note");
+            hints.Attach(_armText, () => "(R) MEJOR RENDIMIENTO: MÁS FUEGO POR INFECTADO POR CADA MINUTO DE MÁQUINA, ENTRE LAS ARMAS QUE AÑADEN AL MENOS UN "
+                + PerimeterState.Percent(ArmamentAppraisal.MinGain) + " DE FUEGO. (P) MÁS FUEGO POR PUESTO DE GUARNICIÓN: EL MORTERO BATE TODOS LOS ACCESOS DEL SECTOR DESDE UN PUESTO;"
+                + " CUENTA SI SU RENDIMIENTO LLEGA A LA MITAD DEL MEJOR.");
+            ammo.Add(_armText);
+            _armProfile = Ui.Text(string.Empty, "front__note");
+            ammo.Add(_armProfile);
+            _armHost = Ui.Box("front__contacts");
+            ammo.Add(_armHost);
 
             VisualElement registerPanel = Ui.Panel("RELACIÓN DE BAJAS", out register, "front__panel");
             right.Add(registerPanel);
@@ -880,6 +895,9 @@ namespace Retaguardia.UI
                 Ui.SetText(_aSource, am.SourceText);
                 Ui.SetText(_aTotals, am.TotalsText);
                 for (int i = 0; i < _ammoBlocks.Count && i < am.Rows.Count; i++) _ammoBlocks[i].Bind(am.Rows[i]);
+                Ui.SetText(_armText, am.ArmamentText);
+                Ui.SetText(_armProfile, am.ProfileText);
+                for (int i = 0; i < _armBlocks.Count && i < am.Armament.Count; i++) _armBlocks[i].Bind(am.Armament[i]);
             }
 
             ThreatPanel t = _model.Threat;
@@ -1073,6 +1091,15 @@ namespace Retaguardia.UI
                 var block = new AmmoBlock();
                 _ammoBlocks.Add(block);
                 _ammoHost.Add(block.Root);
+            }
+
+            _armHost.Clear();
+            _armBlocks.Clear();
+            for (int i = 0; i < _model.Ammunition.Armament.Count; i++)
+            {
+                var block = new ArmamentBlock();
+                _armBlocks.Add(block);
+                _armHost.Add(block.Root);
             }
 
             _intelHost.Clear();
@@ -1732,12 +1759,54 @@ namespace Retaguardia.UI
             }
         }
 
+        private sealed class ArmamentBlock
+        {
+            private readonly Label _title;
+            private readonly Label _cost;
+            private readonly Label _raw;
+            private readonly Label _classes;
+            private readonly Label _role;
+            private readonly Label _spend;
+
+            public ArmamentBlock()
+            {
+                Root = Ui.Box("front__row");
+                _title = Ui.Text(string.Empty, "front__name");
+                _cost = Ui.Text(string.Empty, "front__spec");
+                _raw = Ui.Text(string.Empty, "front__note");
+                _classes = Ui.Text(string.Empty, "front__spec");
+                _role = Ui.Text(string.Empty, "front__state");
+                _spend = Ui.Text(string.Empty, "front__note");
+                Root.Add(_title);
+                Root.Add(_cost);
+                Root.Add(_raw);
+                Root.Add(_classes);
+                Root.Add(_role);
+                Root.Add(_spend);
+            }
+
+            public VisualElement Root { get; }
+
+            public void Bind(ArmamentLine row)
+            {
+                Ui.SetText(_title, row.Title);
+                Ui.SetText(_cost, row.CostText);
+                Ui.SetText(_raw, row.RawText);
+                Ui.SetText(_classes, row.ClassText);
+                Ui.SetText(_role, row.RoleText);
+                Ui.Toggle(_role, "front__line--warning", !row.Useful);
+                Ui.SetText(_spend, row.SpendText);
+                Ui.Toggle(Root, "front__row--unbuilt", !row.InSector);
+            }
+        }
+
         private sealed class FormBlock
         {
             private readonly Label _title;
             private readonly Label _spec;
             private readonly Label _fire;
             private readonly Label _cost;
+            private readonly Label _role;
             private readonly Label _post;
             private readonly Label _block;
             private readonly Button _form;
@@ -1764,11 +1833,13 @@ namespace Retaguardia.UI
                 _spec = Ui.Text(string.Empty, "front__spec");
                 _fire = Ui.Text(string.Empty, "front__spec");
                 _cost = Ui.Text(string.Empty, "front__note");
+                _role = Ui.Text(string.Empty, "front__note");
                 _post = Ui.Text(string.Empty, "front__note");
                 _block = Ui.Text(string.Empty, "front__note");
                 Root.Add(_spec);
                 Root.Add(_fire);
                 Root.Add(_cost);
+                Root.Add(_role);
                 Root.Add(_post);
                 Root.Add(_block);
             }
@@ -1781,6 +1852,8 @@ namespace Retaguardia.UI
                 Ui.SetText(_spec, row.SpecText);
                 Ui.SetText(_fire, row.FireText);
                 Ui.SetText(_cost, row.CostText);
+                Ui.SetText(_role, row.RoleText);
+                _role.style.display = row.RoleText.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
                 Ui.SetText(_post, row.PostText);
                 Ui.SetText(_block, row.Block);
                 _block.style.display = row.CanForm ? DisplayStyle.None : DisplayStyle.Flex;

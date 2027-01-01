@@ -159,7 +159,14 @@ namespace Retaguardia.Combat.Endurance
                 if (level >= EnduranceLevel.Critical && e.Limiting != null && !double.IsInfinity(e.Hours))
                 {
                     if (e.Hours * 60 < 1) sb.Append(". MUNICIÓN DE ").Append(e.Limiting.Definition.ShortName).Append(" AGOTADA EN EL SECTOR");
-                    else sb.Append(". AGOTAMIENTO PREVISTO HACIA LAS ").Append(ThreatState.Clock(now + (long)Math.Floor(e.Hours * 60)));
+                    else
+                    {
+                        sb.Append(". AGOTAMIENTO PREVISTO HACIA LAS ").Append(ThreatState.Clock(now + (long)Math.Floor(e.Hours * 60)));
+                        // El perfil de 24 h adelanta el agotamiento cuando el sector entra en sus horas de más fuego (0.0.91):
+                        // el parte da también esa hora, la prudente, si la adelanta en una hora o más.
+                        if (!double.IsNaN(e.ForecastHours) && e.ForecastHours <= e.Hours - 1)
+                            sb.Append("; CON EL PERFIL DE FUEGO DE 24 H, HACIA LAS ").Append(ThreatState.Clock(now + (long)Math.Floor(e.ForecastHours * 60)));
+                    }
                 }
 
                 Report(LogChannel.Combat, d != null ? (Precedence)d.Precedence : Precedence.Priority, sb.ToString());

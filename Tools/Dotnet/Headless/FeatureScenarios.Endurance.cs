@@ -149,8 +149,12 @@ namespace Retaguardia.Headless
                 for (int i = 1; i < 5; i++) if (l.FirstAt[i] > 0) Line("   " + ThreatWhen(l.FirstAt[i]) + " [" + l.FirstPrecedence[i] + "] " + l.FirstText[i]);
             }
 
-            double errorLow = lDry.DryAt > 0 && lDry.PredictedLow > 0 ? (lDry.DryAt - lDry.PredictedLow) / 60.0 : double.NaN;
-            double errorCritical = lDry.DryAt > 0 && lDry.PredictedCritical > 0 ? (lDry.DryAt - lDry.PredictedCritical) / 60.0 : double.NaN;
+            // 0.0.91: el desvío se mide frente a la hora prudente, la más temprana entre el consumo actual y el perfil de 24 h,
+            // que es la que da el parte cuando el sector entra en sus horas de más fuego.
+            double prudentLow = Math.Min(lDry.PredictedLow, lDry.ForecastLow), prudentCritical = Math.Min(lDry.PredictedCritical, lDry.ForecastCritical);
+            double errorLow = lDry.DryAt > 0 && lDry.PredictedLow > 0 ? (lDry.DryAt - prudentLow) / 60.0 : double.NaN;
+            double errorCritical = lDry.DryAt > 0 && lDry.PredictedCritical > 0 ? (lDry.DryAt - prudentCritical) / 60.0 : double.NaN;
+            bool prudentPart = lDry.ForecastCritical > lDry.PredictedCritical - 60 || lDry.FirstText[(int)EnduranceLevel.Critical].Contains("; CON EL PERFIL DE FUEGO DE 24 H, HACIA LAS ");
             Line("PREVISIÓN (SIN REPOSICIÓN): AL ENTRAR EN BAJO (" + ThreatWhen(lDry.LowAt) + ", LIMITA " + lDry.LowCaliber + ") AGOTAMIENTO PREVISTO EL " + ThreatWhen((int)lDry.PredictedLow)
                 + " (PERFIL DE 24 H: " + ThreatWhen((int)lDry.ForecastLow) + ") · AL ENTRAR EN CRÍTICO (" + ThreatWhen(lDry.CriticalAt) + ", LIMITA " + lDry.CriticalCaliber + ") PREVISTO EL "
                 + ThreatWhen((int)lDry.PredictedCritical) + " (PERFIL: " + ThreatWhen((int)lDry.ForecastCritical) + ") · PRIMERA ESCUADRA SIN MUNICIÓN DEL CALIBRE EL " + ThreatWhen(lDry.DryAt)
@@ -181,14 +185,14 @@ namespace Retaguardia.Headless
 
             // Previsión prudente: el agotamiento real no llega más de 2 h antes de lo previsto, ni con el perfil de 24 h.
             bool forecast = !double.IsNaN(errorCritical) && errorCritical >= -2 && !double.IsNaN(errorLow) && errorLow >= -2
-                && lDry.DryAt >= lDry.ForecastLow - 120 && lDry.DryAt >= lDry.ForecastCritical - 120 && lDry.ForecastBreaches == 0 && lDry.ForecastSamples > 0;
+                && lDry.DryAt >= lDry.ForecastLow - 120 && lDry.DryAt >= lDry.ForecastCritical - 120 && lDry.ForecastBreaches == 0 && lDry.ForecastSamples > 0 && prudentPart;
             bool orders = lCmd.Dispatches >= 2 && lCmd.ByCombat == lCmd.Dispatches && lCmd.MaxHoursAtDispatch < RouteOrderState.DefaultCombatHours
                 && lCmd.FirstDispatch.Contains("EN FORMACIÓN POR TIEMPO RESTANTE DE COMBATE DE ZI ") && lCmd.FirstDispatch.Contains(", MÍNIMO 24 H");
             bool inbound = lCmd.InboundAt > 0 && lCmd.InboundHours > lCmd.InboundOnSite && lCmd.InboundText.Contains("EN CAMINO: ") && lCmd.InboundText.Contains("EN EL CONVOY ");
             bool held = lCmd.Worst <= EnduranceLevel.Low && lCmd.DryMinutes < lDry.DryMinutes && lDry.Worst == EnduranceLevel.Exhausted;
             report.Check("TRC: seguimiento desde el enlace y, tras el asentamiento, resumen del frente con el tiempo de cada sector", summaryOk);
             report.Check("TRC: sin munición para ZI el tiempo empeora hasta AGOTÁNDOSE, cada nivel con su parte y la precedencia del catálogo (AJUSTADO R, BAJO P, CRÍTICO O, AGOTÁNDOSE Z)", ladder);
-            report.Check("TRC: previsión prudente: el agotamiento real no llega más de 2 h antes del previsto al entrar en BAJO y en CRÍTICO, y el perfil de 24 h nunca es más optimista", forecast);
+            report.Check("TRC: previsión prudente: el agotamiento real no llega más de 2 h antes de la hora prudente al entrar en BAJO y en CRÍTICO, el parte de CRÍTICO la da cuando el perfil la adelanta y el perfil de 24 h nunca es más optimista", forecast);
             report.Check("ORDEN POR TRC: los convoyes a ZI salen por tiempo restante de combate bajo 24 h, con ese motivo en el parte", orders);
             report.Check("ORDEN POR TRC: lo que va en camino cuenta en el tiempo de ZI, con el convoy y su llegada", inbound);
             report.Check("ORDEN POR TRC: ZI no pasa de BAJO y pasa menos tiempo sin munición que sin reposición, que llega a AGOTÁNDOSE", held);
