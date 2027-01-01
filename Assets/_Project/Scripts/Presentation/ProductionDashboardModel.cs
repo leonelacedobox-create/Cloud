@@ -141,8 +141,6 @@ namespace Retaguardia.Presentation
 
         private readonly FactoryFlowModel _factory = new FactoryFlowModel();
 
-        private readonly PlantsModel _plants = new PlantsModel();
-
         /// <summary>"PLANTAS: NIVEL MEDIO 12 · REFORMAS DISPONIBLES 2 · EN REFORMA 1" (0.0.21); vacío sin plantas visibles.</summary>
         public string PlantsText { get; private set; } = string.Empty;
 
@@ -164,8 +162,6 @@ namespace Retaguardia.Presentation
 
         /// <summary>Revisión vencida, avería o revisiones sin material.</summary>
         public bool WorkshopAlert { get; private set; }
-
-        private readonly DiagnosticsModel _diagnostics = new DiagnosticsModel();
 
         /// <summary>"DIAGNÓSTICO: UTILIZACIÓN 78% · LATÓN FRENA 3 LÍNEAS · AMPLIAR FUN-1 EN 2 MÁQUINAS" (0.0.24); vacío sin líneas.</summary>
         public string DiagnosisText { get; private set; } = string.Empty;
@@ -292,18 +288,19 @@ namespace Retaguardia.Presentation
                 _factory.Refresh(game);
                 FactoryText = _factory.ShortText;
                 FactoryAlert = _factory.Stopped > 0 || _factory.LimitingCount > 0;
-                _plants.Refresh(game);
-                PlantsText = _plants.Visible ? _plants.SummaryText : string.Empty;
-                PlantsAlert = _plants.DueCount > 0;
+                // 0.0.91: compuesto desde el estado, sin un panel de plantas entero con sus tarjetas.
+                PlantsText = PlantsModel.AddDashboardText(_text.Begin(), game).Text(PlantsText);
+                PlantsAlert = PlantsModel.DashboardAlert(game);
                 _fuel.Refresh(game);
                 FuelText = _fuel.Visible ? AddFuelSummary(_text.Begin(), _fuel).Text(FuelText) : string.Empty;
                 FuelAlert = _fuel.Visible && _fuel.Alert;
                 _workshop.Refresh(game);
                 WorkshopText = _workshop.AddDashboardText(_text.Begin(), stock).Text(WorkshopText);
                 WorkshopAlert = WorkshopText.Length > 0 && _workshop.Alert;
-                _diagnostics.Refresh(game);
-                DiagnosisText = _diagnostics.Visible ? _diagnostics.DashboardText : string.Empty;
-                DiagnosisAlert = DiagnosisText.Length > 0 && _diagnostics.PrimaryAlert;
+                // 0.0.91: compuesto desde el estado, como las demás líneas; antes guardaba un panel de diagnóstico entero y lo
+                // refrescaba, con sus fichas de línea y su clasificación, para leer esta línea.
+                DiagnosisText = DiagnosticsModel.AddDashboardText(_text.Begin(), game).Text(DiagnosisText);
+                DiagnosisAlert = DiagnosisText.Length > 0 && DiagnosticsModel.DashboardAlert(game);
                 _directorate.Refresh(game);
                 DirectorateText = _directorate.Visible ? _directorate.DashboardText : string.Empty;
                 DirectorateAlert = DirectorateText.Length > 0 && _directorate.AcopioActive;

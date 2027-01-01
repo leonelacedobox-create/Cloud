@@ -250,8 +250,7 @@ namespace Retaguardia.Presentation
                 PrimaryAlert = false;
                 PrimaryLineKey = null;
                 PrimaryCanApply = false;
-                DashboardText = state.MinutesObserved == 0 ? string.Empty
-                    : DiagnosisText.AddPercent(t.Begin().Add("DIAGNÓSTICO: UTILIZACIÓN "), state.Utilization).Add(" · SIN CUELLOS DE BOTELLA").Text(DashboardText);
+                DashboardText = state.MinutesObserved == 0 ? string.Empty : AddDashboard(t.Begin(), state, catalog).Text(DashboardText);
             }
             else
             {
@@ -264,9 +263,7 @@ namespace Retaguardia.Presentation
                 PrimaryAlert = true;
                 PrimaryLineKey = worst.Line.Key;
                 PrimaryCanApply = worst.Executable;
-                DiagnosisText.AddPercent(t.Begin().Add("DIAGNÓSTICO: UTILIZACIÓN "), state.Utilization).Add(" · ");
-                DiagnosisText.AddResource(t, primary.Brake, primary.Item, catalog).Add(" FRENA ");
-                DashboardText = DiagnosisText.AddRemedy(DiagnosisText.AddCount(t, primary.Lines, "LÍNEA", "LÍNEAS").Add(" · "), worst, catalog).Text(DashboardText);
+                DashboardText = AddDashboard(t.Begin(), state, catalog).Text(DashboardText);
             }
 
             if (state.ReportedKey >= 0)
@@ -278,6 +275,36 @@ namespace Retaguardia.Presentation
             {
                 AlertText = state.Alerts > 0 ? AddParts(t.Begin().Add("SIN PARTE VIGENTE · "), state).Text(AlertText) : "SIN PARTES DE CUELLO DE BOTELLA";
             }
+        }
+
+        /// <summary>
+        /// <see cref="DashboardText"/> compuesto en <paramref name="into"/> desde el estado del diagnóstico, sin las fichas, la
+        /// clasificación ni la firma del panel (0.0.91): el cuadro de mando solo muestra esta línea, y antes guardaba un modelo
+        /// entero que componía todas las fichas para ella. Sin diagnóstico o sin líneas no añade nada.
+        /// </summary>
+        public static TextComposer AddDashboardText(TextComposer into, GameManager game)
+        {
+            DiagnosticsState state;
+            EconomyState economy;
+            if (game == null || !game.Context.Services.TryGet(out state) || !game.Context.Services.TryGet(out economy) || state.Lines.Count == 0) return into;
+            return state.Primary == null && state.MinutesObserved == 0 ? into : AddDashboard(into, state, economy.Catalog);
+        }
+
+        /// <summary>Hay cuello de botella principal (<see cref="PrimaryAlert"/>), sin componer el panel (0.0.91).</summary>
+        public static bool DashboardAlert(GameManager game)
+        {
+            DiagnosticsState state;
+            return game != null && game.Context.Services.TryGet(out state) && state.Lines.Count > 0 && state.Primary != null;
+        }
+
+        /// <summary>"DIAGNÓSTICO: UTILIZACIÓN 78% · LATÓN FRENA 3 LÍNEAS · AMPLIAR FUN-1 EN 2 MÁQUINAS", o "… · SIN CUELLOS DE BOTELLA".</summary>
+        private static TextComposer AddDashboard(TextComposer into, DiagnosticsState state, ItemCatalog catalog)
+        {
+            ResourceBrake primary = state.Primary;
+            DiagnosisText.AddPercent(into.Add("DIAGNÓSTICO: UTILIZACIÓN "), state.Utilization);
+            if (primary == null) return into.Add(" · SIN CUELLOS DE BOTELLA");
+            DiagnosisText.AddResource(into.Add(" · "), primary.Brake, primary.Item, catalog).Add(" FRENA ");
+            return DiagnosisText.AddRemedy(DiagnosisText.AddCount(into, primary.Lines, "LÍNEA", "LÍNEAS").Add(" · "), primary.Worst, catalog);
         }
 
         /// <summary>Ficha de una línea por clave (null si no hay).</summary>

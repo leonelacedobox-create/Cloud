@@ -155,10 +155,7 @@ namespace Retaguardia.Presentation
             for (int i = 0; i < plants.Plants.Count; i++)
             {
                 PlantRecord p = plants.Plants[i];
-                LineDefinition line = p.Line;
-                bool unlocked = line.RequiredUnlock == null || (unlocks != null && unlocks.IsUnlocked(line.RequiredUnlock));
-                int built = lines.CountOf(line.Id);
-                if (!unlocked && built == 0 && p.Hours <= 0) continue;
+                if (!Shown(p, lines, unlocks)) continue;
                 if (n == _cards.Count) _cards.Add(new PlantCard());
                 PlantCard c = _cards[n++];
                 Bind(c, p, lines, economy, items, game.Context);
@@ -177,10 +174,69 @@ namespace Retaguardia.Presentation
             {
                 _summaryKey = key;
                 // 0.0.91: compuesto; si la clave cambia y el texto no (el nivel medio redondea), conserva su cadena.
-                SummaryText = n == 0 ? string.Empty
-                    : _text.Begin().Add("PLANTAS ").Add(n).Add(" · NIVEL MEDIO ").Add(Math.Floor((double)levels / n), "0")
-                        .Add(" · REFORMAS DISPONIBLES ").Add(due).Add(" · EN REFORMA ").Add(reforming).Add(" · CONCLUIDAS ").Add(done).Text(SummaryText);
+                SummaryText = n == 0 ? string.Empty : AddSummary(_text.Begin(), n, levels, due, reforming, done).Text(SummaryText);
             }
+        }
+
+        /// <summary>
+        /// <see cref="SummaryText"/> compuesto en <paramref name="into"/> desde el estado de las plantas, sin sus tarjetas (0.0.91): el
+        /// cuadro de mando solo muestra esta línea, y antes guardaba un panel entero que componía cada tarjeta para ella. Sin plantas
+        /// a la vista no añade nada.
+        /// </summary>
+        public static TextComposer AddDashboardText(TextComposer into, GameManager game)
+        {
+            int n, levels, due, reforming, done;
+            return Count(game, out n, out levels, out due, out reforming, out done) && n > 0 ? AddSummary(into, n, levels, due, reforming, done) : into;
+        }
+
+        /// <summary>Alguna planta a la vista tiene un hito alcanzado sin reformar (<see cref="DueCount"/>), sin componer el panel (0.0.91).</summary>
+        public static bool DashboardAlert(GameManager game)
+        {
+            int n, levels, due, reforming, done;
+            return Count(game, out n, out levels, out due, out reforming, out done) && due > 0;
+        }
+
+        /// <summary>Las cuentas del resumen, con las plantas que muestra el panel; false sin plantas, líneas o economía.</summary>
+        private static bool Count(GameManager game, out int n, out int levels, out int due, out int reforming, out int done)
+        {
+            n = levels = due = reforming = done = 0;
+            PlantState plants;
+            LineState lines;
+            EconomyState economy;
+            if (game == null || !game.Context.Services.TryGet(out plants) || !game.Context.Services.TryGet(out lines) || !game.Context.Services.TryGet(out economy))
+            {
+                return false;
+            }
+
+            IUnlockQuery unlocks;
+            game.Context.Services.TryGet(out unlocks);
+            for (int i = 0; i < plants.Plants.Count; i++)
+            {
+                PlantRecord p = plants.Plants[i];
+                if (!Shown(p, lines, unlocks)) continue;
+                n++;
+                levels += p.Level;
+                if (p.ReformAvailable) due++;
+                if (p.InReform) reforming++;
+                done += p.Reforms;
+            }
+
+            return true;
+        }
+
+        /// <summary>El panel muestra las plantas autorizadas y las que ya tienen líneas u horas.</summary>
+        private static bool Shown(PlantRecord p, LineState lines, IUnlockQuery unlocks)
+        {
+            LineDefinition line = p.Line;
+            bool unlocked = line.RequiredUnlock == null || (unlocks != null && unlocks.IsUnlocked(line.RequiredUnlock));
+            return unlocked || lines.CountOf(line.Id) > 0 || p.Hours > 0;
+        }
+
+        /// <summary>"PLANTAS 4 · NIVEL MEDIO 14 · REFORMAS DISPONIBLES 2 · EN REFORMA 1 · CONCLUIDAS 3".</summary>
+        private static TextComposer AddSummary(TextComposer into, int n, int levels, int due, int reforming, int done)
+        {
+            return into.Add("PLANTAS ").Add(n).Add(" · NIVEL MEDIO ").Add(Math.Floor((double)levels / n), "0")
+                .Add(" · REFORMAS DISPONIBLES ").Add(due).Add(" · EN REFORMA ").Add(reforming).Add(" · CONCLUIDAS ").Add(done);
         }
 
         private void Bind(PlantCard c, PlantRecord p, LineState lines, EconomyState economy, ItemCatalog items, SimulationContext context)

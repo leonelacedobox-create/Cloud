@@ -734,6 +734,84 @@ namespace Retaguardia.Tests
             Assert.AreNotSame(rootText, model.Find(press.Key).RootText);
         }
 
+        [Test]
+        public void TheDashboardComposesItsDiagnosisLineFromTheStateAsThePanelSaysIt()
+        {
+            // El cuadro de mando compone su línea desde el estado (0.0.91), sin refrescar un panel de diagnóstico entero: dice lo que
+            // diría un panel recién creado, conserva la cadena que dice lo mismo y, al componerla, solo asigna la cadena nueva.
+            var t = new Core.Text.TextComposer();
+            var dashboard = new ProductionDashboardModel();
+            Assert.AreEqual(0, DiagnosticsModel.AddDashboardText(t.Begin(), null).Length);
+            Assert.IsFalse(DiagnosticsModel.DashboardAlert(null));
+            Assert.AreEqual(0, DiagnosticsModel.AddDashboardText(t.Begin(), _game).Length, "Sin líneas no hay diagnóstico.");
+            Assert.IsFalse(DiagnosticsModel.DashboardAlert(_game));
+            dashboard.Refresh(_game);
+            Assert.AreEqual(string.Empty, dashboard.DiagnosisText);
+            Assert.IsFalse(dashboard.DiagnosisAlert);
+
+            ProductionLine foundry = Build(Foundry, SmeltBrass, 1);
+            string line = string.Empty;
+            int unobserved = 0, clear = 0, primaries = 0, kept = 0, composed = 0;
+            for (int minute = 0; minute < 420; minute++)
+            {
+                if (minute == 0) Build(Press, Press556, 3);
+                if (minute == 5)
+                {
+                    _brass = false;
+                    SetAmount(ItemKeys.Brass, 0);
+                }
+
+                if (minute == 250)
+                {
+                    // Sin fulminantes la prensa entera se para, y el cuello de botella principal es otro recurso.
+                    _primer = false;
+                    SetAmount(ItemKeys.Primer, 0);
+                }
+
+                if (minute == 330) _primer = true;
+                if (minute > 0) Minutes(1);
+
+                var panel = new DiagnosticsModel();
+                panel.Refresh(_game);
+                string expected = panel.Visible ? panel.DashboardText : string.Empty;
+                bool expectedAlert = expected.Length > 0 && panel.PrimaryAlert;
+                if (_diag.Lines.Count > 0 && _diag.MinutesObserved == 0) unobserved++;
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                string now = DiagnosticsModel.AddDashboardText(t.Begin(), _game).Text(line);
+                bool alert = DiagnosticsModel.DashboardAlert(_game);
+                long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+                string what = "Minuto " + minute + ": ";
+                Assert.AreEqual(expected, now, what + "la línea del cuadro de mando");
+                Assert.AreEqual(panel.Visible && panel.PrimaryAlert, alert, what + "la alerta");
+                if (ReferenceEquals(now, line))
+                {
+                    Assert.AreEqual(0, bytes, what + "sin cambios no asigna");
+                    kept++;
+                }
+                else
+                {
+                    Assert.LessOrEqual(bytes, Math.Max(24, (22 + 2 * now.Length + 7) / 8 * 8), what + "solo la cadena nueva");
+                    composed++;
+                }
+
+                line = now;
+                string shown = dashboard.DiagnosisText;
+                dashboard.Refresh(_game);
+                Assert.AreEqual(expected, dashboard.DiagnosisText, what + "el cuadro de mando");
+                Assert.AreEqual(expectedAlert, dashboard.DiagnosisAlert, what + "la alerta del cuadro de mando");
+                if (shown == expected) Assert.AreSame(shown, dashboard.DiagnosisText, what + "conserva la cadena");
+                if (expected.Length > 0 && !alert) clear++;
+                if (alert) primaries++;
+            }
+
+            Assert.IsNotNull(foundry);
+            Assert.Greater(unobserved, 0, "Con líneas y sin ningún minuto observado, el cuadro de mando no dice nada.");
+            Assert.Greater(clear, 120, "Sin cuello de botella principal.");
+            Assert.Greater(primaries, 200, "Con cuello de botella principal.");
+            Assert.Greater(kept, 250);
+            Assert.Greater(composed, 100);
+        }
+
         /// <summary>Los textos del diagnóstico con las concatenaciones de antes de la 0.0.91, leídos del análisis.</summary>
         private Dictionary<string, string> DiagnosisAsBefore()
         {

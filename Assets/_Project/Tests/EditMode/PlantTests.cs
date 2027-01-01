@@ -597,6 +597,89 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void TheDashboardComposesItsPlantsLineFromTheStateAsThePanelSaysIt()
+        {
+            // El cuadro de mando compone su línea desde el estado (0.0.91), sin refrescar un panel de plantas entero: dice lo que diría
+            // un panel recién creado, con las mismas plantas a la vista, conserva la cadena que dice lo mismo y solo asigna la nueva.
+            var t = new Core.Text.TextComposer();
+            var dashboard = new ProductionDashboardModel();
+            var seen = new System.Collections.Generic.HashSet<string>();
+            string line = string.Empty;
+            int kept = 0, composed = 0, alerts = 0;
+            Assert.AreEqual(0, PlantsModel.AddDashboardText(t.Begin(), null).Length);
+            Assert.IsFalse(PlantsModel.DashboardAlert(null));
+
+            void Check(string what)
+            {
+                // Un ciclo de por medio: la puerta del cuadro de mando no recompone lo que cambia fuera de un ciclo.
+                _game.Step(1);
+                var panel = new PlantsModel();
+                panel.Refresh(_game);
+                string expected = panel.Visible ? panel.SummaryText : string.Empty;
+                long before = System.GC.GetAllocatedBytesForCurrentThread();
+                string now = PlantsModel.AddDashboardText(t.Begin(), _game).Text(line);
+                bool alert = PlantsModel.DashboardAlert(_game);
+                long bytes = System.GC.GetAllocatedBytesForCurrentThread() - before;
+                Assert.AreEqual(expected, now, what);
+                Assert.AreEqual(panel.DueCount > 0, alert, what + ": la alerta");
+                if (ReferenceEquals(now, line))
+                {
+                    Assert.AreEqual(0, bytes, what + ": sin cambios no asigna");
+                    kept++;
+                }
+                else
+                {
+                    Assert.LessOrEqual(bytes, System.Math.Max(24, SizeOf(now)), what + ": solo la cadena nueva");
+                    composed++;
+                }
+
+                line = now;
+                string shown = dashboard.PlantsText;
+                dashboard.Refresh(_game);
+                Assert.AreEqual(expected, dashboard.PlantsText, what + ": el cuadro de mando");
+                Assert.AreEqual(alert, dashboard.PlantsAlert, what + ": la alerta del cuadro de mando");
+                if (shown == expected) Assert.AreSame(shown, dashboard.PlantsText, what + ": conserva la cadena");
+                if (alert) alerts++;
+                seen.Add(expected);
+            }
+
+            Check("Sin tipos de línea autorizados");
+            Assert.AreEqual(string.Empty, line);
+            _game.Context.Services.Get<UnlockState>().GrantSilently("unl.lines.press");
+            Check("Prensa autorizada sin líneas");
+            Check("Otra vez sin cambios");
+            BuildPress();
+            Check("Con una prensa");
+            Seconds(120);
+            Check("Con horas de prensa");
+            SetLevel(10);
+            Check("Hito de nivel 10 alcanzado");
+            Stock();
+            Assert.AreEqual(ReformOrderStatus.Done, Run(new PlantReformCommand(Press)).Status);
+            Check("En reforma");
+            Seconds(10);
+            Check("En reforma, más tarde");
+            Seconds(25);
+            Check("Reforma concluida");
+            SetLevel(27);
+            Check("Nivel 27, con la reforma de 25 pendiente");
+            _plants.SetHours("plant.foundry", 0.5);
+            Check("Una fundición sin autorizar con horas");
+            _plants.SetHours("plant.foundry", PressRecord.Definition.HoursForLevel(1));
+            Check("La fundición sin horas ni autorización");
+            _game.Context.Services.Get<UnlockState>().GrantSilently("unl.lines.foundry");
+            Check("La fundición autorizada");
+            _plants.SetHours("plant.foundry", 2000);
+            Check("La fundición con horas de sobra");
+            Check("Y sin cambios");
+
+            Assert.Greater(kept, 2);
+            Assert.Greater(composed, 8);
+            Assert.Greater(alerts, 2);
+            Assert.Greater(seen.Count, 8, string.Join(" | ", seen));
+        }
+
+        [Test]
         public void ACardThatGoesOverToAnotherPlantNamesItsMilestones()
         {
             // Antes de la 0.0.91, cada hito guardaba su nombre mientras no cambiara el nivel: si al autorizar una línea
