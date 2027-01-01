@@ -559,5 +559,83 @@ namespace Retaguardia.Tests
             StringAssert.Contains("CAMPAÑA 2 ABIERTA CON 6 VETERANOS", m.Journal[0]);
             StringAssert.StartsWith("HAN PASADO CON EL REPLIEGUE ", m.TotalsText);
         }
+
+        // ---------------------------------------------------------------- Recuento sin propuesta (0.0.89)
+
+        /// <summary>
+        /// El recuento de los que pasarían con el repliegue, que ya no compone la propuesta, da lo mismo que contar los
+        /// seleccionados de la propuesta: con pocos y muchos en el mínimo, con plazas de más y de menos, con oficios repetidos
+        /// y con designados.
+        /// </summary>
+        [Test]
+        public void TheCountOfThoseWhoWouldPassIsTheProposalsSelection()
+        {
+            Minutes(1);
+            JsonObject garrison = JsonReader.ParseObject(JsonWriter.Write(_garrison.CaptureState()));
+            JsonObject rear = JsonReader.ParseObject(JsonWriter.Write(_rear.CaptureState()));
+            int checks = 0, full = 0, short_ = 0, capped = 0, tolerance = 0;
+            var seen = new HashSet<int>();
+            for (int v = 0; v < 48; v++)
+            {
+                JsonObject g = JsonReader.ParseObject(JsonWriter.Write(garrison));
+                JsonArray soldiers = g.GetArray("soldiers");
+                for (int i = 0; i < soldiers.Count; i++)
+                {
+                    int k = (i * 7 + v * 3) % 11;
+                    // Justo en el mínimo, un pelo por debajo (dentro de la tolerancia), por debajo y por encima.
+                    double x = k == 0 ? 15 : k == 1 ? 15 - 1e-10 : k == 2 ? 15 - 1e-6 : v % 4 == 0 ? 0 : k * (v % 5 + 1);
+                    soldiers[i].AsObject().Set("x", x);
+                }
+
+                _garrison.RestoreState(g, null);
+                JsonObject r = JsonReader.ParseObject(JsonWriter.Write(rear));
+                JsonArray staff = r.GetArray("staff");
+                for (int i = 0; i < staff.Count; i++)
+                {
+                    JsonObject o = staff[i].AsObject();
+                    int k = (i * 5 + v) % 9;
+                    if (v % 3 != 0) o.Set("t", (i + v) % (v % 5 + 1));
+                    o.Set("x", k == 0 ? 20.0 * 1440 : k == 1 ? 20.0 * 1440 - 1e-7 : k < 4 ? 19.0 * 1440 : 1440.0 * (20 + k * (v % 6)));
+                    // Un solo maestro en el mínimo, dentro de la tolerancia: solo él cuenta.
+                    if (v % 8 == 7) o.Set("x", i == 0 ? 20.0 * 1440 - 1e-7 : 19.0 * 1440);
+                }
+
+                _rear.RestoreState(r, null);
+                double front = v % 6 == 0 ? -10 : v % 6 == 1 ? 30 : (v % 7) - 3;
+                double back = v % 5 == 0 ? -10 : v % 5 == 1 ? 30 : (v % 4) - 2;
+                _game.Context.Modifiers.SetSource("prueba.plazas", new[]
+                {
+                    new StatModifier(StatKeys.CadreFront, ModifierKind.Add, front), new StatModifier(StatKeys.CadreRear, ModifierKind.Add, back),
+                });
+                if (v % 4 == 2)
+                {
+                    List<CadreCandidate> p = Proposal(CadreKind.Front);
+                    if (p.Count > 0) Designate(CadreKind.Front, p[p.Count - 1].Serial);
+                    List<CadreCandidate> q = Proposal(CadreKind.Rear);
+                    if (q.Count > 0) Designate(CadreKind.Rear, q[q.Count - 1].Serial);
+                }
+
+                foreach (CadreKind kind in new[] { CadreKind.Front, CadreKind.Rear })
+                {
+                    List<CadreCandidate> proposal = Proposal(kind);
+                    int selected = proposal.Count(c => c.Selected);
+                    Assert.AreEqual(selected, _cadre.SelectedCount(kind), kind + " en el estado " + v);
+                    seen.Add(selected);
+                    if (selected == _cadre.CapacityOf(kind) && proposal.Count > selected) full++;
+                    if (selected < _cadre.CapacityOf(kind)) short_++;
+                    if (kind == CadreKind.Rear && selected < Math.Min(proposal.Count, _cadre.CapacityOf(kind))) capped++;
+                    if (kind == CadreKind.Rear && v % 8 == 7 && selected == 1) tolerance++;
+                    checks++;
+                }
+            }
+
+            Assert.AreEqual(96, checks);
+            Assert.Greater(tolerance, 0, "Un maestro dentro de la tolerancia del mínimo.");
+            Assert.Greater(full, 5, "Con más candidatos que plazas.");
+            Assert.Greater(short_, 5, "Con plazas de sobra.");
+            Assert.Greater(capped, 5, "Con oficios que ya tienen sus plazas.");
+            Assert.Greater(seen.Count, 6);
+            Assert.IsTrue(seen.Contains(0));
+        }
     }
 }

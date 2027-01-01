@@ -1,9 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
 using Retaguardia.Core;
-using Retaguardia.Core.Modifiers;
+using Retaguardia.Core.Text;
 using Retaguardia.Progression.Prestige;
 
 namespace Retaguardia.Presentation
@@ -53,6 +51,7 @@ namespace Retaguardia.Presentation
         private readonly List<ServiceRecordRow> _records = new List<ServiceRecordRow>();
         private readonly List<string> _journal = new List<string>();
         private readonly RefreshGate _gate = new RefreshGate();
+        private readonly TextComposer _text = new TextComposer(256);
 
         public bool Available { get; private set; }
 
@@ -101,8 +100,6 @@ namespace Retaguardia.Presentation
         /// <summary>Resultado de la última confirmación no ejecutada (lo fija la capa de UI).</summary>
         public string Feedback { get; set; } = string.Empty;
 
-        private readonly List<string> _dividends = new List<string>();
-
         public void Refresh(GameManager game)
         {
             PrestigeState s;
@@ -117,13 +114,21 @@ namespace Retaguardia.Presentation
             s = game.Context.Services.Get<PrestigeState>();
             if (Unchanged(game, s)) return;
             using RefreshGate.Reading reads = _gate.Record();
+            Compositions++;
+            TextComposer t = _text;
             long now = game.CurrentTime.TotalSeconds / 60;
             int earned = s.Earned;
             double valuation = s.Valuation;
-            CampaignText = "CAMPAÑA " + s.Campaign + " · " + s.Days + " JORNADA" + (s.Days == 1 ? string.Empty : "S") + " CERRADA" + (s.Days == 1 ? string.Empty : "S")
-                + " · " + (s.Regroups == 0 ? "SIN REPLIEGUES ANTERIORES" : s.Regroups + (s.Regroups == 1 ? " REPLIEGUE ANTERIOR" : " REPLIEGUES ANTERIORES"));
-            ValuationText = "VALORACIÓN: " + earned + " EXPEDIENTE" + (earned == 1 ? string.Empty : "S") + " DE DOCTRINA (" + Signed(valuation) + ")"
-                + (s.ValuationFactor > 1 + 1e-9 ? " · CRITERIO DEL ALTO MANDO +" + ((s.ValuationFactor - 1) * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " % SOBRE LOS MÉRITOS" : string.Empty);
+            int days = s.Days;
+            t.Begin().Add("CAMPAÑA ").Add(s.Campaign).Add(" · ").Add(days).Add(days == 1 ? " JORNADA CERRADA · " : " JORNADAS CERRADAS · ");
+            if (s.Regroups == 0) t.Add("SIN REPLIEGUES ANTERIORES");
+            else t.Add(s.Regroups).Add(s.Regroups == 1 ? " REPLIEGUE ANTERIOR" : " REPLIEGUES ANTERIORES");
+            CampaignText = t.Text(CampaignText);
+            t.Begin().Add("VALORACIÓN: ").Add(earned).Add(earned == 1 ? " EXPEDIENTE DE DOCTRINA (" : " EXPEDIENTES DE DOCTRINA (");
+            AddSigned(t, valuation).Add(')');
+            double factor = s.ValuationFactor;
+            if (factor > 1 + 1e-9) t.Add(" · CRITERIO DEL ALTO MANDO +").Add((factor - 1) * 100, "0.#").Add(" % SOBRE LOS MÉRITOS");
+            ValuationText = t.Text(ValuationText);
             // La barra mide la valoración contra la referencia más alta: el máximo de esta campaña, la mejor campaña cerrada o, en la
             // primera, cuatro veces el mínimo del Alto Mando.
             Fill = (float)Math.Max(0, Math.Min(1, valuation / Math.Max(Math.Max(1, s.Regroup.MinDossiers * 4.0), Math.Max(s.Peak, s.Best))));
@@ -134,95 +139,130 @@ namespace Retaguardia.Presentation
             }
             else if (Culminated)
             {
-                PeakText = "PUNTO CULMINANTE REBASADO " + PrestigeState.Clock(s.CulminatedAt) + ": MÁXIMO DE " + s.PeakEarned + " EXPEDIENTES A LAS "
-                    + PrestigeState.Clock(s.PeakAt) + " · CADA DEMÉRITO RESTA DE LA VALORACIÓN. EL ALTO MANDO RECOMIENDA EL REPLIEGUE";
+                PrestigeState.AddClock(t.Begin().Add("PUNTO CULMINANTE REBASADO "), s.CulminatedAt).Add(": MÁXIMO DE ").Add(s.PeakEarned).Add(" EXPEDIENTES A LAS ");
+                PeakText = PrestigeState.AddClock(t, s.PeakAt).Add(" · CADA DEMÉRITO RESTA DE LA VALORACIÓN. EL ALTO MANDO RECOMIENDA EL REPLIEGUE").Text(PeakText);
             }
             else
             {
-                PeakText = "MÁXIMO DE LA CAMPAÑA: " + s.PeakEarned + " EXPEDIENTE" + (s.PeakEarned == 1 ? string.Empty : "S") + " A LAS "
-                    + PrestigeState.Clock(s.PeakAt) + (s.PeakEarned > earned ? " · VALORACIÓN EN RETROCESO" : " · VALORACIÓN EN ASCENSO");
+                int peak = s.PeakEarned;
+                t.Begin().Add("MÁXIMO DE LA CAMPAÑA: ").Add(peak).Add(peak == 1 ? " EXPEDIENTE A LAS " : " EXPEDIENTES A LAS ");
+                PeakText = PrestigeState.AddClock(t, s.PeakAt).Add(peak > earned ? " · VALORACIÓN EN RETROCESO" : " · VALORACIÓN EN ASCENSO").Text(PeakText);
             }
 
             Authorized = s.Authorized;
-            string detail;
-            RegroupResult gate = s.CanRequest(out detail);
-            GateText = Authorized
-                ? "REPLIEGUE AUTORIZADO POR EL ALTO MANDO"
-                : "REPLIEGUE NO AUTORIZADO: " + (gate == RegroupResult.TooEarly || gate == RegroupResult.LowValuation ? detail : "MÍNIMOS SIN CUMPLIR")
-                  + ". EXIGE " + s.Regroup.MinDays + " JORNADAS Y " + s.Regroup.MinDossiers + " EXPEDIENTE" + (s.Regroup.MinDossiers == 1 ? string.Empty : "S");
+            RegroupResult gate = s.CanRequest((TextComposer)null);
+            if (Authorized)
+            {
+                GateText = "REPLIEGUE AUTORIZADO POR EL ALTO MANDO";
+            }
+            else
+            {
+                t.Begin().Add("REPLIEGUE NO AUTORIZADO: ");
+                if (gate == RegroupResult.TooEarly || gate == RegroupResult.LowValuation) s.CanRequest(t);
+                else t.Add("MÍNIMOS SIN CUMPLIR");
+                t.Add(". EXIGE ").Add(s.Regroup.MinDays).Add(" JORNADAS Y ").Add(s.Regroup.MinDossiers).Add(s.Regroup.MinDossiers == 1 ? " EXPEDIENTE" : " EXPEDIENTES");
+                GateText = t.Text(GateText);
+            }
 
-            _merits.Clear();
             IReadOnlyList<MeritScore> scores = s.Scores;
+            while (_merits.Count < scores.Count) _merits.Add(new MeritRow());
+            Trim(_merits, scores.Count);
             for (int i = 0; i < scores.Count; i++)
             {
                 MeritScore m = scores[i];
-                _merits.Add(new MeritRow
-                {
-                    Id = m.Id,
-                    Name = m.Name,
-                    ValueText = m.Definition.Label + " " + Count(m.Value),
-                    ScoreText = Signed(m.Score) + (m.Capped ? " (TOPE)" : string.Empty),
-                    Fill = (float)Math.Min(1, Math.Abs(m.Score) / Math.Max(1e-9, m.Definition.Cap)),
-                    Demerit = m.Demerit,
-                    Capped = m.Capped,
-                    Zero = Math.Abs(m.Score) < 0.005,
-                });
+                MeritRow r = _merits[i];
+                r.Id = m.Id;
+                r.Name = m.Name;
+                r.ValueText = AddCount(t.Begin().Add(m.Definition.Label).Add(' '), m.Value).Text(r.ValueText);
+                AddSigned(t.Begin(), m.Score);
+                if (m.Capped) t.Add(" (TOPE)");
+                r.ScoreText = t.Text(r.ScoreText);
+                r.Fill = (float)Math.Min(1, Math.Abs(m.Score) / Math.Max(1e-9, m.Definition.Cap));
+                r.Demerit = m.Demerit;
+                r.Capped = m.Capped;
+                r.Zero = Math.Abs(m.Score) < 0.005;
             }
 
             double held = s.Held;
             int counted = s.Counted;
-            ArchiveText = "EN ARCHIVO: " + Count(held) + " EXPEDIENTES DE DOCTRINA (" + counted + "/" + s.Regroup.BonusCap + " EN VIGOR)";
-            BonusText = counted > 0 ? "EN VIGOR: " + Measures(s.BonusFor(counted)) : "SIN BONIFICACIÓN EN VIGOR. POR EXPEDIENTE: " + s.Regroup.Measures;
-            double dividend = s.Dividend(game.Context.Services.All, _dividends);
+            ArchiveText = AddCount(t.Begin().Add("EN ARCHIVO: "), held).Add(" EXPEDIENTES DE DOCTRINA (").Add(counted).Add('/').Add(s.Regroup.BonusCap).Add(" EN VIGOR)").Text(ArchiveText);
+            BonusText = counted > 0
+                ? s.AddBonusText(t.Begin().Add("EN VIGOR: "), counted).Text(BonusText)
+                : t.Begin().Add("SIN BONIFICACIÓN EN VIGOR. POR EXPEDIENTE: ").Add(s.Regroup.Measures).Text(BonusText);
+            IReadOnlyList<object> services = game.Context.Services.All;
+            double dividend = s.Dividend(services);
             int next = (int)Math.Min(Math.Floor(held + earned + dividend + 1e-9), s.Regroup.BonusCap);
+            AddCount(t.Begin().Add("TRAS EL REPLIEGUE: "), held + earned + dividend).Add(" EXPEDIENTES EN ARCHIVO");
+            int mark = t.Length;
+            t.Add(" (").Add(earned).Add(" DE LA VALORACIÓN, ");
+            if (s.AddDividendLabels(t, services) > 0) t.Add(')');
+            else t.Truncate(mark);
+            if (next > 0) s.AddBonusText(t.Add(". EN VIGOR: "), next);
             Combat.Cadre.CadreState cadre;
-            string carried = string.Empty;
+            bool carried = false;
             if (game.Context.Services.TryGet(out cadre) && cadre.Configured)
             {
                 int front = cadre.Front != null ? cadre.SelectedCount(Data.Definitions.CadreKind.Front) : 0;
                 int rear = cadre.Rear != null ? cadre.SelectedCount(Data.Definitions.CadreKind.Rear) : 0;
-                carried = ". PASAN CON EL CUADRO DE VETERANOS: " + front + (front == 1 ? " VETERANO DEL FRENTE Y " : " VETERANOS DEL FRENTE Y ") + rear
-                    + (rear == 1 ? " MAESTRO DE RETAGUARDIA" : " MAESTROS DE RETAGUARDIA");
+                t.Add(". PASAN CON EL CUADRO DE VETERANOS: ").Add(front).Add(front == 1 ? " VETERANO DEL FRENTE Y " : " VETERANOS DEL FRENTE Y ").Add(rear)
+                    .Add(rear == 1 ? " MAESTRO DE RETAGUARDIA" : " MAESTROS DE RETAGUARDIA");
+                carried = true;
             }
 
-            NextText = "TRAS EL REPLIEGUE: " + Count(held + earned + dividend) + " EXPEDIENTES EN ARCHIVO"
-                + (_dividends.Count > 0 ? " (" + earned + " DE LA VALORACIÓN, " + string.Join(", ", _dividends) + ")" : string.Empty) + (next > 0 ? ". EN VIGOR: " + Measures(s.BonusFor(next)) : string.Empty)
-                + carried + ". SE PIERDE TODO LO DEMÁS: ALMACENES, LÍNEAS, RED, SECTORES, " + (carried.Length > 0 ? "EL RESTO DEL PERSONAL" : "PERSONAL") + " E INVESTIGACIÓN";
+            NextText = t.Add(". SE PIERDE TODO LO DEMÁS: ALMACENES, LÍNEAS, RED, SECTORES, ").Add(carried ? "EL RESTO DEL PERSONAL" : "PERSONAL").Add(" E INVESTIGACIÓN").Text(NextText);
 
             Requested = s.Requested && s.RequestValid(now);
             CanRequest = gate == RegroupResult.Ok;
             CanWithdraw = s.Requested;
-            string confirm;
-            CanConfirm = s.CanConfirm(now, out confirm) == RegroupResult.Ok;
+            CanConfirm = s.CanConfirm(now, (TextComposer)null) == RegroupResult.Ok;
             if (Requested)
             {
                 long left = Math.Max(0, s.Deadline - now);
-                RequestText = "SOLICITUD CURSADA A LAS " + PrestigeState.Clock(s.RequestedAt) + ". CONFIRME ANTES DE " + PrestigeState.Clock(s.Deadline)
-                    + " (QUEDAN " + Minutes(left) + ")" + (CanConfirm ? string.Empty : ". " + confirm);
+                PrestigeState.AddClock(t.Begin().Add("SOLICITUD CURSADA A LAS "), s.RequestedAt).Add(". CONFIRME ANTES DE ");
+                AddMinutes(PrestigeState.AddClock(t, s.Deadline).Add(" (QUEDAN "), left).Add(')');
+                if (!CanConfirm) s.CanConfirm(now, t.Add(". "));
+                RequestText = t.Text(RequestText);
             }
             else
             {
-                RequestText = CanRequest ? "SIN SOLICITUD EN CURSO. LA SOLICITUD ABRE UN PLAZO DE " + Minutes(s.Regroup.Window) + " PARA CONFIRMAR" : "SIN SOLICITUD EN CURSO";
+                RequestText = CanRequest
+                    ? AddMinutes(t.Begin().Add("SIN SOLICITUD EN CURSO. LA SOLICITUD ABRE UN PLAZO DE "), s.Regroup.Window).Add(" PARA CONFIRMAR").Text(RequestText)
+                    : "SIN SOLICITUD EN CURSO";
             }
 
             ServiceText = s.Regroups == 0
                 ? "HOJA DE SERVICIOS EN BLANCO: PRIMERA CAMPAÑA"
-                : s.Regroups + (s.Regroups == 1 ? " REPLIEGUE · " : " REPLIEGUES · ") + s.TotalEarned + " EXPEDIENTES GANADOS · MEJOR CAMPAÑA " + s.Best + " · "
-                  + s.TotalDays + " JORNADAS EN CAMPAÑAS CERRADAS";
-            _records.Clear();
+                : t.Begin().Add(s.Regroups).Add(s.Regroups == 1 ? " REPLIEGUE · " : " REPLIEGUES · ").Add(s.TotalEarned).Add(" EXPEDIENTES GANADOS · MEJOR CAMPAÑA ").Add(s.Best)
+                    .Add(" · ").Add(s.TotalDays).Add(" JORNADAS EN CAMPAÑAS CERRADAS").Text(ServiceText);
+            while (_records.Count < s.Records.Count) _records.Add(new ServiceRecordRow());
+            Trim(_records, s.Records.Count);
             for (int i = 0; i < s.Records.Count; i++)
             {
                 PrestigeRecord r = s.Records[i];
-                _records.Add(new ServiceRecordRow
-                {
-                    Title = "CAMPAÑA " + r.Campaign,
-                    Text = r.Days + " JORNADAS · " + r.Earned + " EXPEDIENTES · " + Principal(s, r),
-                    Best = r.Earned == s.Best && s.Best > 0,
-                });
+                ServiceRecordRow row = _records[i];
+                row.Title = t.Begin().Add("CAMPAÑA ").Add(r.Campaign).Text(row.Title);
+                row.Text = AddPrincipal(t.Begin().Add(r.Days).Add(" JORNADAS · ").Add(r.Earned).Add(" EXPEDIENTES · "), s, r).Text(row.Text);
+                row.Best = r.Earned == s.Best && s.Best > 0;
             }
 
-            _journal.Clear();
-            for (int i = 0; i < s.Journal.Count && i < 6; i++) _journal.Add(PrestigeState.Clock(s.Journal[i].Key) + " · " + s.Journal[i].Value);
+            int journal = 0;
+            for (int i = 0; i < s.Journal.Count && i < 6; i++)
+            {
+                PrestigeState.AddClock(t.Begin(), s.Journal[i].Key).Add(" · ").Add(s.Journal[i].Value);
+                if (journal < _journal.Count) _journal[journal] = t.Text(_journal[journal]);
+                else _journal.Add(t.ToString());
+                journal++;
+            }
+
+            Trim(_journal, journal);
+        }
+
+        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.89): la cadena que dice lo mismo ya no cambia.</summary>
+        public int Compositions { get; private set; }
+
+        private static void Trim<T>(List<T> list, int n)
+        {
+            if (list.Count > n) list.RemoveRange(n, list.Count - n);
         }
 
         /// <summary>
@@ -273,7 +313,7 @@ namespace Retaguardia.Presentation
             _journal.Clear();
         }
 
-        private static string Principal(PrestigeState s, PrestigeRecord r)
+        private static TextComposer AddPrincipal(TextComposer into, PrestigeState s, PrestigeRecord r)
         {
             string best = null;
             double score = 0;
@@ -284,27 +324,32 @@ namespace Retaguardia.Presentation
                 best = r.Merits[i].Key;
             }
 
-            if (best == null) return "SIN MÉRITO PRINCIPAL";
+            if (best == null) return into.Add("SIN MÉRITO PRINCIPAL");
             for (int i = 0; i < s.Catalog.Merits.Count; i++)
             {
-                if (s.Catalog.Merits[i].Id == best) return "MÉRITO PRINCIPAL: " + s.Catalog.Merits[i].Name;
+                if (s.Catalog.Merits[i].Id == best) return into.Add("MÉRITO PRINCIPAL: ").Add(s.Catalog.Merits[i].Name);
             }
 
-            return "MÉRITO PRINCIPAL: " + best.ToUpperInvariant();
+            return into.Add("MÉRITO PRINCIPAL: ").AddUpperInvariant(best);
         }
 
-        private static string Measures(List<StatModifier> bonus)
+        /// <summary>"+2.9", "−4" o "0": con signo por encima de media centésima.</summary>
+        private static TextComposer AddSigned(TextComposer into, double v)
         {
-            var text = new StringBuilder();
-            for (int i = 0; i < bonus.Count; i++) text.Append(i == 0 ? string.Empty : " · ").Append(PrestigeCommands.Describe(bonus[i]));
-            return text.ToString();
+            if (v > 0.005) into.Add('+');
+            else if (v < -0.005) into.Add('−');
+            return into.Add(Math.Abs(v), "0.#");
         }
 
-        private static string Signed(double v) => (v > 0.005 ? "+" : v < -0.005 ? "−" : string.Empty) + Math.Abs(v).ToString("0.#", CultureInfo.InvariantCulture);
+        /// <summary>Cifra entera con los miles separados por un espacio: "42 500".</summary>
+        private static TextComposer AddCount(TextComposer into, double v)
+        {
+            int start = into.Length;
+            return into.Add(Math.Floor(v + 1e-9), "#,0").Replace(start, ',', ' ');
+        }
 
-        private static string Count(double v) => Math.Floor(v + 1e-9).ToString("#,0", CultureInfo.InvariantCulture).Replace(',', ' ');
-
-        private static string Minutes(long m) => m >= 60 ? (m / 60) + " H " + (m % 60).ToString("00", CultureInfo.InvariantCulture) + " MIN" : m + " MIN";
+        /// <summary>"45 MIN" o "1 H 05 MIN".</summary>
+        private static TextComposer AddMinutes(TextComposer into, long m) => m >= 60 ? into.Add(m / 60).Add(" H ").Add(m % 60, "00").Add(" MIN") : into.Add(m).Add(" MIN");
 
         /// <summary>Cursa la solicitud de repliegue (primer paso).</summary>
         public static RequestRegroupCommand Request(GameManager game)

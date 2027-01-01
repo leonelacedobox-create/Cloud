@@ -165,7 +165,7 @@ namespace Retaguardia.Combat.Cadre
         private readonly List<int> _rearDesignated = new List<int>();
         private readonly List<CadreFallen> _memorial = new List<CadreFallen>();
         private readonly List<CadreEntry> _journal = new List<CadreEntry>();
-        private readonly List<CadreCandidate> _scratch = new List<CadreCandidate>();
+        private readonly int[] _perTrade = new int[16];
 
         public CadreState(GameCatalog catalog, GarrisonState garrison, RearPersonnelState rear = null, ModifierRegistry modifiers = null)
         {
@@ -367,13 +367,40 @@ namespace Retaguardia.Combat.Cadre
             return c != 0 ? c : a.Serial.CompareTo(b.Serial);
         }
 
-        /// <summary>Hombres de la propuesta que pasarían ahora con el repliegue.</summary>
+        /// <summary>
+        /// Hombres de la propuesta que pasarían ahora con el repliegue. Los cuenta sin componer la propuesta (0.0.89): la
+        /// propuesta toma, por orden de mérito, a cada uno que alcanza el mínimo mientras queden plazas y, en la retaguardia,
+        /// mientras su oficio no tenga ya sus plazas. Cuántos toma no depende del orden: en el frente, los que alcanzan el
+        /// mínimo hasta llenar las plazas; en la retaguardia, lo que cabe de cada oficio hasta llenarlas.
+        /// </summary>
         public int SelectedCount(CadreKind kind)
         {
-            Proposal(kind, _scratch);
-            int n = 0;
-            for (int i = 0; i < _scratch.Count; i++) if (_scratch[i].Selected) n++;
-            _scratch.Clear();
+            CadreDefinition d = DefinitionOf(kind);
+            if (d == null) return 0;
+            int capacity = CapacityOf(kind), n = 0;
+            if (kind == CadreKind.Front)
+            {
+                IReadOnlyList<Soldier> list = Garrison.Soldiers;
+                for (int i = 0; i < list.Count && n < capacity; i++) if (!(list[i].Experience < d.Minimum - 1e-9)) n++;
+                return n;
+            }
+
+            Array.Clear(_perTrade, 0, _perTrade.Length);
+            IReadOnlyList<RearStaffMember> staff = RearStaff.Staff;
+            for (int i = 0; i < staff.Count && n < capacity; i++)
+            {
+                RearStaffMember s = staff[i];
+                if (s.ExperienceDays < d.Minimum - 1e-9) continue;
+                int t = (int)s.Trade;
+                if (t < _perTrade.Length)
+                {
+                    if (_perTrade[t] >= d.PerTrade) continue;
+                    _perTrade[t]++;
+                }
+
+                n++;
+            }
+
             return n;
         }
 

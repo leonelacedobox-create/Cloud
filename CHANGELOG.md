@@ -328,6 +328,23 @@ anterior, el panel conserva lo que ya mostraba.
   cuenta `Compositions`. Medido sobre la 0.0.88 fusionada, con un ciclo de por medio, el panel pasa
   de 5,9 a 0,3 KB por refresco en la fase 3, y de 3,3 y 3,2 KB a 0 B en la fase 4 y la campaña 2; el
   Puesto de Mando entero, de 63,4 a 57,8 KB, de 35,0 a 31,6 KB y de 39,5 a 36,3 KB.
+- **Honores y repliegue al recomponer** (`HonoursModel` y `PrestigeModel`): componían cada texto
+  concatenando, creaban sus filas en cada refresco, el repliegue rellenaba una lista con los rótulos
+  de lo que ingresan otros servicios y otra con la bonificación de cada expediente, y la relación de
+  propuestas creaba un delegado de orden cada vez (`HonoursState.InOrder`, también en la junta).
+  Ahora componen sus textos en un búfer, conservan la cadena que dice lo mismo y reutilizan sus
+  filas. Las cifras, los números romanos y las fechas de los honores (`HonoursState`), el motivo por
+  el que no se puede solicitar o confirmar el repliegue, la bonificación en vigor, los rótulos de
+  los ingresos y la hora de campaña (`PrestigeState`) y la descripción de cada efecto
+  (`PrestigeCommands`) tienen su versión `Add…`. El recuento de los que pasarían con el cuadro de
+  veteranos (`CadreState.SelectedCount`), que el repliegue lee al recomponer, componía la propuesta
+  entera con un candidato, el texto de su puesto y un delegado de orden por hombre; ahora los cuenta
+  sin ella: cuántos toma la propuesta no depende del orden de mérito, solo de las plazas y, en la
+  retaguardia, de las plazas de cada oficio. Como la cadena ya no dice si ha recompuesto, lo cuentan
+  `Compositions`. Medido sobre la 0.0.88 fusionada, con un ciclo de por medio, los honores pasan de
+  4,3, 3,7 y 2,8 KB por refresco a 0 B en la fase 3, la fase 4 y la campaña 2, y el repliegue, de
+  4,3, 3,2 y 3,2 KB a 0 B; el Puesto de Mando entero, de 57,8 a 49,2 KB, de 31,6 a 24,8 KB y de 36,3
+  a 30,3 KB.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -751,7 +768,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 54,2 B por ciclo en la 0.0.88 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1256/1256, de ellas 121 nuevas:
+**Pruebas:** 1261/1261, de ellas 126 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -969,6 +986,35 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   el panel, lo mismo que la concatenación de siempre; las horas, los porcentajes, el consumo diario
   de cada puesto con varios factores y las cantidades de cada línea en los límites del redondeo, lo
   mismo que con cadena;
+- el panel de honores dice lo mismo que las concatenaciones de la 0.0.88 sin campaña empezada, con
+  nueve propuestas y un maestro de retaguardia, propuestas reservadas, dos concesiones en el acto, un
+  grado de hito cumplido a la espera del repliegue y otro justo en su cifra, la junta, la reserva
+  levantada sin cupo, y en la campaña 2 con un grado ganado en ella y más jornadas que las que pide
+  la mención; y en 20 estados restaurados con cada destino de los condecorados (en servicio, muerto
+  en combate, evacuado y baja, también en el minuto 0), condecorados que ya no figuran en la
+  guarnición y uno de la reserva, sin escuadra, el libro y el diario, grados y menciones de los hitos
+  en cada punto y catorce propuestas de más, entre ellas de retaguardia de quien no está en la
+  guarnición. Dice en cada comprobación lo mismo que un panel recién creado, lo que dice lo mismo
+  sigue siendo la misma cadena, lo que cambia lo cuenta al recomponer y, sin ciclo de por medio, no
+  recompone. Las cifras, los números romanos y las fechas compuestos dicen lo mismo que con cadena;
+- el panel del repliegue dice lo mismo que las concatenaciones de la 0.0.88 sin empezar, con una
+  solicitud restaurada antes de cerrar ninguna jornada, con una jornada y un infectado que puntúa
+  «+0», con un expediente, con la valoración bajo el mínimo, en su primer máximo, autorizado, con un
+  criterio del Alto Mando con decimales y un pelo menos de tres expedientes en archivo, con lo que
+  ingresan los hitos, con un solo veterano del frente y un solo maestro en condiciones de pasar, con
+  la solicitud cursada, sin la valoración, con una hora justa y con menos de una hora de plazo y con
+  el plazo vencido; y en 16 estados restaurados con el punto culminante rebasado o no, campañas
+  cerradas con y sin mérito principal (también uno que el catálogo ya no tiene, uno a cero y dos
+  empatados), solicitudes y diarios de varias longitudes. En cada comprobación, el motivo compuesto
+  por el que no se puede solicitar o confirmar, en seis minutos distintos, los rótulos de los
+  ingresos y la bonificación de varios expedientes dicen lo mismo que con cadena, y el panel, lo
+  mismo que uno recién creado, y lo que cambia lo cuenta al recomponer. La hora de campaña, las
+  cifras, los rótulos de lo que ingresan otros servicios (ninguno, uno o varios) y la descripción de
+  cada efecto (cada clase, cinco cifras y once valores) compuestos dicen lo mismo que con cadena;
+- el recuento de los que pasarían con el cuadro de veteranos da lo mismo que los seleccionados de la
+  propuesta en 48 estados restaurados, con experiencias justo en el mínimo, un pelo por debajo dentro
+  de la tolerancia y por debajo, plazas de más y de menos, oficios repetidos, designados y un solo
+  maestro dentro de la tolerancia;
 - la jefatura de operaciones, la inteligencia y el reconocimiento dicen en cada ciclo lo mismo que un
   frente recién creado, también con un sector débil, propuestas abiertas y una patrulla en curso, y
   conservan sus textos cuando el frente recompone sin que ellos muestren nada nuevo;

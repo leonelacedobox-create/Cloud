@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Honours;
 using Retaguardia.Core;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
+using Retaguardia.Economy.Personnel;
 
 namespace Retaguardia.Presentation
 {
@@ -142,6 +144,8 @@ namespace Retaguardia.Presentation
         private readonly List<string> _journal = new List<string>();
         private readonly List<HonourProposal> _order = new List<HonourProposal>();
         private readonly RefreshGate _gate = new RefreshGate();
+        private readonly TextComposer _text = new TextComposer(256);
+        private readonly Dictionary<HonourDefinition, int> _left = new Dictionary<HonourDefinition, int>();
 
         public bool Visible { get; private set; }
 
@@ -201,146 +205,188 @@ namespace Retaguardia.Presentation
             _gate.Watch(game.Context.Counters);
             if (!_gate.End()) return;
             using RefreshGate.Reading reads = _gate.Record();
+            Compositions++;
+            TextComposer t = _text;
             long now = Math.Max(0, s.Now);
-            HeaderText = "JUNTA DE RECOMPENSAS · CAMPAÑA " + s.Campaign + " · PRÓXIMA JUNTA " + HonoursState.When(s.NextJunta(now));
+            HeaderText = HonoursState.AddWhen(t.Begin().Add("JUNTA DE RECOMPENSAS · CAMPAÑA ").Add(s.Campaign).Add(" · PRÓXIMA JUNTA "), s.NextJunta(now)).Text(HeaderText);
             int held = s.HeldCount(), front = s.Serving(HonourSide.Front), rear = s.Serving(HonourSide.Rear);
-            SummaryText = "CONCEDIDAS EN LA CAMPAÑA " + s.CampaignAwarded + " · PROPUESTAS PENDIENTES " + s.Proposals.Count
-                          + (held > 0 ? " (" + held + (held == 1 ? " RESERVADA)" : " RESERVADAS)") : string.Empty)
-                          + " · CONDECORADOS EN SERVICIO: " + front + " DEL FRENTE Y " + rear + " DE RETAGUARDIA";
+            t.Begin().Add("CONCEDIDAS EN LA CAMPAÑA ").Add(s.CampaignAwarded).Add(" · PROPUESTAS PENDIENTES ").Add(s.Proposals.Count);
+            if (held > 0) t.Add(" (").Add(held).Add(held == 1 ? " RESERVADA)" : " RESERVADAS)");
+            SummaryText = t.Add(" · CONDECORADOS EN SERVICIO: ").Add(front).Add(" DEL FRENTE Y ").Add(rear).Add(" DE RETAGUARDIA").Text(SummaryText);
             FillQuotas(s);
             FillProposals(s);
             FillDecorations(s);
             FillMilestones(s);
             int mentions = s.MentionsTotal();
-            MilestonesText = (s.BookOpen ? string.Empty : "EL LIBRO DE HITOS SE ABRE CON EL PRIMER REPLIEGUE ESTRATÉGICO: LOS GRADOS SE INSCRIBEN AL ABRIR LA CAMPAÑA 2 · ")
-                             + "LIBRO DE HITOS: " + s.TiersReached() + " DE " + s.TiersTotal() + " GRADOS DE SERVICIO · " + mentions
-                             + (mentions == 1 ? " MENCIÓN DE CAMPAÑA" : " MENCIONES DE CAMPAÑA") + " · " + HonoursState.Number(s.TotalReward)
-                             + " EXPEDIENTES INGRESADOS (" + HonoursState.Number(s.CampaignReward) + " EN ESTA CAMPAÑA)";
-            TotalsText = "CONCEDIDAS EN TODAS LAS CAMPAÑAS " + s.TotalAwarded + " · A TÍTULO PÓSTUMO " + s.TotalPosthumous + " · CONDECORADOS CAÍDOS "
-                         + s.FallenDecorated + " · HEREDADAS CON EL CUADRO " + s.Inherited;
-            _roll.Clear();
-            for (int i = 0; i < s.Roll.Count && _roll.Count < MaxRollRows; i++)
+            t.Begin();
+            if (!s.BookOpen) t.Add("EL LIBRO DE HITOS SE ABRE CON EL PRIMER REPLIEGUE ESTRATÉGICO: LOS GRADOS SE INSCRIBEN AL ABRIR LA CAMPAÑA 2 · ");
+            t.Add("LIBRO DE HITOS: ").Add(s.TiersReached()).Add(" DE ").Add(s.TiersTotal()).Add(" GRADOS DE SERVICIO · ").Add(mentions)
+                .Add(mentions == 1 ? " MENCIÓN DE CAMPAÑA" : " MENCIONES DE CAMPAÑA").Add(" · ");
+            HonoursState.AddNumber(t, s.TotalReward).Add(" EXPEDIENTES INGRESADOS (");
+            MilestonesText = HonoursState.AddNumber(t, s.CampaignReward).Add(" EN ESTA CAMPAÑA)").Text(MilestonesText);
+            TotalsText = t.Begin().Add("CONCEDIDAS EN TODAS LAS CAMPAÑAS ").Add(s.TotalAwarded).Add(" · A TÍTULO PÓSTUMO ").Add(s.TotalPosthumous)
+                .Add(" · CONDECORADOS CAÍDOS ").Add(s.FallenDecorated).Add(" · HEREDADAS CON EL CUADRO ").Add(s.Inherited).Text(TotalsText);
+            int roll = 0;
+            for (int i = 0; i < s.Roll.Count && roll < MaxRollRows; i++)
             {
                 HonourRollEntry e = s.Roll[i];
-                _roll.Add(e.Abbr + " · " + e.Name + (e.Posthumous ? " · A TÍTULO PÓSTUMO" : string.Empty) + " · CAMPAÑA " + e.Campaign + ", "
-                          + HonoursState.When(e.Minute) + (e.Citation.Length > 0 ? " · " + e.Citation : string.Empty));
+                t.Begin().Add(e.Abbr).Add(" · ").Add(e.Name);
+                if (e.Posthumous) t.Add(" · A TÍTULO PÓSTUMO");
+                HonoursState.AddWhen(t.Add(" · CAMPAÑA ").Add(e.Campaign).Add(", "), e.Minute);
+                if (e.Citation.Length > 0) t.Add(" · ").Add(e.Citation);
+                Put(_roll, roll++, t);
             }
 
-            _journal.Clear();
-            for (int i = 0; i < s.Journal.Count && i < MaxJournalRows; i++) _journal.Add(HonoursState.When(s.Journal[i].Minute) + " · " + s.Journal[i].Text);
+            Trim(_roll, roll);
+            int journal = 0;
+            for (int i = 0; i < s.Journal.Count && i < MaxJournalRows; i++) Put(_journal, journal++, HonoursState.AddWhen(t.Begin(), s.Journal[i].Minute).Add(" · ").Add(s.Journal[i].Text));
+            Trim(_journal, journal);
+        }
+
+        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.89): la cadena que dice lo mismo ya no cambia.</summary>
+        public int Compositions { get; private set; }
+
+        private static void Put(List<string> list, int i, TextComposer t)
+        {
+            if (i < list.Count) list[i] = t.Text(list[i]);
+            else list.Add(t.ToString());
+        }
+
+        private static void Trim<T>(List<T> list, int n)
+        {
+            if (list.Count > n) list.RemoveRange(n, list.Count - n);
         }
 
         private void FillQuotas(HonoursState s)
         {
-            _quotas.Clear();
+            TextComposer t = _text;
+            while (_quotas.Count < s.Medals.Count) _quotas.Add(new HonourQuotaRow());
+            Trim(_quotas, s.Medals.Count);
             for (int i = 0; i < s.Medals.Count; i++)
             {
                 HonourDefinition m = s.Medals[i];
+                HonourQuotaRow r = _quotas[i];
                 int awarded = s.AwardedOf(m), pending = s.PendingOf(m);
-                _quotas.Add(new HonourQuotaRow
-                {
-                    Abbr = m.Abbr,
-                    Name = m.Name,
-                    Automatic = m.Automatic,
-                    Text = m.Automatic
-                        ? "POR DERECHO · " + awarded + (awarded == 1 ? " CONCEDIDA" : " CONCEDIDAS")
-                        : awarded + " DE " + m.Quota + " CONCEDIDAS · " + pending + (pending == 1 ? " PROPUESTA" : " PROPUESTAS"),
-                    RuleText = Rule(m) + (m.Morale > 0 ? " · MORAL +" + HonoursState.Number(m.Morale) + (m.Side == HonourSide.Front ? " A SU ESCUADRA" : " A LA RETAGUARDIA") : string.Empty),
-                    Fill = m.Automatic || m.Quota <= 0 ? 0 : Math.Min(1, (double)awarded / m.Quota),
-                    Spent = !m.Automatic && s.QuotaLeft(m) <= 0,
-                });
+                r.Abbr = m.Abbr;
+                r.Name = m.Name;
+                r.Automatic = m.Automatic;
+                if (m.Automatic) t.Begin().Add("POR DERECHO · ").Add(awarded).Add(awarded == 1 ? " CONCEDIDA" : " CONCEDIDAS");
+                else t.Begin().Add(awarded).Add(" DE ").Add(m.Quota).Add(" CONCEDIDAS · ").Add(pending).Add(pending == 1 ? " PROPUESTA" : " PROPUESTAS");
+                r.Text = t.Text(r.Text);
+                AddRule(t.Begin(), m);
+                if (m.Morale > 0) HonoursState.AddNumber(t.Add(" · MORAL +"), m.Morale).Add(m.Side == HonourSide.Front ? " A SU ESCUADRA" : " A LA RETAGUARDIA");
+                r.RuleText = t.Text(r.RuleText);
+                r.Fill = m.Automatic || m.Quota <= 0 ? 0 : Math.Min(1, (double)awarded / m.Quota);
+                r.Spent = !m.Automatic && s.QuotaLeft(m) <= 0;
             }
         }
 
-        private static string Rule(HonourDefinition m)
+        /// <summary>Lo que exige una condecoración: "15 COMBATES EN LÍNEA", "JEFE DE ESCUADRA EN POSICIÓN AL RECHAZAR UNA HORDA"…</summary>
+        private static TextComposer AddRule(TextComposer into, HonourDefinition m)
         {
             switch (m.Deed)
             {
-                case HonourDeed.Engagements: return HonoursState.Number(m.Threshold) + " COMBATES EN LÍNEA";
-                case HonourDeed.Horde: return "JEFE DE ESCUADRA EN POSICIÓN AL RECHAZAR UNA HORDA";
-                case HonourDeed.Wounded: return "HERIDO EN COMBATE QUE VUELVE AL SERVICIO";
-                default: return HonoursState.Number(m.Threshold) + " DÍAS EN SU OFICIO";
+                case HonourDeed.Engagements: return HonoursState.AddNumber(into, m.Threshold).Add(" COMBATES EN LÍNEA");
+                case HonourDeed.Horde: return into.Add("JEFE DE ESCUADRA EN POSICIÓN AL RECHAZAR UNA HORDA");
+                case HonourDeed.Wounded: return into.Add("HERIDO EN COMBATE QUE VUELVE AL SERVICIO");
+                default: return HonoursState.AddNumber(into, m.Threshold).Add(" DÍAS EN SU OFICIO");
             }
         }
 
         private void FillProposals(HonoursState s)
         {
-            _proposals.Clear();
+            TextComposer t = _text;
             s.InOrder(_order);
-            var left = new Dictionary<HonourDefinition, int>();
-            for (int i = 0; i < s.Medals.Count; i++) left[s.Medals[i]] = s.QuotaLeft(s.Medals[i]);
-            string junta = "CONCEDIDA EN LA JUNTA DE LAS " + Clock(s.Board.Minute);
+            _left.Clear();
+            for (int i = 0; i < s.Medals.Count; i++) _left[s.Medals[i]] = s.QuotaLeft(s.Medals[i]);
+            int n = 0;
             for (int i = 0; i < _order.Count; i++)
             {
                 HonourProposal p = _order[i];
-                int quota = left[p.Medal];
+                int quota = _left[p.Medal];
                 bool inQuota = !p.Held && quota > 0;
-                if (inQuota) left[p.Medal] = quota - 1;
-                string status = p.Held ? "RESERVADA POR EL MANDO" : inQuota ? junta : s.QuotaLeft(p.Medal) <= 0 ? "SIN CUPO EN LA CAMPAÑA" : "QUEDA FUERA DEL CUPO";
-                if (p.Medal.Side == HonourSide.Front && s.Garrison.BySerial(p.Serial) == null) status += " · NO FIGURA EN LA GUARNICIÓN";
-                if (_proposals.Count >= MaxProposalRows) continue;
+                if (inQuota) _left[p.Medal] = quota - 1;
+                if (n >= MaxProposalRows) continue;
+                if (n == _proposals.Count) _proposals.Add(new HonourProposalRow());
+                HonourProposalRow r = _proposals[n++];
+                t.Begin();
+                if (p.Held) t.Add("RESERVADA POR EL MANDO");
+                else if (inQuota) RearPersonnelState.AddClock(t.Add("CONCEDIDA EN LA JUNTA DE LAS "), s.Board.Minute);
+                else t.Add(s.QuotaLeft(p.Medal) <= 0 ? "SIN CUPO EN LA CAMPAÑA" : "QUEDA FUERA DEL CUPO");
+                if (p.Medal.Side == HonourSide.Front && s.Garrison.BySerial(p.Serial) == null) t.Add(" · NO FIGURA EN LA GUARNICIÓN");
                 bool can = s.QuotaLeft(p.Medal) > 0;
-                _proposals.Add(new HonourProposalRow
-                {
-                    Id = p.Id,
-                    Abbr = p.Medal.Abbr,
-                    Name = p.Name,
-                    Detail = p.Detail,
-                    Citation = p.Citation,
-                    RaisedText = "PROPUESTA " + HonoursState.When(p.Raised) + " · " + p.Medal.Name,
-                    StatusText = status,
-                    Held = p.Held,
-                    InQuota = inQuota,
-                    CanAward = can,
-                    AwardReason = can ? string.Empty : "SIN CUPO DE " + p.Medal.Abbr + " EN LA CAMPAÑA",
-                    HoldLabel = p.Held ? "LEVANTAR RESERVA" : "RESERVAR",
-                });
+                r.Id = p.Id;
+                r.Abbr = p.Medal.Abbr;
+                r.Name = p.Name;
+                r.Detail = p.Detail;
+                r.Citation = p.Citation;
+                r.StatusText = t.Text(r.StatusText);
+                r.RaisedText = HonoursState.AddWhen(t.Begin().Add("PROPUESTA "), p.Raised).Add(" · ").Add(p.Medal.Name).Text(r.RaisedText);
+                r.Held = p.Held;
+                r.InQuota = inQuota;
+                r.CanAward = can;
+                r.AwardReason = can ? string.Empty : t.Begin().Add("SIN CUPO DE ").Add(p.Medal.Abbr).Add(" EN LA CAMPAÑA").Text(r.AwardReason);
+                r.HoldLabel = p.Held ? "LEVANTAR RESERVA" : "RESERVAR";
             }
+
+            Trim(_proposals, n);
         }
 
         private void FillDecorations(HonoursState s)
         {
-            _decorations.Clear();
+            TextComposer t = _text;
+            int n = 0;
             for (int pass = 0; pass < 2; pass++)
             {
-                for (int i = s.Decorations.Count - 1; i >= 0 && _decorations.Count < MaxDecorationRows; i--)
+                for (int i = s.Decorations.Count - 1; i >= 0 && n < MaxDecorationRows; i--)
                 {
                     Decoration d = s.Decorations[i];
                     if (d.Serving != (pass == 0)) continue;
-                    _decorations.Add(new DecorationRow
-                    {
-                        Abbr = d.Medal.Abbr,
-                        Name = d.Name,
-                        Detail = d.Detail,
-                        Citation = d.Citation,
-                        WhenText = "CAMPAÑA " + d.Campaign + " · " + HonoursState.When(d.Minute)
-                                   + (d.Inherited ? " · HEREDADA CON EL CUADRO" : d.Posthumous ? " · A TÍTULO PÓSTUMO" : string.Empty),
-                        StatusText = Status(s, d),
-                        Fate = d.Fate,
-                        Inherited = d.Inherited,
-                        Posthumous = d.Posthumous,
-                    });
+                    if (n == _decorations.Count) _decorations.Add(new DecorationRow());
+                    DecorationRow r = _decorations[n++];
+                    r.Abbr = d.Medal.Abbr;
+                    r.Name = d.Name;
+                    r.Detail = d.Detail;
+                    r.Citation = d.Citation;
+                    HonoursState.AddWhen(t.Begin().Add("CAMPAÑA ").Add(d.Campaign).Add(" · "), d.Minute);
+                    if (d.Inherited) t.Add(" · HEREDADA CON EL CUADRO");
+                    else if (d.Posthumous) t.Add(" · A TÍTULO PÓSTUMO");
+                    r.WhenText = t.Text(r.WhenText);
+                    r.StatusText = AddStatus(t.Begin(), s, d).Text(r.StatusText);
+                    r.Fate = d.Fate;
+                    r.Inherited = d.Inherited;
+                    r.Posthumous = d.Posthumous;
                 }
             }
+
+            Trim(_decorations, n);
         }
 
-        private static string Status(HonoursState s, Decoration d)
+        /// <summary>Suerte de un condecorado: "EN SERVICIO · MORAL +3 A A1", "MUERTO EN COMBATE · D+3 19:00"…</summary>
+        private static TextComposer AddStatus(TextComposer into, HonoursState s, Decoration d)
         {
-            if (!d.Serving) return HonoursState.FateText(d.Fate) + (d.FateAt >= 0 ? " · " + HonoursState.When(d.FateAt) : string.Empty);
-            string text = "EN SERVICIO";
-            if (d.Medal.Morale <= 0) return text;
+            if (!d.Serving)
+            {
+                into.Add(HonoursState.FateText(d.Fate));
+                return d.FateAt >= 0 ? HonoursState.AddWhen(into.Add(" · "), d.FateAt) : into;
+            }
+
+            into.Add("EN SERVICIO");
+            if (d.Medal.Morale <= 0) return into;
             if (d.Medal.Side == HonourSide.Front)
             {
                 Soldier x = s.Garrison.BySerial(d.Serial);
-                return x != null && x.Squad != null ? text + " · MORAL +" + HonoursState.Number(d.Medal.Morale) + " A " + x.Squad.Callsign : text + " · FUERA DE ESCUADRA";
+                return x != null && x.Squad != null
+                    ? HonoursState.AddNumber(into.Add(" · MORAL +"), d.Medal.Morale).Add(" A ").Add(x.Squad.Callsign)
+                    : into.Add(" · FUERA DE ESCUADRA");
             }
 
-            return text + " · MORAL +" + HonoursState.Number(d.Medal.Morale) + " A LA RETAGUARDIA";
+            return HonoursState.AddNumber(into.Add(" · MORAL +"), d.Medal.Morale).Add(" A LA RETAGUARDIA");
         }
 
         private void FillMilestones(HonoursState s)
         {
-            _milestones.Clear();
+            TextComposer t = _text;
             double squads = 0;
             int decorated = 0;
             for (int i = 0; i < s.Garrison.Squads.Count; i++)
@@ -351,48 +397,67 @@ namespace Retaguardia.Presentation
                 decorated++;
             }
 
-            MoraleText = "MORAL DE LOS CONDECORADOS: +" + HonoursState.Number(squads) + " EN " + decorated + (decorated == 1 ? " ESCUADRA" : " ESCUADRAS") + " (TOPE "
-                         + HonoursState.Number(s.Board.SquadCap) + " POR ESCUADRA) · +" + HonoursState.Number(s.RearHonour()) + " EN LA RETAGUARDIA (TOPE "
-                         + HonoursState.Number(s.Board.RearCap) + ")";
+            HonoursState.AddNumber(t.Begin().Add("MORAL DE LOS CONDECORADOS: +"), squads).Add(" EN ").Add(decorated).Add(decorated == 1 ? " ESCUADRA" : " ESCUADRAS").Add(" (TOPE ");
+            HonoursState.AddNumber(HonoursState.AddNumber(t, s.Board.SquadCap).Add(" POR ESCUADRA) · +"), s.RearHonour()).Add(" EN LA RETAGUARDIA (TOPE ");
+            MoraleText = HonoursState.AddNumber(t, s.Board.RearCap).Add(')').Text(MoraleText);
+            while (_milestones.Count < s.Milestones.Count) _milestones.Add(new MilestoneRow());
+            Trim(_milestones, s.Milestones.Count);
             for (int i = 0; i < s.Milestones.Count; i++)
             {
                 MilestoneProgress m = s.Milestones[i];
                 HonourDefinition d = m.Definition;
                 double value = s.ValueOf(m);
-                var row = new MilestoneRow { Id = d.Id, Name = d.Name, Scope = d.Scope, Maxed = m.Maxed };
+                MilestoneRow row = _milestones[i];
+                row.Id = d.Id;
+                row.Name = d.Name;
+                row.Scope = d.Scope;
+                row.Maxed = m.Maxed;
+                row.ReachedNow = false;
+                row.Broken = false;
                 if (d.Scope == MilestoneScope.Service)
                 {
                     HonourTier next = m.Next;
                     double from = m.Tier > 0 ? d.Tiers[m.Tier - 1].At : 0;
-                    row.TierText = m.Tier > 0 ? "GRADO " + HonoursState.Roman(m.Tier) + " DE " + HonoursState.Roman(d.Tiers.Count) : "SIN GRADO";
-                    row.ValueText = next != null
-                        ? HonoursState.Number(value) + " DE " + HonoursState.Number(next.At) + " " + d.Label + " EN EL SERVICIO"
-                        : HonoursState.Number(value) + " " + d.Label + " EN EL SERVICIO";
+                    row.TierText = m.Tier > 0
+                        ? HonoursState.AddRoman(HonoursState.AddRoman(t.Begin().Add("GRADO "), m.Tier).Add(" DE "), d.Tiers.Count).Text(row.TierText)
+                        : "SIN GRADO";
+                    HonoursState.AddNumber(t.Begin(), value);
+                    if (next != null) HonoursState.AddNumber(t.Add(" DE "), next.At);
+                    row.ValueText = t.Add(' ').Add(d.Label).Add(" EN EL SERVICIO").Text(row.ValueText);
                     row.Fill = next != null ? Math.Max(0, Math.Min(1, (value - from) / Math.Max(1e-9, next.At - from))) : 1;
-                    row.LegendText = d.Legend.Length > 0 ? d.Legend + (m.Tier > 0 ? " · EN VIGOR × " + m.Tier : " · SIN EFECTO AÚN") : string.Empty;
-                    row.RewardText = !s.BookOpen && next != null && value >= next.At - 1e-9
-                        ? "GRADO CUMPLIDO: SE INSCRIBE CON EL PRIMER REPLIEGUE"
-                        : next != null ? "SIGUIENTE GRADO: " + HonoursState.Number(next.Reward) + (next.Reward == 1 ? " EXPEDIENTE" : " EXPEDIENTES") : "TODOS LOS GRADOS ALCANZADOS";
+                    if (d.Legend.Length == 0) row.LegendText = string.Empty;
+                    else if (m.Tier > 0) row.LegendText = t.Begin().Add(d.Legend).Add(" · EN VIGOR × ").Add(m.Tier).Text(row.LegendText);
+                    else row.LegendText = t.Begin().Add(d.Legend).Add(" · SIN EFECTO AÚN").Text(row.LegendText);
+                    if (!s.BookOpen && next != null && value >= next.At - 1e-9) row.RewardText = "GRADO CUMPLIDO: SE INSCRIBE CON EL PRIMER REPLIEGUE";
+                    else if (next == null) row.RewardText = "TODOS LOS GRADOS ALCANZADOS";
+                    else row.RewardText = HonoursState.AddNumber(t.Begin().Add("SIGUIENTE GRADO: "), next.Reward).Add(next.Reward == 1 ? " EXPEDIENTE" : " EXPEDIENTES").Text(row.RewardText);
+                    row.GuardText = string.Empty;
                     for (int k = 0; k < m.Tier; k++) if (m.TierCampaigns[k] == s.Campaign) row.ReachedNow = true;
                 }
                 else
                 {
-                    HonourTier t = d.Tiers[0];
+                    HonourTier tier = d.Tiers[0];
                     bool holds = s.GuardHolds(m);
-                    row.TierText = m.EarnedNow ? "MENCIÓN GANADA EN ESTA CAMPAÑA" : m.Earned > 0 ? "GANADA EN " + m.Earned + (m.Earned == 1 ? " CAMPAÑA" : " CAMPAÑAS") : "SIN MENCIÓN";
-                    row.ValueText = HonoursState.Number(Math.Min(value, t.At)) + " DE " + HonoursState.Number(t.At) + " " + d.Label;
-                    row.Fill = Math.Max(0, Math.Min(1, value / Math.Max(1e-9, t.At)));
-                    row.RewardText = "MENCIÓN: " + HonoursState.Number(t.Reward) + (t.Reward == 1 ? " EXPEDIENTE" : " EXPEDIENTES")
-                                     + (s.BookOpen ? string.Empty : " · DESDE LA CAMPAÑA 2");
-                    row.GuardText = d.Guard.Length > 0
-                        ? d.GuardLabel + ": " + (m.EarnedNow ? "CUMPLIDA" : holds ? "SE CUMPLE" : "NO SE CUMPLE") + " (" + HonoursState.Number(s.GuardOf(m)) + " DE "
-                          + HonoursState.Number(d.GuardMax) + ")"
-                        : string.Empty;
+                    if (m.EarnedNow) row.TierText = "MENCIÓN GANADA EN ESTA CAMPAÑA";
+                    else if (m.Earned > 0) row.TierText = t.Begin().Add("GANADA EN ").Add(m.Earned).Add(m.Earned == 1 ? " CAMPAÑA" : " CAMPAÑAS").Text(row.TierText);
+                    else row.TierText = "SIN MENCIÓN";
+                    HonoursState.AddNumber(HonoursState.AddNumber(t.Begin(), Math.Min(value, tier.At)).Add(" DE "), tier.At);
+                    row.ValueText = t.Add(' ').Add(d.Label).Text(row.ValueText);
+                    row.Fill = Math.Max(0, Math.Min(1, value / Math.Max(1e-9, tier.At)));
+                    row.LegendText = string.Empty;
+                    HonoursState.AddNumber(t.Begin().Add("MENCIÓN: "), tier.Reward).Add(tier.Reward == 1 ? " EXPEDIENTE" : " EXPEDIENTES");
+                    if (!s.BookOpen) t.Add(" · DESDE LA CAMPAÑA 2");
+                    row.RewardText = t.Text(row.RewardText);
+                    if (d.Guard.Length == 0) row.GuardText = string.Empty;
+                    else
+                    {
+                        t.Begin().Add(d.GuardLabel).Add(": ").Add(m.EarnedNow ? "CUMPLIDA" : holds ? "SE CUMPLE" : "NO SE CUMPLE").Add(" (");
+                        row.GuardText = HonoursState.AddNumber(HonoursState.AddNumber(t, s.GuardOf(m)).Add(" DE "), d.GuardMax).Add(')').Text(row.GuardText);
+                    }
+
                     row.ReachedNow = m.EarnedNow;
                     row.Broken = !m.EarnedNow && !holds;
                 }
-
-                _milestones.Add(row);
             }
         }
 
@@ -409,7 +474,5 @@ namespace Retaguardia.Presentation
             game.Enqueue(c);
             return c;
         }
-
-        private static string Clock(int minute) => (minute / 60).ToString("00") + (minute % 60).ToString("00");
     }
 }

@@ -1,11 +1,17 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using NUnit.Framework;
+using Retaguardia.Combat.Cadre;
 using Retaguardia.Combat.Honours;
 using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Logging;
+using Retaguardia.Core.Modifiers;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
@@ -667,6 +673,388 @@ namespace Retaguardia.Tests
             model.Refresh(_game);
             Assert.AreNotEqual(next, model.NextText);
             StringAssert.Contains(" DE HITOS DEL MANDO", model.NextText);
+        }
+
+        // ---------------------------------------------------------------- Textos compuestos (0.0.89)
+
+        /// <summary>Lo que el panel REPLIEGUE decía con sus concatenaciones de la 0.0.88, frente a lo que dice ahora.</summary>
+        private int OldAndNow(PrestigeModel m, string where)
+        {
+            PrestigeState s = _prestige;
+            int checks = 0;
+            void Same(string expected, string actual, string what)
+            {
+                Assert.AreEqual(expected, actual, where + " · " + what);
+                checks++;
+            }
+
+            string Signed(double v) => (v > 0.005 ? "+" : v < -0.005 ? "−" : string.Empty) + Math.Abs(v).ToString("0.#", CultureInfo.InvariantCulture);
+            string CountOf(double v) => Math.Floor(v + 1e-9).ToString("#,0", CultureInfo.InvariantCulture).Replace(',', ' ');
+            string MinutesOf(long x) => x >= 60 ? (x / 60) + " H " + (x % 60).ToString("00", CultureInfo.InvariantCulture) + " MIN" : x + " MIN";
+            string Measures(List<StatModifier> bonus)
+            {
+                var text = new StringBuilder();
+                for (int i = 0; i < bonus.Count; i++) text.Append(i == 0 ? string.Empty : " · ").Append(PrestigeCommands.Describe(bonus[i]));
+                return text.ToString();
+            }
+
+            string Principal(PrestigeRecord r)
+            {
+                string best = null;
+                double score = 0;
+                for (int i = 0; i < r.Merits.Count; i++)
+                {
+                    if (r.Merits[i].Value <= score) continue;
+                    score = r.Merits[i].Value;
+                    best = r.Merits[i].Key;
+                }
+
+                if (best == null) return "SIN MÉRITO PRINCIPAL";
+                for (int i = 0; i < s.Catalog.Merits.Count; i++) if (s.Catalog.Merits[i].Id == best) return "MÉRITO PRINCIPAL: " + s.Catalog.Merits[i].Name;
+                return "MÉRITO PRINCIPAL: " + best.ToUpperInvariant();
+            }
+
+            Assert.IsTrue(m.Available, where);
+            long now = _game.CurrentTime.TotalSeconds / 60;
+            int earned = s.Earned;
+            double valuation = s.Valuation;
+            Same("CAMPAÑA " + s.Campaign + " · " + s.Days + " JORNADA" + (s.Days == 1 ? string.Empty : "S") + " CERRADA" + (s.Days == 1 ? string.Empty : "S")
+                 + " · " + (s.Regroups == 0 ? "SIN REPLIEGUES ANTERIORES" : s.Regroups + (s.Regroups == 1 ? " REPLIEGUE ANTERIOR" : " REPLIEGUES ANTERIORES")), m.CampaignText, "campaña");
+            Same("VALORACIÓN: " + earned + " EXPEDIENTE" + (earned == 1 ? string.Empty : "S") + " DE DOCTRINA (" + Signed(valuation) + ")"
+                 + (s.ValuationFactor > 1 + 1e-9 ? " · CRITERIO DEL ALTO MANDO +" + ((s.ValuationFactor - 1) * 100).ToString("0.#", CultureInfo.InvariantCulture) + " % SOBRE LOS MÉRITOS" : string.Empty),
+                m.ValuationText, "valoración");
+            Assert.AreEqual((float)Math.Max(0, Math.Min(1, valuation / Math.Max(Math.Max(1, s.Regroup.MinDossiers * 4.0), Math.Max(s.Peak, s.Best)))), m.Fill, where);
+            bool culminated = s.Culminated && s.Authorized;
+            Assert.AreEqual(culminated, m.Culminated, where);
+            Same(s.PeakAt < 0 ? string.Empty
+                : culminated
+                    ? "PUNTO CULMINANTE REBASADO " + PrestigeState.Clock(s.CulminatedAt) + ": MÁXIMO DE " + s.PeakEarned + " EXPEDIENTES A LAS "
+                      + PrestigeState.Clock(s.PeakAt) + " · CADA DEMÉRITO RESTA DE LA VALORACIÓN. EL ALTO MANDO RECOMIENDA EL REPLIEGUE"
+                    : "MÁXIMO DE LA CAMPAÑA: " + s.PeakEarned + " EXPEDIENTE" + (s.PeakEarned == 1 ? string.Empty : "S") + " A LAS "
+                      + PrestigeState.Clock(s.PeakAt) + (s.PeakEarned > earned ? " · VALORACIÓN EN RETROCESO" : " · VALORACIÓN EN ASCENSO"), m.PeakText, "máximo");
+            Assert.AreEqual(s.Authorized, m.Authorized, where);
+            string detail;
+            RegroupResult gate = s.CanRequest(out detail);
+            Same(s.Authorized
+                ? "REPLIEGUE AUTORIZADO POR EL ALTO MANDO"
+                : "REPLIEGUE NO AUTORIZADO: " + (gate == RegroupResult.TooEarly || gate == RegroupResult.LowValuation ? detail : "MÍNIMOS SIN CUMPLIR")
+                  + ". EXIGE " + s.Regroup.MinDays + " JORNADAS Y " + s.Regroup.MinDossiers + " EXPEDIENTE" + (s.Regroup.MinDossiers == 1 ? string.Empty : "S"), m.GateText, "autorización");
+            IReadOnlyList<MeritScore> scores = s.Scores;
+            Assert.AreEqual(scores.Count, m.Merits.Count, where);
+            for (int i = 0; i < scores.Count; i++)
+            {
+                MeritScore x = scores[i];
+                MeritRow r = m.Merits[i];
+                Assert.AreEqual(x.Id, r.Id, where);
+                Assert.AreEqual(x.Name, r.Name, where);
+                Same(x.Definition.Label + " " + CountOf(x.Value), r.ValueText, "mérito " + x.Id);
+                Same(Signed(x.Score) + (x.Capped ? " (TOPE)" : string.Empty), r.ScoreText, "mérito " + x.Id);
+                Assert.AreEqual((float)Math.Min(1, Math.Abs(x.Score) / Math.Max(1e-9, x.Definition.Cap)), r.Fill, where);
+                Assert.AreEqual(x.Demerit, r.Demerit, where);
+                Assert.AreEqual(x.Capped, r.Capped, where);
+                Assert.AreEqual(Math.Abs(x.Score) < 0.005, r.Zero, where);
+            }
+
+            double held = s.Held;
+            int counted = s.Counted;
+            Same("EN ARCHIVO: " + CountOf(held) + " EXPEDIENTES DE DOCTRINA (" + counted + "/" + s.Regroup.BonusCap + " EN VIGOR)", m.ArchiveText, "archivo");
+            Same(counted > 0 ? "EN VIGOR: " + Measures(s.BonusFor(counted)) : "SIN BONIFICACIÓN EN VIGOR. POR EXPEDIENTE: " + s.Regroup.Measures, m.BonusText, "bonificación");
+            var dividends = new List<string>();
+            double dividend = s.Dividend(_game.Context.Services.All, dividends);
+            int next = (int)Math.Min(Math.Floor(held + earned + dividend + 1e-9), s.Regroup.BonusCap);
+            var cadre = _game.Context.Services.Get<CadreState>();
+            string carried = string.Empty;
+            if (cadre.Configured)
+            {
+                int front = cadre.Front != null ? cadre.SelectedCount(CadreKind.Front) : 0;
+                int rear = cadre.Rear != null ? cadre.SelectedCount(CadreKind.Rear) : 0;
+                carried = ". PASAN CON EL CUADRO DE VETERANOS: " + front + (front == 1 ? " VETERANO DEL FRENTE Y " : " VETERANOS DEL FRENTE Y ") + rear
+                    + (rear == 1 ? " MAESTRO DE RETAGUARDIA" : " MAESTROS DE RETAGUARDIA");
+            }
+
+            Same("TRAS EL REPLIEGUE: " + CountOf(held + earned + dividend) + " EXPEDIENTES EN ARCHIVO"
+                 + (dividends.Count > 0 ? " (" + earned + " DE LA VALORACIÓN, " + string.Join(", ", dividends) + ")" : string.Empty) + (next > 0 ? ". EN VIGOR: " + Measures(s.BonusFor(next)) : string.Empty)
+                 + carried + ". SE PIERDE TODO LO DEMÁS: ALMACENES, LÍNEAS, RED, SECTORES, " + (carried.Length > 0 ? "EL RESTO DEL PERSONAL" : "PERSONAL") + " E INVESTIGACIÓN", m.NextText, "tras el repliegue");
+            bool requested = s.Requested && s.RequestValid(now);
+            Assert.AreEqual(requested, m.Requested, where);
+            Assert.AreEqual(gate == RegroupResult.Ok, m.CanRequest, where);
+            Assert.AreEqual(s.Requested, m.CanWithdraw, where);
+            string confirm;
+            bool canConfirm = s.CanConfirm(now, out confirm) == RegroupResult.Ok;
+            Assert.AreEqual(canConfirm, m.CanConfirm, where);
+            Same(requested
+                ? "SOLICITUD CURSADA A LAS " + PrestigeState.Clock(s.RequestedAt) + ". CONFIRME ANTES DE " + PrestigeState.Clock(s.Deadline)
+                  + " (QUEDAN " + MinutesOf(Math.Max(0, s.Deadline - now)) + ")" + (canConfirm ? string.Empty : ". " + confirm)
+                : gate == RegroupResult.Ok ? "SIN SOLICITUD EN CURSO. LA SOLICITUD ABRE UN PLAZO DE " + MinutesOf(s.Regroup.Window) + " PARA CONFIRMAR" : "SIN SOLICITUD EN CURSO", m.RequestText, "solicitud");
+            Same(s.Regroups == 0
+                ? "HOJA DE SERVICIOS EN BLANCO: PRIMERA CAMPAÑA"
+                : s.Regroups + (s.Regroups == 1 ? " REPLIEGUE · " : " REPLIEGUES · ") + s.TotalEarned + " EXPEDIENTES GANADOS · MEJOR CAMPAÑA " + s.Best + " · "
+                  + s.TotalDays + " JORNADAS EN CAMPAÑAS CERRADAS", m.ServiceText, "hoja");
+            Assert.AreEqual(s.Records.Count, m.Records.Count, where);
+            for (int i = 0; i < s.Records.Count; i++)
+            {
+                PrestigeRecord r = s.Records[i];
+                Same("CAMPAÑA " + r.Campaign, m.Records[i].Title, "campaña cerrada " + i);
+                Same(r.Days + " JORNADAS · " + r.Earned + " EXPEDIENTES · " + Principal(r), m.Records[i].Text, "campaña cerrada " + i);
+                Assert.AreEqual(r.Earned == s.Best && s.Best > 0, m.Records[i].Best, where);
+            }
+
+            var journal = new List<string>();
+            for (int i = 0; i < s.Journal.Count && i < 6; i++) journal.Add(PrestigeState.Clock(s.Journal[i].Key) + " · " + s.Journal[i].Value);
+            CollectionAssert.AreEqual(journal, m.Journal, where + " · diario");
+
+            // Los motivos compuestos dicen lo mismo que los de siempre, ahora y en otros minutos.
+            var t = new TextComposer();
+            Assert.AreEqual(gate, s.CanRequest((TextComposer)null), where);
+            Assert.AreEqual(gate, s.CanRequest(t.Begin()), where);
+            Assert.AreEqual(detail, t.ToString(), where + " · motivo de la solicitud");
+            foreach (long at in new[] { now, now + 59, s.Deadline, s.Deadline + 1, 0, -1 })
+            {
+                RegroupResult r = s.CanConfirm(at, out confirm);
+                Assert.AreEqual(r, s.CanConfirm(at, (TextComposer)null), where);
+                Assert.AreEqual(r, s.CanConfirm(at, t.Begin()), where);
+                Assert.AreEqual(confirm, t.ToString(), where + " · motivo de la confirmación en el minuto " + at);
+                checks++;
+            }
+
+            string labels = string.Join(", ", dividends);
+            Assert.AreEqual(dividends.Count, s.AddDividendLabels(t.Begin(), _game.Context.Services.All), where);
+            Assert.AreEqual(labels, t.ToString(), where + " · ingresos");
+            for (int n = 0; n <= s.Regroup.BonusCap + 1; n += 7) Assert.AreEqual(Measures(s.BonusFor(n)), s.AddBonusText(t.Begin(), n).ToString(), where + " · bonificación con " + n);
+            return checks + journal.Count;
+        }
+
+        /// <summary>Los textos del panel por secciones: cabecera y solicitud, méritos, hoja de servicios y diario.</summary>
+        private static List<List<string>> TextsOf(PrestigeModel m)
+        {
+            var merits = new List<string>();
+            foreach (MeritRow r in m.Merits) merits.AddRange(new[] { r.ValueText, r.ScoreText });
+            var records = new List<string>();
+            foreach (ServiceRecordRow r in m.Records) records.AddRange(new[] { r.Title, r.Text });
+            return new List<List<string>>
+            {
+                new List<string> { m.CampaignText, m.ValuationText, m.GateText, m.PeakText, m.ArchiveText, m.BonusText, m.NextText, m.RequestText, m.ServiceText },
+                merits, records, m.Journal.ToList(),
+            };
+        }
+
+        [Test]
+        public void TheRegroupPanelComposesWhatTheOldConcatenationsSaidAndKeepsWhatItSays()
+        {
+            var model = new PrestigeModel();
+            int checks = 0, kept = 0, changed = 0, fresh = 0;
+            void Step(string where)
+            {
+                List<List<string>> before = TextsOf(model);
+                int composed = model.Compositions, changedBefore = changed;
+                model.Refresh(_game);
+                checks += OldAndNow(model, where);
+                List<List<string>> after = TextsOf(model);
+                for (int k = 0; k < after.Count; k++)
+                {
+                    if (before[k].Count != after[k].Count) continue;
+                    for (int i = 0; i < after[k].Count; i++)
+                    {
+                        if (before[k][i] != after[k][i]) changed++;
+                        else if (before[k][i].Length > 0)
+                        {
+                            Assert.AreSame(before[k][i], after[k][i], where + ": lo que dice lo mismo es la misma cadena.");
+                            kept++;
+                        }
+                    }
+                }
+
+                var other = new PrestigeModel();
+                other.Refresh(_game);
+                List<List<string>> fromScratch = TextsOf(other);
+                for (int k = 0; k < after.Count; k++) CollectionAssert.AreEqual(fromScratch[k], after[k], where + ": como un panel recién creado.");
+                fresh++;
+                if (changed > changedBefore) Assert.Greater(model.Compositions, composed, where + ": lo que cambia, lo cuenta al recomponer.");
+                int compositions = model.Compositions;
+                model.Refresh(_game);
+                Assert.AreEqual(compositions, model.Compositions, where + ": sin ciclo de por medio, no recompone.");
+            }
+
+            Step("sin empezar");
+            Started();
+            Step("primera jornada sin cerrar");
+            // Una solicitud restaurada antes de cerrar ninguna jornada: no se puede confirmar por las jornadas.
+            JsonObject early = _prestige.CaptureState();
+            JsonObject requested = JsonReader.ParseObject(JsonWriter.Write(early));
+            requested.Set("req", _prestige.Now - 1).Set("dl", _prestige.Now + 119);
+            _prestige.RestoreState(requested, null);
+            Step("solicitud sin las jornadas");
+            StringAssert.EndsWith(". EL ALTO MANDO EXIGE " + _prestige.Regroup.MinDays + " JORNADAS CERRADAS", model.RequestText);
+            _prestige.RestoreState(JsonReader.ParseObject(JsonWriter.Write(early)), null);
+            Step("sin la solicitud");
+            Count(PrestigeState.DaysCounter, 1);
+            // Un solo infectado puntúa entre 0,005 y 0,05: se escribe «+0».
+            Count("cmb.infected", 1);
+            Step("una jornada");
+            Assert.AreEqual("+0", model.Merits.Single(r => r.Id == "prs.merit.infected").ScoreText);
+            Count(PrestigeState.DaysCounter, 1);
+            Step("un expediente");
+            StringAssert.StartsWith("VALORACIÓN: 1 EXPEDIENTE DE DOCTRINA (+1)", model.ValuationText);
+            Count(PrestigeState.DaysCounter, 4);
+            Count("cmb.kia", 400);
+            Step("valoración bajo el mínimo");
+            ToHour();
+            Step("primer máximo");
+            Count("prod.rounds", 45000);
+            Count("cmb.infected", 90000);
+            Count("log.convoys.completed", 30);
+            ToHour();
+            Step("autorizado");
+            // Una norma del árbol de doctrina gasta expedientes del archivo y sube el criterio del Alto Mando.
+            // Un pelo por debajo de tres expedientes, que se escriben tres; y un criterio con decimales.
+            _eco.Base.Add(Dossiers, 3 - 1e-10);
+            _game.Context.Modifiers.SetSource("prueba.criterio", new[] { new StatModifier(StatKeys.PrestigeValuation, ModifierKind.Percent, 0.125) });
+            Step("criterio y archivo");
+            StringAssert.StartsWith("EN ARCHIVO: 3 EXPEDIENTES", model.ArchiveText);
+            StringAssert.Contains("CRITERIO DEL ALTO MANDO +12.5 %", model.ValuationText);
+            var honours = _game.Context.Services.Get<HonoursState>();
+            JsonObject h = JsonReader.ParseObject(JsonWriter.Write(honours.CaptureState()));
+            JsonArray hm = h.GetArray("milestones", true);
+            for (int i = 0; i < hm.Count; i++) hm[i].AsObject().Set("past", 1e5 * (i + 1));
+            honours.RestoreState(h, new Core.Persistence.RestoreContext(_game.Context));
+            Step("ingresos de los hitos");
+
+            // Un solo veterano del frente y un solo maestro de retaguardia en condiciones de pasar con el cuadro.
+            var garrison = _game.Context.Services.Get<Combat.Garrison.GarrisonState>();
+            JsonObject g = garrison.CaptureState();
+            JsonArray soldiers = g.GetArray("soldiers");
+            int keep = -1;
+            for (int i = 0; i < soldiers.Count; i++)
+            {
+                JsonObject o = soldiers[i].AsObject();
+                if (keep < 0 && o.GetDouble("x", 0) >= 15) keep = i;
+                else o.Set("x", 0.0);
+            }
+
+            garrison.RestoreState(g, null);
+            var staffState = _game.Context.Services.Get<Economy.Personnel.RearPersonnelState>();
+            JsonObject rs = staffState.CaptureState();
+            JsonArray staff = rs.GetArray("staff");
+            for (int i = 0; i < staff.Count; i++) staff[i].AsObject().Set("x", i == 0 ? 25.0 * 1440 : 0.0);
+            staffState.RestoreState(rs, null);
+            // La guarnición y la retaguardia no firman el panel; en la partida cambian en el minuto, con los contadores.
+            Count("prod.rounds", 1);
+            Step("un veterano y un maestro");
+            StringAssert.Contains("PASAN CON EL CUADRO DE VETERANOS: 1 VETERANO DEL FRENTE Y 1 MAESTRO DE RETAGUARDIA", model.NextText);
+
+            // Estados restaurados: punto culminante, campañas cerradas con y sin mérito principal, solicitudes y diario.
+            JsonObject saved = _prestige.CaptureState();
+            string unknown = "prs.merit.vieja_ñandú";
+            for (int v = 0; v < 16; v++)
+            {
+                JsonObject state = JsonReader.ParseObject(JsonWriter.Write(saved));
+                long now = _prestige.Now;
+                state.Set("regroups", v % 4).Set("earned", v * 3).Set("best", v % 5).Set("days", v * 7 + 1);
+                state.Set("pk", v % 3 == 0 ? 0.0 : v == 4 ? 1.2 : 1.0 + v * 2.5).Set("pka", v % 4 == 3 ? -1L : 61L * v).Set("cul", v % 2 == 0 ? -1L : 61L * v + 30);
+                if (v % 3 == 1) state.Set("req", now - 10 * v).Set("dl", now - 10 * v + 120);
+                else state.Set("req", -1L);
+                var records = new JsonArray();
+                for (int k = 0; k < v % 6; k++)
+                {
+                    var merits = new JsonArray();
+                    if (k % 3 == 1) merits.Add(new JsonObject().Set("id", "prs.merit.rounds").Set("s", 2.5)).Add(new JsonObject().Set("id", "prs.merit.infected").Set("s", 3.5));
+                    if (k % 3 == 2) merits.Add(new JsonObject().Set("id", unknown).Set("s", 1.0)).Add(new JsonObject().Set("id", "prs.merit.kia").Set("s", -4.0));
+                    if (k == 3) merits.Add(new JsonObject().Set("id", "prs.merit.days").Set("s", 0.0)).Add(new JsonObject().Set("id", "prs.merit.falls").Set("s", -2.0));
+                    // Empatado con el primero que puntúa más: el principal sigue siendo el primero.
+                    if (k == 4) merits.Add(new JsonObject().Set("id", "prs.merit.research").Set("s", 3.5));
+                    records.Add(new JsonObject().Set("c", v - k + 1).Set("d", 5 + k).Set("e", k % 5).Set("v", k * 1.5).Set("m", 1000L * k).Set("mer", merits));
+                }
+
+                state.Set("records", records);
+                var log = new JsonArray();
+                for (int k = 0; k < 1 + v % 9; k++) log.Add(new JsonObject().Set("m", 1440L * k + v).Set("x", "PARTE " + v + "." + k));
+                state.Set("log", log);
+                _prestige.RestoreState(state, null);
+                Step("estado " + v);
+            }
+
+            _prestige.RestoreState(JsonReader.ParseObject(JsonWriter.Write(saved)), null);
+            Step("de vuelta");
+            Assert.AreEqual(RegroupResult.Ok, Run(new RequestRegroupCommand()).Result);
+            Step("solicitada");
+            Assert.IsTrue(model.Requested && model.CanConfirm);
+            // Sin el criterio del Alto Mando y con cada demérito en su tope, la valoración no llega al mínimo.
+            _game.Context.Modifiers.ClearSource("prueba.criterio");
+            Count("cmb.kia", 20000);
+            Count("cmb.sector.falls", 10);
+            Count("prog.contracts.failed", 10);
+            Step("solicitada sin la valoración");
+            Assert.IsTrue(model.Requested && !model.CanConfirm);
+            Minutes(_prestige.Deadline - _game.CurrentTime.TotalSeconds / 60 - 60);
+            Step("una hora justa de plazo");
+            StringAssert.Contains("(QUEDAN 1 H 00 MIN)", model.RequestText);
+            Minutes(15);
+            Step("menos de una hora de plazo");
+            StringAssert.Contains(" MIN)", model.RequestText);
+            Minutes(60);
+            Step("plazo vencido");
+            Assert.IsFalse(model.Requested);
+            Assert.Greater(checks, 1000);
+            Assert.Greater(kept, changed, "Lo que no cambia se conserva.");
+            Assert.Greater(fresh, 25);
+        }
+
+        private sealed class Income : Core.Persistence.IRegroupDividend
+        {
+            public Income(string label, double amount)
+            {
+                DividendLabel = label;
+                Amount = amount;
+            }
+
+            public string DividendLabel { get; }
+
+            public double Amount { get; }
+
+            public double RegroupDividend(string itemId) => Amount;
+        }
+
+        [Test]
+        public void TheRegroupFiguresComposeWhatTheirStringsSay()
+        {
+            var t = new TextComposer();
+            // Los rótulos de lo que ingresan otros servicios, con uno, dos, tres o ninguno que ingrese algo.
+            var services = new List<object> { "OTRO", new Income("HITOS", 2.5), new Income("NADA", 0), new Income("CONTRATOS", 1), 7, new Income("RECOMPENSAS", 0.04) };
+            for (int c = 0; c <= services.Count; c++)
+            {
+                List<object> some = services.Take(c).ToList();
+                var labels = new List<string>();
+                double total = _prestige.Dividend(some, labels);
+                Assert.AreEqual(labels.Count, _prestige.AddDividendLabels(t.Begin(), some), c.ToString());
+                Assert.AreEqual(string.Join(", ", labels), t.ToString(), c.ToString());
+                Assert.AreEqual(total, _prestige.Dividend(some), c.ToString());
+            }
+
+            Assert.AreEqual(0, _prestige.AddDividendLabels(t.Begin().Add("X"), null));
+            Assert.AreEqual("X", t.ToString());
+            foreach (long m in new[] { long.MinValue, -1L, 0, 59, 60, 1439, 1440, 123456, 10L * 1440 * 365 })
+                Assert.AreEqual(PrestigeState.Clock(m), PrestigeState.AddClock(t.Begin(), m).ToString(), m.ToString());
+            foreach (double x in new[] { 0, 0.04, 0.05, 0.15, 0.25, -0.05, -0.06, 1.25, 12.35, 1e6, 1e15, 1e16, double.NaN, double.PositiveInfinity })
+                Assert.AreEqual(PrestigeState.Number(x), PrestigeState.AddNumber(t.Begin(), x).ToString(), x.ToString("R"));
+            string[] stats = { StatKeys.IndustrySpeed, StatKeys.ManualSpeed, StatKeys.ResearchSpeed, StatKeys.PrestigeValuation, "otra.cifra_ñandú" };
+            double[] values = { 0, 0.01, 0.0004, 0.0005, -0.02, 0.12345, 1.0005, 2.5, -3.14159, 1e9, 1e-7 };
+            int n = 0;
+            foreach (string stat in stats)
+            {
+                foreach (ModifierKind kind in (ModifierKind[])Enum.GetValues(typeof(ModifierKind)))
+                {
+                    foreach (double v in values)
+                    {
+                        if (kind == ModifierKind.Multiply && v < 0) continue;
+                        var m = new StatModifier(stat, kind, v);
+                        Assert.AreEqual(PrestigeCommands.Describe(m), PrestigeCommands.AddDescribe(t.Begin(), m).ToString(), stat + " " + kind + " " + v.ToString("R"));
+                        Assert.AreEqual("» " + PrestigeCommands.Describe(m), PrestigeCommands.AddDescribe(t.Begin().Add("» "), m).ToString());
+                        n++;
+                    }
+                }
+            }
+
+            Assert.AreEqual(stats.Length * (values.Length * Enum.GetValues(typeof(ModifierKind)).Length - values.Count(v => v < 0)), n);
         }
     }
 }
