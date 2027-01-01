@@ -278,7 +278,7 @@ namespace Retaguardia.Combat.Morale
             {
                 double v = f.Fatigue[fl];
                 t += v;
-                if (parts != null && v != 0) parts.Add(new MoraleFactor("FATIGA " + FatigueName(q.FatigueLevel), v));
+                if (parts != null && v != 0) parts.Add(new MoraleFactor(FatigueTerm(q.FatigueLevel), v));
             }
 
             int ammo = (int)q.Ammo;
@@ -523,6 +523,20 @@ namespace Retaguardia.Combat.Morale
         {
             FatigueLevelDefinition d = Catalog.FatigueOf(level);
             return d != null ? d.Name : level.ToString().ToUpperInvariant();
+        }
+
+        // 0.0.91: el factor de fatiga de cada nivel se compone una vez, no en cada objetivo que pide sus partes.
+        private readonly string[] _fatigueTerms = new string[(int)FatigueLevel.Spent + 1];
+
+        /// <summary>
+        /// "FATIGA CANSADA": el factor de fatiga del nivel, <c>"FATIGA " + FatigueName(level)</c>, compuesto una vez por
+        /// nivel (0.0.91); un valor fuera de los niveles se compone cada vez.
+        /// </summary>
+        public string FatigueTerm(FatigueLevel level)
+        {
+            int i = (int)level;
+            if (i >= _fatigueTerms.Length) return "FATIGA " + FatigueName(level);
+            return _fatigueTerms[i] ?? (_fatigueTerms[i] = "FATIGA " + FatigueName(level));
         }
 
         public static string Points(double value) => Math.Round(value).ToString("0", CultureInfo.InvariantCulture);

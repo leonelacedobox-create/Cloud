@@ -666,6 +666,15 @@ anterior, el panel conserva lo que ya mostraba.
   no cubre Base Central); ahora, 0 B cuando lo que dice no cambia. En las partidas de la fase 3, de
   la fase 4 y de la campaña 2 el centro se recompone en cada minuto sin que cambie lo que dice: pasa
   de 0,04 KB por refresco a 0, y ningún refresco asigna.
+- **Moral de las escuadras** (`MoraleModel` y `MoraleState`): el panel pide el objetivo de moral
+  con sus partes para cada fila de escuadra y para la más baja de cada sector, y el objetivo
+  concatenaba en cada llamada el nombre del factor de fatiga («FATIGA » y el nivel), que tiene hasta
+  una escuadra descansada (+5). Ahora `MoraleState.FatigueTerm` compone ese nombre una vez por nivel
+  y lo guarda. La simulación pide el objetivo sin partes y no pasaba por ahí: las huellas no cambian.
+  Con 26 escuadras repartidas en los cinco niveles de fatiga, cada recomposición de la moral (12
+  filas de escuadras y 6 sectores) reservaba 728 B; ahora, 0 B. En las partidas de la fase 3, de la
+  fase 4 y de la campaña 2 el personal con su moral pasa de 0,04, 0,07 y 0,01 KB por refresco a 0, y
+  ningún refresco asigna; el Puesto de Mando entero de la fase 4, de 1,4 a 1,3 KB.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1097,7 +1106,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.90 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1357/1357, de ellas 201 nuevas:
+**Pruebas:** 1359/1359, de ellas 203 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1737,6 +1746,14 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   no prevista y cerrado, frente a `CanChoose` de antes, copiado tal cual) y las consecuencias de
   cada desenlace del catálogo compuestos dicen lo mismo que con cadena, también detrás de otro
   texto, y rechazan un búfer nulo;
+- el factor de fatiga de cada nivel dice lo mismo que la concatenación de siempre y es la misma
+  cadena en cada llamada, y fuera de los niveles dice lo mismo; el objetivo de cada escuadra, en
+  cada nivel de fatiga, da el mismo número con partes que sin ellas y nombra la fatiga igual que
+  antes, con su valor del catálogo y con la misma cadena en todas las escuadras del nivel, salvo en
+  el nivel que no mueve la moral, que no la nombra;
+- la moral, con escuadras en cada nivel de fatiga, recompone 200 veces sin asignar memoria y
+  conserva sus cadenas, con la fatiga nombrada en las filas de escuadras y en la más baja de un
+  sector;
 - el búfer busca lo último compuesto en un tramo de lo anterior igual que `IndexOf` ordinal sobre la
   cadena de antes, en listas vacías, con una parte, con varias, con mayúsculas y acentos, y con
   trozos que solo encajan a medias; y rechaza cada argumento fuera de rango con su nombre;
