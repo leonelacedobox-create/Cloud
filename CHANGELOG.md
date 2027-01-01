@@ -377,6 +377,20 @@ anterior, el panel conserva lo que ya mostraba.
   investigación pasa de 5,9, 2,9 y 3,7 KB por refresco a 0,0 KB en la fase 3, la fase 4 y la
   campaña 2, sin ningún refresco que asigne, y el Puesto de Mando entero, de 45,5 a 39,6 KB, de 21,5
   a 18,6 KB y de 26,4 a 22,7 KB.
+- **Obras de vías al recomponer** (`RoadWorksModel`): concatenaba cada texto, la situación en dos
+  `StringBuilder`, y en cada refresco recalculaba los puntos únicos de fallo de la red (con sus listas)
+  y concatenaba la clave que decide si recalcular el impacto de las obras; el efecto de cada obra
+  (`RoadWorkDefinition.EffectText`) y su pista se volvían a concatenar en cada lectura. Ahora compone
+  sus textos en un búfer, conserva la cadena que dice lo mismo (también la del impacto al
+  recalcularlo) y cuenta lo que recompone en `Compositions`. Los puntos únicos de fallo solo dependen
+  de qué tramos son transitables, porque los tramos, los puestos y Base Central de una red no
+  cambian: se recalculan cuando cambia alguno (`WeakComputations` los cuenta). El impacto se decide
+  con las revisiones, la velocidad y la fase, sin componer la clave. La situación de una obra, el
+  motivo por el que no se ordena y su efecto tienen versiones compuestas (`AddStateOf`, `AddBlockOf`
+  y `AddEffect`), que usa también el plano al mostrar las obras de una ruta. Medido igual, las obras
+  pasan de 5,7, 3,0 y 3,1 KB por refresco a 0,0 KB (5 de 60 refrescos asignan algo en la fase 3,
+  ninguno en la fase 4 ni en la campaña 2), y el Puesto de Mando entero, de 39,6 a 33,9 KB, de 18,6
+  a 15,5 KB y de 22,7 a 19,7 KB.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -800,7 +814,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.89 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1282/1282, de ellas 135 nuevas:
+**Pruebas:** 1285/1285, de ellas 138 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1090,6 +1104,23 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - los nombres de las estadísticas de línea dicen lo mismo que la concatenación de siempre para cada
   familia y cada clase, son siempre la misma cadena y no asignan memoria; lo que no es una
   estadística de línea sigue cayendo en su nombre en mayúsculas;
+- el panel de obras de vías dice en cada paso lo mismo que las concatenaciones de siempre, conserva
+  la cadena de lo que no cambia y recalcula los puntos únicos de fallo solo cuando cambia algún tramo
+  transitable. Pasa por cada situación de una obra: sin autorizar, sin material, disponible,
+  pendiente de otra, sin autorización propia, con la cola llena, priorizada, en reconocimiento y en
+  obra, esperando sección, con la ruta cortada, en repliegue tras un ataque, terminada, cancelada y un
+  afirmado que cambia el firme de su ruta. Pasa también por la red sin puntos únicos de fallo, con
+  uno, con dos y de nuevo sin ellos, con un puesto sin ruta que una obra reconectaría y con obras que
+  acortan varios itinerarios; por el impacto que los cubre y el de los puestos de control, también en
+  el itinerario de dos puestos; por un
+  ritmo de obra con decimales; y por una marcha de la red que cambia sin revisión de la red ni de las
+  obras, con la que el impacto se recalcula igual;
+- sin que cambie lo que dice, el panel de obras de vías no asigna memoria, ni al recomponer con
+  material de Base Central que sube y baja sin cambiar lo que falta ni en los minutos sin obras en
+  marcha;
+- las versiones compuestas de la situación de una obra, del motivo por el que no se ordena y de su
+  efecto dicen lo mismo que con cadena, también detrás de otro texto, en cada situación de la campaña
+  y para cada clase de obra;
 - la jefatura de operaciones, la inteligencia y el reconocimiento dicen en cada ciclo lo mismo que un
   frente recién creado, también con un sector débil, propuestas abiertas y una patrulla en curso, y
   conservan sus textos cuando el frente recompone sin que ellos muestren nada nuevo;

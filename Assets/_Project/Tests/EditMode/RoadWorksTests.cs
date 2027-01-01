@@ -1,12 +1,16 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
@@ -14,6 +18,7 @@ using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Logistics;
+using Retaguardia.Logistics.Depots;
 using Retaguardia.Logistics.Dock;
 using Retaguardia.Logistics.Map;
 using Retaguardia.Logistics.Routes;
@@ -116,6 +121,8 @@ namespace Retaguardia.Tests
         }
 
         private OrderRoadWorkCommand Order(string id) => Run(new OrderRoadWorkCommand(id));
+
+        private void Close(string route, bool closed) => Assert.AreEqual(RouteOrderResult.Done, Run(new SetRouteClosedCommand(route, closed)).Result, route);
 
         private static InMemoryCatalogSource ProjectCopy() => new InMemoryCatalogSource(new DirectoryCatalogSource(CatalogLocator.FindDirectory()));
 
@@ -681,6 +688,530 @@ namespace Retaguardia.Tests
             Assert.AreEqual("VÍA SECUNDARIA SIN ABRIR: PENDIENTE DE OBRA DE APERTURA", view.StatusText);
             StringAssert.Contains("5 VÍAS SECUNDARIAS SIN ABRIR", routes.StatusText);
             StringAssert.StartsWith("RUTAS: 17/17 TRANSITABLES", RouteMapModel.DashboardText(_game));
+        }
+
+        // ---------------------------------------------------------------- Textos compuestos (0.0.90)
+
+        private readonly Dictionary<string, string> _last = new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly HashSet<string> _seen = new HashSet<string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> _oldImpact = new Dictionary<string, string>(StringComparer.Ordinal);
+        private string _oldKey = string.Empty;
+        private int _oldCompositions, _checks, _kept, _renewed, _lastWeak;
+
+        private static string OldPercent(double fraction) => (fraction * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
+
+        private static string OldCallsigns(List<RouteNodeDefinition> nodes)
+        {
+            if (nodes.Count == 0) return "NINGUNO";
+            var sb = new StringBuilder();
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                if (i > 0) sb.Append(", ");
+                sb.Append(nodes[i].Callsign);
+            }
+
+            return sb.ToString();
+        }
+
+        /// <summary>Lo que el panel dice hoy es lo que decía la 0.0.91; si dice lo mismo que en la vuelta anterior, es la misma cadena.</summary>
+        private void Same(string key, string expected, string actual, string where)
+        {
+            Assert.AreEqual(expected, actual, where + " · " + key);
+            _checks++;
+            string last;
+            if (_last.TryGetValue(key, out last) && last == expected)
+            {
+                Assert.AreSame(last, actual, where + " · " + key + ": dice lo mismo y conserva la cadena.");
+                _kept++;
+            }
+            else _renewed++;
+
+            _last[key] = actual;
+        }
+
+        /// <summary>El impacto de las obras pendientes, con el código de la 0.0.91.</summary>
+        private void OldImpacts(List<RouteWeakPoint> weak, List<RouteNodeDefinition> exposed)
+        {
+            RouteNetworkState network = _network;
+            _oldImpact.Clear();
+            double speed = RouteNetworkSystem.ReferenceSpeed(network);
+            var before = new RoutePlan[network.Outposts.Count];
+            for (int i = 0; i < before.Length; i++) before[i] = RoutePlanner.Plan(network, network.Base, network.Outposts[i].Node, speed, RouteCriterion.Fastest);
+            for (int k = 0; k < _works.Works.Count; k++)
+            {
+                RoadWork w = _works.Works[k];
+                if (w.Done) continue;
+                RouteEdgeState edge = network.Edge(w.Definition.Route);
+                if (edge == null) continue;
+                RouteVariant variant = RouteVariant.After(edge, w.Definition);
+                if (w.Definition.Kind == RoadWorkKind.Fortify)
+                {
+                    var users = new List<RouteNodeDefinition>();
+                    for (int i = 0; i < network.Outposts.Count; i++)
+                    {
+                        if (network.Outposts[i].Isolated) continue;
+                        RoutePlan plan = RoutePlanner.Plan(network, network.Base, network.Outposts[i].Node, speed);
+                        for (int l = 0; l < plan.Legs.Count; l++)
+                        {
+                            if (plan.Legs[l] == edge) users.Add(network.Outposts[i].Node);
+                        }
+                    }
+
+                    _oldImpact[w.Id] = "IMPACTO: RIESGO POR TRÁNSITO " + RouteNetworkSystem.Percent(network.Risk(edge)) + " → "
+                        + RouteNetworkSystem.Percent(network.Risk(edge, network.Phase, variant.Fortification))
+                        + (users.Count > 0 ? " · EN EL ITINERARIO DE " + OldCallsigns(users) : " · FUERA DE LOS ITINERARIOS ACTUALES");
+                    continue;
+                }
+
+                var gains = new StringBuilder();
+                for (int i = 0; i < before.Length; i++)
+                {
+                    RoutePlan after = RoutePlanner.Plan(network, network.Base, network.Outposts[i].Node, speed, RouteCriterion.Fastest, variant);
+                    if (!after.Reachable) continue;
+                    if (before[i].Reachable && after.Hours >= before[i].Hours - 1.0 / 60) continue;
+                    if (gains.Length > 0) gains.Append(", ");
+                    gains.Append(network.Outposts[i].Node.Callsign).Append(' ')
+                        .Append(before[i].Reachable ? RouteNetworkSystem.Hours(before[i].Hours * 60) : "SIN RUTA").Append(" → ").Append(RouteNetworkSystem.Hours(after.Hours * 60));
+                }
+
+                List<RouteWeakPoint> weakAfter = RouteRedundancy.WeakPoints(network, variant);
+                List<RouteNodeDefinition> exposedAfter = RouteRedundancy.Exposed(weakAfter);
+                var covered = new List<RouteNodeDefinition>();
+                for (int i = 0; i < exposed.Count; i++)
+                {
+                    if (!exposedAfter.Contains(exposed[i])) covered.Add(exposed[i]);
+                }
+
+                var text = new StringBuilder("IMPACTO: ");
+                text.Append(gains.Length > 0 ? gains.ToString() : "SIN CAMBIO DE TIEMPOS");
+                text.Append(" · PUNTOS ÚNICOS DE FALLO ").Append(weak.Count);
+                if (weakAfter.Count != weak.Count) text.Append(" → ").Append(weakAfter.Count);
+                if (covered.Count > 0) text.Append(" (CUBRE ").Append(OldCallsigns(covered)).Append(')');
+                _oldImpact[w.Id] = text.ToString();
+            }
+        }
+
+        /// <summary>Cada texto y campo del panel de obras de vías frente a lo que decían las concatenaciones de la 0.0.91.</summary>
+        private void OldAndNow(RoadWorksModel model, string where)
+        {
+            SimulationContext context = _game.Context;
+            bool visible = _works.HasWorks && _network.HasNetwork && RoadWorksSystem.IsUnlocked(context);
+            Assert.AreEqual(visible, model.Visible, where);
+            if (!visible)
+            {
+                _seen.Add("sin panel");
+                return;
+            }
+
+            bool composed = model.Compositions != _oldCompositions;
+            _oldCompositions = model.Compositions;
+            RouteNetworkState network = _network;
+            int clearing = network.Edges.Count(e => e.Clearing);
+            int working = _works.WorkingCount;
+            double rate = RoadWorksState.PhaseRate(network.Phase) * Math.Max(0, context.Modifiers.Factor(StatKeys.RoadWorksSpeed));
+            Same("zapadores", "SECCIONES DE ZAPADORES " + network.Engineers + " · EN DESPEJE " + clearing + " · EN OBRA " + working + " · LIBRES "
+                + Math.Max(0, network.Engineers - clearing - working) + " · RITMO DE OBRA " + OldPercent(rate) + " (" + network.Phase.ToLabel() + ")", model.EngineersText, where);
+            if (clearing > 0) _seen.Add("en despeje");
+
+            int secondary = network.Edges.Count(e => e.Definition.Secondary), opened = network.Edges.Count(e => e.Definition.Secondary && e.Opened);
+            List<RoadWork> queue = _works.Queue(new List<RoadWork>());
+            int halted = queue.Count(q => q.Hold == RoadWorkHold.Halted);
+            var sb = new StringBuilder("OBRAS DE VÍAS: EN COLA ").Append(queue.Count).Append('/').Append(RoadWorksState.MaxOrdered)
+                .Append(" · TERMINADAS ").Append(_works.TotalCompleted)
+                .Append(" · VÍAS SECUNDARIAS ABIERTAS ").Append(opened).Append(" DE ").Append(secondary);
+            if (halted > 0) sb.Append(" · ").Append(halted).Append(halted == 1 ? " OBRA EN REPLIEGUE" : " OBRAS EN REPLIEGUE");
+            Same("situación", sb.ToString(), model.StatusText, where);
+            Assert.AreEqual(halted > 0, model.Alert, where);
+            if (halted > 0) _seen.Add(halted == 1 ? "una en repliegue" : "varias en repliegue");
+
+            List<RouteWeakPoint> weak = RouteRedundancy.WeakPoints(network);
+            List<RouteNodeDefinition> exposed = RouteRedundancy.Exposed(weak);
+            Assert.AreEqual(weak.Count, model.WeakPoints, where);
+            Assert.AreEqual(weak.Count, model.WeakLines.Count, where);
+            for (int i = 0; i < weak.Count; i++) Same("punto " + i, RouteNetworkSystem.Label(weak[i].Edge) + " → " + weak[i].Callsigns, model.WeakLines[i], where);
+            Same("redundancia", weak.Count == 0
+                ? "SIN PUNTOS ÚNICOS DE FALLO: TODO PUESTO CONECTADO CONSERVA RUTA SI CAE CUALQUIER TRAMO"
+                : "PUNTOS ÚNICOS DE FALLO: " + weak.Count + (weak.Count == 1 ? " RUTA" : " RUTAS") + " · PUESTOS EXPUESTOS: " + OldCallsigns(exposed), model.RedundancyText, where);
+            _seen.Add(weak.Count == 0 ? "sin puntos únicos" : weak.Count == 1 ? "un punto único" : "varios puntos únicos");
+            if (weak.Count < _lastWeak) _seen.Add("menos puntos únicos");
+            _lastWeak = weak.Count;
+            if (weak.Any(p => p.Outposts.Count > 1)) _seen.Add("punto que aísla varios puestos");
+            if (exposed.Count > 1) _seen.Add("varios puestos expuestos");
+
+            Same("campaña", "EN CAMPAÑA: " + _works.TotalCompleted + " OBRAS TERMINADAS · " + _works.TotalOpened + " VÍAS ABIERTAS · " + _works.TotalFindings
+                + " OBSTÁCULOS EN RECONOCIMIENTO · " + _works.TotalAttacks + " ATAQUES (" + RouteNetworkSystem.Hours(_works.TotalLostMinutes) + " DE TRABAJO PERDIDO) · "
+                + _works.TotalCanceled + " CANCELADAS", model.SummaryText, where);
+            if (_works.TotalLostMinutes > 0) _seen.Add("trabajo perdido");
+            if (_works.TotalCanceled > 0) _seen.Add("cancelada");
+
+            if (composed)
+            {
+                string key = network.Revision + "|" + _works.Revision + "|" + network.SpeedFactor.ToString("R", CultureInfo.InvariantCulture) + "|" + (int)network.Phase;
+                if (key != _oldKey)
+                {
+                    _oldKey = key;
+                    OldImpacts(weak, exposed);
+                    _seen.Add("impacto recalculado");
+                }
+            }
+
+            Assert.AreEqual(_works.Works.Count, model.Rows.Count, where);
+            for (int i = 0; i < _works.Works.Count; i++)
+            {
+                RoadWork w = _works.Works[i];
+                RoadWorkDefinition d = w.Definition;
+                RoadWorkRow row = model.Rows[i];
+                RouteEdgeState edge = network.Edge(d.Route);
+                string k = d.Id + " · ";
+                Assert.AreEqual(d.Id, row.Id, where);
+                Assert.AreEqual(d.Kind, row.Kind, where);
+                Assert.AreEqual(d.Route.Id, row.RouteId, where);
+                Same(k + "título", RoadWorkKinds.Label(d.Kind) + " · " + d.Name, row.Title, where);
+                Same(k + "ruta", RouteNetworkSystem.Label(d.Route) + " · " + RoadClasses.Label(edge != null ? edge.Road : d.Route.Road) + " · "
+                    + RouteNetworkSystem.Km(d.Route.DistanceKm) + (edge != null && !edge.Opened ? " · SIN ABRIR" : string.Empty), row.RouteText, where);
+                Same(k + "efecto", d.EffectText, row.EffectText, where);
+                Same(k + "coste", d.Cost.Describe(_eco.Catalog), row.CostText, where);
+                Same(k + "plazo", (d.ReconMinutes > 0 ? RouteNetworkSystem.Hours(d.ReconMinutes) + " DE RECONOCIMIENTO + " : string.Empty)
+                    + RouteNetworkSystem.Hours(d.BuildMinutes) + " DE OBRA", row.DurationText, where);
+                Assert.AreEqual(w.Status, row.Status, where);
+                Assert.AreEqual(w.Fraction, row.Progress, where);
+                Assert.AreEqual(w.Working, row.Working, where);
+                Assert.AreEqual(w.Ordered && !w.Working, row.Held, where);
+                Assert.AreEqual(w.Ordered, row.CanCancel, where);
+                Assert.AreEqual(w.Ordered && _works.PositionOf(w) > 1, row.CanPrioritize, where);
+                string block = w.Status == RoadWorkStatus.Planned ? RoadWorksModel.BlockOf(context, _works, _eco, w) : string.Empty;
+                Assert.AreEqual(w.Status == RoadWorkStatus.Planned && block.Length == 0, row.CanOrder, where + " · " + k);
+                Same(k + "bloqueo", block, row.OrderBlock, where);
+                Assert.AreEqual(block.StartsWith("FALTAN ", StringComparison.Ordinal), row.Short, where);
+                Same(k + "estado", RoadWorksModel.StateOf(_works, w, block), row.StateText, where);
+                string impact;
+                string expected = w.Done
+                    ? "TERMINADA TRAS " + RouteNetworkSystem.Hours(w.FinishedAt - w.OrderedAt) + (w.Attacks > 0 ? " · " + w.Attacks + (w.Attacks == 1 ? " ATAQUE" : " ATAQUES") : string.Empty)
+                    : _oldImpact.TryGetValue(d.Id, out impact) ? impact : string.Empty;
+                Same(k + "impacto", expected, row.ImpactText, where);
+                Same(k + "pista", d.Name + ": " + d.Description.ToUpperInvariant(), row.Hint, where);
+
+                if (edge != null && !edge.Opened) _seen.Add("sin abrir");
+                if (edge != null && edge.Road != d.Route.Road) _seen.Add("firme mejorado");
+                if (d.ReconMinutes == 0) _seen.Add("sin reconocimiento");
+                if (row.CanPrioritize) _seen.Add("priorizable");
+                if (block.Length == 0 && w.Status == RoadWorkStatus.Planned) _seen.Add("disponible");
+                if (block.StartsWith("FALTAN ", StringComparison.Ordinal)) _seen.Add("faltan");
+                if (block.StartsWith("EXIGE ANTES ", StringComparison.Ordinal)) _seen.Add("exige antes");
+                if (block.StartsWith("REQUIERE AUTORIZACIÓN: ", StringComparison.Ordinal)) _seen.Add("requiere autorización");
+                if (block == "COLA DE OBRAS COMPLETA") _seen.Add("cola llena");
+                if (w.Ordered)
+                {
+                    _seen.Add(w.InRecon ? "en reconocimiento" : "en obra");
+                    _seen.Add(w.Working ? "sección trabajando" : "espera " + RoadWorkHolds.Label(w.Hold));
+                    if (w.Finding >= 0) _seen.Add("obstáculo");
+                }
+
+                if (w.Done) _seen.Add(w.Attacks == 0 ? "terminada" : w.Attacks == 1 ? "terminada con un ataque" : "terminada con ataques");
+                if (expected.Contains("EN EL ITINERARIO DE ")) _seen.Add(expected.Contains("EN EL ITINERARIO DE ") && expected.Substring(expected.IndexOf("EN EL ITINERARIO DE ", StringComparison.Ordinal)).Contains(", ")
+                    ? "control en el itinerario de varios" : "control en itinerario");
+                if (expected.Contains("FUERA DE LOS ITINERARIOS")) _seen.Add("control fuera de itinerario");
+                if (expected.Contains("(CUBRE ")) _seen.Add("cubre");
+                if (expected.Contains("SIN CAMBIO DE TIEMPOS")) _seen.Add("sin cambio de tiempos");
+                if (expected.Contains(" MIN → ") || expected.Contains(" H → ")) _seen.Add("tiempos que mejoran");
+                if (expected.Contains("SIN RUTA → ")) _seen.Add("sin ruta antes");
+                if (expected.StartsWith("IMPACTO: ", StringComparison.Ordinal) && !expected.Contains("RIESGO")
+                    && expected.Substring(0, expected.IndexOf(" · ", StringComparison.Ordinal)).Contains(", ")) _seen.Add("varias mejoras");
+                if (expected.Contains("PUNTOS ÚNICOS DE FALLO ") && expected.IndexOf(" → ", expected.IndexOf("PUNTOS ÚNICOS DE FALLO ", StringComparison.Ordinal), StringComparison.Ordinal) > 0)
+                    _seen.Add("cambia los puntos únicos");
+            }
+        }
+
+        /// <summary>
+        /// El panel de obras de vías (0.0.90) dice en cada paso lo mismo que las concatenaciones de la 0.0.91, conserva la
+        /// cadena de lo que no cambia y recalcula los puntos únicos de fallo solo cuando cambia algún tramo transitable.
+        /// Pasa por cada situación de una obra: sin autorizar, sin material, disponible, pendiente de otra, sin
+        /// autorización propia, con la cola llena, en reconocimiento y en obra, esperando sección, con la ruta cortada, en
+        /// repliegue tras un ataque, con obstáculo, terminada con y sin ataques y cancelada; y por la red sin puntos únicos
+        /// de fallo y con uno o varios.
+        /// </summary>
+        [Test]
+        public void ThePanelComposesWhatTheOldConcatenationsSaidAndKeepsWhatItSays()
+        {
+            var model = new RoadWorksModel();
+            int steps = 0;
+            void Step(string where)
+            {
+                model.Refresh(_game);
+                OldAndNow(model, where);
+                steps++;
+            }
+
+            Step("sin autorizar");
+            Ready(false);
+            Stock(_eco, ItemKeys.Scrap, 0);
+            Step("sin material");
+            Supply(_eco);
+            Step("con material");
+            int computed = model.WeakComputations;
+            Step("sin cambios");
+            Assert.AreEqual(computed, model.WeakComputations, "Sin tramos que cambien no se recalculan los puntos únicos de fallo.");
+            Assert.AreEqual(RouteOrderResult.Done, Run(new SetRouteClosedCommand("rt.salt_flats", true)).Result);
+            Step("salinas cerradas");
+            Assert.AreEqual(computed + 1, model.WeakComputations, "Cerrado un tramo, se recalculan.");
+            Assert.AreEqual(RouteOrderResult.Done, Run(new SetRouteClosedCommand("rt.canal", true)).Result);
+            Step("canal cerrado");
+            Assert.AreEqual(RouteOrderResult.Done, Run(new SetRouteClosedCommand("rt.canal", false)).Result);
+            Step("canal abierto");
+            Modifier(StatKeys.RoadWorksSpeed, ModifierKind.Multiply, 1.2345);
+            Minutes(1);
+            Step("ritmo con decimales");
+            StringAssert.DoesNotContain(".", model.EngineersText, "El ritmo se muestra en enteros.");
+
+            // La marcha de la red cambia sin revisión de la red ni de las obras: el impacto se recalcula igual.
+            int revision = _network.Revision;
+            string gains = model.Rows.Single(r => r.Id == "rw.reservoir.open").ImpactText;
+            Modifier(StatKeys.LogisticsSpeed, ModifierKind.Multiply, 0.5);
+            Minutes(1);
+            Step("marcha a la mitad");
+            Assert.AreEqual(revision, _network.Revision);
+            Assert.AreNotEqual(gains, model.Rows.Single(r => r.Id == "rw.reservoir.open").ImpactText, "Los tiempos del impacto siguen a la marcha.");
+            Modifier(StatKeys.LogisticsSpeed, ModifierKind.Multiply, 1);
+            Minutes(1);
+            Step("marcha normal");
+            Assert.AreEqual(gains, model.Rows.Single(r => r.Id == "rw.reservoir.open").ImpactText);
+
+            // Con la autovía cerrada, la apertura del cruce norte acorta varios puestos.
+            Close("rt.a3", true);
+            Step("autovía cerrada");
+            Close("rt.a3", false);
+            // Con la ronda sur cerrada también, dos puntos únicos de fallo y dos puestos expuestos.
+            Close("rt.south_ring", true);
+            Step("ronda sur cerrada");
+            Assert.AreEqual(2, model.WeakPoints);
+            Close("rt.south_ring", false);
+            // Cerrado el acceso al aeródromo, AD se queda sin ruta: la pista de las dunas se la devolvería.
+            Close("rt.airfield", true);
+            Minutes(1);
+            Step("aeródromo sin ruta");
+            StringAssert.Contains("AD SIN RUTA → ", model.Rows.Single(r => r.Id == "rw.dunes.open").ImpactText);
+            Close("rt.airfield", false);
+            Step("aeródromo de nuevo");
+            Close("rt.salt_flats", false);
+            Step("salinas abiertas");
+            Assert.AreEqual(0, model.WeakPoints);
+            Assert.AreEqual(0, model.WeakLines.Count);
+            // Cerrados el hospital y la ronda, los puestos de control de la contención quedan en el itinerario de dos puestos.
+            Close("rt.hospital", true);
+            Close("rt.ring", true);
+            Minutes(1);
+            Step("hospital y ronda cerrados");
+            StringAssert.Contains("EN EL ITINERARIO DE HC, CE", model.Rows.Single(r => r.Id == "rw.containment.fort").ImpactText);
+            Close("rt.hospital", false);
+            Close("rt.ring", false);
+            Step("hospital y ronda abiertos");
+            Grant("unl.fleet.escort");
+            Modifier(StatKeys.LogisticsEngineers, ModifierKind.Add, 1);
+            _game.Step(1);
+            Supply(_eco);
+            Step("escoltas y dos secciones");
+            foreach (string id in new[] { "rw.viaduct.open", "rw.north_cross.open", "rw.gravel.open", "rw.reservoir.open", "rw.dunes.open", "rw.ring.fort" })
+            {
+                Assert.AreEqual(RoadWorkOrderResult.Done, Order(id).Result, id);
+            }
+
+            Supply(_eco);
+            Step("cola llena");
+            Assert.AreEqual(RoadWorkOrderResult.Done, Run(new PrioritizeRoadWorkCommand("rw.ring.fort")).Result);
+            Step("priorizada");
+            Minutes(2);
+            Step("reconocimiento");
+            Assert.IsTrue(RouteIncidents.Block(_game.Context, _network, _network.Edge("rt.ring"), 600, 0));
+            Minutes(1);
+            Step("ruta cortada");
+            Modifier(StatKeys.RoadWorksSpeed, ModifierKind.Multiply, 20);
+            Modifier(StatKeys.LogisticsRisk, ModifierKind.Multiply, 10000);
+            _game.Step(1);
+            for (int i = 0; i < 40 && _works.TotalAttacks < 2; i++)
+            {
+                Minutes(1);
+                Step("amenaza extrema " + i);
+            }
+
+            Modifier(StatKeys.LogisticsRisk, ModifierKind.Multiply, 1);
+            _game.Step(1);
+            for (int i = 0; i < 400 && _works.TotalCompleted < 4; i++)
+            {
+                Minutes(3);
+                Step("obras en marcha " + i);
+            }
+
+            Assert.AreEqual(RoadWorkOrderResult.Done, Run(new CancelRoadWorkCommand(_works.Queue(new List<RoadWork>()).Last().Id)).Result);
+            Step("cancelada");
+            Stock(_eco, ItemKeys.Scrap, 10);
+            Step("poca chatarra");
+            Supply(_eco);
+            Step("de nuevo con material");
+
+            // Un afirmado terminado cambia la clase de firme de su ruta.
+            Assert.AreEqual(RoadWorkOrderResult.Done, Order("rw.canal.pave").Result);
+            Supply(_eco);
+            for (int i = 0; i < 400 && !Work("rw.canal.pave").Done; i++)
+            {
+                Minutes(3);
+                Step("afirmado " + i);
+            }
+
+            Assert.IsTrue(Work("rw.canal.pave").Done);
+            Assert.AreNotEqual(_network.Edge("rt.canal").Definition.Road, _network.Edge("rt.canal").Road);
+            StringAssert.Contains("CARRETERA", model.Rows.Single(r => r.Id == "rw.canal.pave").RouteText);
+
+            CollectionAssert.IsSubsetOf(new[]
+            {
+                "sin panel", "faltan", "disponible", "exige antes", "requiere autorización", "cola llena", "priorizable", "en reconocimiento", "en obra",
+                "sección trabajando", "espera EN ESPERA DE SECCIÓN DE ZAPADORES", "espera RUTA BLOQUEADA: PENDIENTE DE DESPEJE", "espera REPLIEGUE TRAS ATAQUE",
+                "una en repliegue", "terminada", "cancelada", "trabajo perdido", "sin abrir", "sin puntos únicos", "un punto único", "cubre",
+                "control en itinerario", "sin cambio de tiempos", "tiempos que mejoran", "cambia los puntos únicos", "impacto recalculado", "firme mejorado",
+                "varios puntos únicos", "menos puntos únicos", "sin ruta antes", "varias mejoras", "control en el itinerario de varios",
+            }, _seen.ToArray(), string.Join(", ", _seen));
+            Assert.Greater(steps, 20);
+            Assert.Greater(_checks, 2000);
+            Assert.Greater(_kept, _renewed, "Casi todo sigue diciendo lo mismo de un paso al siguiente.");
+            Assert.Greater(_renewed, 100);
+        }
+
+        /// <summary>
+        /// Las versiones compuestas de la situación de una obra, del motivo por el que no se ordena y de su efecto (0.0.90)
+        /// dicen lo mismo que con cadena, también detrás de otro texto, en cada situación de la campaña y para cada clase
+        /// de obra; el motivo no escribe nada si la obra se puede ordenar.
+        /// </summary>
+        [Test]
+        public void TheComposedStateAndBlockOfAWorkSayWhatTheStringsSay()
+        {
+            var t = new TextComposer(8);
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            int compared = 0;
+            void All(string where)
+            {
+                foreach (RoadWork w in _works.Works)
+                {
+                    string block = RoadWorksModel.BlockOf(_game.Context, _works, _eco, w);
+                    Assert.AreEqual(block, RoadWorksModel.AddBlockOf(t.Begin(), _game.Context, _works, _eco, w).ToString(), where + " · " + w.Id);
+                    Assert.AreEqual("» " + block, RoadWorksModel.AddBlockOf(t.Begin().Add("» "), _game.Context, _works, _eco, w).ToString(), where + " · " + w.Id);
+                    string used = w.Status == RoadWorkStatus.Planned ? block : string.Empty;
+                    Assert.AreEqual(RoadWorksModel.StateOf(_works, w, used), RoadWorksModel.AddStateOf(t.Begin(), _works, w, used).ToString(), where + " · " + w.Id);
+                    Assert.AreEqual("» " + RoadWorksModel.StateOf(_works, w, "X"), RoadWorksModel.AddStateOf(t.Begin().Add("» "), _works, w, "X").ToString(), where + " · " + w.Id);
+                    int colon = block.IndexOf(':');
+                    seen.Add(block.Length == 0 ? "sin motivo" : colon > 0 ? block.Substring(0, colon) : block.StartsWith("EXIGE ANTES ", StringComparison.Ordinal) ? "EXIGE ANTES"
+                        : block.StartsWith("FALTAN ", StringComparison.Ordinal) ? "FALTAN" : block);
+                    if (w.Ordered && w.Finding >= 0) seen.Add("obstáculo");
+                    if (w.Ordered && !w.Working) seen.Add("detenida");
+                    compared++;
+                }
+            }
+
+            All("sin autorizar");
+            Ready(false);
+            Stock(_eco, ItemKeys.Scrap, 0);
+            All("sin material");
+            Supply(_eco);
+            All("con material");
+            foreach (string id in new[] { "rw.viaduct.open", "rw.north_cross.open", "rw.gravel.open", "rw.reservoir.open", "rw.dunes.open", "rw.canal.pave" }) Order(id);
+            Supply(_eco);
+            All("cola llena");
+            Modifier(StatKeys.RoadWorksSpeed, ModifierKind.Multiply, 20);
+            _game.Step(1);
+            for (int i = 0; i < 200 && _works.TotalCompleted < 2; i++) Minutes(5);
+            All("obras en marcha y terminadas");
+
+            var kinds = new HashSet<RoadWorkKind>();
+            foreach (RoadWork w in _works.Works)
+            {
+                RoadWorkDefinition d = w.Definition;
+                Assert.AreEqual(d.EffectText, d.AddEffect(t.Begin()).ToString(), d.Id);
+                Assert.AreEqual("» " + d.EffectText, d.AddEffect(t.Begin().Add("» ")).ToString(), d.Id);
+                kinds.Add(d.Kind);
+            }
+
+            Assert.AreEqual(3, kinds.Count, "Apertura, afirmado y puestos de control.");
+            Assert.Throws<ArgumentNullException>(() => _works.Works[0].Definition.AddEffect(null));
+            Assert.AreEqual("OBRA DESCONOCIDA", RoadWorksModel.BlockOf(_game.Context, _works, _eco, null));
+            Assert.AreEqual("OBRA DESCONOCIDA", RoadWorksModel.AddBlockOf(t.Begin(), _game.Context, _works, _eco, null).ToString());
+            Assert.Throws<ArgumentNullException>(() => RoadWorksModel.AddBlockOf(null, _game.Context, _works, _eco, _works.Works[0]));
+            Assert.Throws<ArgumentNullException>(() => RoadWorksModel.AddStateOf(null, _works, _works.Works[0], string.Empty));
+            CollectionAssert.IsSubsetOf(new[]
+            {
+                "OBRAS DE VÍAS SIN AUTORIZAR", "FALTAN", "sin motivo", "EXIGE ANTES", "REQUIERE AUTORIZACIÓN", "COLA DE OBRAS COMPLETA", "YA EN LA COLA", "YA TERMINADA", "detenida",
+            }, seen.ToArray(), string.Join(", ", seen));
+            Assert.Greater(compared, 60);
+        }
+
+        private static string[] TextsOf(RoadWorksModel model)
+        {
+            var texts = new List<string> { model.EngineersText, model.StatusText, model.RedundancyText, model.SummaryText };
+            texts.AddRange(model.WeakLines);
+            foreach (RoadWorkRow r in model.Rows)
+            {
+                texts.AddRange(new[] { r.Title, r.RouteText, r.EffectText, r.CostText, r.DurationText, r.StateText, r.OrderBlock, r.ImpactText, r.Hint });
+            }
+
+            return texts.ToArray();
+        }
+
+        private static bool SameTexts(string[] before, RoadWorksModel model)
+        {
+            string[] now = TextsOf(model);
+            if (now.Length != before.Length) return false;
+            for (int i = 0; i < now.Length; i++)
+            {
+                if (!ReferenceEquals(now[i], before[i])) return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Sin que cambie lo que dice, el panel de obras de vías no asigna memoria: ni al recomponer con material de Base
+        /// Central que sube y baja sin cambiar lo que falta, ni en los minutos sin obras en marcha; con un punto único de
+        /// fallo en la red y el impacto de las obras a la vista.
+        /// </summary>
+        [Test]
+        public void ThePanelAllocatesOnlyWhenWhatItSaysChanges()
+        {
+            Ready();
+            Assert.AreEqual(RouteOrderResult.Done, Run(new SetRouteClosedCommand("rt.salt_flats", true)).Result);
+            Grant("unl.fleet.escort");
+            _game.Step(1);
+            Stock(_eco, ItemKeys.Scrap, 50);
+            var model = new RoadWorksModel();
+            for (int i = 0; i < 5; i++)
+            {
+                model.Refresh(_game);
+                Minutes(1);
+            }
+
+            Assert.IsTrue(model.Rows.Any(r => r.Short), "Con poca chatarra, a alguna obra le falta material.");
+            Assert.AreEqual(1, model.WeakPoints);
+            ItemId scrap = _eco.Catalog.Require(ItemKeys.Scrap);
+            int quiet = 0, recomposed = 0, changed = 0;
+            for (int i = 0; i < 300; i++)
+            {
+                if (i % 2 == 0) Minutes(1);
+                else _eco.Base.SetAmount(scrap, 50 + 0.001 * (i % 4));
+                string[] before = TextsOf(model);
+                int weak = model.WeakComputations, composed = model.Compositions;
+                string key = _network.Revision + "|" + _works.Revision + "|" + _network.SpeedFactor.ToString("R", CultureInfo.InvariantCulture) + "|" + (int)_network.Phase;
+                long start = GC.GetAllocatedBytesForCurrentThread();
+                model.Refresh(_game);
+                long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+                string keyAfter = _network.Revision + "|" + _works.Revision + "|" + _network.SpeedFactor.ToString("R", CultureInfo.InvariantCulture) + "|" + (int)_network.Phase;
+                if (model.WeakComputations == weak && key == keyAfter && SameTexts(before, model))
+                {
+                    Assert.AreEqual(0, bytes, "Vuelta " + i + ": sin que cambie lo que dice.");
+                    quiet++;
+                    if (model.Compositions > composed) recomposed++;
+                }
+                else changed++;
+            }
+
+            string counts = quiet + " vueltas sin cambios (" + recomposed + " recompuestas), " + changed + " con ellos.";
+            Assert.Greater(quiet, 250, counts);
+            Assert.Greater(recomposed, 100, counts);
         }
     }
 }

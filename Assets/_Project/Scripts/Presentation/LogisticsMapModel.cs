@@ -1742,7 +1742,7 @@ namespace Retaguardia.Presentation
             {
                 RoadWork w = _routeWorks[i];
                 string block = w.Status == RoadWorkStatus.Planned ? RoadWorksModel.BlockOf(context, works, economy, w) : string.Empty;
-                _text.Begin().Add("OBRA ").Add(RoadWorkKinds.Label(w.Definition.Kind)).Add(": ").Add(RoadWorksModel.StateOf(works, w, block));
+                RoadWorksModel.AddStateOf(_text.Begin().Add("OBRA ").Add(RoadWorkKinds.Label(w.Definition.Kind)).Add(": "), works, w, block);
                 Composed();
                 if (_work != null || w.Done) continue;
                 _work = w;
@@ -1757,7 +1757,7 @@ namespace Retaguardia.Presentation
                 {
                     WorkActionText = _workAction = _text.Begin().Add("ORDENAR ").Add(RoadWorkKinds.Label(w.Definition.Kind)).Text(_workAction);
                     CanWork = block.Length == 0;
-                    if (CanWork) w.Definition.Cost.AddDescribe(_text.Begin().Add(w.Name).Add(": "), economy.Catalog).Add(". ").Add(w.Definition.EffectText);
+                    if (CanWork) w.Definition.AddEffect(w.Definition.Cost.AddDescribe(_text.Begin().Add(w.Name).Add(": "), economy.Catalog).Add(". "));
                     WorkBlock = CanWork ? _workBlock = _text.Text(_workBlock) : block;
                 }
             }
