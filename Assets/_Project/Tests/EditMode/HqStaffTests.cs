@@ -1,9 +1,13 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Json;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
@@ -601,6 +605,464 @@ namespace Retaguardia.Tests
             Assert.IsTrue(cc.Tabs.Select(CommandTab.Command));
             cc.RefreshSlow(_game, null, null);
             Assert.IsTrue(cc.Staff.Visible, "En la pestaña MANDO.");
+        }
+
+        // ---------------------------------------------------------------- Textos compuestos (0.0.91)
+
+        /// <summary>Delega o reasume lo que haga falta para que las competencias delegadas sean las de la máscara.</summary>
+        private void DelegateMask(int mask)
+        {
+            IReadOnlyList<StaffDefinition> areas = _s.Catalog.StaffDelegations;
+            for (int i = 0; i < areas.Count; i++)
+            {
+                bool on = (mask & (1 << i)) != 0;
+                if (_s.IsDelegated(areas[i].Area) != on) Delegate(areas[i].Area, on);
+            }
+        }
+
+        [Test]
+        public void TheComposedStaffTextsSayWhatTheStringsSaid()
+        {
+            Create();
+            Minutes(1);
+            var t = new TextComposer(16);
+            var rng = new Random(70);
+            var numbers = new List<double> { 0, -0.0, 0.04, 0.05, 0.05000001, 0.95, 0.96, 1, 2.45, 2.55, 9.95, -0.04, -0.05, -2.45, 1e9, 1e15 + 0.5, 1e21, -1e21, double.NaN, double.PositiveInfinity, double.NegativeInfinity, double.Epsilon, double.MaxValue };
+            for (int i = -2000; i <= 2000; i++) numbers.Add(i * 0.025);
+            for (int i = 0; i < 3000; i++) numbers.Add((rng.NextDouble() - 0.3) * Math.Pow(10, rng.Next(0, 9)));
+            foreach (double v in numbers)
+            {
+                Assert.AreEqual("X" + HqStaffState.Fixed(v), HqStaffState.AddFixed(t.Begin().Add('X'), v).ToString(), "Cifra " + v.ToString("R", CultureInfo.InvariantCulture));
+            }
+
+            int count = _s.Catalog.StaffDelegations.Count;
+            Assert.AreEqual(4, count);
+            for (int mask = 0; mask < 1 << count; mask++)
+            {
+                DelegateMask(mask);
+                Assert.AreEqual("DELEGADAS " + _s.DelegatedText(), _s.AddDelegatedText(t.Begin().Add("DELEGADAS ")).ToString(), "Máscara " + mask);
+            }
+
+            DelegateMask(0);
+            Assert.AreEqual("NINGUNA", _s.AddDelegatedText(t.Begin()).ToString());
+
+            // El motivo del repliegue, con la valoración en cada momento: sin partes, con uno y con la serie estancada.
+            PrestigeState prestige = _game.Context.Services.Get<PrestigeState>();
+            Assert.IsTrue(prestige.Configured);
+            int reasons = 0;
+            void Reason(string where)
+            {
+                Assert.AreEqual("MOTIVO " + _s.RegroupReason(), _s.AddRegroupReason(t.Begin().Add("MOTIVO ")).ToString(), where);
+                reasons++;
+            }
+
+            Reason("sin partes");
+            To(450);
+            Reason("un parte");
+            Count("prod.rounds", 12345.678);
+            Reason("con la valoración en curso");
+            CappedValuation();
+            To(1440 + 450);
+            Reason("la valoración al tope");
+            To(2 * 1440 + 450);
+            Reason("la serie estancada");
+            Assert.IsTrue(_s.RegroupAdvised(), "Aconsejado: el motivo lleva la valoración y lo ganado.");
+            Assert.AreEqual(5, reasons);
+
+            Assert.Throws<ArgumentNullException>(() => HqStaffState.AddFixed(null, 1));
+            Assert.Throws<ArgumentNullException>(() => _s.AddDelegatedText(null));
+            Assert.Throws<ArgumentNullException>(() => _s.AddRegroupReason(null));
+        }
+
+        [Test]
+        public void TheStaffPanelComposesWhatItShowedAndKeepsTheStringsThatSayTheSame()
+        {
+            var seen = new HashSet<string>();
+            var check = new HqStaffPanelCheck(seen);
+            Create();
+            void Look(string where) => check.Check(_game, where);
+            void Walk(string where, int minutes, int every)
+            {
+                for (int i = 0; i < minutes; i += every)
+                {
+                    Minutes(every);
+                    Look(where + " +" + (i + every));
+                }
+            }
+
+            Look("sin entrar en servicio");
+            Minutes(1);
+            Look("en servicio");
+            Material();
+            Evidence("rsc.bal.reload", "rsc.inf.night");
+            NextReview();
+            Look("primera propuesta");
+            Delegate(StaffArea.Doctrine);
+            Look("doctrina delegada");
+            Walk("con una propuesta", 58, 29);
+            HqProposal first = _s.OpenProposal(StaffArea.Research);
+            Assert.IsNotNull(first);
+            Assert.AreEqual(HqResult.Ok, Run(new DeclineHqProposalCommand(first.Number)).Result);
+            Look("denegada");
+            To(450);
+            Look("primer parte");
+            Delegate(StaffArea.Research);
+            Walk("estudios delegados", 240, 37);
+            Delegate(StaffArea.Research, false);
+            Delegate(StaffArea.Contracts);
+            Walk("contratos delegados", 300, 41);
+            To(1440 + 450);
+            Look("segundo parte");
+            Assert.AreEqual(2, _s.Series.Count);
+            Walk("con la serie", 200, 23);
+            CappedValuation();
+            To(2 * 1440 + 450);
+            Look("la valoración al tope");
+            To(3 * 1440 + 450);
+            Look("la serie estancada");
+            Walk("con el repliegue aconsejado", 120, 17);
+            HqProposal regroup = _s.OpenProposal(StaffArea.Regroup);
+            Assert.IsNotNull(regroup, "La Jefatura propone el repliegue.");
+            Evidence("rsc.bal.reload", "rsc.inf.night");
+            Material();
+            Walk("con varias propuestas", 120, 19);
+            Delegate(StaffArea.Regroup);
+            NextReview();
+            Look("repliegue solicitado");
+            Walk("con la solicitud en curso", 90, 31);
+            check.Hidden(_game, "oculto");
+            Look("vuelve a mostrarse");
+            RegroupOutcome outcome = RegroupService.Execute(_game, cfg => GameComposition.CreateGame(cfg));
+            Assert.IsTrue(outcome.Executed, outcome.Detail);
+            _game.Dispose();
+            _game = outcome.Game;
+            Bind(_game);
+            Look("tras el repliegue, sin servicio");
+            Minutes(1);
+            Look("heredada");
+            Walk("la campaña siguiente", 480, 53);
+
+            // Un guardado con el parte más corto: el panel deja de decir las líneas que sobran.
+            Assert.Greater(_s.Reports.Count, 0);
+            Assert.Greater(_s.Reports[_s.Reports.Count - 1].Lines.Count, 2);
+            JsonObject saved = _s.CaptureState();
+            JsonArray reports = saved.GetArray("reports");
+            for (int i = 0; i < reports.Count; i++)
+            {
+                JsonArray lines = reports[i].AsObject().GetArray("l");
+                var shorter = new JsonArray();
+                for (int k = 0; k < 2; k++) shorter.Add(lines[k]);
+                reports[i].AsObject().Set("l", shorter);
+            }
+
+            _s.RestoreState(saved, null);
+            Assert.AreEqual(2, _s.Reports[_s.Reports.Count - 1].Lines.Count);
+            Look("parte más corto");
+
+            // Y uno sin partes: el panel deja de decir el último.
+            saved.Set("reports", new JsonArray());
+            _s.RestoreState(saved, null);
+            Assert.AreEqual(0, _s.Reports.Count);
+            Look("guardado sin partes");
+
+            // Y con el diario más corto que las filas que mostraba: el panel deja de decir las que sobran.
+            Assert.AreEqual(HqStaffModel.MaxJournalRows, check.Model.Journal.Count);
+            JsonArray notes = saved.GetArray("journal");
+            var two = new JsonArray();
+            for (int k = 0; k < 2; k++) two.Add(notes[k]);
+            saved.Set("journal", two);
+            _s.RestoreState(saved, null);
+            Assert.AreEqual(2, _s.Journal.Count);
+            Look("diario más corto");
+            Assert.AreEqual(2, check.Model.Journal.Count);
+
+            string[] required =
+            {
+                "oculto", "sin parte", "parte", "sin serie", "serie", "continuar", "aconsejado", "solicitud en curso", "autorizado",
+                "no autorizado", "ninguna delegada", "una actuación", "varias actuaciones", "sin actuaciones", "con propuesta", "sin propuesta",
+                "una propuesta abierta", "varias propuestas abiertas", "sin propuestas", "herencia", "sin herencia", "propia", "ajena",
+                "diario lleno", "diario desplazado", "propuesta desplazada",
+            };
+            foreach (string r in required) Assert.IsTrue(seen.Contains(r), "Sin pasar por «" + r + "»: " + string.Join(", ", seen.OrderBy(x => x)));
+            Assert.Greater(check.Checks, 60);
+            Assert.Greater(check.Kept, 1500, "Lo que dice lo mismo conserva su cadena.");
+            Assert.Greater(check.Shifted, 60, "Las líneas del diario y las propuestas bajan de fila con su cadena.");
+            Assert.Greater(check.Reused, 250, "Las filas se reutilizan.");
+        }
+
+        [Test]
+        public void TheStaffPanelRecomposesWithoutAllocatingWhenWhatItSaysHoldsStill()
+        {
+            Create();
+            var model = new HqStaffModel();
+            void HoldsStill(string where, int minutes)
+            {
+                model.Refresh(_game);
+                Dictionary<string, string> before = PanelTexts.Of(model, 4);
+                List<object> rows = model.Delegations.Cast<object>().Concat(model.Proposals).ToList();
+                int compositions = model.Compositions, recomposed = 0;
+                long bytes = 0, revision = _s.Revision;
+                for (int i = 0; i < minutes; i++)
+                {
+                    // Pasa un minuto sin novedad: la Jefatura recompone y dice lo mismo.
+                    Minutes(1);
+                    long start = GC.GetAllocatedBytesForCurrentThread();
+                    model.Refresh(_game);
+                    bytes += GC.GetAllocatedBytesForCurrentThread() - start;
+                    recomposed++;
+                }
+
+                Assert.AreEqual(revision, _s.Revision, where + ": sin novedad en la Jefatura.");
+                Assert.AreEqual(compositions + recomposed, model.Compositions, where + ": recompone en cada minuto.");
+                Dictionary<string, string> now = PanelTexts.Of(model, 4);
+                Assert.AreEqual(before.Count, now.Count, where);
+                foreach (KeyValuePair<string, string> text in before) Assert.AreSame(text.Value, now[text.Key], where + " · " + text.Key);
+                CollectionAssert.AreEqual(rows, model.Delegations.Cast<object>().Concat(model.Proposals).ToList(), where + ": las mismas filas.");
+                Assert.Less(bytes, 64, where + ": sin reservas al recomponer lo que dice lo mismo: " + bytes + " B en " + recomposed + " recomposiciones.");
+            }
+
+            Minutes(1);
+            HoldsStill("en servicio, sin parte", 15);
+            Material();
+            Evidence("rsc.bal.reload");
+            NextReview();
+            Assert.IsNotNull(_s.OpenProposal(StaffArea.Research));
+            Delegate(StaffArea.Doctrine);
+            HoldsStill("con una propuesta abierta y la doctrina delegada", 35);
+            To(1440 + 450);
+            Minutes(1);
+            HoldsStill("con el parte, la serie y la asesoría", 15);
+        }
+    }
+
+    /// <summary>
+    /// Comprobación de la Jefatura de Estado Mayor al recomponer (0.0.91): dice lo mismo que un panel recién creado y que las
+    /// cadenas de antes, conserva la cadena de lo que dice lo mismo, reutiliza las filas, y la propuesta o la línea del diario que
+    /// cambia de fila sigue siendo la misma cadena.
+    /// </summary>
+    internal sealed class HqStaffPanelCheck
+    {
+        private Dictionary<string, string> _last;
+        private readonly List<string> _journal = new List<string>();
+        private readonly List<string> _titles = new List<string>();
+        private readonly List<HqDelegationRow> _delegations = new List<HqDelegationRow>();
+        private readonly List<HqProposalRow> _proposals = new List<HqProposalRow>();
+        public int Checks;
+        public int Kept;
+        public int Changed;
+        public int Shifted;
+        public int Reused;
+        public readonly HashSet<string> Seen;
+
+        public HqStaffPanelCheck(HashSet<string> seen) => Seen = seen;
+
+        public HqStaffModel Model { get; } = new HqStaffModel();
+
+        /// <summary>El panel sin partida se oculta y vacía sus listas.</summary>
+        public void Hidden(GameManager game, string where)
+        {
+            Model.Refresh(null);
+            Assert.IsFalse(Model.Visible, where);
+            Assert.AreEqual(0, Model.Delegations.Count + Model.Proposals.Count + Model.ReportLines.Count + Model.Journal.Count, where);
+            Seen.Add("oculto");
+            Forget();
+        }
+
+        private void Forget()
+        {
+            _last = null;
+            _journal.Clear();
+            _titles.Clear();
+            _delegations.Clear();
+            _proposals.Clear();
+        }
+
+        public void Check(GameManager game, string where)
+        {
+            Model.Refresh(game);
+            var fresh = new HqStaffModel();
+            fresh.Refresh(game);
+            Assert.AreEqual(fresh.Visible, Model.Visible, where);
+            if (!Model.Visible)
+            {
+                Seen.Add("oculto");
+                Forget();
+                return;
+            }
+
+            HqStaffState s = game.Context.Services.Get<HqStaffState>();
+            Dictionary<string, string> now = Texts(Model);
+            PanelTexts.AreEqual(Texts(fresh), now, where + " (recién creado) ");
+            AsBefore(s, where);
+            PanelTexts.Kept(_last, now, where + " ", ref Kept, ref Changed);
+            Lines(_journal, Model.Journal, where + " · diario", "diario desplazado");
+            Lines(_titles, Model.Proposals.Select(p => p.Title).ToList(), where + " · propuestas", "propuesta desplazada");
+            Rows(_delegations, Model.Delegations, where + " · competencias");
+            Rows(_proposals, Model.Proposals, where + " · propuestas");
+            _last = now;
+            Checks++;
+        }
+
+        private static Dictionary<string, string> Texts(HqStaffModel model)
+        {
+            Dictionary<string, string> texts = PanelTexts.Of(model, 4);
+            texts.Remove(".Feedback");
+            texts.Remove("Feedback");
+            return texts;
+        }
+
+        private void Lines(List<string> before, IReadOnlyList<string> now, string where, string moved)
+        {
+            for (int i = 0; i < now.Count; i++)
+            {
+                bool equal = false, same = false, elsewhere = false;
+                for (int j = 0; j < before.Count; j++)
+                {
+                    if (before[j] != now[i]) continue;
+                    equal = true;
+                    if (!ReferenceEquals(before[j], now[i])) continue;
+                    same = true;
+                    elsewhere = j != i;
+                }
+
+                if (!equal) continue;
+                Assert.IsTrue(same, where + " [" + i + "]: lo que ya estaba conserva su cadena: " + now[i]);
+                if (elsewhere)
+                {
+                    Shifted++;
+                    Seen.Add(moved);
+                }
+            }
+
+            before.Clear();
+            for (int i = 0; i < now.Count; i++) before.Add(now[i]);
+        }
+
+        private void Rows<T>(List<T> before, IReadOnlyList<T> now, string where) where T : class
+        {
+            for (int i = 0; i < before.Count && i < now.Count; i++)
+            {
+                Assert.AreSame(before[i], now[i], where + " [" + i + "]: la fila se reutiliza.");
+                Reused++;
+            }
+
+            before.Clear();
+            for (int i = 0; i < now.Count; i++) before.Add(now[i]);
+        }
+
+        private static void Eq(string old, string now, string where) => Assert.AreEqual(old, now, where);
+
+        private static string PerArea(HqStaffState s)
+        {
+            var sb = new StringBuilder();
+            foreach (StaffDefinition d in s.Catalog.StaffDelegations) sb.Append(sb.Length > 0 ? " · " : string.Empty).Append(d.Abbr).Append(' ').Append(s.ActionsOf(d.Area));
+            return sb.ToString();
+        }
+
+        /// <summary>Las cadenas del panel antes de componerlas (0.0.90), tal cual.</summary>
+        private void AsBefore(HqStaffState s, string where)
+        {
+            HqStaffModel m = Model;
+            int open = s.OpenCount;
+            Assert.AreEqual(s.Office.DeclineHours, m.DeclineHours, where);
+            Eq("JEFATURA DE ESTADO MAYOR · DELEGADAS " + s.DelegatedText() + " · " + open + (open == 1 ? " PROPUESTA ABIERTA" : " PROPUESTAS ABIERTAS"), m.HeaderText, where + " · cabecera");
+            Seen.Add(open == 0 ? "sin propuestas" : open == 1 ? "una propuesta abierta" : "varias propuestas abiertas");
+            if (s.DelegatedCount == 0) Seen.Add("ninguna delegada");
+            int k = 0;
+            foreach (StaffDefinition d in s.Catalog.StaffDelegations)
+            {
+                bool on = s.IsDelegated(d.Area);
+                HqProposal p = s.OpenProposal(d.Area);
+                int n = s.ActionsOf(d.Area);
+                HqDelegationRow row = m.Delegations[k++];
+                string at = where + " · " + d.Abbr;
+                Assert.AreEqual(d.Area, row.Area, at);
+                Assert.AreEqual(on, row.Delegated, at);
+                Eq(d.Abbr, row.Abbr, at);
+                Eq(d.Name, row.Name, at);
+                Eq(on ? "DELEGADA · " + n + (n == 1 ? " ACTUACIÓN" : " ACTUACIONES") : "EN EL MANDO" + (p != null ? " · PROPUESTA " + p.Number + " ABIERTA" : " · SIN PROPUESTA"), row.StatusText, at);
+                Eq(on ? "REASUMIR" : "DELEGAR", row.ActionLabel, at);
+                Eq(d.Description, row.Description, at);
+                if (on) Seen.Add(n == 0 ? "sin actuaciones" : n == 1 ? "una actuación" : "varias actuaciones");
+                else Seen.Add(p != null ? "con propuesta" : "sin propuesta");
+            }
+
+            Assert.AreEqual(k, m.Delegations.Count, where);
+            k = 0;
+            for (int i = s.Proposals.Count - 1; i >= 0; i--)
+            {
+                HqProposal p = s.Proposals[i];
+                if (!p.IsOpen) continue;
+                HqProposalRow row = m.Proposals[k++];
+                Assert.AreEqual(p.Number, row.Number, where);
+                Eq("PROPUESTA " + p.Number + " · " + HqStaffState.AreaName(p.Area) + " · ELEVADA " + PrestigeState.Clock(p.RaisedAt), row.Title, where + " · propuesta " + p.Number);
+                Assert.AreSame(p.Text, row.Text, where);
+                Assert.AreSame(p.Reason, row.Reason, where);
+            }
+
+            Assert.AreEqual(k, m.Proposals.Count, where);
+            Eq(k == 0 ? "SIN PROPUESTAS ABIERTAS. LA JEFATURA REVISA A LOS " + s.Office.ReviewMinute + " MINUTOS DE CADA HORA." : string.Empty, m.EmptyProposals, where + " · sin propuestas");
+            var report = new List<string>();
+            string title;
+            if (s.Reports.Count > 0)
+            {
+                HqReport r = s.Reports[0];
+                title = "PARTE DE ESTADO MAYOR " + PrestigeState.Clock(r.Minute);
+                for (int i = 0; i < r.Lines.Count; i++) report.Add(r.Lines[i]);
+                Seen.Add("parte");
+            }
+            else
+            {
+                int mm = s.Office.ReportMinute;
+                title = "SIN PARTE TODAVÍA: EL PARTE DE ESTADO MAYOR SE DA A LAS " + (mm / 60).ToString("00") + (mm % 60).ToString("00");
+                Seen.Add("sin parte");
+            }
+
+            Eq(title, m.ReportTitle, where + " · parte");
+            CollectionAssert.AreEqual(report, m.ReportLines, where + " · líneas del parte");
+            var series = new StringBuilder();
+            for (int i = 0; i < s.Series.Count; i++) series.Append(i > 0 ? " · " : string.Empty).Append(HqStaffState.Fixed(s.Series[i]));
+            Eq(s.Series.Count > 0 ? "VALORACIÓN EN LOS PARTES: " + series : string.Empty, m.SeriesText, where + " · serie");
+            Seen.Add(s.Series.Count > 0 ? "serie" : "sin serie");
+            string reason, advice;
+            bool regroup = s.RegroupAdvised(out reason);
+            if (regroup)
+            {
+                advice = "ASESORÍA DE REPLIEGUE: ACONSEJADO. " + reason + ".";
+                Seen.Add("aconsejado");
+            }
+            else if (s.Prestige != null && s.Prestige.Requested)
+            {
+                advice = "ASESORÍA DE REPLIEGUE: SOLICITUD EN CURSO; CONFIRME EN ARCHIVO.";
+                Seen.Add("solicitud en curso");
+            }
+            else if (s.LastGain >= 0 && s.Series.Count >= 2)
+            {
+                advice = "ASESORÍA DE REPLIEGUE: CONTINUAR. +" + HqStaffState.Fixed(s.LastGain) + " EN 24 H FRENTE A UNA MEDIA DE " + HqStaffState.Fixed(s.LastAverage)
+                         + " POR JORNADA" + (s.Prestige != null && s.Prestige.Authorized ? "; REPLIEGUE AUTORIZADO." : "; REPLIEGUE AÚN NO AUTORIZADO.");
+                Seen.Add("continuar");
+                Seen.Add(s.Prestige != null && s.Prestige.Authorized ? "autorizado" : "no autorizado");
+            }
+            else advice = "ASESORÍA DE REPLIEGUE: SIN SERIE DE VALORACIÓN; HACEN FALTA DOS PARTES.";
+
+            Assert.AreEqual(regroup, m.AdviceRegroup, where);
+            Eq(advice, m.AdviceText, where + " · asesoría");
+            Eq("ACTUACIONES " + s.TotalActions + " (" + PerArea(s) + ") · PROPUESTAS " + s.TotalRaised + ": " + s.TotalApproved + " APROBADAS · " + s.TotalDeclined
+               + " DENEGADAS · " + s.TotalLapsed + " DECAÍDAS · " + s.TotalFailed + " SIN EFECTO", m.TotalsText, where + " · totales");
+            Eq(s.Inherited
+                ? "DELEGACIONES HEREDADAS DE " + s.PastCampaigns + (s.PastCampaigns == 1 ? " CAMPAÑA" : " CAMPAÑAS") + " · " + s.PastActions + " ACTUACIONES ANTERIORES"
+                : string.Empty, m.LegacyText, where + " · herencia");
+            Seen.Add(s.Inherited ? "herencia" : "sin herencia");
+            var journal = new List<string>();
+            for (int i = 0; i < s.Journal.Count && journal.Count < HqStaffModel.MaxJournalRows; i++)
+            {
+                HqNote n = s.Journal[i];
+                journal.Add(PrestigeState.Clock(n.Minute) + " · " + (n.Own ? HqStaffState.AreaName(n.Area) + " · " : string.Empty) + n.Text);
+                Seen.Add(n.Own ? "propia" : "ajena");
+            }
+
+            CollectionAssert.AreEqual(journal, m.Journal, where + " · diario");
+            if (s.Journal.Count > HqStaffModel.MaxJournalRows) Seen.Add("diario lleno");
         }
     }
 }

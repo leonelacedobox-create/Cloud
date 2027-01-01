@@ -50,6 +50,11 @@ namespace Retaguardia.Tests
         {
             _game = GameComposition.CreateGame(TestGames.Config());
             _game.Start();
+            Bind();
+        }
+
+        private void Bind()
+        {
             _chain = _game.Context.Services.Get<SupplyChainState>();
             _staff = _game.Context.Services.Get<LogisticsStaffState>();
             _convoys = _game.Context.Services.Get<ConvoyState>();
@@ -570,6 +575,63 @@ namespace Retaguardia.Tests
             Assert.Greater(check.Kept, 2000, "Lo que dice lo mismo conserva su cadena.");
             Assert.Greater(check.Shifted, 10, "Los partes y las anotaciones que bajan de fila conservan su cadena.");
             Assert.Greater(check.Reused, 1000, "Las filas se reutilizan.");
+        }
+
+        [Test]
+        public void TheChainPanelNamesEachVetoWithTheCatalogOfItsGame()
+        {
+            var model = new SupplyChainModel();
+            Form();
+            Staffed(StaffDelegation.Supply);
+            Minutes(LogisticsStaffState.CycleMinutes + 1);
+            StandingRouteOrder deleted = _orders.Orders.First(o => _staff.Owns(o.Id));
+            Assert.AreEqual(StandingOrderResult.Done, Run(new DeleteRouteOrderCommand(deleted.Id)).Result);
+            Minutes(3 * LogisticsStaffState.CycleMinutes);
+            Assert.AreEqual(1, _staff.Vetoed.Count);
+            string key = _staff.Vetoed[0];
+            int bar = key.LastIndexOf('|');
+            string target = bar > 0 ? key.Substring(0, bar) : key;
+            RouteNodeDefinition node;
+            Assert.IsTrue(_catalog.RouteNodes.TryGet(target, out node), target);
+            model.Refresh(_game);
+            StringAssert.Contains(node.Callsign + " · ", model.VetoText);
+            JsonObject saved = _staff.CaptureState();
+
+            // Otra partida con otro catálogo, en el que el mismo nodo lleva otro indicativo: el mismo panel dice el nuevo.
+            var src = new InMemoryCatalogSource(new DirectoryCatalogSource(CatalogLocator.FindDirectory()));
+            JsonObject doc = JsonReader.ParseObject(src.Get(CatalogDocuments.RouteNodes));
+            JsonArray entries = doc.GetArray("entries");
+            for (int i = 0; i < entries.Count; i++)
+            {
+                JsonObject o = entries[i].AsObject();
+                if (o.GetString("id", string.Empty) == target) o.Set("callsign", "ZZT");
+            }
+
+            src.Set(CatalogDocuments.RouteNodes, JsonWriter.Write(doc));
+
+            // El indicativo de un puesto es el de su sector: el sector también lo cambia.
+            JsonObject sectors = JsonReader.ParseObject(src.Get(CatalogDocuments.Sectors));
+            JsonArray list = sectors.GetArray("entries");
+            for (int i = 0; i < list.Count; i++)
+            {
+                JsonObject o = list[i].AsObject();
+                if (o.GetString("callsign", string.Empty) == node.Callsign) o.Set("callsign", "ZZT");
+            }
+
+            src.Set(CatalogDocuments.Sectors, JsonWriter.Write(sectors));
+            _game.Dispose();
+            _game = GameComposition.CreateGame(TestGames.Config(), null, GameCatalog.Load(src));
+            _game.Start();
+            Bind();
+            Form();
+            Staffed();
+            _staff.RestoreState(saved, null);
+            Assert.IsTrue(_staff.IsVetoed(key));
+            model.Refresh(_game);
+            var fresh = new SupplyChainModel();
+            fresh.Refresh(_game);
+            Assert.AreEqual(fresh.VetoText, model.VetoText);
+            StringAssert.Contains("ZZT · ", model.VetoText);
         }
 
         [Test]

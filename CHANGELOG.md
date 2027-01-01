@@ -555,6 +555,19 @@ anterior, el panel conserva lo que ya mostraba.
   gabinete pasa de 0,9 KB por refresco a 0,0 KB en la fase 3 y de 0,7 KB a 0,0 KB en la fase 4 y en la
   campaña 2, sin ningún refresco que asigne. El Puesto de Mando entero pasa de 8,4 a 7,6 KB en la
   fase 3, de 2,9 a 2,2 KB en la fase 4 y de 2,8 a 2,0 KB en la campaña 2.
+- **Jefatura de Estado Mayor al recomponer** (`HqStaffModel`): creaba en cada minuto una fila por
+  competencia y otra por propuesta abierta, y concatenaba su cabecera (con las competencias delegadas
+  en un `StringBuilder`), el estado de cada competencia, el título de cada propuesta, el aviso sin
+  propuestas, el título del parte, la serie de valoración y los totales (con otros dos
+  `StringBuilder`), la asesoría de repliegue con su motivo, la herencia y cada línea del diario. Ahora
+  reutiliza las filas, compone todo en un búfer y conserva la cadena que dice lo mismo; la propuesta
+  y la línea del diario que cambian de fila conservan la suya; la línea del parte que dice lo mismo
+  que la del parte anterior conserva la de antes; y cuenta lo que recompone en `Compositions`. Las
+  competencias delegadas, el motivo del repliegue y la cifra de la valoración tienen versiones
+  compuestas en `HqStaffState` (`AddDelegatedText`, `AddRegroupReason` y `AddFixed`). Medido igual,
+  la Jefatura pasa de 0,7 KB por refresco a 0,0 KB en las tres campañas, con un solo refresco que
+  asigna en cada una. El Puesto de Mando entero pasa de 7,6 a 6,9 KB en la fase 3, de 2,2 a 1,5 KB
+  en la fase 4 y de 2,0 a 1,3 KB en la campaña 2.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -986,7 +999,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.90 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1331/1331, de ellas 175 nuevas:
+**Pruebas:** 1335/1335, de ellas 179 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1476,14 +1489,35 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   cadena, y también la orden que no está en el catálogo. Lo que no cambia sigue siendo la misma
   cadena, las filas se reutilizan y la línea del diario que baja de fila conserva la suya;
 - las versiones compuestas del gabinete (la fecha y el lapso en un barrido de minutos con negativos
-  y extremos, la cifra con decimales, infinitos y NaN, el coste de cada orden y un paquete de cuatro
-  artículos, y lo que falta en Base Central con existencias que cubren, no cubren o casi cubren)
-  dicen lo mismo que con cadena, también detrás de otro texto, un gabinete sin catálogo responde
-  igual al cursar, y rechazan un búfer nulo;
+  y extremos, la cifra con decimales, infinitos y NaN, el coste de cada orden y un paquete de cinco
+  artículos, uno sin unidad, y lo que falta en Base Central con existencias que cubren, no cubren o
+  casi cubren) dicen lo mismo que con cadena, también detrás de otro texto; un gabinete sin catálogo
+  y otro con más órdenes en vigor que plazas responden igual al cursar; y rechazan un búfer nulo;
 - el gabinete del mando recompone 200 veces seguidas sin asignar memoria cuando lo que dice no
   cambia, con unas raciones que faltan y cambian sin que cambie lo que falta en cada una: recién
   constituido, con una orden en vigor y su mantenimiento, y con secuela, enfriamientos y el diario
   lleno;
+- la Jefatura de Estado Mayor dice en cada comprobación lo mismo que un panel recién creado y que la
+  concatenación de siempre, en más de 60 comprobaciones a lo largo de cuatro jornadas y de la
+  campaña siguiente: sin entrar en servicio, oculta y en servicio; sin parte, con parte y con la
+  serie; ninguna competencia delegada, una, varias, sin actuaciones, con una y con varias; sin
+  propuestas, con una y con varias, aprobadas, denegadas y decaídas; la asesoría sin serie, para
+  continuar con el repliegue autorizado y sin autorizar, aconsejándolo y con la solicitud en curso; la
+  herencia del repliegue; el diario lleno, con anotaciones propias y ajenas; y un guardado cuyo parte
+  tiene menos líneas, otro sin partes y otro con el diario más corto, que el mismo panel dice sin lo
+  que sobra. Lo que no cambia sigue siendo la misma cadena, las filas se reutilizan, y la propuesta y
+  la línea del diario que cambian de fila conservan la suya;
+- las versiones compuestas de la Jefatura (la cifra en un barrido con negativos, infinitos y NaN, las
+  dieciséis combinaciones de competencias delegadas y el motivo del repliegue sin partes, con uno,
+  con la valoración en curso, al tope y estancada) dicen lo mismo que con cadena y rechazan un búfer
+  nulo;
+- la Jefatura de Estado Mayor recompone en cada minuto sin novedad sin asignar memoria: en servicio
+  sin parte, con una propuesta abierta y la doctrina delegada, y con el parte, la serie y la
+  asesoría;
+- el panel de la cadena de suministro dice también los totales de la Jefatura de Logística con su
+  cifra cada uno y en singular: una orden propia, un alta de orden, un ajuste, una política, un alta
+  de vehículo y una negativa; y nombra cada veto con el catálogo de su partida: el mismo panel, en
+  otra partida cuyo catálogo da otro indicativo al puesto vetado, dice el nuevo;
 - los topes compuestos dicen lo mismo que con cadena (enteros, decimales, millones y más), también
   detrás de otro texto, y las versiones compuestas de la ficha rechazan un búfer nulo;
 - la jefatura de operaciones, la inteligencia y el reconocimiento dicen en cada ciclo lo mismo que un

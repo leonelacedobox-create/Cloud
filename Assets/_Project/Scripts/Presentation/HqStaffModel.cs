@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 using Retaguardia.Core;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Progression.Prestige;
 using Retaguardia.Progression.Staff;
@@ -54,10 +54,15 @@ namespace Retaguardia.Presentation
         private readonly List<HqProposalRow> _proposals = new List<HqProposalRow>();
         private readonly List<string> _report = new List<string>();
         private readonly List<string> _journal = new List<string>();
+        private readonly List<string> _old = new List<string>();
+        private readonly TextComposer _text = new TextComposer(256);
         private long _revision = -1;
         private long _minute = -1;
 
         public bool Visible { get; private set; }
+
+        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.91): la cadena que dice lo mismo ya no lo delata.</summary>
+        public int Compositions { get; private set; }
 
         /// <summary>"JEFATURA DE ESTADO MAYOR · DELEGADAS EST, DOC · 1 PROPUESTA ABIERTA".</summary>
         public string HeaderText { get; private set; } = string.Empty;
@@ -116,88 +121,129 @@ namespace Retaguardia.Presentation
             if (revision == _revision && now == _minute) return;
             _revision = revision;
             _minute = now;
+            Compositions++;
+
+            // Cada texto se compone en el búfer y conserva su cadena si dice lo mismo, y las filas se reutilizan (0.0.91).
+            TextComposer t = _text;
             int open = s.OpenCount;
             DeclineHours = s.Office.DeclineHours;
-            HeaderText = "JEFATURA DE ESTADO MAYOR · DELEGADAS " + s.DelegatedText() + " · " + open + (open == 1 ? " PROPUESTA ABIERTA" : " PROPUESTAS ABIERTAS");
-            _delegations.Clear();
-            foreach (StaffDefinition d in s.Catalog.StaffDelegations)
+            HeaderText = s.AddDelegatedText(t.Begin().Add("JEFATURA DE ESTADO MAYOR · DELEGADAS ")).Add(" · ").Add(open)
+                .Add(open == 1 ? " PROPUESTA ABIERTA" : " PROPUESTAS ABIERTAS").Text(HeaderText);
+            IReadOnlyList<StaffDefinition> areas = s.Catalog.StaffDelegations;
+            while (_delegations.Count < areas.Count) _delegations.Add(new HqDelegationRow());
+            if (_delegations.Count > areas.Count) _delegations.RemoveRange(areas.Count, _delegations.Count - areas.Count);
+            for (int i = 0; i < areas.Count; i++)
             {
+                StaffDefinition d = areas[i];
+                HqDelegationRow row = _delegations[i];
                 bool on = s.IsDelegated(d.Area);
                 HqProposal p = s.OpenProposal(d.Area);
                 int n = s.ActionsOf(d.Area);
-                _delegations.Add(new HqDelegationRow
-                {
-                    Area = d.Area,
-                    Abbr = d.Abbr,
-                    Name = d.Name,
-                    Delegated = on,
-                    StatusText = on ? "DELEGADA · " + n + (n == 1 ? " ACTUACIÓN" : " ACTUACIONES")
-                        : "EN EL MANDO" + (p != null ? " · PROPUESTA " + p.Number + " ABIERTA" : " · SIN PROPUESTA"),
-                    ActionLabel = on ? "REASUMIR" : "DELEGAR",
-                    Description = d.Description,
-                });
+                row.Area = d.Area;
+                row.Abbr = d.Abbr;
+                row.Name = d.Name;
+                row.Delegated = on;
+                t.Begin();
+                if (on) t.Add("DELEGADA · ").Add(n).Add(n == 1 ? " ACTUACIÓN" : " ACTUACIONES");
+                else if (p != null) t.Add("EN EL MANDO · PROPUESTA ").Add(p.Number).Add(" ABIERTA");
+                else t.Add("EN EL MANDO · SIN PROPUESTA");
+                row.StatusText = t.Text(row.StatusText);
+                row.ActionLabel = on ? "REASUMIR" : "DELEGAR";
+                row.Description = d.Description;
             }
 
-            _proposals.Clear();
+            // Las propuestas abiertas, de la más reciente a la más antigua: la nueva entra arriba y la resuelta sale de donde
+            // estuviera, así que el título de cada una se busca entre los que había.
+            _old.Clear();
+            for (int i = 0; i < _proposals.Count; i++) _old.Add(_proposals[i].Title);
+            int shown = 0;
             for (int i = s.Proposals.Count - 1; i >= 0; i--)
             {
                 HqProposal p = s.Proposals[i];
                 if (!p.IsOpen) continue;
-                _proposals.Add(new HqProposalRow
-                {
-                    Number = p.Number,
-                    Title = "PROPUESTA " + p.Number + " · " + HqStaffState.AreaName(p.Area) + " · ELEVADA " + PrestigeState.Clock(p.RaisedAt),
-                    Text = p.Text,
-                    Reason = p.Reason,
-                });
+                if (shown == _proposals.Count) _proposals.Add(new HqProposalRow());
+                HqProposalRow row = _proposals[shown++];
+                row.Number = p.Number;
+                PrestigeState.AddClock(t.Begin().Add("PROPUESTA ").Add(p.Number).Add(" · ").Add(HqStaffState.AreaName(p.Area)).Add(" · ELEVADA "), p.RaisedAt);
+                row.Title = Kept(t, _old);
+                row.Text = p.Text;
+                row.Reason = p.Reason;
             }
 
-            EmptyProposals = _proposals.Count == 0 ? "SIN PROPUESTAS ABIERTAS. LA JEFATURA REVISA A LOS " + s.Office.ReviewMinute + " MINUTOS DE CADA HORA." : string.Empty;
-            _report.Clear();
+            if (_proposals.Count > shown) _proposals.RemoveRange(shown, _proposals.Count - shown);
+            EmptyProposals = _proposals.Count == 0
+                ? t.Begin().Add("SIN PROPUESTAS ABIERTAS. LA JEFATURA REVISA A LOS ").Add(s.Office.ReviewMinute).Add(" MINUTOS DE CADA HORA.").Text(EmptyProposals)
+                : string.Empty;
             if (s.Reports.Count > 0)
             {
+                // Cada parte trae sus propias líneas: la que dice lo mismo que la de antes conserva la de antes.
                 HqReport r = s.Reports[0];
-                ReportTitle = "PARTE DE ESTADO MAYOR " + PrestigeState.Clock(r.Minute);
-                for (int i = 0; i < r.Lines.Count; i++) _report.Add(r.Lines[i]);
+                ReportTitle = PrestigeState.AddClock(t.Begin().Add("PARTE DE ESTADO MAYOR "), r.Minute).Text(ReportTitle);
+                if (_report.Count > r.Lines.Count) _report.RemoveRange(r.Lines.Count, _report.Count - r.Lines.Count);
+                for (int i = 0; i < r.Lines.Count; i++)
+                {
+                    if (i == _report.Count) _report.Add(r.Lines[i]);
+                    else if (!string.Equals(_report[i], r.Lines[i], StringComparison.Ordinal)) _report[i] = r.Lines[i];
+                }
             }
             else
             {
+                _report.Clear();
                 int m = s.Office.ReportMinute;
-                ReportTitle = "SIN PARTE TODAVÍA: EL PARTE DE ESTADO MAYOR SE DA A LAS " + (m / 60).ToString("00") + (m % 60).ToString("00");
+                ReportTitle = t.Begin().Add("SIN PARTE TODAVÍA: EL PARTE DE ESTADO MAYOR SE DA A LAS ").Add(m / 60, "00").Add(m % 60, "00").Text(ReportTitle);
             }
 
-            var series = new StringBuilder();
-            for (int i = 0; i < s.Series.Count; i++) series.Append(i > 0 ? " · " : string.Empty).Append(HqStaffState.Fixed(s.Series[i]));
-            SeriesText = s.Series.Count > 0 ? "VALORACIÓN EN LOS PARTES: " + series : string.Empty;
-            string reason;
-            AdviceRegroup = s.RegroupAdvised(out reason);
-            if (AdviceRegroup) AdviceText = "ASESORÍA DE REPLIEGUE: ACONSEJADO. " + reason + ".";
+            if (s.Series.Count > 0)
+            {
+                t.Begin().Add("VALORACIÓN EN LOS PARTES: ");
+                for (int i = 0; i < s.Series.Count; i++) HqStaffState.AddFixed(i > 0 ? t.Add(" · ") : t, s.Series[i]);
+                SeriesText = t.Text(SeriesText);
+            }
+            else SeriesText = string.Empty;
+
+            AdviceRegroup = s.RegroupAdvised();
+            if (AdviceRegroup) AdviceText = s.AddRegroupReason(t.Begin().Add("ASESORÍA DE REPLIEGUE: ACONSEJADO. ")).Add('.').Text(AdviceText);
             else if (s.Prestige != null && s.Prestige.Requested) AdviceText = "ASESORÍA DE REPLIEGUE: SOLICITUD EN CURSO; CONFIRME EN ARCHIVO.";
             else if (s.LastGain >= 0 && s.Series.Count >= 2)
             {
-                AdviceText = "ASESORÍA DE REPLIEGUE: CONTINUAR. +" + HqStaffState.Fixed(s.LastGain) + " EN 24 H FRENTE A UNA MEDIA DE " + HqStaffState.Fixed(s.LastAverage)
-                             + " POR JORNADA" + (s.Prestige != null && s.Prestige.Authorized ? "; REPLIEGUE AUTORIZADO." : "; REPLIEGUE AÚN NO AUTORIZADO.");
+                HqStaffState.AddFixed(t.Begin().Add("ASESORÍA DE REPLIEGUE: CONTINUAR. +"), s.LastGain).Add(" EN 24 H FRENTE A UNA MEDIA DE ");
+                HqStaffState.AddFixed(t, s.LastAverage).Add(" POR JORNADA")
+                    .Add(s.Prestige != null && s.Prestige.Authorized ? "; REPLIEGUE AUTORIZADO." : "; REPLIEGUE AÚN NO AUTORIZADO.");
+                AdviceText = t.Text(AdviceText);
             }
             else AdviceText = "ASESORÍA DE REPLIEGUE: SIN SERIE DE VALORACIÓN; HACEN FALTA DOS PARTES.";
 
-            TotalsText = "ACTUACIONES " + s.TotalActions + " (" + PerArea(s) + ") · PROPUESTAS " + s.TotalRaised + ": " + s.TotalApproved + " APROBADAS · " + s.TotalDeclined
-                         + " DENEGADAS · " + s.TotalLapsed + " DECAÍDAS · " + s.TotalFailed + " SIN EFECTO";
+            t.Begin().Add("ACTUACIONES ").Add(s.TotalActions).Add(" (");
+            for (int i = 0; i < areas.Count; i++) t.Add(i > 0 ? " · " : string.Empty).Add(areas[i].Abbr).Add(' ').Add(s.ActionsOf(areas[i].Area));
+            TotalsText = t.Add(") · PROPUESTAS ").Add(s.TotalRaised).Add(": ").Add(s.TotalApproved).Add(" APROBADAS · ").Add(s.TotalDeclined)
+                .Add(" DENEGADAS · ").Add(s.TotalLapsed).Add(" DECAÍDAS · ").Add(s.TotalFailed).Add(" SIN EFECTO").Text(TotalsText);
             LegacyText = s.Inherited
-                ? "DELEGACIONES HEREDADAS DE " + s.PastCampaigns + (s.PastCampaigns == 1 ? " CAMPAÑA" : " CAMPAÑAS") + " · " + s.PastActions + " ACTUACIONES ANTERIORES"
+                ? t.Begin().Add("DELEGACIONES HEREDADAS DE ").Add(s.PastCampaigns).Add(s.PastCampaigns == 1 ? " CAMPAÑA" : " CAMPAÑAS").Add(" · ").Add(s.PastActions)
+                    .Add(" ACTUACIONES ANTERIORES").Text(LegacyText)
                 : string.Empty;
-            _journal.Clear();
-            for (int i = 0; i < s.Journal.Count && _journal.Count < MaxJournalRows; i++)
+
+            // El diario mete lo nuevo arriba: la línea que baja de fila se busca entre las que había y conserva su cadena.
+            _old.Clear();
+            for (int i = 0; i < _journal.Count; i++) _old.Add(_journal[i]);
+            int lines = Math.Min(MaxJournalRows, s.Journal.Count);
+            while (_journal.Count < lines) _journal.Add(string.Empty);
+            if (_journal.Count > lines) _journal.RemoveRange(lines, _journal.Count - lines);
+            for (int i = 0; i < lines; i++)
             {
                 HqNote n = s.Journal[i];
-                _journal.Add(PrestigeState.Clock(n.Minute) + " · " + (n.Own ? HqStaffState.AreaName(n.Area) + " · " : string.Empty) + n.Text);
+                PrestigeState.AddClock(t.Begin(), n.Minute).Add(" · ");
+                if (n.Own) t.Add(HqStaffState.AreaName(n.Area)).Add(" · ");
+                _journal[i] = Kept(t.Add(n.Text), _old);
             }
+
+            _old.Clear();
         }
 
-        private static string PerArea(HqStaffState s)
+        /// <summary>La cadena de <paramref name="old"/> que dice lo compuesto, o una nueva si ninguna.</summary>
+        private static string Kept(TextComposer t, List<string> old)
         {
-            var sb = new StringBuilder();
-            foreach (StaffDefinition d in s.Catalog.StaffDelegations) sb.Append(sb.Length > 0 ? " · " : string.Empty).Append(d.Abbr).Append(' ').Append(s.ActionsOf(d.Area));
-            return sb.ToString();
+            for (int i = 0; i < old.Count; i++) if (t.Matches(old[i])) return old[i];
+            return t.ToString();
         }
 
         public HqDelegationRow FindDelegation(StaffArea a)
