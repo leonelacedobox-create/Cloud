@@ -72,6 +72,12 @@ namespace Retaguardia.Presentation
         private bool _signed;
         private bool _changed;
 
+        // 0.0.91: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa.
+        private readonly TextComposer _text = new TextComposer(160);
+
+        /// <summary>Veces que el taller ha recompuesto sus textos (0.0.91): solo cuando su firma cambia.</summary>
+        public int Compositions { get; private set; }
+
         public bool Visible { get; private set; }
 
         /// <summary>Base Central lleva las revisiones (autorización del taller concedida).</summary>
@@ -199,11 +205,21 @@ namespace Retaguardia.Presentation
             _signed = true;
             if (!_changed) return;
 
-            StockText = Stock(stock, 0) + " · " + Stock(stock, 1) + " · " + Stock(stock, 2);
-            LinesText = workshopLines == 0
-                ? "SIN TALLER DE FABRICACIÓN · CONSTRUIR EN LÍNEAS AUTOMÁTICAS"
-                : "TALLER DE FABRICACIÓN: " + workshopLines + (workshopLines == 1 ? " LÍNEA, " : " LÍNEAS, ") + machines + (machines == 1 ? " MÁQUINA" : " MÁQUINAS")
-                  + " · " + Rate(catalog, 0, _made[0], "+") + " · " + Rate(catalog, 1, _made[1], "+") + " · " + Rate(catalog, 2, _made[2], "+");
+            // 0.0.91: cada texto se compone en el búfer y conserva su cadena mientras dice lo mismo.
+            Compositions++;
+            TextComposer t = _text;
+            AddStock(AddStock(AddStock(t.Begin(), stock, 0).Add(" · "), stock, 1).Add(" · "), stock, 2);
+            StockText = t.Text(StockText);
+            if (workshopLines == 0)
+            {
+                LinesText = "SIN TALLER DE FABRICACIÓN · CONSTRUIR EN LÍNEAS AUTOMÁTICAS";
+            }
+            else
+            {
+                t.Begin().Add("TALLER DE FABRICACIÓN: ").Add(workshopLines).Add(workshopLines == 1 ? " LÍNEA, " : " LÍNEAS, ").Add(machines).Add(machines == 1 ? " MÁQUINA" : " MÁQUINAS");
+                for (int k = 0; k < 3; k++) AddRate(t.Add(" · "), catalog, k, _made[k], "+");
+                LinesText = t.Text(LinesText);
+            }
 
             int overdue = 0, broken = 0, inService = 0, n = 0;
             bool shortage = false;
@@ -212,7 +228,7 @@ namespace Retaguardia.Presentation
                 ServiceRecord r = state.Records[i];
                 if (n == _rows.Count) _rows.Add(new ServiceRow());
                 ServiceRow row = _rows[n++];
-                Bind(row, r, stock, catalog, Active);
+                Bind(t, row, r, stock, catalog, Active);
                 if (row.Condition == ServiceCondition.Overdue) overdue++;
                 else if (row.Condition == ServiceCondition.Broken) broken++;
                 else if (row.Condition == ServiceCondition.InService) inService++;
@@ -225,21 +241,35 @@ namespace Retaguardia.Presentation
             InService = inService;
             Deficit = deficit;
 
-            DemandText = !Active
-                ? "REVISIONES A CARGO DEL TALLER DIVISIONAL · SIN CONSUMO PROPIO"
-                : "DEMANDA DE REVISIONES: " + Daily(catalog, 0) + " · " + Daily(catalog, 1) + " · " + Daily(catalog, 2) + Coverage(stock, catalog)
-                  + (Deficit ? " · EL TALLER NO LA CUBRE" : string.Empty);
-            SummaryText = n + (n == 1 ? " ACTIVO" : " ACTIVOS") + " · " + inService + " EN REVISIÓN · " + overdue + (overdue == 1 ? " VENCIDA" : " VENCIDAS")
-                + " · " + broken + (broken == 1 ? " AVERIADO" : " AVERIADOS") + " · " + state.ServicesDone + (state.ServicesDone == 1 ? " REVISIÓN" : " REVISIONES")
-                + (state.Repairs > 0 ? " (" + state.Repairs + (state.Repairs == 1 ? " REPARACIÓN)" : " REPARACIONES)") : string.Empty);
+            if (!Active)
+            {
+                DemandText = "REVISIONES A CARGO DEL TALLER DIVISIONAL · SIN CONSUMO PROPIO";
+            }
+            else
+            {
+                t.Begin().Add("DEMANDA DE REVISIONES: ");
+                for (int k = 0; k < 3; k++) AddDaily(k == 0 ? t : t.Add(" · "), catalog, k);
+                AddCoverage(t, stock, catalog);
+                if (Deficit) t.Add(" · EL TALLER NO LA CUBRE");
+                DemandText = t.Text(DemandText);
+            }
+
+            t.Begin().Add(n).Add(n == 1 ? " ACTIVO" : " ACTIVOS").Add(" · ").Add(inService).Add(" EN REVISIÓN · ").Add(overdue).Add(overdue == 1 ? " VENCIDA" : " VENCIDAS")
+                .Add(" · ").Add(broken).Add(broken == 1 ? " AVERIADO" : " AVERIADOS").Add(" · ").Add(state.ServicesDone).Add(state.ServicesDone == 1 ? " REVISIÓN" : " REVISIONES");
+            if (state.Repairs > 0) t.Add(" (").Add(state.Repairs).Add(state.Repairs == 1 ? " REPARACIÓN)" : " REPARACIONES)");
+            SummaryText = t.Text(SummaryText);
             Auto = state.Auto;
-            AutoText = !Active ? "PROGRAMACIÓN: TALLER DIVISIONAL"
-                : state.Auto ? "PROGRAMACIÓN AUTOMÁTICA: ENTRADA EN TALLER AL " + Num(ServiceState.DueFraction * 100) + " % DEL INTERVALO · UN GRUPO CADA VEZ"
-                : "PROGRAMACIÓN SUSPENDIDA: SOLO REVISIONES POR ORDEN DEL MANDO";
+            if (!Active) AutoText = "PROGRAMACIÓN: TALLER DIVISIONAL";
+            else if (!state.Auto) AutoText = "PROGRAMACIÓN SUSPENDIDA: SOLO REVISIONES POR ORDEN DEL MANDO";
+            else
+            {
+                t.Begin().Add("PROGRAMACIÓN AUTOMÁTICA: ENTRADA EN TALLER AL ").Add(ServiceState.DueFraction * 100, "0").Add(" % DEL INTERVALO · UN GRUPO CADA VEZ");
+                AutoText = t.Text(AutoText);
+            }
             Alert = Active && (overdue > 0 || broken > 0 || shortage);
         }
 
-        private void Bind(ServiceRow row, ServiceRecord r, Stockpile stock, ItemCatalog catalog, bool active)
+        private void Bind(TextComposer t, ServiceRow row, ServiceRecord r, Stockpile stock, ItemCatalog catalog, bool active)
         {
             ServiceCondition condition = active ? r.Condition : ServiceCondition.Serviceable;
             row.Key = r.Key;
@@ -247,34 +277,53 @@ namespace Retaguardia.Presentation
             row.Name = r.Name;
             row.Condition = condition;
             row.Wear = r.BreakdownAt > 0 ? Math.Min(1, r.Usage / r.BreakdownAt) : 0;
-            row.UsageText = !active
-                ? "REVISIÓN CADA " + ServiceState.Usage(r, r.Interval) + (r.IsGenerator ? " DE MARCHA" : string.Empty) + " · A CARGO DEL TALLER DIVISIONAL"
-                : ServiceState.Num(Math.Floor(r.Usage + 1e-9)) + "/" + ServiceState.Usage(r, r.Interval) + (r.IsGenerator ? " DE MARCHA" : string.Empty)
-                  + " · TOTAL " + ServiceState.Usage(r, r.TotalUsage) + " · " + r.Services + (r.Services == 1 ? " REVISIÓN" : " REVISIONES")
-                  + (r.Breakdowns > 0 ? " · " + r.Breakdowns + (r.Breakdowns == 1 ? " AVERÍA" : " AVERÍAS") : string.Empty);
-            row.StateText = State(r, condition);
+            if (!active)
+            {
+                ServiceState.AddUsage(t.Begin().Add("REVISIÓN CADA "), r, r.Interval);
+                if (r.IsGenerator) t.Add(" DE MARCHA");
+                t.Add(" · A CARGO DEL TALLER DIVISIONAL");
+            }
+            else
+            {
+                ServiceState.AddUsage(t.Begin().Add(Math.Floor(r.Usage + 1e-9), "0").Add('/'), r, r.Interval);
+                if (r.IsGenerator) t.Add(" DE MARCHA");
+                ServiceState.AddUsage(t.Add(" · TOTAL "), r, r.TotalUsage).Add(" · ").Add(r.Services).Add(r.Services == 1 ? " REVISIÓN" : " REVISIONES");
+                if (r.Breakdowns > 0) t.Add(" · ").Add(r.Breakdowns).Add(r.Breakdowns == 1 ? " AVERÍA" : " AVERÍAS");
+            }
+
+            row.UsageText = t.Text(row.UsageText);
+            row.StateText = AddState(t.Begin(), r, condition) ?? t.Text(row.StateText);
             ItemBundle cost = r.NextCost;
-            row.CostText = (r.Broken ? "REPARACIÓN: " : "REVISIÓN: ") + cost.Describe(catalog)
-                + (r.NextMinutes > 0 ? " · " + ServiceState.Num(r.NextMinutes) + " MIN EN TALLER" : " · ENTRE SALIDAS");
+            cost.AddDescribe(t.Begin().Add(r.Broken ? "REPARACIÓN: " : "REVISIÓN: "), catalog);
+            if (r.NextMinutes > 0) t.Add(" · ").Add(r.NextMinutes, "0").Add(" MIN EN TALLER");
+            else t.Add(" · ENTRE SALIDAS");
+            row.CostText = t.Text(row.CostText);
             row.CanService = active && !r.InService && (r.Broken || r.Usage > 1e-9);
             row.Affordable = stock.CanAfford(cost);
             row.ActionText = r.Broken ? "REPARAR" : "REVISAR";
             row.Alert = condition == ServiceCondition.Overdue || condition == ServiceCondition.Broken;
         }
 
-        private static string State(ServiceRecord r, ServiceCondition condition)
+        /// <summary>
+        /// El estado de un activo: compone en <paramref name="t"/> el que lleva cifras (en taller, vencida y próxima) y devuelve
+        /// null, o devuelve el fijo (averiado y en servicio) sin componer nada (0.0.91).
+        /// </summary>
+        private static string AddState(TextComposer t, ServiceRecord r, ServiceCondition condition)
         {
             switch (condition)
             {
                 case ServiceCondition.InService:
-                    return (r.Repair ? "EN REPARACIÓN: " : "EN REVISIÓN: ") + ServiceState.Num(Math.Ceiling(r.Remaining - 1e-9)) + " MIN";
+                    t.Add(r.Repair ? "EN REPARACIÓN: " : "EN REVISIÓN: ").Add(Math.Ceiling(r.Remaining - 1e-9), "0").Add(" MIN");
+                    return null;
                 case ServiceCondition.Broken:
                     return r.IsGenerator ? "AVERIADO: GRUPO FUERA DE SERVICIO" : "AVERIADO: SALIDAS CANCELADAS";
                 case ServiceCondition.Overdue:
                     double extra = (r.IsGenerator ? ServiceState.GeneratorOverdueFuel : ServiceState.VehicleOverdueFuel) - 1;
-                    return "REVISIÓN VENCIDA: CONSUMO +" + ServiceState.Num(extra * 100) + " % · AVERÍA A " + ServiceState.Usage(r, r.BreakdownAt);
+                    ServiceState.AddUsage(t.Add("REVISIÓN VENCIDA: CONSUMO +").Add(extra * 100, "0").Add(" % · AVERÍA A "), r, r.BreakdownAt);
+                    return null;
                 case ServiceCondition.Due:
-                    return "REVISIÓN PRÓXIMA: VENCE A " + ServiceState.Usage(r, r.Interval);
+                    ServiceState.AddUsage(t.Add("REVISIÓN PRÓXIMA: VENCE A "), r, r.Interval);
+                    return null;
                 default:
                     Generator g = r.Generator;
                     if (r.IsGenerator) return g != null && g.OutputKw > 1e-9 ? "EN SERVICIO · EN CARGA" : "EN SERVICIO · PARADO";
@@ -308,28 +357,30 @@ namespace Retaguardia.Presentation
             return -1;
         }
 
-        private string Stock(Stockpile stock, int k)
+        private TextComposer AddStock(TextComposer t, Stockpile stock, int k)
         {
             ItemId item = _items[k];
-            return stock.Catalog[item].Name + " " + Num(Math.Floor(stock.Get(item) + 1e-9)) + "/" + Num(stock.Capacity(item));
+            return t.Add(stock.Catalog[item].Name).Add(' ').Add(Math.Floor(stock.Get(item) + 1e-9), "0").Add('/').Add(stock.Capacity(item), "0");
         }
 
-        private string Rate(ItemCatalog catalog, int k, double perHour, string sign) => catalog[_items[k]].Abbreviation + " " + sign + perHour.ToString("0.0", CultureInfo.InvariantCulture) + "/H";
+        private TextComposer AddRate(TextComposer t, ItemCatalog catalog, int k, double perHour, string sign) =>
+            t.Add(catalog[_items[k]].Abbreviation).Add(' ').Add(sign).Add(perHour, "0.0").Add("/H");
 
         /// <summary>" · COBERTURA ROD 21 D · FLT 16 D": días de revisiones con las existencias de componentes del taller.</summary>
-        private string Coverage(Stockpile stock, ItemCatalog catalog)
+        private TextComposer AddCoverage(TextComposer t, Stockpile stock, ItemCatalog catalog)
         {
-            if (_demand[1] <= 1e-9 && _demand[2] <= 1e-9) return string.Empty;
-            return " · COBERTURA " + Days(stock, catalog, 1) + " · " + Days(stock, catalog, 2);
+            if (_demand[1] <= 1e-9 && _demand[2] <= 1e-9) return t;
+            return AddDays(AddDays(t.Add(" · COBERTURA "), stock, catalog, 1).Add(" · "), stock, catalog, 2);
         }
 
-        private string Days(Stockpile stock, ItemCatalog catalog, int k)
+        private TextComposer AddDays(TextComposer t, Stockpile stock, ItemCatalog catalog, int k)
         {
             double daily = _demand[k] * 24;
-            return catalog[_items[k]].Abbreviation + " " + (daily > 1e-9 ? Num(Math.Floor(stock.Get(_items[k]) / daily + 1e-9)) + " D" : "SIN DEMANDA");
+            t.Add(catalog[_items[k]].Abbreviation).Add(' ');
+            return daily > 1e-9 ? t.Add(Math.Floor(stock.Get(_items[k]) / daily + 1e-9), "0").Add(" D") : t.Add("SIN DEMANDA");
         }
 
-        private string Daily(ItemCatalog catalog, int k) => catalog[_items[k]].Abbreviation + " " + (_demand[k] * 24).ToString("0.0", CultureInfo.InvariantCulture) + "/DÍA";
+        private TextComposer AddDaily(TextComposer t, ItemCatalog catalog, int k) => t.Add(catalog[_items[k]].Abbreviation).Add(' ').Add(_demand[k] * 24, "0.0").Add("/DÍA");
 
         private void Sig(double value)
         {

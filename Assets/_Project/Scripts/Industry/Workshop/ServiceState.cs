@@ -5,6 +5,7 @@ using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Persistence;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -278,6 +279,13 @@ namespace Retaguardia.Industry.Workshop
         public static string Num(double value) => value.ToString("0", CultureInfo.InvariantCulture);
 
         public static string Usage(ServiceRecord r, double value) => Num(Math.Floor(value + 1e-9)) + " " + r.Unit;
+
+        /// <summary>El mismo texto que <see cref="Usage"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
+        public static TextComposer AddUsage(TextComposer into, ServiceRecord r, double value)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            return into.Add(Math.Floor(value + 1e-9), "0").Add(' ').Add(r.Unit);
+        }
 
         public static string Label(ServiceCondition condition)
         {

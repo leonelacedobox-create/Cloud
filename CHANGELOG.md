@@ -593,6 +593,17 @@ anterior, el panel conserva lo que ya mostraba.
   empaquetadora, 4,3 en el muelle, 2,1 en un puesto manual y 1,4 en las remesas; ahora, 0 B cuando
   lo que dice no cambia. En la partida de la fase 3, donde no se abre la ficha, el resumen pasa de
   109 a 53 B por refresco y el tablero del Puesto de Mando, de 1,1 a 1,0 KB.
+- **Taller y servicio técnico** (`WorkshopModel`): concatenaba en cada recomposición las
+  existencias de repuestos, rodamientos y filtros, la fabricación del taller, la demanda de
+  revisiones con su cobertura, el resumen y la programación, y el uso, el estado y el coste de cada
+  grupo y cada vehículo, con el uso de cada uno rehecho dos y tres veces. Ahora lo compone todo en
+  un búfer y conserva la cadena que dice lo mismo; el estado averiado y en servicio, que no lleva
+  cifras, es el fijo de siempre sin componer nada; y cuenta lo que recompone en `Compositions`. El
+  uso tiene versión compuesta en `ServiceState` (`AddUsage`, junto a `Usage`). Cada recomposición
+  reservaba 6,4 KB con un grupo con la revisión vencida y 6,3 KB con él en taller; ahora, 0 B cuando
+  lo que dice no cambia. En la partida de la fase 3, el taller del tablero pasa de 196 a 5 B por
+  refresco; el tablero del Puesto de Mando, de 1,0 a 0,8 KB; y el Puesto de Mando entero, de 5,9 a
+  5,7 KB.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1008,7 +1019,7 @@ de 62–301 B por ciclo según la hora a 48–134, y la consola entera, de 6,2�
 2,4–8,7; el refresco rápido, que este trabajo no toca, se queda igual (1,2–7,2 KB). El parte de
 rendimiento del juego pasa de 615 a 432 KB/s asignados, y el pico de un cuadro, de 219 a 92 KB. La
 memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que guardan los
-paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.493 KB, sin deriva
+paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.454 KB, sin deriva
 (vigilancia estable).
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
@@ -1024,7 +1035,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.90 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1340/1340, de ellas 184 nuevas:
+**Pruebas:** 1344/1344, de ellas 188 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1572,6 +1583,23 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - el plano de fábrica recompone 200 veces seguidas sin asignar memoria cuando lo que dice no cambia,
   con la ficha de una prensa, de una empaquetadora, del muelle, de las remesas y de un puesto
   manual, y sin ficha;
+- el taller dice en cada comprobación lo mismo que uno recién creado y que la concatenación de
+  siempre, en más de 50 comprobaciones: sin taller (oculto, también con la red en marcha); un taller
+  de fabricación de un guardado sin la autorización del servicio, con una máquina y con dos; el
+  servicio autorizado sin taller de fabricación, con él y con dos, la programación automática y un
+  grupo que entra en revisión y sale revisado; la programación suspendida con la revisión próxima,
+  vencida y el grupo averiado, reparado por orden; la camioneta averiada entre salidas dos veces y
+  reparada; sin rodamientos ni filtros con el déficit; y la programación reanudada. Pasa por cada
+  estado de cada activo, en singular y en plural, con cobertura y sin ella; lo que no cambia sigue
+  siendo la misma cadena, y un segundo refresco sin ciclo de por medio devuelve las mismas;
+- el taller recompone 200 veces seguidas sin asignar memoria cuando lo que dice no cambia, con un
+  grupo con la revisión vencida y con él en taller, y conserva sus filas;
+- el taller dice lo mismo que la concatenación de siempre también con lo que el catálogo no trae,
+  retocado por reflexión o por el guardado: una revisión a mitad de minuto, activos que piden solo
+  rodamientos o solo filtros (con la cobertura de la otra sin demanda), grupos con medio minuto, uno
+  y minuto y medio en taller, y un único activo;
+- el uso compuesto dice lo mismo que con cadena, en grupos y en vehículos, con negativos, límites
+  de redondeo y millones, también detrás de otro texto, y rechaza un búfer nulo;
 - el búfer busca lo último compuesto en un tramo de lo anterior igual que `IndexOf` ordinal sobre la
   cadena de antes, en listas vacías, con una parte, con varias, con mayúsculas y acentos, y con
   trozos que solo encajan a medias; y rechaza cada argumento fuera de rango con su nombre;
