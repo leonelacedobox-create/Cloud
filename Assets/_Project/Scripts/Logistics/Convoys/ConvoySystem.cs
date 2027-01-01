@@ -354,7 +354,12 @@ namespace Retaguardia.Logistics.Convoys
                         boxes += added;
                         palletBoxes += added;
                         pallets += unload;
-                        if (_dock.HasFrames) AddLoad(c.Backload, _dock.EmptyPallet, unload);
+                        _state.Custody.Deliver(line.Item, unload);
+                        if (_dock.HasFrames)
+                        {
+                            AddLoad(c.Backload, _dock.EmptyPallet, unload);
+                            _state.Custody.Pick(_dock.EmptyPallet, unload);
+                        }
                     }
 
                     double back = line.Amount - unload;
@@ -377,6 +382,7 @@ namespace Retaguardia.Logistics.Convoys
                     put = put > 0 ? depot.Add(line.Item, put) : 0;
                 }
 
+                if (put > 0) _state.Custody.Deliver(line.Item, put);
                 if (put > 1e-9)
                 {
                     ItemDefinition def = items[line.Item];
@@ -480,6 +486,7 @@ namespace Retaguardia.Logistics.Convoys
                     put = put > 0 ? stock.Add(line.Item, put) : 0;
                 }
 
+                if (put > 0) _state.Custody.Deliver(line.Item, put);
                 if (put > 1e-9)
                 {
                     ItemDefinition def = items[line.Item];
@@ -526,6 +533,7 @@ namespace Retaguardia.Logistics.Convoys
                 {
                     frames = stock.Remove(_dock.EmptyPallet, frames);
                     AddLoad(c.Backload, _dock.EmptyPallet, frames);
+                    _state.Custody.Pick(_dock.EmptyPallet, frames);
                 }
             }
 
@@ -607,6 +615,8 @@ namespace Retaguardia.Logistics.Convoys
             {
                 ConvoyLoad line = c.Backload[i];
                 double accepted = stock.Add(line.Item, line.Amount);
+                _state.Custody.Return(line.Item, accepted);
+                _state.Custody.Discard(line.Item, line.Amount - accepted);
                 if (line.Amount - accepted > 1e-6) Append(lost, Count(line.Amount - accepted) + " " + items[line.Item].Unit + " DE " + items[line.Item].Name);
             }
 

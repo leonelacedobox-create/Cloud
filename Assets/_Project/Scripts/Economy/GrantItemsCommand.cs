@@ -39,6 +39,14 @@ namespace Retaguardia.Economy
                 return;
             }
 
+            for (int i = 0; i < _bundle.Count; i++)
+            {
+                if (economy.Catalog.Contains(_bundle[i].Item)) continue;
+                context.Log.Priority(LogChannel.Logistics, EconomySystem.QuartermasterCallsign,
+                    _reason + " RECHAZADA: ARTÍCULO FUERA DE CATÁLOGO (" + _bundle[i].Item.Index + ")");
+                return;
+            }
+
             Wasted = target.AddAll(_bundle);
             string text = _reason + " EN " + target.DisplayName + ": " + _bundle.Describe(economy.Catalog);
             if (Wasted > 0)

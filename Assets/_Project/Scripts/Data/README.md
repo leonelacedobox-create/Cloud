@@ -386,6 +386,9 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   topes (rótulo 24, titular 96, descripción 300), pestaña, que los avisos de estado no se agrupen, la
   antelación y las marcas del titular. `GameCatalog` expone `NoticeDefinitions`, `Notices`
   (`NoticeCatalog`) y `HasNotices`. `settings.json` suma el atajo BANDEJA DE AVISOS (N): 51 ajustes.
+  Desde 0.0.89 `ntc.integrity` (INTEGRIDAD, orden 5, inmediato, pestaña MANDO) encabeza la bandeja: fuente
+  `integrity.fault`, marcas `{when}`, `{n}` y `{detail}` (hora, faltas y primera constancia de la última
+  inspección horaria de integridad). 13 clases.
 - Desde 0.0.78 `palette.json` (`PaletteDefinition`, prefijo `pal.`) define la paleta de órdenes: 31
   entradas con `name`, `order`, `kind` (`Console` u `Order`), `section`, `keywords` y `description`. Las
   de consola llevan `action` (una de `PaletteActions`) y, la de pestaña, `tab`; su atajo se deduce

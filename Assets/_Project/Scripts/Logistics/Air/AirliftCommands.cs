@@ -610,6 +610,7 @@ namespace Retaguardia.Logistics.Air
             sortie = air.Open(unit.Serial, target, mode, autoReason != null);
             fleet.TryAssign(unit, sortie.Label);
             sortie.Cargo.AddRange(loads);
+            air.Custody.Load(loads);
             sortie.DistanceKm = km;
             sortie.LoadKg = plan.MassKg;
             sortie.Positions = plan.Positions;

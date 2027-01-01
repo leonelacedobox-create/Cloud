@@ -61,12 +61,14 @@ namespace Retaguardia.Tests.EditMode
         {
             NoticeCatalog c = Catalog.Notices;
             Assert.IsTrue(Catalog.HasNotices);
-            Assert.AreEqual(12, c.Count);
+            Assert.AreEqual(13, c.Count);
             Assert.AreEqual(NoticeSources.All.Length, c.Count);
             foreach (string source in NoticeSources.All) Assert.IsNotNull(c.OfSource(source), source);
             for (int i = 1; i < c.Count; i++) Assert.Less(c.Kinds[i - 1].Order, c.Kinds[i].Order);
-            Assert.AreEqual("ntc.incident", c.Kinds[0].Id);
+            Assert.AreEqual("ntc.integrity", c.Kinds[0].Id, "La falta de integridad del estado encabeza la bandeja (0.0.89).");
             Assert.IsTrue(c.Kinds[0].Urgent);
+            Assert.AreEqual("ntc.incident", c.Kinds[1].Id);
+            Assert.IsTrue(c.Kinds[1].Urgent);
             Assert.AreEqual(6, c.OfSource(NoticeSources.ContractDue).Lead);
             Assert.AreEqual(60, c.OfSource(NoticeSources.Waste).Coalesce);
             foreach (NoticeDefinition d in c.Kinds)

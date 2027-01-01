@@ -112,6 +112,7 @@ namespace Retaguardia.Headless
             Console.WriteLine();
             Console.WriteLine("-- FASE 4: ESCENARIOS FUNCIONALES --");
             FeatureScenarios.RunAll(report, options.Seed, options.Only);
+            IntegrityWatch.Print(report);
 
             // Cierre.
             Console.WriteLine();
@@ -141,6 +142,7 @@ namespace Retaguardia.Headless
         {
             GameManager game = GameComposition.CreateGame(config, new IGameModule[] { new DiagnosticsModule() });
             game.Systems.AllocationProbe = GC.GetAllocatedBytesForCurrentThread;
+            IntegrityWatch.Track(game);
             return game;
         }
 

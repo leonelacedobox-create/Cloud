@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Retaguardia.Core.Determinism;
+using Retaguardia.Core.Diagnostics;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Persistence;
 using Retaguardia.Data;
@@ -46,6 +47,12 @@ namespace Retaguardia.Logistics.Convoys
         Repair = 4,
     }
 
+    /// <summary>Unidad que lleva carga bajo custodia (convoy o vuelo, 0.0.89): lo que va a bordo en su fase actual.</summary>
+    public interface ICargoCarrier
+    {
+        List<ConvoyLoad> Aboard { get; }
+    }
+
     /// <summary>Línea de carga de un convoy: artículo y cantidad (palés o litros).</summary>
     public struct ConvoyLoad
     {
@@ -65,7 +72,7 @@ namespace Retaguardia.Logistics.Convoys
     /// a un depósito avanzado (tronco de transbordo) o de vuelta a Base Central. Un convoy de
     /// traslado (<see cref="Relocate"/>) destaca o repliega sus unidades y no regresa.
     /// </summary>
-    public sealed class Convoy
+    public sealed class Convoy : ICargoCarrier
     {
         internal Convoy(int number, RouteNodeDefinition origin, RouteNodeDefinition target, int[] serials, bool relocate)
         {
@@ -230,7 +237,7 @@ namespace Retaguardia.Logistics.Convoys
     /// Convoyes en marcha (0.0.28) y depósitos de los puestos avanzados: una ubicación de
     /// existencias por sector que recibe las entregas (cajas despaletizadas y combustible).
     /// </summary>
-    public sealed class ConvoyState : ISaveParticipant, IStateHashContributor, IRestoreFinalizer
+    public sealed class ConvoyState : ISaveParticipant, IStateHashContributor, IRestoreFinalizer, IIntegrityParticipant
     {
         public const string Callsign = "CENTRO DE CONVOYES";
 
@@ -397,6 +404,9 @@ namespace Retaguardia.Logistics.Convoys
 
         /// <summary>Carga perdida en emboscadas en toda la campaña, por artículo.</summary>
         public List<ConvoyLoad> Lost { get; } = new List<ConvoyLoad>();
+
+        /// <summary>Libro de custodia de la carga de los convoyes (0.0.89).</summary>
+        public CargoCustody Custody { get; } = new CargoCustody();
 
         /// <summary>Cantidad perdida de un artículo en la campaña.</summary>
         public double LostAmount(ItemId item)
@@ -570,6 +580,7 @@ namespace Retaguardia.Logistics.Convoys
             root.Set("lost", Loads(items, Lost));
             root.Set("expended", Loads(items, Expended));
             root.Set("manifest", Loads(items, Manifest));
+            root.Set("custody", Custody.Capture(items));
             var list = new JsonArray();
             for (int i = 0; i < _convoys.Count; i++)
             {
@@ -770,7 +781,44 @@ namespace Retaguardia.Logistics.Convoys
             }
 
             NextNumber = Math.Max(maxNumber + 1, Math.Max(1, state.GetInt("next", 1)));
+            if (state.Has("custody")) Custody.Restore(state.GetObject("custody"), Catalog.Items);
+            else Custody.Seed(_convoys);
             Revision++;
+        }
+
+        public string IntegrityKey => "log.convoys";
+
+        private static readonly string Word = ConvoyPrefix.TrimEnd();
+
+        private readonly HashSet<int> _inspected = new HashSet<int>();
+
+        /// <summary>
+        /// Inspección (0.0.89): cantidades a bordo y perdidas finitas y no negativas, magnitudes de cada convoy, ninguna unidad en
+        /// dos convoyes y el cuadre del libro de custodia por artículo.
+        /// </summary>
+        public void Inspect(IntegrityInspection inspection)
+        {
+            _inspected.Clear();
+            for (int i = 0; i < _convoys.Count; i++)
+            {
+                Convoy c = _convoys[i];
+                int n = c.Number;
+                for (int k = 0; k < c.Cargo.Count; k++) inspection.Positive(new IntegrityLabel(Word, n, "CARGA"), c.Cargo[k].Amount);
+                for (int k = 0; k < c.Backload.Count; k++) inspection.Positive(new IntegrityLabel(Word, n, "VUELTA"), c.Backload[k].Amount);
+                inspection.NonNegative(new IntegrityLabel(Word, n, "MASA"), c.MassKg);
+                inspection.NonNegative(new IntegrityLabel(Word, n, "LITROS"), c.Liters);
+                inspection.NonNegative(new IntegrityLabel(Word, n, "PALÉS"), c.Pallets);
+                inspection.NonNegative(new IntegrityLabel(Word, n, "TARA"), c.TareKg);
+                inspection.NonNegative(new IntegrityLabel(Word, n, "KM"), c.Km);
+                inspection.NonNegative(new IntegrityLabel(Word, n, "GASÓLEO"), c.Fuel);
+                inspection.NonNegative(new IntegrityLabel(Word, n, "MANIOBRA"), c.PhaseMinutes);
+                for (int k = 0; k < c.Serials.Length; k++) inspection.That(new IntegrityLabel("UNIDAD", c.Serials[k], "EN CONVOY"), _inspected.Add(c.Serials[k]), "ASIGNADA A DOS CONVOYES");
+            }
+
+            for (int i = 0; i < Lost.Count; i++) inspection.NonNegative(new IntegrityLabel("PERDIDO", Catalog.Items[Lost[i].Item].Id), Lost[i].Amount);
+            inspection.NonNegative("KG ENTREGADOS", TotalKg);
+            inspection.NonNegative("KG PERDIDOS", TotalLostKg);
+            Custody.Inspect(inspection, "CONVOYES", Catalog.Items, _convoys);
         }
 
         private void ReadLoads(JsonArray array, List<ConvoyLoad> into, RestoreContext context)
@@ -814,6 +862,7 @@ namespace Retaguardia.Logistics.Convoys
                 .Add(TotalKm).Add(TotalFuel).Add(TotalBoxes).Add(TotalLiters).Add(TotalPallets).Add(TotalParts).Add(TotalKg).Add(Manifest.Count)
                 .Add(TotalAmbushes).Add(TotalRepelled).Add(TotalBreakdowns).Add(TotalLostKg).Add(TotalPartsUsed).Add(Lost.Count);
             for (int i = 0; i < Lost.Count; i++) hasher.Add(Lost[i].Item.Index).Add(Lost[i].Amount);
+            Custody.WriteStateHash(hasher);
             hasher.Add((int)EscortPolicy).Add(EscortsPerConvoy).Add(TotalContained).Add(TotalEscortBoxes).Add(Expended.Count);
             for (int i = 0; i < Expended.Count; i++) hasher.Add(Expended[i].Item.Index).Add(Expended[i].Amount);
             for (int i = 0; i < Manifest.Count; i++) hasher.Add(Manifest[i].Item.Index).Add(Manifest[i].Amount);

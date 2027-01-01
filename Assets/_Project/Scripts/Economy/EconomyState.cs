@@ -14,7 +14,7 @@ namespace Retaguardia.Economy
     /// Estado económico de la partida: existencias por ubicación. La Base Central existe
     /// siempre; depósitos y sectores registran su ubicación al instalarse sus módulos.
     /// </summary>
-    public sealed class EconomyState : IStateHashContributor, ISaveParticipant
+    public sealed class EconomyState : IStateHashContributor, ISaveParticipant, IIntegrityParticipant
     {
         public const string BaseLocationId = "loc.base";
 
@@ -40,6 +40,33 @@ namespace Retaguardia.Economy
 
         /// <summary>Ubicaciones en orden de registro.</summary>
         public IReadOnlyList<Stockpile> Locations => _locations;
+
+        public string IntegrityKey => "eco.stock";
+
+        /// <summary>
+        /// Inspección (0.0.89): en cada ubicación y artículo, existencia finita entre cero y su capacidad, capacidad y techo no
+        /// negativos y acumulados de entrada, salida y desperdicio finitos y no negativos.
+        /// </summary>
+        public void Inspect(IntegrityInspection inspection)
+        {
+            for (int l = 0; l < _locations.Count; l++)
+            {
+                Stockpile s = _locations[l];
+                for (int i = 0; i < Catalog.Count; i++)
+                {
+                    var item = new ItemId(i);
+                    string loc = s.LocationId, id = Catalog[i].Id;
+                    double capacity = s.Capacity(item);
+                    inspection.NonNegative(new IntegrityLabel(loc, id, "CAPACIDAD"), capacity);
+                    inspection.Within(new IntegrityLabel(loc, id, "EXISTENCIA"), s.Get(item), 0, capacity);
+                    double limit = s.Limit(item);
+                    inspection.That(new IntegrityLabel(loc, id, "TOPE"), !double.IsNaN(limit) && limit >= 0, "TOPE NO VÁLIDO");
+                    inspection.NonNegative(new IntegrityLabel(loc, id, "ENTRADAS"), s.LifetimeIn(item));
+                    inspection.NonNegative(new IntegrityLabel(loc, id, "SALIDAS"), s.LifetimeOut(item));
+                    inspection.NonNegative(new IntegrityLabel(loc, id, "DESPERDICIO"), s.LifetimeWasted(item));
+                }
+            }
+        }
 
         public Stockpile RegisterLocation(string locationId, string displayName)
         {

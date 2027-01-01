@@ -1027,6 +1027,47 @@ Reglas:
   hace aparecer y desvanecerse en 0,6 s y cambia los tonos de ruta y la trama del tiempo en 0,8 s; la vista
   da un paso por cuadro solo mientras algo se mueve. Trama fija del tiempo sobre el plano (velo, lluvia,
   niebla, temporal, escarcha, rachas). Ajuste TRANSICIONES SUAVES (`set.display.motion`).
+- AUDITORÍA DE ECONOMÍAS Y EXPLOITS (0.0.89, `Core.Diagnostics.IntegrityInspection`, `IIntegrityParticipant`,
+  `IntegrityLabel`; `Simulation.Integrity.IntegrityState`, `IntegritySystem`, `IntegrityModule`;
+  `Logistics.Convoys.CargoCustody`, `ICargoCarrier`; `notices.json` `ntc.integrity`; escenario `Exploits` y vigilancia
+  de integridad del banco): el estado de la campaña se comprueba contra sus invariantes cada hora, la carga en ruta
+  lleva un libro de custodia que descuadra ante cualquier duplicación, y un generador de órdenes por reflexión somete
+  todas las órdenes del juego a argumentos hostiles.
+  - Inspección: contrato de Core `IIntegrityParticipant` (`IntegrityKey`, `Inspect`). `IntegrityInspection` ofrece las
+    comprobaciones `Finite`, `NonNegative`, `Positive`, `Within`, `Balanced` (tolerancia relativa 1e-6) y `That`, y
+    cuenta `Checks` y `Faults`. Guarda hasta 32 constancias "ámbito: rótulo detalle" (`IntegrityLabel`, estructura que
+    solo compone el texto si hay falta). Un participante que lanza una excepción queda como INSPECCIÓN INTERRUMPIDA sin
+    detener al resto. `IntegrityState` (transitorio: fuera del guardado y de la huella) inspecciona cada 60 minutos de
+    campaña los servicios y el registro de modificadores con una sola inspección reutilizada, y lleva pasadas, faltas y
+    la primera falta. `IntegritySystem` (fase de informes, orden 990) solo radia con faltas, como parte prioritario de
+    sistema.
+  - Participantes: existencias (`eco.stock`), contadores (`core.counters`), flota (`log.fleet`), guarniciones
+    (`cbt.garrison`), sectores (`cbt.integrity`), modificadores (`core.modifiers`, factor agregado finito en 0–100) y
+    convoyes y puente aéreo (`log.convoys`, `log.air`: carga a bordo, magnitudes, ninguna unidad o aparato en dos viajes
+    y cuadre de custodia). Sin faltas, una inspección no asigna memoria: contadores y modificadores mantienen la lista
+    de sus claves al dar de alta o retirar cada una, en lugar de recorrer el diccionario ordenado. La de modificadores
+    va en orden ordinal y también la usan los agregados, con las sumas en el mismo orden y sin asignar al recalcular.
+    La custodia recorre `List<T>` de `ICargoCarrier`.
+  - Custodia: `CargoCustody` asienta por artículo apertura, cargado, recogido, entregado, devuelto, descartado,
+    consumido y perdido. Los asientos los hacen los estados, órdenes y sistemas de convoyes y puente aéreo (mutadores
+    internos al ensamblado). Se guarda ("custody"), entra en la huella, y una partida anterior al libro siembra la
+    apertura con lo que va a bordo. `Inspect` exige que la entrada cuadre con la salida más lo que va a bordo.
+  - Aviso `ntc.integrity` (INTEGRIDAD, inmediato, pestaña MANDO, orden 5, fuente `NoticeSources.IntegrityFault`, marcas
+    `{when}`, `{n}` y `{detail}`): `NoticeTrayModel.ScanIntegrity` lo mantiene en curso mientras `IntegrityState.Last`
+    tenga faltas y lo resuelve con la primera inspección limpia. 13 clases de aviso.
+  - Exploits cerrados: `HqStaffState.IsArea` guarda delegación, definición y acciones de un área fuera del catálogo
+    (antes lanzaba un índice fuera de rango). `CreateRouteOrderCommand` rechaza una `ConvoyKind` fuera del catálogo, que
+    el cargador descartaba y cambiaba la huella tras cargar. `GrantItemsCommand` rechaza por radio un artículo fuera de
+    `ItemCatalog.Contains` antes de tocar el almacén. Bucles `while` de la simulación auditados: todos avanzan o están
+    acotados.
+  - Medición: `CommandFuzzer` (banco) reúne por reflexión las 141 órdenes concretas (142 constructores). Las construye
+    con valores verosímiles del catálogo y del estado vivo o, en un 30 %, hostiles (vacíos, nulos, negativos, NaN,
+    infinitos, desbordes, enumerados fuera de rango), y es determinista con su semilla. `Exploits` (9 verificaciones)
+    prepara 74 h con rutas, puente aéreo y dos helicópteros en política crítica; después lanza 12 h de órdenes generadas
+    con salidas alternas de toma y lanzamiento y un guardado y carga en ruta cada 3 h. Resultado: 7009 órdenes sin
+    falla, ciclo máximo por debajo de 4 ms, 87 inspecciones sin faltas, custodia con movimiento real, huellas iguales
+    tras cargar y en la gemela. `IntegrityWatch` pone bajo vigilancia cada partida del banco: 373 partidas y 44 072
+    inspecciones sin faltas.
 - BALANCE DE FASE TARDÍA Y PRIMER PRESTIGIO (0.0.88, `prestige.json` `culmination`, `notices.json` `ntc.regroup`,
   `tree.json`; `Progression.Prestige.PrestigeState`, `PrestigeSystem`, `Core.Persistence.IRegroupDividend`,
   `Combat.Honours.HonoursState`, `Progression.Doctrine.DoctrineTreeSystem`; escenario `LatePhase`): la fase tardía de la

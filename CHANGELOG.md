@@ -1,5 +1,81 @@
 # Registro de cambios
 
+## 0.0.89: Auditoría de economías y exploits
+
+- **Inspección de integridad del estado** (`Core.Diagnostics.IntegrityInspection`, `IIntegrityParticipant`, `IntegrityLabel`; `Simulation.Integrity.IntegrityState`, `IntegritySystem`, `IntegrityModule`):
+  - Nuevo contrato de Core: cada servicio participante comprueba sus propias invariantes sobre una inspección común. Las comprobaciones son: valor finito, no negativo, positivo, dentro de rango, cuadre con tolerancia relativa (1e-6) y condición cumplida.
+  - Cada falta queda como constancia legible (`eco.stock: BASE plt.762 NEGATIVO (-3)`), hasta 32 por inspección. Si un participante lanza una excepción, la inspección continúa y la falta se registra como INSPECCIÓN INTERRUMPIDA.
+  - El módulo VIGILANCIA DE INTEGRIDAD (tras el Registro de campaña) inspecciona cada hora de campaña todos los servicios y el registro de modificadores.
+    - Sin faltas no da ningún parte.
+    - Con faltas da un parte prioritario en el canal de sistema: INSPECCIÓN DE INTEGRIDAD: N FALTAS EN M COMPROBACIONES, con las tres primeras.
+  - La inspección no entra en el guardado ni en la huella, y sin faltas no asigna memoria. En la campaña de 30 días cuesta de media 0.009 ms por ciclo.
+- **Ocho participantes**:
+  - Existencias (`eco.stock`): cada ubicación y artículo entre cero y su capacidad; capacidad, techo y acumulados de entrada, salida y desperdicio finitos y no negativos.
+  - Contadores de campaña (`core.counters`): todo acumulado finito y no negativo.
+  - Flota (`log.fleet`): depósito entre cero y el tanque, estado entre 0 y 1, cuentakilómetros y munición de escolta dentro de dotación, números de serie únicos.
+  - Guarniciones (`cbt.garrison`): munición de dotación y de reserva, fatiga, moral, plazos y experiencia en su escala; ningún hombre en dos escuadras.
+  - Sectores (`cbt.integrity`): índice y control en su escala, escudo y pérdidas no negativos.
+  - Modificadores (`core.modifiers`): cada valor es utilizable, y el factor agregado de cada estadística es finito, no negativo y no mayor que ×100.
+  - Convoyes (`log.convoys`) y puente aéreo (`log.air`): carga a bordo y perdida, magnitudes de cada viaje y cuadre de custodia. Ninguna unidad ni aparato puede estar en dos viajes a la vez.
+- **Libro de custodia de la carga en ruta** (`Logistics.Convoys.CargoCustody`):
+  - Cada movimiento de carga se asienta por artículo, y el libro cuadra cuando apertura + cargado + recogido = entregado + devuelto + descartado + consumido + perdido + a bordo.
+    - Convoyes: carga, transbordo, recogida de vacíos, emboscadas, averías y salvamento.
+    - Puente aéreo: toma, lanzamiento, descarte y pérdida.
+  - Se guarda con su estado y entra en la huella. En una partida anterior al libro, la carga que ya viaja abre como asiento de apertura.
+  - Si un guardado alterado o una doble carga duplica o hace desaparecer carga en ruta, el libro descuadra y la inspección siguiente lo señala: LOG.CONVOYS: CONVOYES CUSTODIA PLT.762 NO CUADRA (9 FRENTE A 6).
+- **Aviso INTEGRIDAD en la bandeja** (`notices.json` `ntc.integrity`, fuente `integrity.fault`):
+  - Inmediato, con pestaña MANDO, y encabeza la bandeja (orden 5). Titular: INSPECCIÓN DE INTEGRIDAD DE LAS D+n HH:MM CON FALTAS (N), seguido de la primera constancia.
+  - Sigue en curso mientras la última inspección tenga faltas y se resuelve con la primera inspección sin faltas.
+  - `NoticeValidator` admite `{when}`, `{n}` y `{detail}` en la nueva fuente. La bandeja pasa a 13 clases de aviso.
+- **Tres exploits cerrados**, hallados con el generador de órdenes:
+  - Delegación del Estado Mayor con un área fuera del catálogo (999, −1):
+    - antes: la orden lanzaba un índice fuera de rango y la partida quedaba en falla;
+    - ahora: `HqStaffState.IsArea` la rechaza sin tocar la partida.
+  - Orden permanente de ruta con una clase de convoy fuera del catálogo:
+    - antes: se aceptaba, pero al cargar el guardado se descartaba (ORDEN PERMANENTE DE RUTA NO VÁLIDA DESCARTADA), y la partida cargada ya no era la guardada;
+    - ahora: se rechaza como no válida y nunca llega al guardado.
+  - Entrega de artículos con un artículo fuera del catálogo:
+    - antes: rompía la simulación en el techo del almacén;
+    - ahora: `ItemCatalog.Contains` detecta el artículo ajeno y la orden se rechaza por radio (… RECHAZADA: ARTÍCULO FUERA DE CATÁLOGO) sin tocar las existencias.
+- **Bucles, valores negativos y divisiones por cero**:
+  - Revisé todos los bucles `while` de la simulación y ninguno necesitó cambio: cada uno avanza o tiene tope. Cubre amenaza, fatiga, fuegos, telemetría de producción, diagnóstico, planificación de convoyes y de rutas, ingenieros, composición y lanzamiento del puente aéreo, salvamento (también con velocidad cero), reconocimiento, y el motor de ciclos con su tope por avance.
+  - El generador inyecta negativos, NaN, infinitos y desbordes en todas las órdenes. Ningún valor no finito ni negativo, como el que dejaría una división por cero, llega al estado inspeccionado.
+- **Inspección sin asignaciones**:
+  - Recorrer un diccionario ordenado asigna su pila en cada pasada. `CampaignCounters` y `ModifierRegistry` mantienen ahora la lista de sus claves al dar de alta o retirar cada una, y la recorren sin asignar.
+  - El registro de modificadores guarda esa lista en orden ordinal, el mismo del diccionario, así que las sumas de cada agregado se hacen en el mismo orden que antes. Como consecuencia, recalcular un factor tras un cambio de modificadores ya no asigna memoria en ningún sistema.
+  - La custodia recorre los portadores de carga (`ICargoCarrier`: convoy y vuelo) sin iterador.
+- **Medición** (escenario sin cabeza `Exploits`, 9 verificaciones, y vigilancia de integridad en todo el banco):
+  - Generador de órdenes por reflexión (`CommandFuzzer`):
+    - reúne las 141 órdenes del juego (142 constructores);
+    - un 30 % de los argumentos son hostiles (vacíos, nulos, negativos, NaN, infinitos, desbordes, enumerados fuera de rango) y el resto verosímiles, tomados del catálogo y del estado vivo;
+    - es determinista con su semilla.
+  - Campaña:
+    - 74 h de preparación con la red de rutas y el puente aéreo autorizados, dos helicópteros, política aérea crítica y reabastecimiento de palés;
+    - después, 12 h bajo órdenes generadas, con salidas aéreas que alternan toma y lanzamiento, y un guardado y carga con carga en ruta cada 3 h.
+  - Resultados con la semilla por defecto:
+    - 7009 órdenes sin una falla crítica; el ciclo más largo se queda por debajo de 4 ms (de 2.1 a 3.4 ms según la pasada, con tope de 1000 ms);
+    - 87 inspecciones con 532 605 comprobaciones, sin faltas;
+    - la custodia registra 599 palés cargados en convoyes y 2006 en el puente aéreo (13 salidas) y cuadra;
+    - los 4 guardados y cargados con carga en ruta conservan la huella, y la partida gemela termina con la misma huella.
+  - Barrido de 24 semillas tras las correcciones: todas conformes.
+  - Banco completo bajo vigilancia: 373 partidas, 44 072 inspecciones y 263 868 497 comprobaciones, sin una falta.
+- **Pruebas**:
+  - `IntegrityTests` (12):
+    - recuento de comprobaciones y faltas, con el tope de constancias;
+    - orden de los participantes y participante que lanza una excepción;
+    - rótulos;
+    - la inspección horaria sin faltas no da parte;
+    - custodia alterada detectada y radiada;
+    - el aviso de la bandeja sigue en curso hasta la inspección limpia;
+    - la inspección limpia no asigna memoria;
+    - custodia de un viaje completo con guardado y carga;
+    - partida anterior al libro;
+    - los tres exploits, rechazados.
+  - `AirliftTests`: la custodia cuadra en la toma y en el lanzamiento, con la pérdida.
+  - `NoticeTests`: 13 clases, y la integridad encabeza la bandeja.
+  - Escenario sin cabeza `Exploits` registrado en la batería tras `LatePhase`; la verificación de vigilancia de integridad se hace al cierre de la batería.
+  - `Performance`: la verificación del parte de rendimiento admite el singular (1 RECOLECCIÓN EN 10 S). Antes fallaba cuando el recolector pasaba una sola vez en la ventana.
+
 ## 0.0.88: Balance de fase tardía y primer prestigio
 
 - **Punto culminante de la campaña** (`prestige.json` `culmination`, `PrestigeState`, `PrestigeSystem`):

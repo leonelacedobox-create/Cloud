@@ -84,6 +84,9 @@ namespace Retaguardia.Data.Items
             return id != null && _byId.ContainsKey(id);
         }
 
+        /// <summary>El artículo es de este catálogo (0.0.89: un índice fuera de rango nunca llega a un almacén).</summary>
+        public bool Contains(ItemId id) => id.Index >= 0 && id.Index < _items.Length;
+
         public string KeyOf(ItemId id)
         {
             return _items[id.Index].Id;

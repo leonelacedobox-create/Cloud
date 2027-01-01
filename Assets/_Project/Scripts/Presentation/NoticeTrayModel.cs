@@ -15,6 +15,7 @@ using Retaguardia.Progression.Incidents;
 using Retaguardia.Progression.Prestige;
 using Retaguardia.Progression.Research;
 using Retaguardia.Progression.Upgrades;
+using Retaguardia.Simulation.Integrity;
 
 namespace Retaguardia.Presentation
 {
@@ -118,6 +119,7 @@ namespace Retaguardia.Presentation
         private ContractState _contracts;
         private HonoursState _honours;
         private PrestigeState _prestige;
+        private IntegrityState _integrity;
         private long _scanned = long.MinValue;
         private int _generation;
         private int _serial;
@@ -329,6 +331,7 @@ namespace Retaguardia.Presentation
             game.Context.Services.TryGet(out _contracts);
             game.Context.Services.TryGet(out _honours);
             game.Context.Services.TryGet(out _prestige);
+            game.Context.Services.TryGet(out _integrity);
             game.Context.Services.TryGet(out _stores);
             _unlocks = null;
             _upgradesDone = null;
@@ -409,6 +412,7 @@ namespace Retaguardia.Presentation
             changed |= ScanDue();
             changed |= ScanProposals();
             changed |= ScanRegroup();
+            changed |= ScanIntegrity();
             if (changed) Tally();
         }
 
@@ -579,6 +583,36 @@ namespace Retaguardia.Presentation
 
             return ResolveStale(kind, gen) | changed;
         }
+
+        /// <summary>
+        /// Falta de integridad (0.0.89): en curso mientras la última inspección horaria tenga faltas, con su hora, el recuento
+        /// y la primera constancia; queda RESUELTO con la primera inspección sin faltas.
+        /// </summary>
+        private bool ScanIntegrity()
+        {
+            NoticeDefinition kind = Catalog.OfSource(NoticeSources.IntegrityFault);
+            IntegrityState s = _integrity;
+            if (kind == null || s == null) return false;
+            int gen = ++_generation;
+            bool changed = false;
+            Core.Diagnostics.IntegrityInspection last = s.Last;
+            if (last != null && !last.Clean)
+            {
+                NoticeRow r = Hold(kind, Key(0), gen, out bool created);
+                if (created || r.Version != s.LastAt)
+                {
+                    r.Version = s.LastAt;
+                    string detail = last.Findings.Count > 0 ? last.Findings[0].ToUpperInvariant() : string.Empty;
+                    r.Title = Format(kind.Title, null, detail, last.Faults.ToString(CultureInfo.InvariantCulture), null, null, IntegrityClock(s.LastAt));
+                    changed = true;
+                }
+            }
+
+            return ResolveStale(kind, gen) | changed;
+        }
+
+        /// <summary>"D+n HH:MM" del minuto de campaña de la inspección.</summary>
+        private static string IntegrityClock(long minute) => Progression.Prestige.PrestigeState.Clock(minute);
 
         private bool ScanProposals()
         {

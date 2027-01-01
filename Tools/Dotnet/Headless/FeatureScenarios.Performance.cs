@@ -217,7 +217,7 @@ namespace Retaguardia.Headless
             report.Check("PARTE DE RENDIMIENTO: simulación con presupuesto y aplazados, interfaz con cadencia, memoria con recolecciones",
                 model.Performance.SimulationText.StartsWith("SIMULACIÓN: ", StringComparison.Ordinal) && model.Performance.SimulationText.Contains("PRESUPUESTO 2 MS")
                 && model.Performance.InterfaceText.Contains("PANELES") && !model.Performance.SimulationText.Contains(" 0 CICLOS/S") && model.Performance.MemoryText.Contains("KB/S ASIGNADOS")
-                && model.Performance.MemoryText.Contains("RECOLECCIONES") && model.Performance.SystemsText.StartsWith("SUBSISTEMAS MÁS COSTOSOS: ", StringComparison.Ordinal)
+                && (model.Performance.MemoryText.Contains(" RECOLECCIONES EN ") || model.Performance.MemoryText.Contains(" RECOLECCIÓN EN ")) && model.Performance.SystemsText.StartsWith("SUBSISTEMAS MÁS COSTOSOS: ", StringComparison.Ordinal)
                 && w.Frames == PerformanceMonitor.WindowFrames);
             // Pausa: medio minuto real sin ciclos.
             game.SetSpeed(SimSpeed.Paused);

@@ -241,6 +241,7 @@ namespace Retaguardia.Logistics.Convoys
 
                 ConvoyState.AddTo(c.Lost, line.Item, lost);
                 ConvoyState.AddTo(_state.Lost, line.Item, lost);
+                _state.Custody.Lose(line.Item, lost);
                 ConvoyState.AddTo(_plundered, line.Item, lost);
                 lostKg += kg;
                 text.Insert(0, ConvoyPlanner.AmountText(catalog, line.Item, lost) + (text.Length > 0 ? ", " : string.Empty));
@@ -299,6 +300,7 @@ namespace Retaguardia.Logistics.Convoys
                 Unload(c, ConvoyHazards.RepairParts * _state.Catalog.Items[parts].UnitMassKg, c.Phase != ConvoyPhase.Return);
                 c.PartsUsed += ConvoyHazards.RepairParts;
                 _state.TotalPartsUsed += ConvoyHazards.RepairParts;
+                _state.Custody.Use(parts, ConvoyHazards.RepairParts);
                 return true;
             }
 

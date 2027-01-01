@@ -2,6 +2,16 @@
   "schema": 1,
   "entries": [
     {
+      "id": "ntc.integrity",
+      "name": "INTEGRIDAD",
+      "order": 5,
+      "source": "integrity.fault",
+      "level": "Immediate",
+      "tab": "command",
+      "title": "INSPECCIÓN DE INTEGRIDAD DE LAS {when} CON FALTAS ({n}): {detail}",
+      "description": "La inspección horaria del estado ha encontrado existencias negativas, valores no finitos, unidades duplicadas o carga en ruta que no cuadra: partida alterada o falla de la simulación. Conserve la partida y el diario. Sigue en curso hasta la primera inspección sin faltas."
+    },
+    {
       "id": "ntc.incident",
       "name": "INCIDENTE",
       "order": 10,

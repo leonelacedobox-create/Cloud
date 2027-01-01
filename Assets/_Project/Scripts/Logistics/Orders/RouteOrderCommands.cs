@@ -103,7 +103,8 @@ namespace Retaguardia.Logistics.Orders
 
             RouteNodeDefinition origin = ConvoyNodes.Resolve(state.Catalog, Origin, true);
             RouteNodeDefinition target = ConvoyNodes.Resolve(state.Catalog, Target, false);
-            if (origin == null || target == null || (Kind == ConvoyKind.Fuel && !fleet.HasFuelItem))
+            // 0.0.89: una clase de convoy fuera del catálogo se rechaza aquí, igual que la descarta el cargador del guardado.
+            if (origin == null || target == null || Kind < 0 || Kind > ConvoyKind.Fuel || (Kind == ConvoyKind.Fuel && !fleet.HasFuelItem))
             {
                 Result = StandingOrderResult.Invalid;
                 return;

@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Core.Determinism;
+using Retaguardia.Core.Diagnostics;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Persistence;
 using Retaguardia.Data;
@@ -147,7 +148,7 @@ namespace Retaguardia.Combat.Integrity
     /// infectado infiltrado lo rebaja según el estado; sin infiltraciones durante una hora se recupera;
     /// sin nadie en posición se pierde en horas. Con el control agotado el sector cae.
     /// </summary>
-    public sealed class SectorIntegrityState : ISaveParticipant, IStateHashContributor
+    public sealed class SectorIntegrityState : ISaveParticipant, IStateHashContributor, IIntegrityParticipant
     {
         public const string Callsign = "MANDO DEL PERÍMETRO";
 
@@ -189,6 +190,24 @@ namespace Retaguardia.Combat.Integrity
         public PerimeterState Perimeter { get; }
 
         public IReadOnlyList<SectorIntegrity> Sectors => _sectors;
+
+        public string IntegrityKey => "cbt.integrity";
+
+        /// <summary>Inspección (0.0.89): índice y control de cada sector en su escala, escudo y pérdidas acumuladas no negativos.</summary>
+        public void Inspect(IntegrityInspection inspection)
+        {
+            for (int i = 0; i < _sectors.Count; i++)
+            {
+                SectorIntegrity s = _sectors[i];
+                inspection.Within(new IntegrityLabel(s.Callsign, "ÍNDICE"), s.Index, 0, 100);
+                inspection.Within(new IntegrityLabel(s.Callsign, "CONTROL"), s.Control, 0, FullControl);
+                inspection.NonNegative(new IntegrityLabel(s.Callsign, "ESCUDO"), s.Shield);
+                inspection.NonNegative(new IntegrityLabel(s.Callsign, "CONTROL PERDIDO"), s.ControlLost);
+            }
+
+            inspection.NonNegative("CONTROL PERDIDO", TotalControlLost);
+            inspection.NonNegative("DEPÓSITO PERDIDO", TotalDepotLost);
+        }
 
         /// <summary>El catálogo trae los factores y los estados: el sistema puede funcionar.</summary>
         public bool Configured => Catalog != null && Catalog.IntegrityFactors.Count > 0 && Catalog.StatusOf(SectorStatus.Fallen) != null;

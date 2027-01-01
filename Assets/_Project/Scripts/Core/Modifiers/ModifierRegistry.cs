@@ -68,13 +68,18 @@ namespace Retaguardia.Core.Modifiers
     /// orden ejecutiva...). Valor final = (base + Σadd) × (1 + Σpct) × Πmul, saneado.
     /// Cada fuente reemplaza sus modificadores completos: aplicar es idempotente.
     /// </summary>
-    public sealed class ModifierRegistry : IStateHashContributor
+    public sealed class ModifierRegistry : IStateHashContributor, IIntegrityParticipant
     {
         private readonly SortedDictionary<string, StatModifier[]> _bySource =
             new SortedDictionary<string, StatModifier[]>(StringComparer.Ordinal);
 
         private readonly Dictionary<string, Aggregate> _cache = new Dictionary<string, Aggregate>(StringComparer.Ordinal);
         private long _cacheRevision = -1;
+
+        // Las mismas fuentes en el mismo orden ordinal (0.0.89): recorrer el diccionario ordenado asigna su pila en cada pasada;
+        // la lista se mantiene al dar de alta o retirar cada fuente y los agregados y la inspección la recorren sin asignar, con
+        // las sumas en el mismo orden que antes.
+        private readonly List<string> _sources = new List<string>();
 
         /// <summary>Se incrementa con cada cambio; los sistemas lo comparan para recalcular.</summary>
         public long Revision { get; private set; }
@@ -83,12 +88,47 @@ namespace Retaguardia.Core.Modifiers
 
         public IEnumerable<string> Sources => _bySource.Keys;
 
+        /// <summary>Techo de cordura de un factor agregado: por encima, un modificador se acumula sin control.</summary>
+        public const double SaneFactor = 100;
+
+        public string IntegrityKey => "core.modifiers";
+
+        private readonly HashSet<string> _inspected = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Inspección (0.0.89): cada modificador en vigor es un número utilizable y el factor agregado de su estadística es finito,
+        /// no negativo y no mayor que <see cref="SaneFactor"/> (sin acumulación descontrolada de efectos).
+        /// </summary>
+        public void Inspect(IntegrityInspection inspection)
+        {
+            _inspected.Clear();
+            for (int s = 0; s < _sources.Count; s++)
+            {
+                string source = _sources[s];
+                StatModifier[] list = _bySource[source];
+                for (int i = 0; i < list.Length; i++)
+                {
+                    StatModifier m = list[i];
+                    inspection.Finite(new IntegrityLabel(source, m.Stat), m.Value);
+                    if (!_inspected.Add(m.Stat)) continue;
+                    inspection.Within(new IntegrityLabel(m.Stat, "FACTOR"), Factor(m.Stat), 0, SaneFactor);
+                    inspection.Finite(new IntegrityLabel(m.Stat, "ADITIVO"), AdditiveOf(m.Stat));
+                }
+            }
+        }
+
         /// <summary>Copia en <paramref name="into"/> (vaciada antes) las fuentes en vigor, en orden ordinal, sin asignar memoria.</summary>
         public void CopySourcesTo(List<string> into)
         {
             Guard.NotNull(into, nameof(into));
             into.Clear();
-            foreach (KeyValuePair<string, StatModifier[]> pair in _bySource) into.Add(pair.Key);
+            for (int i = 0; i < _sources.Count; i++) into.Add(_sources[i]);
+        }
+
+        private void RemoveListed(string sourceId)
+        {
+            int at = _sources.BinarySearch(sourceId, StringComparer.Ordinal);
+            if (at >= 0) _sources.RemoveAt(at);
         }
 
         public void SetSource(string sourceId, IReadOnlyList<StatModifier> modifiers)
@@ -107,12 +147,14 @@ namespace Retaguardia.Core.Modifiers
             }
 
             StatModifier[] existing;
-            if (_bySource.TryGetValue(sourceId, out existing) && SameModifiers(existing, copy))
+            bool known = _bySource.TryGetValue(sourceId, out existing);
+            if (known && SameModifiers(existing, copy))
             {
                 return;
             }
 
             _bySource[sourceId] = copy;
+            if (!known) _sources.Insert(~_sources.BinarySearch(sourceId, StringComparer.Ordinal), sourceId);
             Revision++;
         }
 
@@ -120,6 +162,7 @@ namespace Retaguardia.Core.Modifiers
         {
             if (sourceId != null && _bySource.Remove(sourceId))
             {
+                RemoveListed(sourceId);
                 Revision++;
                 return true;
             }
@@ -139,6 +182,7 @@ namespace Retaguardia.Core.Modifiers
             for (int i = 0; i < doomed.Count; i++)
             {
                 _bySource.Remove(doomed[i]);
+                RemoveListed(doomed[i]);
             }
 
             if (doomed.Count > 0) Revision++;
@@ -224,8 +268,9 @@ namespace Retaguardia.Core.Modifiers
             }
 
             aggregate = new Aggregate { Product = 1 };
-            foreach (StatModifier[] list in _bySource.Values)
+            for (int s = 0; s < _sources.Count; s++)
             {
+                StatModifier[] list = _bySource[_sources[s]];
                 for (int i = 0; i < list.Length; i++)
                 {
                     if (!string.Equals(list[i].Stat, stat, StringComparison.Ordinal)) continue;
