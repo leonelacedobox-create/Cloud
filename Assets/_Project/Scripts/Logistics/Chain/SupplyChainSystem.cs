@@ -518,7 +518,22 @@ namespace Retaguardia.Logistics.Chain
 
         private string Amount(ChainItem c, double amount) => Amount(_state.Catalog, c, amount);
 
+        /// <summary>La misma cantidad que <see cref="Amount"/>, compuesta en <paramref name="into"/> (0.0.91).</summary>
+        public static TextComposer AddAmount(TextComposer into, ChainItem c, double amount)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            if (c.Liquid) return into.Add(Math.Max(0, amount), "0").Add(" L");
+            return into.Add(Math.Max(0, amount), c.Discrete ? "0" : "0.#");
+        }
+
         public static string Percent(double v) => Pct(v).ToString("0", CultureInfo.InvariantCulture) + " %";
+
+        /// <summary>El mismo porcentaje que <see cref="Percent"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        public static TextComposer AddPercent(TextComposer into, double v)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            return into.Add(Pct(v), "0").Add(" %");
+        }
 
         /// <summary>La cifra de <see cref="Percent"/>: cobertura redondeada, entre 0 y 999.</summary>
         private static double Pct(double v) => Math.Round(Math.Max(0, Math.Min(9.99, v)) * 100);

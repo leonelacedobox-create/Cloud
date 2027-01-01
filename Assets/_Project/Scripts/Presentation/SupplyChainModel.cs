@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
 using Retaguardia.Core;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
+using Retaguardia.Data;
 using Retaguardia.Logistics.Chain;
 using Retaguardia.Logistics.Outposts;
 
@@ -98,8 +98,14 @@ namespace Retaguardia.Presentation
         private readonly List<StaffDiaryRow> _diary = new List<StaffDiaryRow>();
         private string _shape = string.Empty;
         private readonly RefreshGate _gate = new RefreshGate();
+        private readonly TextComposer _text = new TextComposer(256);
+        private readonly Dictionary<string, string> _vetoLabels = new Dictionary<string, string>();
+        private GameCatalog _vetoCatalog;
 
         public bool Visible { get; private set; }
+
+        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.91): la cadena que dice lo mismo ya no lo delata.</summary>
+        public int Compositions { get; private set; }
 
         public LogisticsReadiness Readiness { get; private set; }
 
@@ -166,18 +172,34 @@ namespace Retaguardia.Presentation
             LogisticsSignature.Add(_gate, game.Context);
             if (!_gate.End()) return;
             using RefreshGate.Reading reads = _gate.Record();
+            Compositions++;
 
+            // Cada texto se compone en el búfer y conserva su cadena si dice lo mismo (0.0.91).
+            TextComposer t = _text;
             Readiness = chain.Readiness;
-            StatusText = "ESTADO LOGÍSTICO " + SupplyChainState.Label(chain.Readiness) + (chain.ReadinessText.Length > 0 ? ": " + chain.ReadinessText : string.Empty);
+            t.Begin().Add("ESTADO LOGÍSTICO ").Add(SupplyChainState.Label(chain.Readiness));
+            if (chain.ReadinessText.Length > 0) t.Add(": ").Add(chain.ReadinessText);
+            StatusText = t.Text(StatusText);
             long total = chain.GreenMinutes + chain.AmberMinutes + chain.RedMinutes;
-            ShareText = total > 0
-                ? "EN CAMPAÑA: VERDE " + Share(chain.GreenMinutes, total) + " · ÁMBAR " + Share(chain.AmberMinutes, total) + " · ROJO " + Share(chain.RedMinutes, total)
-                    + " · " + chain.TotalReports + (chain.TotalReports == 1 ? " PARTE" : " PARTES")
-                : "EN CAMPAÑA: CADENA EN SERVICIO DESDE ESTE MINUTO";
-            WorstText = (chain.WorstOutpost.Length > 0 ? "PUESTO MÁS COMPROMETIDO: " + chain.WorstOutpost + " (" + OutpostSystem.Days(chain.WorstDays) + ")" : "SIN PUESTOS EN SOSTENIMIENTO")
-                + (chain.Isolated > 0 ? " · " + chain.Isolated + (chain.Isolated == 1 ? " PUESTO AISLADO" : " PUESTOS AISLADOS") : string.Empty);
+            if (total > 0)
+            {
+                AddShare(t.Begin().Add("EN CAMPAÑA: VERDE "), chain.GreenMinutes, total).Add(" · ÁMBAR ");
+                AddShare(t, chain.AmberMinutes, total).Add(" · ROJO ");
+                AddShare(t, chain.RedMinutes, total).Add(" · ").Add(chain.TotalReports).Add(chain.TotalReports == 1 ? " PARTE" : " PARTES");
+                ShareText = t.Text(ShareText);
+            }
+            else
+            {
+                ShareText = "EN CAMPAÑA: CADENA EN SERVICIO DESDE ESTE MINUTO";
+            }
+
+            t.Begin();
+            if (chain.WorstOutpost.Length > 0) OutpostSystem.AddDays(t.Add("PUESTO MÁS COMPROMETIDO: ").Add(chain.WorstOutpost).Add(" ("), chain.WorstDays).Add(')');
+            else t.Add("SIN PUESTOS EN SOSTENIMIENTO");
+            if (chain.Isolated > 0) t.Add(" · ").Add(chain.Isolated).Add(chain.Isolated == 1 ? " PUESTO AISLADO" : " PUESTOS AISLADOS");
+            WorstText = t.Text(WorstText);
             ChainItem critical = chain.CriticalItem;
-            CriticalText = critical != null ? "ESLABÓN CRÍTICO: " + SupplyChainSystem.WeakText(critical) : "SIN ESLABÓN CRÍTICO";
+            CriticalText = critical != null ? SupplyChainSystem.AddWeakText(t.Begin().Add("ESLABÓN CRÍTICO: "), critical).Text(CriticalText) : "SIN ESLABÓN CRÍTICO";
             Alert = chain.Readiness != LogisticsReadiness.Green;
             CanRequestReport = !chain.ReportRequested;
             RequestBlock = chain.ReportRequested ? "PARTE INMEDIATO EN REDACCIÓN" : string.Empty;
@@ -186,14 +208,16 @@ namespace Retaguardia.Presentation
             BindReports(chain);
             BindStaff(context);
 
-            string shape = _items.Count + "|" + _reports.Count + "|" + (StaffVisible ? 1 : 0) + "|" + _diary.Count + "|" + chain.TotalReports;
-            if (shape == _shape) return;
-            _shape = shape;
+            // La forma se compone y solo crea su cadena si cambia.
+            t.Begin().Add(_items.Count).Add('|').Add(_reports.Count).Add('|').Add(StaffVisible ? 1 : 0).Add('|').Add(_diary.Count).Add('|').Add(chain.TotalReports);
+            if (t.Matches(_shape)) return;
+            _shape = t.ToString();
             StructureRevision++;
         }
 
         private void BindItems(SupplyChainState chain)
         {
+            TextComposer t = _text;
             while (_items.Count < chain.Items.Count) _items.Add(new ChainItemRow());
             while (_items.Count > chain.Items.Count) _items.RemoveAt(_items.Count - 1);
             for (int i = 0; i < chain.Items.Count; i++)
@@ -209,42 +233,64 @@ namespace Retaguardia.Presentation
                 if (!c.Charged)
                 {
                     row.DemandText = "A CARGO DEL ALTO MANDO";
-                    row.FlowText = "FÁBRICA " + PerDay(chain, c, c.MadePerDay) + " · SIN REPOSICIÓN DESDE BASE CENTRAL";
+                    row.FlowText = AddPerDay(t.Begin().Add("FÁBRICA "), c, c.MadePerDay).Add(" · SIN REPOSICIÓN DESDE BASE CENTRAL").Text(row.FlowText);
                     row.WeakText = "SIN ESLABÓN DÉBIL: LO REPONE EL ALTO MANDO";
                 }
                 else
                 {
-                    row.DemandText = "DEMANDA " + PerDay(chain, c, c.Demand);
-                    var sb = new StringBuilder("FÁBRICA ").Append(PerDay(chain, c, c.MadePerDay));
-                    if (c.Palletized) sb.Append(" · MUELLE ").Append(PerDay(chain, c, c.PalletizedPerDay));
-                    sb.Append(" · ENTREGA ").Append(PerDay(chain, c, c.DeliveredPerDay)).Append(" · CONSUMO ").Append(PerDay(chain, c, c.ConsumedPerDay));
-                    if (c.UnmetPerDay > 1e-9) sb.Append(" · DESATENDIDO ").Append(PerDay(chain, c, c.UnmetPerDay));
-                    row.FlowText = sb.ToString();
-                    row.WeakText = row.Weak || c.Critical ? "ESLABÓN DÉBIL: " + SupplyChainSystem.WeakText(c) + (c.Critical ? " · CRÍTICO" : string.Empty) : "SIN ESLABÓN DÉBIL";
+                    row.DemandText = AddPerDay(t.Begin().Add("DEMANDA "), c, c.Demand).Text(row.DemandText);
+                    AddPerDay(t.Begin().Add("FÁBRICA "), c, c.MadePerDay);
+                    if (c.Palletized) AddPerDay(t.Add(" · MUELLE "), c, c.PalletizedPerDay);
+                    AddPerDay(AddPerDay(t.Add(" · ENTREGA "), c, c.DeliveredPerDay).Add(" · CONSUMO "), c, c.ConsumedPerDay);
+                    if (c.UnmetPerDay > 1e-9) AddPerDay(t.Add(" · DESATENDIDO "), c, c.UnmetPerDay);
+                    row.FlowText = t.Text(row.FlowText);
+                    if (row.Weak || c.Critical)
+                    {
+                        SupplyChainSystem.AddWeakText(t.Begin().Add("ESLABÓN DÉBIL: "), c);
+                        if (c.Critical) t.Add(" · CRÍTICO");
+                        row.WeakText = t.Text(row.WeakText);
+                    }
+                    else
+                    {
+                        row.WeakText = "SIN ESLABÓN DÉBIL";
+                    }
                 }
 
-                row.StockText = "EN CADENA " + SupplyChainSystem.Amount(chain.Catalog, c, c.Inventory)
-                    + (c.Charged && c.Demand > 1e-9 ? " (" + Days(c.PipelineDays) + ")" : string.Empty)
-                    + ": BASE " + SupplyChainSystem.Amount(chain.Catalog, c, c.AtBase) + " · DEPÓSITOS " + SupplyChainSystem.Amount(chain.Catalog, c, c.AtDepots)
-                    + " · EN RUTA " + SupplyChainSystem.Amount(chain.Catalog, c, c.InTransit) + " · PUESTOS " + SupplyChainSystem.Amount(chain.Catalog, c, c.AtOutposts);
+                SupplyChainSystem.AddAmount(t.Begin().Add("EN CADENA "), c, c.Inventory);
+                if (c.Charged && c.Demand > 1e-9) AddDays(t.Add(" ("), c.PipelineDays).Add(')');
+                SupplyChainSystem.AddAmount(t.Add(": BASE "), c, c.AtBase);
+                SupplyChainSystem.AddAmount(t.Add(" · DEPÓSITOS "), c, c.AtDepots);
+                SupplyChainSystem.AddAmount(t.Add(" · EN RUTA "), c, c.InTransit);
+                SupplyChainSystem.AddAmount(t.Add(" · PUESTOS "), c, c.AtOutposts);
+                row.StockText = t.Text(row.StockText);
             }
         }
 
         private void BindReports(SupplyChainState chain)
         {
+            TextComposer t = _text;
             int n = Math.Min(ReportLines, chain.Reports.Count);
             while (_reports.Count < n) _reports.Add(new ChainReportRow());
             while (_reports.Count > n) _reports.RemoveAt(_reports.Count - 1);
-            for (int i = 0; i < n; i++)
+
+            // Los partes nuevos entran arriba: de abajo arriba, el título de una fila estaba antes en esa fila o en una de encima,
+            // que todavía no se ha reescrito, y si dice lo mismo conserva su cadena.
+            for (int i = n - 1; i >= 0; i--)
             {
                 DailyLogisticsReport r = chain.Reports[i];
                 ChainReportRow row = _reports[i];
                 row.Day = r.Day;
                 row.Immediate = r.Immediate;
                 row.Readiness = r.Readiness;
-                row.Title = r.Immediate
-                    ? "PARTE INMEDIATO · DÍA " + r.Day + " EN CURSO · " + SupplyChainState.Label(r.Readiness)
-                    : "PARTE N.º " + r.Day + " · " + SupplyChainState.Label(r.Readiness) + " · VERDE " + SupplyChainSystem.Percent(r.GreenShare) + " DEL DÍA";
+                if (r.Immediate) t.Begin().Add("PARTE INMEDIATO · DÍA ").Add(r.Day).Add(" EN CURSO · ").Add(SupplyChainState.Label(r.Readiness));
+                else SupplyChainSystem.AddPercent(t.Begin().Add("PARTE N.º ").Add(r.Day).Add(" · ").Add(SupplyChainState.Label(r.Readiness)).Add(" · VERDE "), r.GreenShare).Add(" DEL DÍA");
+                string title = null;
+                for (int j = i; j >= 0 && title == null; j--)
+                {
+                    if (t.Matches(_reports[j].Title)) title = _reports[j].Title;
+                }
+
+                row.Title = title ?? t.ToString();
                 row.Text = r.Text;
             }
         }
@@ -277,44 +323,69 @@ namespace Retaguardia.Presentation
                 row.ActionText = row.Delegated ? "RETIRAR" : "DELEGAR";
             }
 
-            StaffText = LogisticsStaffState.Callsign + ": " + staff.DelegatedCount + " DE " + count + " COMPETENCIAS DELEGADAS · " + staff.Owned.Count
-                + (staff.Owned.Count == 1 ? " ORDEN PROPIA" : " ÓRDENES PROPIAS");
-            StaffTotalsText = "EN CAMPAÑA: " + staff.TotalOrders + (staff.TotalOrders == 1 ? " ALTA DE ORDEN · " : " ALTAS DE ORDEN · ") + staff.TotalAdjustments
-                + (staff.TotalAdjustments == 1 ? " AJUSTE · " : " AJUSTES · ") + staff.TotalPolicies + (staff.TotalPolicies == 1 ? " POLÍTICA · " : " POLÍTICAS · ")
-                + staff.TotalVehicles + (staff.TotalVehicles == 1 ? " ALTA DE VEHÍCULO · " : " ALTAS DE VEHÍCULO · ") + staff.TotalRefused
-                + (staff.TotalRefused == 1 ? " NEGATIVA" : " NEGATIVAS");
-            VetoText = staff.Vetoed.Count == 0 ? "SIN VETOS DEL MANDO" : "VETOS DEL MANDO: " + VetoList(staff);
+            TextComposer t = _text;
+            StaffText = t.Begin().Add(LogisticsStaffState.Callsign).Add(": ").Add(staff.DelegatedCount).Add(" DE ").Add(count).Add(" COMPETENCIAS DELEGADAS · ").Add(staff.Owned.Count)
+                .Add(staff.Owned.Count == 1 ? " ORDEN PROPIA" : " ÓRDENES PROPIAS").Text(StaffText);
+            StaffTotalsText = t.Begin().Add("EN CAMPAÑA: ").Add(staff.TotalOrders).Add(staff.TotalOrders == 1 ? " ALTA DE ORDEN · " : " ALTAS DE ORDEN · ").Add(staff.TotalAdjustments)
+                .Add(staff.TotalAdjustments == 1 ? " AJUSTE · " : " AJUSTES · ").Add(staff.TotalPolicies).Add(staff.TotalPolicies == 1 ? " POLÍTICA · " : " POLÍTICAS · ")
+                .Add(staff.TotalVehicles).Add(staff.TotalVehicles == 1 ? " ALTA DE VEHÍCULO · " : " ALTAS DE VEHÍCULO · ").Add(staff.TotalRefused)
+                .Add(staff.TotalRefused == 1 ? " NEGATIVA" : " NEGATIVAS").Text(StaffTotalsText);
+            if (staff.Vetoed.Count == 0)
+            {
+                VetoText = "SIN VETOS DEL MANDO";
+            }
+            else
+            {
+                t.Begin().Add("VETOS DEL MANDO: ");
+                for (int i = 0; i < staff.Vetoed.Count; i++)
+                {
+                    if (i > 0) t.Add(", ");
+                    t.Add(VetoLabel(staff, staff.Vetoed[i]));
+                }
 
+                VetoText = t.Text(VetoText);
+            }
+
+            // Las anotaciones nuevas entran arriba: de abajo arriba, como los partes.
             int n = Math.Min(DiaryLines, staff.Diary.Count);
             while (_diary.Count < n) _diary.Add(new StaffDiaryRow());
             while (_diary.Count > n) _diary.RemoveAt(_diary.Count - 1);
-            for (int i = 0; i < n; i++)
+            for (int i = n - 1; i >= 0; i--)
             {
                 StaffEntry e = staff.Diary[i];
                 StaffDiaryRow row = _diary[i];
                 row.Kind = e.Kind;
-                row.Text = Age(staff.Minute - e.Minute) + " · " + KindLabel(e.Kind) + " · " + e.Text;
+                AddAge(t.Begin(), staff.Minute - e.Minute).Add(" · ").Add(KindLabel(e.Kind)).Add(" · ").Add(e.Text);
+                string text = null;
+                for (int j = i; j >= 0 && text == null; j--)
+                {
+                    if (t.Matches(_diary[j].Text)) text = _diary[j].Text;
+                }
+
+                row.Text = text ?? t.ToString();
             }
         }
 
-        /// <summary>"CE · PALÉS, ZI · GASÓLEO".</summary>
-        private static string VetoList(LogisticsStaffState staff)
+        /// <summary>"CE · PALÉS" de una clave vetada, compuesto la primera vez que se ve (0.0.91).</summary>
+        private string VetoLabel(LogisticsStaffState staff, string key)
         {
-            var sb = new StringBuilder();
-            for (int i = 0; i < staff.Vetoed.Count; i++)
+            if (!ReferenceEquals(_vetoCatalog, staff.Catalog))
             {
-                string key = staff.Vetoed[i];
-                int bar = key.LastIndexOf('|');
-                string target = bar > 0 ? key.Substring(0, bar) : key;
-                bool fuel = bar > 0 && key.Substring(bar + 1) == "F";
-                string callsign = target;
-                Data.Definitions.RouteNodeDefinition node;
-                if (staff.Catalog.RouteNodes.TryGet(target, out node)) callsign = node.Callsign;
-                if (sb.Length > 0) sb.Append(", ");
-                sb.Append(callsign).Append(fuel ? " · GASÓLEO" : " · PALÉS");
+                _vetoLabels.Clear();
+                _vetoCatalog = staff.Catalog;
             }
 
-            return sb.ToString();
+            string label;
+            if (_vetoLabels.TryGetValue(key, out label)) return label;
+            int bar = key.LastIndexOf('|');
+            string target = bar > 0 ? key.Substring(0, bar) : key;
+            bool fuel = bar > 0 && key.Substring(bar + 1) == "F";
+            string callsign = target;
+            Data.Definitions.RouteNodeDefinition node;
+            if (staff.Catalog.RouteNodes.TryGet(target, out node)) callsign = node.Callsign;
+            label = callsign + (fuel ? " · GASÓLEO" : " · PALÉS");
+            _vetoLabels[key] = label;
+            return label;
         }
 
         public static string KindLabel(StaffEntryKind kind)
@@ -339,11 +410,25 @@ namespace Retaguardia.Presentation
             return "HACE " + (minutes / 60) + " H";
         }
 
-        private static string PerDay(SupplyChainState chain, ChainItem c, double perDay) => SupplyChainSystem.Amount(chain.Catalog, c, perDay) + "/DÍA";
+        /// <summary>El mismo texto que <see cref="Age"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        public static TextComposer AddAge(TextComposer into, long minutes)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            if (minutes <= 0) return into.Add("AHORA");
+            if (minutes < 60) return into.Add("HACE ").Add(minutes).Add(" MIN");
+            return into.Add("HACE ").Add(minutes / 60).Add(" H");
+        }
 
-        private static string Share(long part, long total) => SupplyChainSystem.Percent(total > 0 ? (double)part / total : 0);
+        /// <summary>"9.6 DÍAS", "1 DÍA", "12 DÍAS": la cadena en días de demanda, compuesta en <paramref name="into"/> (0.0.91).</summary>
+        public static TextComposer AddDays(TextComposer into, double days)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            return into.Add(days, days >= 10 ? "0" : "0.#").Add(Math.Abs(days - 1) < 1e-9 ? " DÍA" : " DÍAS");
+        }
 
-        private static string Days(double days) => days.ToString(days >= 10 ? "0" : "0.#", CultureInfo.InvariantCulture) + (Math.Abs(days - 1) < 1e-9 ? " DÍA" : " DÍAS");
+        private static TextComposer AddPerDay(TextComposer into, ChainItem c, double perDay) => SupplyChainSystem.AddAmount(into, c, perDay).Add("/DÍA");
+
+        private static TextComposer AddShare(TextComposer into, long part, long total) => SupplyChainSystem.AddPercent(into, total > 0 ? (double)part / total : 0);
 
         /// <summary>Delega o retira la competencia de la fila.</summary>
         public static SetStaffDelegationCommand ToggleDelegation(GameManager game, StaffDelegationRow row)

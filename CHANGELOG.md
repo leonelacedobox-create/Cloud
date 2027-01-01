@@ -530,6 +530,20 @@ anterior, el panel conserva lo que ya mostraba.
   0,0 KB en la campaña 2 (los 6 refrescos que recomponen crean solo el tiempo que queda de los
   contratos en curso, que cambia cada minuto). El Puesto de Mando entero pasa de 11,7 a 10,3 KB en la
   fase 3, de 5,5 a 4,2 KB en la fase 4 y de 6,1 a 4,1 KB en la campaña 2.
+- **Cadena de suministro al recomponer** (`SupplyChainModel`): concatenaba el estado logístico, el
+  reparto de la campaña, el puesto más comprometido y el eslabón crítico; de cada artículo, su demanda,
+  su caudal (con un `StringBuilder`), su eslabón débil y sus existencias; de cada parte, su título; de
+  la Jefatura, su texto, sus totales y los vetos (con otro `StringBuilder` y dos subcadenas por veto);
+  de cada anotación del diario, su línea, aunque solo hubiera bajado de fila; y la forma que leen las
+  vistas. Ahora compone todo en un búfer y conserva la cadena que dice lo mismo; el parte y la
+  anotación que bajan de fila conservan la suya; cada veto se compone la primera vez que se ve; la
+  forma solo crea su cadena si cambia; y cuenta lo que recompone en `Compositions`. La cantidad, el
+  porcentaje, los días de demanda y la edad de una anotación tienen versiones compuestas
+  (`SupplyChainSystem.AddAmount` y `AddPercent`, `SupplyChainModel.AddDays` y `AddAge`). Medido
+  igual, la cadena pasa de 1,9 KB por refresco a 0,0 KB en la fase 3, de 1,3 KB a 0,0 KB en la fase 4
+  y de 1,4 KB a 0,0 KB en la campaña 2 (asigna solo el refresco que trae el análisis de la cadena, que
+  la recalcula cada 10 minutos). El Puesto de Mando entero pasa de 10,3 a 8,4 KB en la fase 3, de 4,2
+  a 2,9 KB en la fase 4 y de 4,1 a 2,8 KB en la campaña 2.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -961,7 +975,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.90 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1325/1325, de ellas 169 nuevas:
+**Pruebas:** 1328/1328, de ellas 172 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1427,6 +1441,21 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - el panel de contratos recompone 200 veces seguidas sin asignar memoria cuando lo que dice no
   cambia, con una revisión más de la oficina en cada una: sin pliego, con tres ofertas, con
   contratos en curso y una oferta sin plaza, y con una medida, el libro y el diario;
+- el panel de la cadena de suministro dice en cada comprobación lo mismo que un panel recién creado y
+  que la concatenación de siempre, también en su forma, en más de 150 comprobaciones: oculto y en
+  servicio sin reparto; verde y en rojo con un puesto sin cajas, consumo desatendido y eslabón
+  débil y crítico; artículos a cargo del Alto Mando, con muelle y sin él, por unidades y en litros
+  con el gasóleo propio; el parte inmediato en redacción y cursado, y cinco partes diarios; la
+  Jefatura sin autorizar, sin delegar, con el sostenimiento y la protección delegados, sin vetos,
+  con uno y con el del gasóleo; y su diario, ahora, en minutos y en horas. Lo que no cambia sigue
+  siendo la misma cadena, las filas se reutilizan, y el parte y la anotación que bajan de fila
+  conservan la suya;
+- las versiones compuestas de la cadena (la cantidad de cada artículo, el porcentaje y los días de
+  demanda en un barrido de valores, negativos, infinitos y NaN, y la edad de una anotación) dicen lo
+  mismo que con cadena, también detrás de otro texto, y rechazan un búfer nulo;
+- el panel de la cadena de suministro recompone 200 veces seguidas sin asignar memoria cuando lo que
+  dice no cambia, con una actividad enemiga ínfima en cada una: en servicio, tras el primer
+  análisis, con la Jefatura, un veto y su diario, y en rojo con el gasóleo propio y partes;
 - los topes compuestos dicen lo mismo que con cadena (enteros, decimales, millones y más), también
   detrás de otro texto, y las versiones compuestas de la ficha rechazan un búfer nulo;
 - la jefatura de operaciones, la inteligencia y el reconocimiento dicen en cada ciclo lo mismo que un

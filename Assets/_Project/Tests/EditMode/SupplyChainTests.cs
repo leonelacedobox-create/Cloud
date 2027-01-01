@@ -1,10 +1,16 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
+using Retaguardia.Core.Json;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
@@ -438,6 +444,452 @@ namespace Retaguardia.Tests
             Staffed();
             model.Refresh(_game);
             Assert.IsTrue(model.StaffVisible);
+        }
+
+        // ---------------------------------------------------------------- Textos compuestos (0.0.91)
+
+        [Test]
+        public void TheComposedChainPanelTextsSayWhatTheStringsSaid()
+        {
+            var t = new TextComposer(64);
+            var values = new List<double> { 0, -0.0, -1, -0.04, 0.04, 0.05, 0.5, 0.96, 1, 1.04, 1.05, 2.25, 9.94, 9.95, 9.96, 10, 10.5, 99.5, 1234.56, 1e7, double.NaN, double.PositiveInfinity, double.NegativeInfinity };
+            for (double v = -3; v < 40; v += 0.0731) values.Add(v);
+            foreach (double v in values)
+            {
+                string at = v.ToString("R", CultureInfo.InvariantCulture);
+                Assert.AreEqual("·" + SupplyChainSystem.Percent(v / 10), SupplyChainSystem.AddPercent(t.Begin().Add('·'), v / 10).ToString(), "porcentaje " + at);
+                Assert.AreEqual("·" + ChainPanelCheck.OldDays(v), SupplyChainModel.AddDays(t.Begin().Add('·'), v).ToString(), "días " + at);
+            }
+
+            for (long m = -5; m < 3 * 1440; m++) Assert.AreEqual("·" + SupplyChainModel.Age(m), SupplyChainModel.AddAge(t.Begin().Add('·'), m).ToString(), "edad " + m);
+
+            Form();
+            Grant("unl.lines.diesel");
+            Minutes(SupplyChainState.AnalysisMinutes + 1);
+            int liquid = 0, discrete = 0, other = 0;
+            foreach (ChainItem c in _chain.Items)
+            {
+                if (c.Liquid) liquid++;
+                else if (c.Discrete) discrete++;
+                else other++;
+                foreach (double v in values) Assert.AreEqual("·" + SupplyChainSystem.Amount(_catalog, c, v * 37), SupplyChainSystem.AddAmount(t.Begin().Add('·'), c, v * 37).ToString(), c.Label + " · " + v);
+            }
+
+            Assert.Greater(liquid, 0);
+            Assert.Greater(discrete, 0);
+            Assert.Greater(liquid + discrete + other, 2);
+            Assert.Throws<ArgumentNullException>(() => SupplyChainSystem.AddAmount(null, _chain.Items[0], 1));
+            Assert.Throws<ArgumentNullException>(() => SupplyChainSystem.AddPercent(null, 1));
+            Assert.Throws<ArgumentNullException>(() => SupplyChainModel.AddDays(null, 1));
+            Assert.Throws<ArgumentNullException>(() => SupplyChainModel.AddAge(null, 1));
+        }
+
+        [Test]
+        public void TheChainPanelComposesWhatItShowedAndKeepsTheStringsThatSayTheSame()
+        {
+            var check = new ChainPanelCheck();
+            void Over(int minutes, int every, string where)
+            {
+                for (int left = minutes; left > 0; left -= every)
+                {
+                    Minutes(Math.Min(every, left));
+                    check.Check(_game, where + " · " + _game.CurrentTime.TotalSeconds / 60);
+                }
+            }
+
+            check.Check(_game, "sin cadena");
+            Form();
+            check.Check(_game, "en servicio");
+            Over(SupplyChainState.AnalysisMinutes + 30, 7, "primer análisis");
+
+            // La jefatura sin delegar, con el sostenimiento delegado, con un veto y una orden suspendida.
+            Staffed();
+            check.Check(_game, "jefatura sin delegar");
+            Assert.AreEqual(StaffOrderResult.Done, Run(new SetStaffDelegationCommand(StaffDelegation.Supply, true)).Result);
+            check.Check(_game, "sostenimiento delegado");
+            Over(LogisticsStaffState.CycleMinutes + 1, 1, "altas de la jefatura");
+            StandingRouteOrder deleted = _orders.Orders.First(o => _staff.Owns(o.Id));
+            Assert.AreEqual(StandingOrderResult.Done, Run(new DeleteRouteOrderCommand(deleted.Id)).Result);
+            Over(3 * LogisticsStaffState.CycleMinutes, 13, "veto");
+            Assert.AreEqual(1, _staff.Vetoed.Count);
+            Assert.AreEqual(StaffOrderResult.Done, Run(new SetStaffDelegationCommand(StaffDelegation.Protection, true)).Result);
+            check.Check(_game, "protección delegada");
+
+            // El gasóleo propio: el combustible a cargo de Base Central, en litros; un veto del gasóleo.
+            Grant("unl.lines.diesel");
+            Over(2 * LogisticsStaffState.CycleMinutes, 17, "gasóleo propio");
+            StandingRouteOrder fuel = _orders.Orders.FirstOrDefault(o => o.Kind == ConvoyKind.Fuel && _staff.Owns(o.Id));
+            if (fuel != null)
+            {
+                Assert.AreEqual(StandingOrderResult.Done, Run(new DeleteRouteOrderCommand(fuel.Id)).Result);
+                Over(2 * LogisticsStaffState.CycleMinutes, 19, "veto del gasóleo");
+            }
+
+            // Un puesto sin cajas: rojo, consumo desatendido, eslabón crítico; el parte inmediato y los diarios.
+            PnStock.SetAmount(Item("box.762"), 0);
+            Over(240, 11, "puesto sin cajas");
+            Assert.AreEqual(StaffOrderResult.Done, Run(new RequestLogisticsReportCommand()).Result);
+            check.Check(_game, "parte en redacción");
+            Minutes(1);
+            check.Check(_game, "parte inmediato");
+            for (int day = 0; day < 5; day++) Over(1440, 97, "jornada " + day);
+            Assert.AreEqual(SupplyChainModel.ReportLines, check.Model.Reports.Count);
+            Assert.AreEqual(SupplyChainModel.DiaryLines, check.Model.Diary.Count);
+
+            // Los totales de la Jefatura, cada uno con su cifra y en singular: una orden propia, un ajuste, una negativa.
+            JsonObject saved = _staff.CaptureState();
+            JsonArray owned = saved.GetArray("owned", true);
+            Assert.Greater(owned.Count, 1, "La Jefatura tiene órdenes propias.");
+            void Totals(int orders, int adjust, int policies, int vehicles, int refused, int keep, string where)
+            {
+                JsonObject state = JsonReader.ParseObject(JsonWriter.Write(saved));
+                state.Set("orders", orders).Set("adjust", adjust).Set("policyChanges", policies).Set("vehicles", vehicles).Set("refused", refused);
+                var mine = new JsonArray();
+                for (int i = 0; i < keep; i++) mine.Add(owned[i].AsInt());
+                state.Set("owned", mine);
+                _staff.RestoreState(state, null);
+                check.Check(_game, where);
+                StringAssert.Contains(keep == 1 ? " · 1 ORDEN PROPIA" : " · " + keep + " ÓRDENES PROPIAS", check.Model.StaffText, where);
+            }
+
+            Totals(1, 1, 1, 1, 1, 1, "totales en singular");
+            StringAssert.Contains("1 AJUSTE · 1 POLÍTICA · 1 ALTA DE VEHÍCULO · 1 NEGATIVA", check.Model.StaffTotalsText);
+            Totals(2, 3, 4, 5, 6, 2, "totales distintos");
+            StringAssert.Contains("2 ALTAS DE ORDEN · 3 AJUSTES · 4 POLÍTICAS · 5 ALTAS DE VEHÍCULO · 6 NEGATIVAS", check.Model.StaffTotalsText);
+
+            string[] required =
+            {
+                "oculto", "sin reparto", "reparto", "un parte", "varios partes", "puesto comprometido", "crítico", "sin crítico",
+                "a cargo del alto mando", "con muelle", "sin muelle", "desatendido", "eslabón débil", "débil y crítico", "sin eslabón débil",
+                "cadena en días", "litros", "enteros", "parte inmediato", "parte diario", "parte en redacción", "sin jefatura", "jefatura",
+                "sin vetos", "un veto", "varios vetos", "veto del gasóleo", "ahora", "minutos", "horas", "partes desplazados", "diario desplazado",
+                "forma nueva",
+            };
+            foreach (string r in required) Assert.IsTrue(check.Seen.Contains(r), "Sin pasar por «" + r + "»: " + string.Join(", ", check.Seen.OrderBy(x => x)));
+            Assert.Greater(check.Checks, 150);
+            Assert.Greater(check.Kept, 2000, "Lo que dice lo mismo conserva su cadena.");
+            Assert.Greater(check.Shifted, 10, "Los partes y las anotaciones que bajan de fila conservan su cadena.");
+            Assert.Greater(check.Reused, 1000, "Las filas se reutilizan.");
+        }
+
+        [Test]
+        public void TheChainPanelRecomposesWithoutAllocatingWhenWhatItSaysHoldsStill()
+        {
+            var model = new SupplyChainModel();
+            RouteNetworkState network = _game.Context.Services.Get<RouteNetworkState>();
+            void HoldsStill(string where)
+            {
+                model.Refresh(_game);
+                model.Refresh(_game);
+                Dictionary<string, string> before = PanelTexts.Of(model, 4);
+                List<object> rows = model.Items.Cast<object>().Concat(model.Reports).Concat(model.Delegations).Concat(model.Diary).ToList();
+                int compositions = model.Compositions, revision = model.StructureRevision;
+                long bytes = 0;
+                for (int i = 0; i < 200; i++)
+                {
+                    network.RaiseActivity(network.Edges[0], 1e-12);
+                    long start = GC.GetAllocatedBytesForCurrentThread();
+                    model.Refresh(_game);
+                    bytes += GC.GetAllocatedBytesForCurrentThread() - start;
+                }
+
+                Assert.AreEqual(compositions + 200, model.Compositions, where + ": recompone en cada refresco.");
+                Assert.AreEqual(revision, model.StructureRevision, where);
+                Dictionary<string, string> now = PanelTexts.Of(model, 4);
+                Assert.AreEqual(before.Count, now.Count, where);
+                foreach (KeyValuePair<string, string> text in before) Assert.AreSame(text.Value, now[text.Key], where + " · " + text.Key);
+                CollectionAssert.AreEqual(rows, model.Items.Cast<object>().Concat(model.Reports).Concat(model.Delegations).Concat(model.Diary).ToList(), where + ": las mismas filas.");
+                Assert.Less(bytes, 64, where + ": sin reservas al recomponer lo que dice lo mismo: " + bytes + " B en 200 recomposiciones.");
+            }
+
+            Form();
+            HoldsStill("en servicio");
+            Minutes(SupplyChainState.AnalysisMinutes + 1);
+            HoldsStill("tras el primer análisis");
+            Staffed(StaffDelegation.Supply, StaffDelegation.Protection);
+            Minutes(LogisticsStaffState.CycleMinutes + 1);
+            Assert.AreEqual(StandingOrderResult.Done, Run(new DeleteRouteOrderCommand(_orders.Orders.First(o => _staff.Owns(o.Id)).Id)).Result);
+            Minutes(3 * LogisticsStaffState.CycleMinutes);
+            Assert.AreEqual(1, _staff.Vetoed.Count);
+            HoldsStill("con la jefatura, un veto y su diario");
+            Grant("unl.lines.diesel");
+            PnStock.SetAmount(Item("box.762"), 0);
+            Minutes(240);
+            Assert.AreEqual(StaffOrderResult.Done, Run(new RequestLogisticsReportCommand()).Result);
+            Minutes(1441);
+            Assert.AreEqual(LogisticsReadiness.Red, _chain.Readiness);
+            HoldsStill("en rojo, con gasóleo propio y partes");
+        }
+    }
+
+    /// <summary>
+    /// Comprobación del panel de la cadena de suministro al recomponer (0.0.91): dice lo mismo que un panel recién creado y que
+    /// las cadenas de antes, conserva la cadena de lo que dice lo mismo, reutiliza las filas, y el parte o la anotación que baja
+    /// de fila sigue siendo la misma cadena. La forma cambia cuando cambia la de antes.
+    /// </summary>
+    internal sealed class ChainPanelCheck
+    {
+        private Dictionary<string, string> _last;
+        private string _lastShape;
+        private int _lastRevision;
+        private readonly List<string> _titles = new List<string>();
+        private readonly List<string> _notes = new List<string>();
+        public int Checks;
+        public int Kept;
+        public int Changed;
+        public int Shifted;
+        public int Reused;
+        public readonly HashSet<string> Seen = new HashSet<string>();
+
+        public SupplyChainModel Model { get; } = new SupplyChainModel();
+
+        public void Check(GameManager game, string where)
+        {
+            Model.Refresh(game);
+            var fresh = new SupplyChainModel();
+            fresh.Refresh(game);
+            Assert.AreEqual(fresh.Visible, Model.Visible, where);
+            if (!Model.Visible)
+            {
+                Seen.Add("oculto");
+                _last = null;
+                return;
+            }
+
+            Dictionary<string, string> now = PanelTexts.Of(Model, 4);
+            PanelTexts.AreEqual(PanelTexts.Of(fresh, 4), now, where + " (recién creado) ");
+            AsBefore(game, where);
+            PanelTexts.Kept(_last, now, where + " ", ref Kept, ref Changed);
+            Lines(_titles, Model.Reports.Select(r => r.Title).ToList(), where + " · partes", "partes desplazados");
+            Lines(_notes, Model.Diary.Select(d => d.Text).ToList(), where + " · diario", "diario desplazado");
+            Same(_items, Model.Items, where + " · artículos");
+            Same(_reports, Model.Reports, where + " · partes");
+            Same(_delegations, Model.Delegations, where + " · competencias");
+            Same(_diary, Model.Diary, where + " · diario");
+            _items.Clear();
+            _items.AddRange(Model.Items);
+            _reports.Clear();
+            _reports.AddRange(Model.Reports);
+            _delegations.Clear();
+            _delegations.AddRange(Model.Delegations);
+            _diary.Clear();
+            _diary.AddRange(Model.Diary);
+            _last = now;
+            Checks++;
+        }
+
+        private readonly List<ChainItemRow> _items = new List<ChainItemRow>();
+        private readonly List<ChainReportRow> _reports = new List<ChainReportRow>();
+        private readonly List<StaffDelegationRow> _delegations = new List<StaffDelegationRow>();
+        private readonly List<StaffDiaryRow> _diary = new List<StaffDiaryRow>();
+
+        private void Same<T>(List<T> before, IReadOnlyList<T> now, string where) where T : class
+        {
+            for (int i = 0; i < before.Count && i < now.Count; i++)
+            {
+                Assert.AreSame(before[i], now[i], where + " [" + i + "]: la fila se reutiliza.");
+                Reused++;
+            }
+        }
+
+        private void Lines(List<string> before, List<string> now, string where, string moved)
+        {
+            for (int i = 0; i < now.Count; i++)
+            {
+                bool equal = false, same = false, elsewhere = false;
+                for (int j = 0; j <= i && j < before.Count; j++)
+                {
+                    if (before[j] != now[i]) continue;
+                    equal = true;
+                    if (!ReferenceEquals(before[j], now[i])) continue;
+                    same = true;
+                    elsewhere = j != i;
+                }
+
+                if (!equal) continue;
+                Assert.IsTrue(same, where + " [" + i + "]: lo que ya estaba conserva su cadena: " + now[i]);
+                if (elsewhere)
+                {
+                    Shifted++;
+                    Seen.Add(moved);
+                }
+            }
+
+            before.Clear();
+            before.AddRange(now);
+        }
+
+        private static void Eq(string old, string now, string where) => Assert.AreEqual(old, now, where);
+
+        /// <summary>Los días de demanda del panel antes de componerlos (0.0.90), tal cual.</summary>
+        public static string OldDays(double days) => days.ToString(days >= 10 ? "0" : "0.#", CultureInfo.InvariantCulture) + (Math.Abs(days - 1) < 1e-9 ? " DÍA" : " DÍAS");
+
+        private static string PerDay(SupplyChainState chain, ChainItem c, double perDay) => SupplyChainSystem.Amount(chain.Catalog, c, perDay) + "/DÍA";
+
+        private static string Share(long part, long total) => SupplyChainSystem.Percent(total > 0 ? (double)part / total : 0);
+
+        private static string VetoList(LogisticsStaffState staff)
+        {
+            var sb = new StringBuilder();
+            for (int i = 0; i < staff.Vetoed.Count; i++)
+            {
+                string key = staff.Vetoed[i];
+                int bar = key.LastIndexOf('|');
+                string target = bar > 0 ? key.Substring(0, bar) : key;
+                bool fuel = bar > 0 && key.Substring(bar + 1) == "F";
+                string callsign = target;
+                RouteNodeDefinition node;
+                if (staff.Catalog.RouteNodes.TryGet(target, out node)) callsign = node.Callsign;
+                if (sb.Length > 0) sb.Append(", ");
+                sb.Append(callsign).Append(fuel ? " · GASÓLEO" : " · PALÉS");
+            }
+
+            return sb.ToString();
+        }
+
+        /// <summary>Las cadenas del panel antes de componerlas (0.0.90), tal cual.</summary>
+        private void AsBefore(GameManager game, string where)
+        {
+            SupplyChainModel m = Model;
+            SimulationContext context = game.Context;
+            SupplyChainState chain = context.Services.Get<SupplyChainState>();
+            Eq("ESTADO LOGÍSTICO " + SupplyChainState.Label(chain.Readiness) + (chain.ReadinessText.Length > 0 ? ": " + chain.ReadinessText : string.Empty), m.StatusText, where + " · estado");
+            long total = chain.GreenMinutes + chain.AmberMinutes + chain.RedMinutes;
+            Eq(total > 0
+                ? "EN CAMPAÑA: VERDE " + Share(chain.GreenMinutes, total) + " · ÁMBAR " + Share(chain.AmberMinutes, total) + " · ROJO " + Share(chain.RedMinutes, total)
+                  + " · " + chain.TotalReports + (chain.TotalReports == 1 ? " PARTE" : " PARTES")
+                : "EN CAMPAÑA: CADENA EN SERVICIO DESDE ESTE MINUTO", m.ShareText, where + " · reparto");
+            Seen.Add(total > 0 ? "reparto" : "sin reparto");
+            if (total > 0) Seen.Add(chain.TotalReports == 1 ? "un parte" : chain.TotalReports > 1 ? "varios partes" : "sin partes");
+            Eq((chain.WorstOutpost.Length > 0 ? "PUESTO MÁS COMPROMETIDO: " + chain.WorstOutpost + " (" + OutpostSystem.Days(chain.WorstDays) + ")" : "SIN PUESTOS EN SOSTENIMIENTO")
+               + (chain.Isolated > 0 ? " · " + chain.Isolated + (chain.Isolated == 1 ? " PUESTO AISLADO" : " PUESTOS AISLADOS") : string.Empty), m.WorstText, where + " · puesto");
+            Seen.Add(chain.WorstOutpost.Length > 0 ? "puesto comprometido" : "sin puestos");
+            if (chain.Isolated > 0) Seen.Add("aislado");
+            ChainItem critical = chain.CriticalItem;
+            Eq(critical != null ? "ESLABÓN CRÍTICO: " + SupplyChainSystem.WeakText(critical) : "SIN ESLABÓN CRÍTICO", m.CriticalText, where + " · crítico");
+            Seen.Add(critical != null ? "crítico" : "sin crítico");
+            Assert.AreEqual(chain.Readiness, m.Readiness, where);
+            Assert.AreEqual(chain.Readiness != LogisticsReadiness.Green, m.Alert, where);
+            Assert.AreEqual(!chain.ReportRequested, m.CanRequestReport, where);
+            Eq(chain.ReportRequested ? "PARTE INMEDIATO EN REDACCIÓN" : string.Empty, m.RequestBlock, where);
+            if (chain.ReportRequested) Seen.Add("parte en redacción");
+
+            Assert.AreEqual(chain.Items.Count, m.Items.Count, where);
+            for (int i = 0; i < chain.Items.Count; i++)
+            {
+                ChainItem c = chain.Items[i];
+                ChainItemRow row = m.Items[i];
+                string at = where + " · " + c.Label;
+                Assert.AreSame(c.Label, row.Label, at);
+                Assert.AreEqual(c.Charged, row.Charged, at);
+                Assert.AreEqual(c.Palletized, row.Palletized, at);
+                Assert.AreEqual(c.Critical, row.Critical, at);
+                for (int s = 0; s < row.Coverage.Length; s++) Assert.AreEqual(Math.Max(0, Math.Min(1, c.Coverage((ChainStage)s))), row.Coverage[s], at);
+                bool weak = c.Charged && c.Coverage(c.Weakest) < SupplyChainState.WeakCoverage;
+                Assert.AreEqual(weak, row.Weak, at);
+                if (!c.Charged)
+                {
+                    Eq("A CARGO DEL ALTO MANDO", row.DemandText, at);
+                    Eq("FÁBRICA " + PerDay(chain, c, c.MadePerDay) + " · SIN REPOSICIÓN DESDE BASE CENTRAL", row.FlowText, at);
+                    Eq("SIN ESLABÓN DÉBIL: LO REPONE EL ALTO MANDO", row.WeakText, at);
+                    Seen.Add("a cargo del alto mando");
+                }
+                else
+                {
+                    Eq("DEMANDA " + PerDay(chain, c, c.Demand), row.DemandText, at);
+                    var sb = new StringBuilder("FÁBRICA ").Append(PerDay(chain, c, c.MadePerDay));
+                    if (c.Palletized) sb.Append(" · MUELLE ").Append(PerDay(chain, c, c.PalletizedPerDay));
+                    sb.Append(" · ENTREGA ").Append(PerDay(chain, c, c.DeliveredPerDay)).Append(" · CONSUMO ").Append(PerDay(chain, c, c.ConsumedPerDay));
+                    if (c.UnmetPerDay > 1e-9) sb.Append(" · DESATENDIDO ").Append(PerDay(chain, c, c.UnmetPerDay));
+                    Eq(sb.ToString(), row.FlowText, at);
+                    Eq(weak || c.Critical ? "ESLABÓN DÉBIL: " + SupplyChainSystem.WeakText(c) + (c.Critical ? " · CRÍTICO" : string.Empty) : "SIN ESLABÓN DÉBIL", row.WeakText, at);
+                    Seen.Add(c.Palletized ? "con muelle" : "sin muelle");
+                    if (c.UnmetPerDay > 1e-9) Seen.Add("desatendido");
+                    Seen.Add(weak || c.Critical ? (c.Critical ? "débil y crítico" : "eslabón débil") : "sin eslabón débil");
+                }
+
+                Eq("EN CADENA " + SupplyChainSystem.Amount(chain.Catalog, c, c.Inventory)
+                   + (c.Charged && c.Demand > 1e-9 ? " (" + OldDays(c.PipelineDays) + ")" : string.Empty)
+                   + ": BASE " + SupplyChainSystem.Amount(chain.Catalog, c, c.AtBase) + " · DEPÓSITOS " + SupplyChainSystem.Amount(chain.Catalog, c, c.AtDepots)
+                   + " · EN RUTA " + SupplyChainSystem.Amount(chain.Catalog, c, c.InTransit) + " · PUESTOS " + SupplyChainSystem.Amount(chain.Catalog, c, c.AtOutposts), row.StockText, at);
+                if (c.Charged && c.Demand > 1e-9) Seen.Add("cadena en días");
+                Seen.Add(c.Liquid ? "litros" : c.Discrete ? "enteros" : "decimales");
+            }
+
+            int n = Math.Min(SupplyChainModel.ReportLines, chain.Reports.Count);
+            Assert.AreEqual(n, m.Reports.Count, where);
+            for (int i = 0; i < n; i++)
+            {
+                DailyLogisticsReport r = chain.Reports[i];
+                ChainReportRow row = m.Reports[i];
+                Assert.AreEqual(r.Day, row.Day, where);
+                Assert.AreEqual(r.Immediate, row.Immediate, where);
+                Assert.AreEqual(r.Readiness, row.Readiness, where);
+                Eq(r.Immediate
+                    ? "PARTE INMEDIATO · DÍA " + r.Day + " EN CURSO · " + SupplyChainState.Label(r.Readiness)
+                    : "PARTE N.º " + r.Day + " · " + SupplyChainState.Label(r.Readiness) + " · VERDE " + SupplyChainSystem.Percent(r.GreenShare) + " DEL DÍA", row.Title, where + " · parte " + i);
+                Assert.AreSame(r.Text, row.Text, where);
+                Seen.Add(r.Immediate ? "parte inmediato" : "parte diario");
+            }
+
+            LogisticsStaffState staff;
+            bool visible = context.Services.TryGet(out staff) && LogisticsStaffSystem.IsUnlocked(context);
+            Assert.AreEqual(visible, m.StaffVisible, where);
+            Seen.Add(visible ? "jefatura" : "sin jefatura");
+            if (!visible)
+            {
+                Assert.AreEqual(0, m.Delegations.Count, where);
+                Assert.AreEqual(0, m.Diary.Count, where);
+                Eq(string.Empty, m.StaffText, where);
+                Eq(string.Empty, m.StaffTotalsText, where);
+                Eq(string.Empty, m.VetoText, where);
+            }
+            else
+            {
+                int count = (int)StaffDelegation.Means + 1;
+                Assert.AreEqual(count, m.Delegations.Count, where);
+                for (int i = 0; i < count; i++)
+                {
+                    var d = (StaffDelegation)i;
+                    StaffDelegationRow row = m.Delegations[i];
+                    Assert.AreEqual(d, row.Delegation, where);
+                    Eq(LogisticsStaffState.Label(d), row.Label, where);
+                    Eq(LogisticsStaffState.Scope(d), row.Scope, where);
+                    Assert.AreEqual(staff.Delegated(d), row.Delegated, where);
+                    Assert.IsTrue(row.CanToggle, where);
+                    Eq(row.Delegated ? "RETIRAR" : "DELEGAR", row.ActionText, where);
+                }
+
+                Eq(LogisticsStaffState.Callsign + ": " + staff.DelegatedCount + " DE " + count + " COMPETENCIAS DELEGADAS · " + staff.Owned.Count
+                   + (staff.Owned.Count == 1 ? " ORDEN PROPIA" : " ÓRDENES PROPIAS"), m.StaffText, where + " · jefatura");
+                Eq("EN CAMPAÑA: " + staff.TotalOrders + (staff.TotalOrders == 1 ? " ALTA DE ORDEN · " : " ALTAS DE ORDEN · ") + staff.TotalAdjustments
+                   + (staff.TotalAdjustments == 1 ? " AJUSTE · " : " AJUSTES · ") + staff.TotalPolicies + (staff.TotalPolicies == 1 ? " POLÍTICA · " : " POLÍTICAS · ")
+                   + staff.TotalVehicles + (staff.TotalVehicles == 1 ? " ALTA DE VEHÍCULO · " : " ALTAS DE VEHÍCULO · ") + staff.TotalRefused
+                   + (staff.TotalRefused == 1 ? " NEGATIVA" : " NEGATIVAS"), m.StaffTotalsText, where + " · totales");
+                Eq(staff.Vetoed.Count == 0 ? "SIN VETOS DEL MANDO" : "VETOS DEL MANDO: " + VetoList(staff), m.VetoText, where + " · vetos");
+                Seen.Add(staff.Vetoed.Count == 0 ? "sin vetos" : staff.Vetoed.Count == 1 ? "un veto" : "varios vetos");
+                if (staff.Vetoed.Any(v => v.EndsWith("|F", StringComparison.Ordinal))) Seen.Add("veto del gasóleo");
+                int lines = Math.Min(SupplyChainModel.DiaryLines, staff.Diary.Count);
+                Assert.AreEqual(lines, m.Diary.Count, where);
+                for (int i = 0; i < lines; i++)
+                {
+                    StaffEntry e = staff.Diary[i];
+                    Assert.AreEqual(e.Kind, m.Diary[i].Kind, where);
+                    long age = staff.Minute - e.Minute;
+                    Eq(SupplyChainModel.Age(age) + " · " + SupplyChainModel.KindLabel(e.Kind) + " · " + e.Text, m.Diary[i].Text, where + " · diario " + i);
+                    Seen.Add(age <= 0 ? "ahora" : age < 60 ? "minutos" : "horas");
+                }
+            }
+
+            string shape = m.Items.Count + "|" + m.Reports.Count + "|" + (m.StaffVisible ? 1 : 0) + "|" + m.Diary.Count + "|" + chain.TotalReports;
+            if (_lastShape != null)
+            {
+                Assert.AreEqual(_lastRevision + (shape == _lastShape ? 0 : 1), m.StructureRevision, where + " · forma " + _lastShape + " → " + shape);
+                if (shape != _lastShape) Seen.Add("forma nueva");
+            }
+
+            _lastShape = shape;
+            _lastRevision = m.StructureRevision;
         }
     }
 }
