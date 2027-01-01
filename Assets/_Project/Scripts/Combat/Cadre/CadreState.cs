@@ -7,6 +7,7 @@ using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data;
 using Retaguardia.Data.Items;
@@ -167,6 +168,11 @@ namespace Retaguardia.Combat.Cadre
         private readonly List<CadreEntry> _journal = new List<CadreEntry>();
         private readonly int[] _perTrade = new int[16];
 
+        // Orden de mérito y destino de cada candidato sin asignar (0.0.90): el delegado se crea una vez y el destino se
+        // compone en un búfer.
+        private static readonly Comparison<CadreCandidate> MeritOrder = Merit;
+        private readonly TextComposer _detail = new TextComposer(64);
+
         public CadreState(GameCatalog catalog, GarrisonState garrison, RearPersonnelState rear = null, ModifierRegistry modifiers = null)
         {
             Catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
@@ -283,11 +289,26 @@ namespace Retaguardia.Combat.Cadre
         /// experiencia (a igualdad, por combates y filiación); los que caben en las plazas quedan seleccionados.
         /// En la retaguardia cada oficio aporta como mucho sus plazas por oficio.
         /// </summary>
-        public void Proposal(CadreKind kind, List<CadreCandidate> into)
+        public void Proposal(CadreKind kind, List<CadreCandidate> into) => Fill(kind, into, null);
+
+        /// <summary>
+        /// La misma propuesta con los candidatos de <paramref name="pool"/> (0.0.90): cada hombre reutiliza el candidato que
+        /// tuvo la vez anterior, que conserva la cadena de su destino si dice lo mismo; el que no lo tenía toma uno libre, y solo
+        /// se crean candidatos cuando no queda ninguno. Los candidatos siguen siendo de la reserva: la próxima llamada con ella
+        /// los reescribe.
+        /// </summary>
+        public void Proposal(CadreKind kind, List<CadreCandidate> into, List<CadreCandidate> pool)
+        {
+            if (pool == null) throw new ArgumentNullException(nameof(pool));
+            Fill(kind, into, pool);
+        }
+
+        private void Fill(CadreKind kind, List<CadreCandidate> into, List<CadreCandidate> pool)
         {
             into.Clear();
             CadreDefinition d = DefinitionOf(kind);
             if (d == null) return;
+            int n = 0;
             if (kind == CadreKind.Front)
             {
                 IReadOnlyList<Soldier> list = Garrison.Soldiers;
@@ -296,20 +317,22 @@ namespace Retaguardia.Combat.Cadre
                     Soldier s = list[i];
                     if (s.Experience < d.Minimum - 1e-9) continue;
                     CadreMember m = MemberOf(CadreKind.Front, s.Serial);
-                    into.Add(new CadreCandidate
-                    {
-                        Kind = kind,
-                        Serial = s.Serial,
-                        Name = s.Name,
-                        Detail = PostOf(s),
-                        Experience = s.Experience,
-                        Carried = d.Carried(s.Experience),
-                        Engagements = s.Engagements,
-                        Campaigns = m != null && m.InCadre ? m.Campaigns : 1,
-                        Designated = _frontDesignated.Contains(s.Serial),
-                        Wounded = s.Status == SoldierStatus.Wounded,
-                        Soldier = s,
-                    });
+                    CadreCandidate c = Take(pool, ref n, s.Serial);
+                    c.Kind = kind;
+                    c.Serial = s.Serial;
+                    c.Name = s.Name;
+                    c.Detail = AddPostOf(_detail.Begin(), s).Text(c.Detail);
+                    c.Experience = s.Experience;
+                    c.Carried = d.Carried(s.Experience);
+                    c.Engagements = s.Engagements;
+                    c.Campaigns = m != null && m.InCadre ? m.Campaigns : 1;
+                    c.Designated = _frontDesignated.Contains(s.Serial);
+                    c.Selected = false;
+                    c.Trade = default(RearTrade);
+                    c.Wounded = s.Status == SoldierStatus.Wounded;
+                    c.Soldier = s;
+                    c.Staff = null;
+                    into.Add(c);
                 }
             }
             else
@@ -320,42 +343,75 @@ namespace Retaguardia.Combat.Cadre
                     RearStaffMember s = list[i];
                     if (s.ExperienceDays < d.Minimum - 1e-9) continue;
                     CadreMember m = MemberOf(CadreKind.Rear, s.Serial);
-                    into.Add(new CadreCandidate
-                    {
-                        Kind = kind,
-                        Serial = s.Serial,
-                        Name = s.Name,
-                        Detail = TradeName(s.Trade) + " · " + RearStaff.GradeName(s.Grade),
-                        Experience = s.ExperienceDays,
-                        Carried = d.Carried(s.ExperienceDays),
-                        Campaigns = m != null && m.InCadre ? m.Campaigns : 1,
-                        Designated = _rearDesignated.Contains(s.Serial),
-                        Trade = s.Trade,
-                        Wounded = s.Injured(Math.Max(0, Now)),
-                        Staff = s,
-                    });
+                    CadreCandidate c = Take(pool, ref n, s.Serial);
+                    c.Kind = kind;
+                    c.Serial = s.Serial;
+                    c.Name = s.Name;
+                    c.Detail = _detail.Begin().Add(TradeName(s.Trade)).Add(" · ").Add(RearStaff.GradeName(s.Grade)).Text(c.Detail);
+                    c.Experience = s.ExperienceDays;
+                    c.Carried = d.Carried(s.ExperienceDays);
+                    c.Engagements = 0;
+                    c.Campaigns = m != null && m.InCadre ? m.Campaigns : 1;
+                    c.Designated = _rearDesignated.Contains(s.Serial);
+                    c.Selected = false;
+                    c.Trade = s.Trade;
+                    c.Wounded = s.Injured(Math.Max(0, Now));
+                    c.Soldier = null;
+                    c.Staff = s;
+                    into.Add(c);
                 }
             }
 
-            into.Sort(Merit);
+            into.Sort(MeritOrder);
             int capacity = CapacityOf(kind), taken = 0;
-            int[] perTrade = kind == CadreKind.Rear ? new int[16] : null;
+            bool rear = kind == CadreKind.Rear;
+            if (rear) Array.Clear(_perTrade, 0, _perTrade.Length);
             for (int i = 0; i < into.Count && taken < capacity; i++)
             {
                 CadreCandidate c = into[i];
-                if (perTrade != null)
+                if (rear)
                 {
                     int t = (int)c.Trade;
-                    if (t >= 0 && t < perTrade.Length)
+                    if (t >= 0 && t < _perTrade.Length)
                     {
-                        if (perTrade[t] >= d.PerTrade) continue;
-                        perTrade[t]++;
+                        if (_perTrade[t] >= d.PerTrade) continue;
+                        _perTrade[t]++;
                     }
                 }
 
                 c.Selected = true;
                 taken++;
             }
+        }
+
+        /// <summary>
+        /// Candidato de la reserva para el hombre <paramref name="serial"/>, que pasa al puesto <paramref name="next"/>. Lo busca
+        /// desde ese puesto, porque la relación se recorre en el mismo orden que la vez anterior: sin cambios lo encuentra en
+        /// su sitio. Si no lo tenía, toma el último de la reserva, que es el libre si sobra alguno; el que estaba en el puesto
+        /// queda al final, donde su hombre todavía lo encuentra.
+        /// </summary>
+        private static CadreCandidate Take(List<CadreCandidate> pool, ref int next, int serial)
+        {
+            if (pool == null) return new CadreCandidate();
+            int at = next++;
+            for (int q = at; q < pool.Count; q++)
+            {
+                if (pool[q].Serial != serial) continue;
+                Swap(pool, at, q);
+                return pool[at];
+            }
+
+            if (at == pool.Count) pool.Add(new CadreCandidate());
+            else Swap(pool, at, pool.Count - 1);
+            return pool[at];
+        }
+
+        private static void Swap(List<CadreCandidate> pool, int a, int b)
+        {
+            if (a == b) return;
+            CadreCandidate x = pool[a];
+            pool[a] = pool[b];
+            pool[b] = x;
         }
 
         private static int Merit(CadreCandidate a, CadreCandidate b)
@@ -402,6 +458,20 @@ namespace Retaguardia.Combat.Cadre
             }
 
             return n;
+        }
+
+        /// <summary>El mismo texto que <see cref="PostOf"/>, compuesto en <paramref name="into"/> (0.0.90).</summary>
+        public TextComposer AddPostOf(TextComposer into, Soldier s)
+        {
+            if (s == null) return into;
+            CrewSlotDefinition post = s.Post;
+            if (post != null && s.Squad != null) return into.Add(post.Name).Add(" · ").Add(s.Squad.Callsign);
+            switch (s.Status)
+            {
+                case SoldierStatus.Wounded: return into.Add("HERIDO EN EL PUESTO DE SOCORRO");
+                case SoldierStatus.InTransit: return into.Add("EN CAMINO A SU ESCUADRA");
+                default: return into.Add("RESERVA DE BASE CENTRAL");
+            }
         }
 
         public string PostOf(Soldier s)
@@ -500,6 +570,80 @@ namespace Retaguardia.Combat.Cadre
             }
 
             detail = string.Empty;
+            return CadreResult.Ok;
+        }
+
+        /// <summary>
+        /// El mismo resultado que <see cref="CanDesignate(CadreKind, int, out string, out string)"/>, con el motivo
+        /// compuesto en <paramref name="detail"/> cuando no se puede designar (0.0.90). Si se puede, no escribe nada.
+        /// </summary>
+        public CadreResult CanDesignate(CadreKind kind, int serial, TextComposer detail)
+        {
+            CadreDefinition d = DefinitionOf(kind);
+            if (d == null)
+            {
+                detail?.Add("CUADRO NO CONSTITUIDO");
+                return CadreResult.NotConfigured;
+            }
+
+            double experience;
+            RearTrade trade = default(RearTrade);
+            if (kind == CadreKind.Front)
+            {
+                Soldier s = Garrison.BySerial(serial);
+                if (s == null)
+                {
+                    detail?.Add("NO FIGURA EN LA RELACIÓN DE LA GUARNICIÓN");
+                    return CadreResult.Unknown;
+                }
+
+                experience = s.Experience;
+            }
+            else
+            {
+                RearStaffMember m = RearStaff.BySerial(serial);
+                if (m == null)
+                {
+                    detail?.Add("NO FIGURA EN LA PLANTILLA DE RETAGUARDIA");
+                    return CadreResult.Unknown;
+                }
+
+                experience = m.ExperienceDays;
+                trade = m.Trade;
+            }
+
+            if (IsDesignated(kind, serial)) return CadreResult.Ok;
+            if (experience < d.Minimum - 1e-9)
+            {
+                if (detail != null) AddNumber(AddNumber(detail.Add("NO ALCANZA EL MÍNIMO DEL CUADRO: "), experience).Add(" DE "), d.Minimum).Add(' ').Add(Unit(kind));
+                return CadreResult.BelowMinimum;
+            }
+
+            List<int> list = kind == CadreKind.Front ? _frontDesignated : _rearDesignated;
+            int capacity = CapacityOf(kind);
+            if (Alive(kind, list) >= capacity)
+            {
+                detail?.Add("LAS ").Add(capacity).Add(" PLAZAS DEL CUADRO YA ESTÁN DESIGNADAS");
+                return CadreResult.Full;
+            }
+
+            if (kind == CadreKind.Rear)
+            {
+                int inTrade = 0;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    RearStaffMember o = RearStaff.BySerial(list[i]);
+                    if (o != null && o.Trade == trade) inTrade++;
+                }
+
+                if (inTrade >= d.PerTrade)
+                {
+                    if (d.PerTrade == 1) detail?.Add("SU OFICIO YA TIENE MAESTRO DESIGNADO");
+                    else detail?.Add("SU OFICIO YA TIENE ").Add(d.PerTrade).Add(" MAESTROS DESIGNADOS");
+                    return CadreResult.TradeFull;
+                }
+            }
+
             return CadreResult.Ok;
         }
 
@@ -1029,6 +1173,12 @@ namespace Retaguardia.Combat.Cadre
         public static string Number(double v) => Math.Round(v, 1).ToString("0.#", CultureInfo.InvariantCulture);
 
         public static string ServiceText(int campaigns) => campaigns <= 1 ? "PRIMERA CAMPAÑA" : campaigns + " CAMPAÑAS";
+
+        /// <summary>El mismo texto que <see cref="Number"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
+        public static TextComposer AddNumber(TextComposer into, double v) => into.Add(Math.Round(v, 1), "0.#");
+
+        /// <summary>El mismo texto que <see cref="ServiceText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
+        public static TextComposer AddServiceText(TextComposer into, int campaigns) => campaigns <= 1 ? into.Add("PRIMERA CAMPAÑA") : into.Add(campaigns).Add(" CAMPAÑAS");
 
         /// <summary>Nombres de los incorporados de una clase con su plaza, separados por "; ".</summary>
         public string InductedText(CadreKind kind)

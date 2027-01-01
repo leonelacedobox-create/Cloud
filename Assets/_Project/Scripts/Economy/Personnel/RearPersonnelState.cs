@@ -40,6 +40,7 @@ namespace Retaguardia.Economy.Personnel
             Serial = serial;
             Given = given ?? string.Empty;
             Surname = surname ?? string.Empty;
+            Name = Given + " " + Surname;
             Trade = trade;
             Origin = origin;
             Joined = joined;
@@ -52,7 +53,8 @@ namespace Retaguardia.Economy.Personnel
 
         public string Surname { get; }
 
-        public string Name => Given + " " + Surname;
+        /// <summary>Nombre y apellido, que no cambian: se componen una vez, al darlo de alta (0.0.90).</summary>
+        public string Name { get; }
 
         public RearTrade Trade { get; internal set; }
 

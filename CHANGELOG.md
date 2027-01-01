@@ -345,6 +345,22 @@ anterior, el panel conserva lo que ya mostraba.
   4,3, 3,7 y 2,8 KB por refresco a 0 B en la fase 3, la fase 4 y la campaña 2, y el repliegue, de
   4,3, 3,2 y 3,2 KB a 0 B; el Puesto de Mando entero, de 57,8 a 49,2 KB, de 31,6 a 24,8 KB y de 36,3
   a 30,3 KB.
+- **Cuadro de veteranos al recomponer** (`CadreModel`): para cada sección componía la propuesta
+  entera, con un candidato y el texto de su destino por hombre y un delegado de orden, concatenaba
+  cada texto y creaba sus filas. Además, el nombre de cada hombre de retaguardia
+  (`RearStaffMember.Name`) se concatenaba cada vez que se leía. Ahora la propuesta tiene una versión
+  con reserva (`CadreState.Proposal` con `pool`): empareja cada candidato con su hombre por
+  filiación, conserva la cadena de su destino si dice lo mismo y solo crea candidatos cuando no
+  queda ninguno libre. El panel lleva una reserva por sección, compone sus textos en un búfer,
+  conserva la cadena que dice lo mismo y reutiliza sus filas. El motivo por el que no se puede
+  designar (`CadreState.CanDesignate`), el destino de un soldado, las cifras y las campañas de
+  servicio tienen su versión compuesta. El nombre del personal de retaguardia se compone una vez, al
+  darlo de alta, porque nombre y apellido no cambian. Como la cadena ya no dice si ha recompuesto, lo
+  cuenta `Compositions`. Medido sobre la 0.0.89 fusionada, con un ciclo de por medio, el cuadro pasa
+  de 3,6, 3,1 y 3,7 KB por refresco a 0,0 KB en la fase 3, la fase 4 y la campaña 2, y el personal,
+  que también lee los nombres, de 0,2 KB a 0,0, 0,1 y 0,0 KB; el Puesto de Mando entero, de 49,2 a
+  45,5 KB, de 24,8 a 21,5 KB y de 30,3 a 26,4 KB. En una partida de prueba, de 600 refrescos
+  seguidos del cuadro, uno por minuto, solo asignan los 10 en que cambia lo que dice, cada hora.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -726,8 +742,8 @@ cambio de al menos 5 B:
 | CON ESCOLTAS | 38,7 | 17,6 |
 | CON EL ENLACE DEL ALTO MANDO | 44,2 | 23,1 |
 | DURANTE LA EVACUACIÓN TOTAL | 81,3 | 63,7 |
+| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,5 | 34,0 |
 | CON EL MONITOR | 36,0 | 18,5 |
-| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,5 | 34,2 |
 | CON LA JUNTA DE RECOMPENSAS | 33,1 | 16,2 |
 | CON DEPÓSITO AVANZADO | 43,5 | 26,7 |
 | SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 40,1 | 23,7 |
@@ -737,7 +753,7 @@ cambio de al menos 5 B:
 | CON LA JEFATURA DE ESTADO MAYOR | 36,3 | 23,2 |
 | CON RED DE RUTAS | 18,9 | 6,8 |
 | CON EL GABINETE DEL MANDO | 31,8 | 20,1 |
-| CON 7 LÍNEAS | 33,2 | 21,8 |
+| CON 7 LÍNEAS | 33,2 | 21,7 |
 | CON LA FILIACIÓN Y AMENAZA ×2 | 42,9 | 31,6 |
 | CON FATIGA Y ROTACIÓN AUTOMÁTICA | 25,0 | 14,2 |
 | CON EL CENTRO DE OPERACIONES TÁCTICAS | 36,5 | 26,8 |
@@ -768,7 +784,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.89 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1273/1273, de ellas 126 nuevas:
+**Pruebas:** 1277/1277, de ellas 130 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1014,7 +1030,28 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - el recuento de los que pasarían con el cuadro de veteranos da lo mismo que los seleccionados de la
   propuesta en 48 estados restaurados, con experiencias justo en el mínimo, un pelo por debajo dentro
   de la tolerancia y por debajo, plazas de más y de menos, oficios repetidos, designados y un solo
-  maestro dentro de la tolerancia;
+  maestro dentro de la tolerancia. En esos estados, la propuesta con reserva da los mismos candidatos
+  que la de siempre, con el nombre y el destino de siempre, y sin cambios reutiliza los mismos
+  candidatos y sus cadenas; el motivo compuesto por el que no se puede designar dice lo mismo que con cadena, detrás de
+  otro texto, para cada hombre de la guarnición y de la plantilla y para uno que no figura, con cada
+  negativa;
+- cuando un hombre deja de alcanzar el mínimo, vuelve a alcanzarlo o entra otro, los demás conservan
+  en la propuesta con reserva su candidato y la cadena de su destino, y solo se crea un candidato
+  cuando no queda ninguno libre;
+- el panel del cuadro de veteranos dice lo mismo que las concatenaciones de la 0.0.88 sin empezar, en
+  el primer minuto, con un designado fuera de plaza, con las plazas del frente designadas, con un
+  maestro designado y su oficio cubierto, y en la campaña 2; y en 20 estados restaurados con cada
+  suerte de los del cuadro (en servicio, caído con y sin lugar, evacuado y baja), hombres del cuadro
+  que ya no figuran en la guarnición ni en la plantilla, heridos con su escuadra y en la reserva,
+  personal lesionado y en instrucción, experiencias en el medio de una décima, más candidatos que
+  filas, relevos, incorporados en singular y en plural, caídos con y sin lugar y más partes que el
+  diario, y un minuto después del último. Dice en cada comprobación lo mismo que un panel recién
+  creado, lo que dice lo mismo sigue siendo la misma cadena, también cuando cambia cuántas filas hay,
+  lo que cambia lo cuenta al recomponer y, sin ciclo de por medio, no recompone;
+- al recomponer minuto a minuto, en la primera campaña y en la segunda, el panel del cuadro no asigna
+  memoria en ninguno de los refrescos en que no cambia nada de lo que dice;
+- con dos plazas por oficio en la retaguardia (catálogo de prueba), la regla, la propuesta y el
+  motivo compuesto de un oficio ya cubierto dicen lo mismo que siempre;
 - la jefatura de operaciones, la inteligencia y el reconocimiento dicen en cada ciclo lo mismo que un
   frente recién creado, también con un sector débil, propuestas abiertas y una patrulla en curso, y
   conservan sus textos cuando el frente recompone sin que ellos muestren nada nuevo;
