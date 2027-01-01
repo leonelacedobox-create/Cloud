@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 
 namespace Retaguardia.Core.Logging
@@ -23,7 +22,7 @@ namespace Retaguardia.Core.Logging
 
         public static void Append(in LogEntry entry, StringBuilder sb)
         {
-            sb.Append(entry.Time.ToString());
+            entry.Time.AppendTo(sb); // 0.0.91: sin la cadena de la hora
             sb.Append(' ');
             sb.Append(entry.Precedence.ToProsign());
             sb.Append(' ');
@@ -37,7 +36,7 @@ namespace Retaguardia.Core.Logging
             if (entry.Repeat > 1)
             {
                 sb.Append(" [x");
-                sb.Append(entry.Repeat.ToString(CultureInfo.InvariantCulture));
+                Text.TextCompose.AppendInt(sb, entry.Repeat);
                 sb.Append(']');
             }
         }

@@ -16,6 +16,9 @@ namespace Retaguardia.Combat.Alerts
     /// <summary>Alerta crítica abierta sobre un sector: una por sector y magnitud (0.0.53).</summary>
     public sealed class FrontAlert
     {
+        private AlertRuleDefinition _rule;
+        private string _title;
+
         internal FrontAlert(int number, FrontSector front, AlertKind kind)
         {
             Number = number;
@@ -31,7 +34,16 @@ namespace Retaguardia.Combat.Alerts
         public AlertKind Kind { get; }
 
         /// <summary>Regla en vigor: la de umbral más alto que alcanza la magnitud.</summary>
-        public AlertRuleDefinition Rule { get; internal set; }
+        public AlertRuleDefinition Rule
+        {
+            get => _rule;
+            internal set
+            {
+                if (ReferenceEquals(_rule, value)) return;
+                _rule = value;
+                _title = null;
+            }
+        }
 
         /// <summary>Precedencia en vigor: la de la regla o la elevada por falta de acuse.</summary>
         public Precedence Precedence { get; internal set; }
@@ -66,7 +78,11 @@ namespace Retaguardia.Combat.Alerts
 
         public string Sector => Front.Sector.Id;
 
-        public string Title => Front.Callsign + " · " + (Rule != null ? Rule.Name : "ALERTA");
+        /// <summary>
+        /// "PN · SECTOR EN ROJO". Desde la 0.0.91 se compone una vez por regla (el sector y la regla no cambian por dentro):
+        /// el tablero de alertas la lee en cada refresco, y cada lectura concatenaba una cadena nueva.
+        /// </summary>
+        public string Title => _title ?? (_title = Front.Callsign + " · " + (_rule != null ? _rule.Name : "ALERTA"));
     }
 
     /// <summary>Asiento de una alerta cerrada.</summary>

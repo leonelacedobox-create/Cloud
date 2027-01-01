@@ -700,6 +700,24 @@ anterior, el panel conserva lo que ya mostraba.
   pasa de 0,62 KB por refresco, 0,03 fuera de los textos, a 0,60 y 0,01; lo que queda fuera de los
   textos son las filas nuevas del diagnóstico y de la dirección, y el búfer del diagnóstico al
   crecer una vez, cuando la fábrica crece.
+- **Alertas y radio en el refresco rápido** (`AlertBoardModel`, `FrontAlert`, `RadioFormatter` y
+  `CampaignTime`): el tablero de alertas, que el Puesto de Mando refresca en cada cuadro, se rehace
+  con cada minuto nuevo, y a x100 eso es casi cada cuadro. Por cada alerta abierta componía su
+  edad («HACE 12 MIN»), lo que sigue («ELEVA A Z EN 18 MIN») y la línea entera de la cola, aunque
+  la vista solo pinta la edad y lo que sigue con la cola desplegada, y la línea, nunca; concatenaba
+  además el título de la alerta («PN · SECTOR EN ROJO»), y al ordenar la cola `Enum.CompareTo`
+  encajonaba las dos precedencias de cada comparación. Ahora la fila guarda los minutos y compone
+  sus tres textos al leerlos, con lo que vio el tablero en su último refresco (una lectura tardía
+  dice lo mismo que una inmediata, y la edad que no cambia conserva su cadena); la alerta compone
+  su título una vez por regla, y la cola se ordena comparando las precedencias sin encajonarlas.
+  Sin leer la cola, un minuto nuevo solo asigna las cadenas de la banda, la cabecera y el resumen
+  que cambian. La radio escribía la hora de cada parte con `CampaignTime.ToString`, que pasa por
+  `string.Format` y encajona sus tres cifras: 112 B por parte además de su línea. Ahora la escribe
+  en el búfer de la línea (`CampaignTime.AppendTo`, nuevo, que dice lo mismo), igual que las
+  repeticiones («[x3]»): cada parte asigna solo su línea. En dos horas del escenario de estrés
+  (4.324 cuadros), el tablero de alertas pasa de 12,6 MB a 36 KB, en los 93 cuadros en que cambia
+  lo que dice, y la radio, de 2,0 MB a 1,3: 1,16 son las líneas de sus 3.107 partes nuevos y el
+  resto, el crecimiento de sus listas y tablas. El refresco rápido entero pasa de 14,8 MB a 1,5.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1112,10 +1130,10 @@ Otras 9 líneas bajan entre 1,8 y 4,7 B; ninguna sube.
 
 En el escenario de estrés de la 0.0.90 (diez horas de juego a x100, sin sondas), la simulación pasa
 de 62–301 B por ciclo según la hora a 47–133, y la consola entera, de 6,2–17,6 KB por cuadro a
-2,3–8,4; el refresco rápido, del que este trabajo solo toca el reloj, pasa de 1,2–7,2 KB a 1,2–7,1.
-El parte de rendimiento del juego pasa de 615 a 425 KB/s asignados, y el pico de un cuadro, de 219 a
-85 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
-guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.469 KB, sin
+1,3–2,1; el refresco rápido (el reloj, la radio y las alertas) pasa de 1,2–7,2 KB a 0,3–0,6. El
+parte de rendimiento del juego pasa de 615 a 278 KB/s asignados, y el pico de un cuadro, de 219 a
+82 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
+guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.465 KB, sin
 deriva (vigilancia estable).
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
@@ -1131,7 +1149,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.90 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1365/1365, de ellas 209 nuevas:
+**Pruebas:** 1368/1368, de ellas 212 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1795,6 +1813,16 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   textos que cambian; lo que falta para pagar la reforma dice lo que decía el lote de lo que falta
   con ninguna, una o varias faltas, de menos de una unidad, de una, de varias y por debajo del
   margen, y un refresco asigna solo las cadenas de los textos que cambian;
+- las filas de la cola de alertas dicen lo que componía el tablero en su último refresco durante
+  siete horas con dos alertas que elevan, se acusan, se repiten, callan, remiten, pasan de la hora
+  y cambian de regla al caer el sector, leídas al momento o minutos después sin refrescar y en
+  cualquier orden; la edad que no cambia conserva su cadena, y la cola va sin acuse primero, luego
+  por precedencia y por número; y refrescado cada minuto sin leer la cola, el tablero solo asigna
+  las cadenas de la banda, la cabecera y el resumen que cambian;
+- la línea de teletipo dice lo que decía con la hora de `string.Format` en días de una a cinco
+  cifras, a cualquier hora y minuto y con repeticiones de una a cinco cifras, en cuatro culturas;
+  la hora escrita en el búfer dice lo mismo que `CampaignTime.ToString`; escribir la línea en un
+  búfer con sitio no asigna, y `RadioFormatter.Format` asigna solo la línea;
 - el búfer busca lo último compuesto en un tramo de lo anterior igual que `IndexOf` ordinal sobre la
   cadena de antes, en listas vacías, con una parte, con varias, con mayúsculas y acentos, y con
   trozos que solo encajan a medias; y rechaza cada argumento fuera de rango con su nombre;

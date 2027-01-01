@@ -456,6 +456,184 @@ namespace Retaguardia.Tests
             Assert.AreEqual(string.Empty, perimeter.Monitor.Cards.First(c => c.Id == Pn).AlertText);
         }
 
+        /// <summary>La edad, lo que sigue y la línea de la fila, como las componía el tablero en cada refresco hasta la 0.0.91.</summary>
+        private static string[] RowBefore(FrontAlert a, long now)
+        {
+            var sb = new System.Text.StringBuilder();
+            string age = null, next = null, text = null;
+            if (a.Acknowledged) Core.Text.TextCompose.AppendMinutes(sb.Append("ACUSADA A LOS "), a.AcknowledgedAt - a.LastCall);
+            else Core.Text.TextCompose.AppendMinutes(sb.Append("HACE "), now - a.LastCall);
+            Core.Text.TextCompose.Commit(sb, ref age);
+            if (a.EaseSince >= 0)
+            {
+                Core.Text.TextCompose.AppendMinutes(sb.Append("REMITE EN "), Math.Max(0, a.Rule.HoldMinutes - (now - a.EaseSince)));
+            }
+            else if (!a.Acknowledged)
+            {
+                if (a.Rule.EscalateMinutes > 0 && a.Precedence < Precedence.Flash)
+                {
+                    Core.Text.TextCompose.AppendMinutes(sb.Append("ELEVA A ").Append(FrontAlertState.Prosign(a.Precedence + 1)).Append(" EN "),
+                        Math.Max(0, a.Rule.EscalateMinutes - (now - a.PrecedenceSince)));
+                }
+                else
+                {
+                    long due = FrontAlertState.RepeatDue(a);
+                    if (due >= 0) Core.Text.TextCompose.AppendMinutes(sb.Append("REPITE EN "), Math.Max(0, due - now));
+                }
+            }
+
+            Core.Text.TextCompose.Commit(sb, ref next);
+            string title = a.Front.Callsign + " · " + (a.Rule != null ? a.Rule.Name : "ALERTA"); // el título de siempre
+            Core.Text.TextCompose.AppendInt(sb.Append(FrontAlertState.Prosign(a.Precedence)).Append(' '), a.Number).Append(" · ").Append(title).Append(" · ")
+                .Append(a.Detail).Append(" · ").Append(age);
+            if (next.Length > 0) sb.Append(" · ").Append(next);
+            Core.Text.TextCompose.Commit(sb, ref text);
+            return new[] { age, next, text };
+        }
+
+        /// <summary>Una alerta de sector en rojo en PN y otra de escuadra agotada en otro sector, con la rotación parada.</summary>
+        private (FrontAlert Red, FrontAlert Tired, Squad Squad) TwoAlerts()
+        {
+            Threat(0);
+            Link();
+            Run(new SetRotationCommand(string.Empty, false));
+            FrontAlert red = Strip(Pn);
+            FrontSector other = _perimeter.Sectors.First(f => f.Sector.Id != Pn && f.Squads.Any(x => x.Status == SquadStatus.Posted && !x.IsIndirect));
+            Squad q = other.Squads.First(x => x.Status == SquadStatus.Posted && !x.IsIndirect);
+            _game.Context.Services.Get<FatigueState>().Strain(q, 80 - q.Fatigue);
+            Until(() => Of(other.Sector.Id, AlertKind.ExhaustedSquads) != null, 3, "Una escuadra AGOTADA en la línea da alerta.");
+            return (red, Of(other.Sector.Id, AlertKind.ExhaustedSquads), q);
+        }
+
+        private void Fall(string id)
+        {
+            FrontSector f = Sector(id);
+            for (int i = 0; i < 20 && _integrity.Of(f).Control > 1e-9; i++) _integrity.Breach(f, 200);
+        }
+
+        /// <summary>
+        /// Las filas de la cola (0.0.91: la edad, lo que sigue y la línea se componen al leerlas) dicen lo que componía el
+        /// tablero en su último refresco, leídas al momento o minutos después sin refrescar, en cualquier orden; con
+        /// alertas que elevan, se acusan, se repiten, callan, remiten y pasan de la hora, y conservan su cadena si dicen lo
+        /// mismo.
+        /// </summary>
+        [Test]
+        public void TheQueueRowsSayWhatTheBoardSawAtItsLastRefreshWhenTheyAreRead()
+        {
+            (FrontAlert red, FrontAlert tired, Squad q) = TwoAlerts();
+            var board = new AlertBoardModel();
+            var seen = new System.Collections.Generic.HashSet<string>();
+            var rows = new System.Collections.Generic.List<AlertRow>();
+            var texts = new System.Collections.Generic.List<string[]>();
+            var fallen = new System.Collections.Generic.List<bool>();
+            var previous = new System.Collections.Generic.Dictionary<int, string>();
+            int compared = 0, late = 0, kept = 0, ranked = 0;
+            for (int minute = 0; minute < 420; minute++)
+            {
+                if (minute == 20) Assert.AreEqual(AlertAckResult.Done, Run(new AcknowledgeAlertCommand(tired.Number)).Result);
+                if (minute == 40) Assert.AreEqual(RotationResult.Done, Run(new RestSquadCommand(q.Id)).Result);
+                if (minute == 60) Fall(Pn);
+                if (minute == 90) Threat(60);
+                if (minute == 150) Threat(0);
+                Minutes(1);
+                board.Refresh(_game);
+                if (minute % 3 == 2) continue; // sin leer: el refresco siguiente vuelve a describir las filas
+                rows.Clear();
+                texts.Clear();
+                fallen.Clear();
+                long now = _alerts.Now;
+                foreach (AlertRow r in board.Rows)
+                {
+                    rows.Add(r);
+                    texts.Add(RowBefore(_alerts.Find(r.Number), now));
+                    fallen.Add(_alerts.Find(r.Number).Rule.Id == "alr.status.fallen");
+                }
+
+                for (int i = 1; i < rows.Count; i++)
+                {
+                    FrontAlert up = _alerts.Find(rows[i - 1].Number), down = _alerts.Find(rows[i].Number);
+                    bool ordered = up.Acknowledged != down.Acknowledged ? !up.Acknowledged
+                        : up.Precedence != down.Precedence ? up.Precedence > down.Precedence
+                        : up.Number < down.Number;
+                    Assert.IsTrue(ordered, "minuto " + minute + ": sin acuse primero, luego la precedencia más alta y el número más bajo");
+                    if (up.Acknowledged == down.Acknowledged && up.Precedence != down.Precedence) ranked++;
+                }
+
+                if (minute % 3 == 1)
+                {
+                    Minutes(2); // se leen después, sin refrescar: dicen lo que vio el tablero
+                    late++;
+                }
+
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    AlertRow r = rows[i];
+                    string[] t = texts[i];
+                    string what = "minuto " + minute + ", alerta " + r.Number;
+                    string line = minute % 2 == 0 ? r.Text : null;
+                    Assert.AreEqual(t[0], r.AgeText, what + ": edad");
+                    Assert.AreEqual(t[1], r.NextText, what + ": lo que sigue");
+                    Assert.AreEqual(t[2], line ?? r.Text, what + ": línea");
+                    compared++;
+                    string old;
+                    if (previous.TryGetValue(r.Number, out old) && old == r.AgeText)
+                    {
+                        Assert.AreSame(old, r.AgeText, what + ": la edad que dice lo mismo conserva su cadena");
+                        kept++;
+                    }
+
+                    previous[r.Number] = r.AgeText;
+                    seen.Add(r.AgeText.Substring(0, 5));
+                    if (r.AgeText.Contains(" H ")) seen.Add("horas");
+                    seen.Add(r.NextText.Length == 0 ? "nada" : r.NextText.Substring(0, 5));
+                    if (fallen[i]) seen.Add("perdido");
+                }
+            }
+
+            CollectionAssert.IsSubsetOf(new[] { "HACE ", "ACUSA", "ELEVA", "REPIT", "REMIT", "nada", "horas", "perdido" }, seen, string.Join(", ", seen));
+            Assert.Greater(compared, 300);
+            Assert.Greater(late, 100);
+            Assert.Greater(kept, 20, "El acuse no cambia de edad.");
+            Assert.Greater(ranked, 5, "Alertas del mismo acuse y distinta precedencia.");
+        }
+
+        /// <summary>
+        /// Refrescado cada minuto sin que nadie lea la cola, el tablero (0.0.91) solo asigna las cadenas de la banda, la
+        /// cabecera y el resumen que cambian: antes rehacía en cada minuto la edad, lo que sigue y la línea de cada fila.
+        /// </summary>
+        [Test]
+        public void TheBoardRefreshesEachMinuteWithoutComposingTheRowsNobodyReads()
+        {
+            (FrontAlert red, FrontAlert tired, Squad q) = TwoAlerts();
+            var board = new AlertBoardModel();
+            board.Refresh(_game);
+            long bytes = 0, expected = 0;
+            int measured = 0;
+            for (int minute = 0; minute < 240; minute++)
+            {
+                if (minute == 30) Run(new AcknowledgeAlertCommand(tired.Number));
+                if (minute == 60) Fall(Pn);
+                Minutes(1);
+                int count = board.Rows.Count;
+                string banner = board.BannerText, header = board.HeaderText, stats = board.StatsText;
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                board.Refresh(_game);
+                long spent = GC.GetAllocatedBytesForCurrentThread() - before;
+                if (board.Rows.Count > count) continue; // una fila nueva
+                bytes += spent;
+                measured++;
+                if (!ReferenceEquals(banner, board.BannerText)) expected += (22 + 2 * board.BannerText.Length + 7) / 8 * 8;
+                if (!ReferenceEquals(header, board.HeaderText)) expected += (22 + 2 * board.HeaderText.Length + 7) / 8 * 8;
+                if (!ReferenceEquals(stats, board.StatsText)) expected += (22 + 2 * board.StatsText.Length + 7) / 8 * 8;
+            }
+
+            Assert.Greater(measured, 200);
+            Assert.GreaterOrEqual(board.Rows.Count, 2);
+            Assert.LessOrEqual(bytes, expected, "Solo la banda, la cabecera y el resumen que cambian.");
+            long now = _alerts.Now;
+            foreach (AlertRow r in board.Rows) CollectionAssert.AreEqual(RowBefore(_alerts.Find(r.Number), now), new[] { r.AgeText, r.NextText, r.Text });
+        }
+
         [Test]
         public void CommandCenterQuietsRoutineRadioTrafficWhileAnImmediateAlertIsPending()
         {
