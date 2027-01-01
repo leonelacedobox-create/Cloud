@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Integrity;
 using Retaguardia.Combat.Perimeter;
@@ -83,8 +81,23 @@ namespace Retaguardia.Presentation
         private readonly List<RecoveryForceRow> _force = new List<RecoveryForceRow>();
         private readonly List<string> _history = new List<string>();
         private readonly Dictionary<string, int> _counts = new Dictionary<string, int>(StringComparer.Ordinal);
+
+        // 0.0.91: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa; las listas de trabajo y el
+        // material de la fuerza (con su firma: plan y escuadras) se conservan entre refrescos.
+        private readonly TextComposer _text = new TextComposer(256);
+        private readonly List<SquadDefinition> _types = new List<SquadDefinition>();
+        private readonly List<SquadDefinition> _ids = new List<SquadDefinition>();
+        private readonly List<SquadDefinition> _order = new List<SquadDefinition>();
+        private readonly TextKey _costKey = new TextKey();
+        private ItemBundle _cost = ItemBundle.Empty;
         private string _sectorId = string.Empty;
         private bool _suggested;
+
+        private static readonly Comparison<SquadDefinition> ByPower = (a, b) =>
+        {
+            double pa = RecoveryState.PowerOf(a, 1), pb = RecoveryState.PowerOf(b, 1);
+            return pa != pb ? pb.CompareTo(pa) : string.CompareOrdinal(a.Id, b.Id);
+        };
 
         public bool Visible { get; private set; }
 
@@ -253,16 +266,40 @@ namespace Retaguardia.Presentation
 
             Alert = front.Fallen;
             Mode = op != null ? RecoveryMode.Operation : front.Fallen ? RecoveryMode.Planning : RecoveryMode.Consolidating;
-            InfestationText = inf.Active
-                ? RecoveryState.Count(inf.Infected) + " INFECTADOS EN EL INTERIOR · " + (inf.Infected >= inf.Cap - 1e-9 ? "EN SU TOPE" : "+" + Rate(inf.Rate) + " POR HORA · TOPE " + RecoveryState.Count(inf.Cap))
-                  + " · OCUPADO DESDE HACE " + SectorStatusPanel.Ago(minute - Math.Max(0, inf.Since)) + (inf.Repulses > 0 ? " · " + inf.Repulses + (inf.Repulses == 1 ? " ASALTO RECHAZADO" : " ASALTOS RECHAZADOS") : string.Empty)
-                : string.Empty;
+            TextComposer t = _text;
+            if (inf.Active)
+            {
+                RecoveryState.AddCount(t.Begin(), inf.Infected).Add(" INFECTADOS EN EL INTERIOR · ");
+                if (inf.Infected >= inf.Cap - 1e-9) t.Add("EN SU TOPE");
+                else RecoveryState.AddCount(AddRate(t.Add('+'), inf.Rate).Add(" POR HORA · TOPE "), inf.Cap);
+                SectorStatusPanel.AddAgo(t.Add(" · OCUPADO DESDE HACE "), minute - Math.Max(0, inf.Since));
+                if (inf.Repulses > 0) t.Add(" · ").Add(inf.Repulses).Add(inf.Repulses == 1 ? " ASALTO RECHAZADO" : " ASALTOS RECHAZADOS");
+                InfestationText = t.Text(InfestationText);
+            }
+            else
+            {
+                InfestationText = string.Empty;
+            }
+
             Infestation = inf.Active && inf.Cap > 0 ? Math.Min(1, inf.Infected / inf.Cap) : 0;
-            ConsolidationText = consolidating
-                ? "CONSOLIDACIÓN DEL INTERIOR: +" + Rate(inf.ConsolidateRate) + " PUNTOS DE CONTROL/H · QUEDAN " + SectorStatusPanel.Ago(inf.ConsolidateUntil - minute) + " · GANADOS "
-                  + RecoveryState.Count(inf.Consolidated) + " · CONTROL " + (s != null ? SectorIntegrityState.Points(s.Control) : "-")
-                  + (s != null && s.Shielding(minute) ? " · INFILTRACIONES −" + SectorIntegrityState.Percent(s.Shield) + " DE CONTROL" + (s.Shielded > 0 ? " (" + RecoveryState.Count(s.Shielded) + " PUNTOS CONTENIDOS)" : string.Empty) : string.Empty)
-                : string.Empty;
+            if (consolidating)
+            {
+                AddRate(t.Begin().Add("CONSOLIDACIÓN DEL INTERIOR: +"), inf.ConsolidateRate).Add(" PUNTOS DE CONTROL/H · QUEDAN ");
+                RecoveryState.AddCount(SectorStatusPanel.AddAgo(t, inf.ConsolidateUntil - minute).Add(" · GANADOS "), inf.Consolidated).Add(" · CONTROL ");
+                if (s != null) SectorIntegrityState.AddPoints(t, s.Control);
+                else t.Add('-');
+                if (s != null && s.Shielding(minute))
+                {
+                    SectorIntegrityState.AddPercent(t.Add(" · INFILTRACIONES −"), s.Shield).Add(" DE CONTROL");
+                    if (s.Shielded > 0) RecoveryState.AddCount(t.Add(" ("), s.Shielded).Add(" PUNTOS CONTENIDOS)");
+                }
+
+                ConsolidationText = t.Text(ConsolidationText);
+            }
+            else
+            {
+                ConsolidationText = string.Empty;
+            }
 
             if (op != null) BindOperation(state, op);
             else ClearOperation();
@@ -279,6 +316,7 @@ namespace Retaguardia.Presentation
             RecoveryPlanDefinition plan = null;
             if (PlanId.Length == 0 || !state.Catalog.RecoveryPlans.TryGet(PlanId, out plan)) plan = state.Catalog.RecoveryPlans[0];
             PlanId = plan.Id;
+            TextComposer t = _text;
             for (int i = 0; i < _plans.Count; i++)
             {
                 RecoveryPlanDefinition p = state.Catalog.RecoveryPlans[i];
@@ -288,9 +326,9 @@ namespace Retaguardia.Presentation
                 row.Description = p.Description;
                 row.Selected = p == plan;
                 row.Locked = p.Unlock.Length > 0 && (!hasUnlocks || !unlocks.IsUnlocked(p.Unlock));
-                row.Text = "ALISTAMIENTO " + SectorStatusPanel.Ago((long)Math.Round(p.PrepHours * 60)) + " · ASALTO " + SectorStatusPanel.Ago((long)Math.Round(p.AssaultHours * 60)) + " · "
-                    + Rate(p.Power) + " INFECTADOS POR PUNTO · FORTUNA ±" + SectorIntegrityState.Percent(p.Spread) + " · " + p.MinSquads + "–" + p.MaxSquads + " ESCUADRAS · VUELVE CON EL "
-                    + SectorIntegrityState.Percent(p.Control / 100) + " DE CONTROL";
+                SectorStatusPanel.AddAgo(SectorStatusPanel.AddAgo(t.Begin().Add("ALISTAMIENTO "), (long)Math.Round(p.PrepHours * 60)).Add(" · ASALTO "), (long)Math.Round(p.AssaultHours * 60)).Add(" · ");
+                SectorIntegrityState.AddPercent(AddRate(t, p.Power).Add(" INFECTADOS POR PUNTO · FORTUNA ±"), p.Spread).Add(" · ").Add(p.MinSquads).Add('–').Add(p.MaxSquads).Add(" ESCUADRAS · VUELVE CON EL ");
+                row.Text = SectorIntegrityState.AddPercent(t, p.Control / 100).Add(" DE CONTROL").Text(row.Text);
             }
 
             GarrisonState garrison = state.Garrison;
@@ -299,7 +337,8 @@ namespace Retaguardia.Presentation
             double veteran = garrison.ReserveFactor;
             double lead = RecoveryState.LeadMinutes(plan, front);
             double expected = state.Projected(inf, lead);
-            var types = new List<SquadDefinition>();
+            List<SquadDefinition> types = _types;
+            types.Clear();
             foreach (SquadDefinition d in state.Catalog.Squads)
             {
                 if (d.Indirect) continue;
@@ -329,49 +368,86 @@ namespace Retaguardia.Presentation
                 _counts.TryGetValue(d.Id, out n);
                 row.Id = d.Id;
                 row.Count = n;
-                row.Title = d.Name + " · " + d.Men + " HOMBRES · POTENCIA " + Rate(RecoveryState.PowerOf(d, veteran));
+                row.Title = AddRate(t.Begin().Add(d.Name).Add(" · ").Add(d.Men).Add(" HOMBRES · POTENCIA "), RecoveryState.PowerOf(d, veteran)).Text(row.Title);
                 row.CanRemove = n > 0;
-                row.AddBlock = squads >= limit
-                    ? (limit < plan.MaxSquads ? "SIN MÁS PLAZAS EN EL SECTOR (" + front.Definition.GarrisonSlots + ")" : "EL PLAN ADMITE " + plan.MaxSquads + " ESCUADRAS")
-                    : men + d.Men > garrison.ReserveCount ? "RESERVA INSUFICIENTE (" + garrison.ReserveCount + " HOMBRES)" : string.Empty;
+                if (squads >= limit)
+                {
+                    if (limit < plan.MaxSquads) t.Begin().Add("SIN MÁS PLAZAS EN EL SECTOR (").Add(front.Definition.GarrisonSlots).Add(')');
+                    else t.Begin().Add("EL PLAN ADMITE ").Add(plan.MaxSquads).Add(" ESCUADRAS");
+                    row.AddBlock = t.Text(row.AddBlock);
+                }
+                else if (men + d.Men > garrison.ReserveCount)
+                {
+                    row.AddBlock = t.Begin().Add("RESERVA INSUFICIENTE (").Add(garrison.ReserveCount).Add(" HOMBRES)").Text(row.AddBlock);
+                }
+                else
+                {
+                    row.AddBlock = string.Empty;
+                }
+
                 row.CanAdd = row.AddBlock.Length == 0;
             }
 
-            var ids = new List<SquadDefinition>();
+            // El material de la fuerza, con su firma: el plan y cuántas escuadras de cada tipo (0.0.91).
+            List<SquadDefinition> ids = _ids;
+            ids.Clear();
+            _costKey.Begin().AddRef(plan);
             for (int i = 0; i < types.Count; i++)
             {
                 int n;
                 _counts.TryGetValue(types[i].Id, out n);
+                _costKey.AddRef(types[i]).Add(n);
                 for (int k = 0; k < n; k++) ids.Add(types[i]);
             }
 
+            if (_costKey.Changed()) _cost = RecoveryResults.CostOf(plan, ids);
+
             double ratio = RecoveryState.RatioOf(power, plan, expected);
             Chance = squads > 0 ? RecoveryState.ChanceOf(ratio, plan) : 0;
-            ForceText = "FUERZA: " + squads + (squads == 1 ? " ESCUADRA, " : " ESCUADRAS, ") + men + " HOMBRES · POTENCIA " + Rate(power) + " · INFESTACIÓN PREVISTA AL ASALTO "
-                + RecoveryState.Count(expected) + " (EN " + SectorStatusPanel.Ago((long)Math.Round(lead)) + ")";
-            OddsText = squads > 0
-                ? "RELACIÓN DE FUERZAS " + RecoveryState.Ratio(ratio) + " · PROBABILIDAD DE ÉXITO " + SectorIntegrityState.Percent(Chance)
-                : "SIN FUERZA: AÑADA ESCUADRAS";
-            GuideText = "PARA EL 50 %: POTENCIA " + Rate(RecoveryState.PowerFor(0.5, plan, expected)) + " · PARA EL 90 %: " + Rate(RecoveryState.PowerFor(0.9, plan, expected))
-                + " · ÉXITO SEGURO DESDE " + Rate(RecoveryState.PowerFor(1, plan, expected));
-            ItemBundle cost = RecoveryResults.CostOf(plan, ids);
+            t.Begin().Add("FUERZA: ").Add(squads).Add(squads == 1 ? " ESCUADRA, " : " ESCUADRAS, ").Add(men).Add(" HOMBRES · POTENCIA ");
+            RecoveryState.AddCount(AddRate(t, power).Add(" · INFESTACIÓN PREVISTA AL ASALTO "), expected).Add(" (EN ");
+            ForceText = SectorStatusPanel.AddAgo(t, (long)Math.Round(lead)).Add(')').Text(ForceText);
+            if (squads > 0)
+            {
+                RecoveryState.AddRatio(t.Begin().Add("RELACIÓN DE FUERZAS "), ratio).Add(" · PROBABILIDAD DE ÉXITO ");
+                OddsText = SectorIntegrityState.AddPercent(t, Chance).Text(OddsText);
+            }
+            else
+            {
+                OddsText = "SIN FUERZA: AÑADA ESCUADRAS";
+            }
+
+            AddRate(AddRate(t.Begin().Add("PARA EL 50 %: POTENCIA "), RecoveryState.PowerFor(0.5, plan, expected)).Add(" · PARA EL 90 %: "), RecoveryState.PowerFor(0.9, plan, expected));
+            GuideText = AddRate(t.Add(" · ÉXITO SEGURO DESDE "), RecoveryState.PowerFor(1, plan, expected)).Text(GuideText);
+            ItemBundle cost = _cost;
             EconomyState economy;
             bool material = game.Context.Services.TryGet(out economy) && economy.Base.CanAfford(cost);
-            CostText = "MATERIAL: " + (cost.IsEmpty ? "NINGUNO" : cost.Describe(state.Catalog.Items)) + " · RESERVA " + garrison.ReserveCount + " HOMBRES"
-                + (men > 0 ? " (LA FUERZA TOMA " + men + ")" : string.Empty);
+            t.Begin().Add("MATERIAL: ");
+            if (cost.IsEmpty) t.Add("NINGUNO");
+            else cost.AddDescribe(t, state.Catalog.Items);
+            t.Add(" · RESERVA ").Add(garrison.ReserveCount).Add(" HOMBRES");
+            if (men > 0) t.Add(" (LA FUERZA TOMA ").Add(men).Add(')');
+            CostText = t.Text(CostText);
             SectorStatusDefinition red = state.Integrity.Definition(SectorStatus.Red);
-            OutcomeText = "SI TIENE ÉXITO: EL SECTOR VUELVE EN " + (red != null ? red.Name : "ROJO") + " CON EL " + SectorIntegrityState.Percent(plan.Control / 100) + " DE CONTROL, LA FUERZA QUEDA DE GUARNICIÓN, "
-                + (plan.ConsolidateHours > 0 ? "CONSOLIDA " + SectorStatusPanel.Ago((long)Math.Round(plan.ConsolidateHours * 60)) + " A +" + Rate(plan.ConsolidatePerHour) + "/H"
-                   + (plan.Shield > 0 ? " CONTENIENDO EL " + SectorIntegrityState.Percent(plan.Shield) + " DE CADA INFILTRACIÓN" : string.Empty) + ", " : string.Empty)
-                + (plan.Restore > 0 ? "LAS RUINAS QUEDAN EN SERVICIO AL " + SectorIntegrityState.Percent(plan.Restore) + ", " : string.Empty)
-                + "LOS ZAPADORES REHACEN LAS POSICIONES Y EL PUESTO SE REABRE VACÍO. SI SE RECHAZA: LA FUERZA SE REPLIEGA CON MÁS BAJAS (" + SectorIntegrityState.Percent(plan.FailLoss)
-                + " POR HOMBRE CON R 1) Y LA INFESTACIÓN BAJA HASTA UN " + SectorIntegrityState.Percent(plan.MaxRepulse);
+            t.Begin().Add("SI TIENE ÉXITO: EL SECTOR VUELVE EN ").Add(red != null ? red.Name : "ROJO").Add(" CON EL ");
+            SectorIntegrityState.AddPercent(t, plan.Control / 100).Add(" DE CONTROL, LA FUERZA QUEDA DE GUARNICIÓN, ");
+            if (plan.ConsolidateHours > 0)
+            {
+                AddRate(SectorStatusPanel.AddAgo(t.Add("CONSOLIDA "), (long)Math.Round(plan.ConsolidateHours * 60)).Add(" A +"), plan.ConsolidatePerHour).Add("/H");
+                if (plan.Shield > 0) SectorIntegrityState.AddPercent(t.Add(" CONTENIENDO EL "), plan.Shield).Add(" DE CADA INFILTRACIÓN");
+                t.Add(", ");
+            }
+
+            if (plan.Restore > 0) SectorIntegrityState.AddPercent(t.Add("LAS RUINAS QUEDAN EN SERVICIO AL "), plan.Restore).Add(", ");
+            SectorIntegrityState.AddPercent(t.Add("LOS ZAPADORES REHACEN LAS POSICIONES Y EL PUESTO SE REABRE VACÍO. SI SE RECHAZA: LA FUERZA SE REPLIEGA CON MÁS BAJAS ("), plan.FailLoss)
+                .Add(" POR HOMBRE CON R 1) Y LA INFESTACIÓN BAJA HASTA UN ");
+            OutcomeText = SectorIntegrityState.AddPercent(t, plan.MaxRepulse).Text(OutcomeText);
 
             RecoveryPlanRow selected = null;
             for (int i = 0; i < _plans.Count; i++) if (_plans[i].Selected) selected = _plans[i];
             OrderBlock = game.State != GameState.Running ? "SIMULACIÓN DETENIDA"
                 : selected != null && selected.Locked ? "PLAN SIN AUTORIZAR"
-                : squads < plan.MinSquads ? "EL PLAN EXIGE AL MENOS " + plan.MinSquads + " ESCUADRAS"
+                : squads < plan.MinSquads ? t.Begin().Add("EL PLAN EXIGE AL MENOS ").Add(plan.MinSquads).Add(" ESCUADRAS").Text(OrderBlock)
                 : squads > limit ? "DEMASIADAS ESCUADRAS PARA EL PLAN O EL SECTOR"
                 : men > garrison.ReserveCount ? "RESERVA INSUFICIENTE EN BASE CENTRAL"
                 : !material ? "MATERIAL INSUFICIENTE EN BASE CENTRAL"
@@ -388,12 +464,10 @@ namespace Retaguardia.Presentation
         {
             _counts.Clear();
             _suggested = true;
-            var order = new List<SquadDefinition>(types);
-            order.Sort((a, b) =>
-            {
-                double pa = RecoveryState.PowerOf(a, 1), pb = RecoveryState.PowerOf(b, 1);
-                return pa != pb ? pb.CompareTo(pa) : string.CompareOrdinal(a.Id, b.Id);
-            });
+            List<SquadDefinition> order = _order;
+            order.Clear();
+            order.AddRange(types);
+            order.Sort(ByPower);
             double target = RecoveryState.PowerFor(SuggestedChance, plan, expected), power = 0;
             int squads = 0, men = 0;
             while (squads < limit && (power < target || squads < plan.MinSquads))
@@ -429,46 +503,54 @@ namespace Retaguardia.Presentation
 
             Progress = total > 0 ? Math.Max(0, Math.Min(1, done / total)) : 0;
             string next = op.Phase == RecapturePhase.Staging ? "MARCHA EN " : op.Phase == RecapturePhase.March ? "ASALTO EN " : "RESOLUCIÓN EN ";
-            OperationText = op.Plan.Name + " · " + RecoveryState.PhaseText(op.Phase) + " · " + next + SectorStatusPanel.Ago((long)Math.Ceiling(op.Remaining));
+            TextComposer t = _text;
+            t.Begin().Add(op.Plan.Name).Add(" · ").Add(RecoveryState.PhaseText(op.Phase)).Add(" · ").Add(next);
+            OperationText = SectorStatusPanel.AddAgo(t, (long)Math.Ceiling(op.Remaining)).Text(OperationText);
             int men = 0;
-            var sb = new StringBuilder();
+            t.Begin();
             for (int k = 0; k < op.Squads.Count; k++)
             {
-                if (k > 0) sb.Append(", ");
-                sb.Append(op.Squads[k].Callsign);
+                if (k > 0) t.Add(", ");
+                t.Add(op.Squads[k].Callsign);
                 men += op.Squads[k].Present;
             }
 
             bool assault = op.Phase == RecapturePhase.Assault;
-            OperationForce = sb + " · " + men + " HOMBRES · POTENCIA " + Rate(op.Power) + " · " + (assault ? "CONTRA " + RecoveryState.Count(op.Engaged) + " INFECTADOS · " : string.Empty)
-                + "RELACIÓN DE FUERZAS " + RecoveryState.Ratio(op.Ratio) + " · ÉXITO " + SectorIntegrityState.Percent(op.Chance) + (assault ? " AL INICIO DEL ASALTO" : " ESTIMADO AL ORDENAR");
+            AddRate(t.Add(" · ").Add(men).Add(" HOMBRES · POTENCIA "), op.Power).Add(" · ");
+            if (assault) RecoveryState.AddCount(t.Add("CONTRA "), op.Engaged).Add(" INFECTADOS · ");
+            SectorIntegrityState.AddPercent(RecoveryState.AddRatio(t.Add("RELACIÓN DE FUERZAS "), op.Ratio).Add(" · ÉXITO "), op.Chance).Add(assault ? " AL INICIO DEL ASALTO" : " ESTIMADO AL ORDENAR");
+            OperationForce = t.Text(OperationForce);
             CanCancel = !assault;
             CancelBlock = assault ? "ASALTO EN CURSO: NO SE PUEDE SUSPENDER" : string.Empty;
         }
 
         private void BindHistory(RecoveryState state, long minute)
         {
-            _history.Clear();
-            for (int i = state.History.Count - 1; i >= 0 && _history.Count < 6; i--)
+            // Cada asiento conserva su cadena mientras dice lo mismo (0.0.91).
+            TextComposer t = _text;
+            int n = 0;
+            for (int i = state.History.Count - 1; i >= 0 && n < 6; i--, n++)
             {
                 RecaptureRecord r = state.History[i];
-                var sb = new StringBuilder("HACE ").Append(SectorStatusPanel.Ago(minute - r.Resolved)).Append(" · ").Append(r.Sector).Append(" · ").Append(r.Plan).Append(" · ")
-                    .Append(RecoveryState.OutcomeText(r.Outcome));
+                SectorStatusPanel.AddAgo(t.Begin().Add("HACE "), minute - r.Resolved).Add(" · ").Add(r.Sector).Add(" · ").Add(r.Plan).Add(" · ").Add(RecoveryState.OutcomeText(r.Outcome));
                 if (r.Outcome != RecaptureOutcome.Cancelled)
                 {
-                    sb.Append(" · R ").Append(RecoveryState.Ratio(r.Ratio)).Append(" (").Append(SectorIntegrityState.Percent(r.Chance)).Append(") · ").Append(r.Squads).Append(" ESCUADRAS, ")
-                        .Append(r.Men).Append(" HOMBRES · BAJAS ").Append(r.Killed).Append(" MUERTOS, ").Append(r.Evacuated + r.Wounded).Append(" HERIDOS · ")
-                        .Append(RecoveryState.Count(r.Cleared)).Append(" INFECTADOS BATIDOS");
-                    if (r.Outcome == RecaptureOutcome.Repulsed) sb.Append(", QUEDAN ").Append(RecoveryState.Count(r.Left));
+                    SectorIntegrityState.AddPercent(RecoveryState.AddRatio(t.Add(" · R "), r.Ratio).Add(" ("), r.Chance).Add(") · ").Add(r.Squads).Add(" ESCUADRAS, ")
+                        .Add(r.Men).Add(" HOMBRES · BAJAS ").Add(r.Killed).Add(" MUERTOS, ").Add(r.Evacuated + r.Wounded).Add(" HERIDOS · ");
+                    RecoveryState.AddCount(t, r.Cleared).Add(" INFECTADOS BATIDOS");
+                    if (r.Outcome == RecaptureOutcome.Repulsed) RecoveryState.AddCount(t.Add(", QUEDAN "), r.Left);
                 }
 
-                _history.Add(sb.ToString());
+                if (n < _history.Count) _history[n] = t.Text(_history[n]);
+                else _history.Add(t.ToString());
             }
 
-            TotalsText = "DESDE EL ENLACE: " + state.TotalOrdered + (state.TotalOrdered == 1 ? " OPERACIÓN DE RECAPTURA · " : " OPERACIONES DE RECAPTURA · ") + state.TotalRecaptured
-                + (state.TotalRecaptured == 1 ? " SECTOR RECUPERADO · " : " SECTORES RECUPERADOS · ") + state.TotalRepulsed + (state.TotalRepulsed == 1 ? " ASALTO RECHAZADO · " : " ASALTOS RECHAZADOS · ")
-                + state.TotalCancelled + (state.TotalCancelled == 1 ? " SUSPENDIDA · " : " SUSPENDIDAS · ") + "BAJAS " + state.TotalKilled + " MUERTOS, " + (state.TotalEvacuated + state.TotalWounded)
-                + " HERIDOS · " + RecoveryState.Count(state.TotalCleared) + " INFECTADOS BATIDOS";
+            if (_history.Count > n) _history.RemoveRange(n, _history.Count - n);
+            t.Begin().Add("DESDE EL ENLACE: ").Add(state.TotalOrdered).Add(state.TotalOrdered == 1 ? " OPERACIÓN DE RECAPTURA · " : " OPERACIONES DE RECAPTURA · ").Add(state.TotalRecaptured)
+                .Add(state.TotalRecaptured == 1 ? " SECTOR RECUPERADO · " : " SECTORES RECUPERADOS · ").Add(state.TotalRepulsed).Add(state.TotalRepulsed == 1 ? " ASALTO RECHAZADO · " : " ASALTOS RECHAZADOS · ")
+                .Add(state.TotalCancelled).Add(state.TotalCancelled == 1 ? " SUSPENDIDA · " : " SUSPENDIDAS · ").Add("BAJAS ").Add(state.TotalKilled).Add(" MUERTOS, ").Add(state.TotalEvacuated + state.TotalWounded)
+                .Add(" HERIDOS · ");
+            TotalsText = RecoveryState.AddCount(t, state.TotalCleared).Add(" INFECTADOS BATIDOS").Text(TotalsText);
         }
 
         private void Hide()
@@ -505,7 +587,8 @@ namespace Retaguardia.Presentation
             CanOrder = false;
         }
 
-        private static string Rate(double v) => v.ToString(v >= 100 ? "0" : "0.#", CultureInfo.InvariantCulture);
+        /// <summary>Una cadencia o una potencia: sin decimales desde 100, con uno como mucho por debajo (0.0.91: compuesta en <paramref name="into"/>).</summary>
+        private static TextComposer AddRate(TextComposer into, double v) => into.Add(v, v >= 100 ? "0" : "0.#");
 
         // ---------------------------------------------------------------- Órdenes
 

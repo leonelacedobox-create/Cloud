@@ -354,6 +354,13 @@ namespace Retaguardia.Combat.Recovery
 
         public static string Ratio(double r) => r.ToString("0.0", CultureInfo.InvariantCulture);
 
+        /// <summary>El mismo texto que <see cref="Ratio"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
+        public static TextComposer AddRatio(TextComposer into, double r)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            return into.Add(r, "0.0");
+        }
+
         public static string Count(double v) => Math.Round(Math.Max(0, v)).ToString("0", CultureInfo.InvariantCulture);
 
         /// <summary>El mismo texto que <see cref="Count"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>

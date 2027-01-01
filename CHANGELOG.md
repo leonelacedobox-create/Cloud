@@ -604,6 +604,21 @@ anterior, el panel conserva lo que ya mostraba.
   lo que dice no cambia. En la partida de la fase 3, el taller del tablero pasa de 196 a 5 B por
   refresco; el tablero del Puesto de Mando, de 1,0 a 0,8 KB; y el Puesto de Mando entero, de 5,9 a
   5,7 KB.
+- **Recaptura de sectores** (`RecoveryPanel`): concatenaba en cada recomposición la infestación
+  del sector caído, la consolidación del recuperado, la línea de cada plan, la de cada escuadra
+  tipo con su bloqueo, la fuerza, la relación, la guía, el material, el desenlace, la orden, la
+  operación en curso (con las escuadras unidas en un `StringBuilder`), los seis últimos asientos
+  (otro `StringBuilder` cada uno, con la lista vaciada y rehecha) y los totales; y en cada refresco
+  rehacía el material de la fuerza y creaba dos listas de trabajo, y una tercera al proponer la
+  fuerza. Ahora lo compone todo en un búfer y conserva la cadena que dice lo mismo; reutiliza las
+  listas y el hueco de cada asiento; y guarda el material con su firma (el plan y cuántas escuadras
+  de cada tipo). La relación de fuerzas tiene versión compuesta en `RecoveryState` (`AddRatio`,
+  junto a `Ratio`). Cada recomposición reservaba 520 B con el sector en pie (solo los totales),
+  8,0 KB planificando la recaptura, 2,2 KB en el alistamiento, 2,4 KB en el asalto y 2,5 KB en la
+  consolidación; ahora, 0 B cuando lo que dice no cambia. En la partida de la fase 3 el frente se
+  recompone 8 veces y la recaptura reservaba 520 B en 7 de ellas; ahora, nada. El frente pasa de
+  7,7 a 7,2 KB por recomposición (1,3 a 1,2 KB por refresco) y el Puesto de Mando entero, de 5,7 a
+  5,6 KB; en la fase 4, de 1,5 a 1,4, y en la campaña 2, de 1,3 a 1,2.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1019,7 +1034,7 @@ de 62–301 B por ciclo según la hora a 48–134, y la consola entera, de 6,2�
 2,4–8,7; el refresco rápido, que este trabajo no toca, se queda igual (1,2–7,2 KB). El parte de
 rendimiento del juego pasa de 615 a 432 KB/s asignados, y el pico de un cuadro, de 219 a 92 KB. La
 memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que guardan los
-paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.454 KB, sin deriva
+paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.456 KB, sin deriva
 (vigilancia estable).
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
@@ -1035,7 +1050,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.90 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1344/1344, de ellas 188 nuevas:
+**Pruebas:** 1348/1348, de ellas 192 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1600,6 +1615,29 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   y minuto y medio en taller, y un único activo;
 - el uso compuesto dice lo mismo que con cadena, en grupos y en vehículos, con negativos, límites
   de redondeo y millones, también detrás de otro texto, y rechaza un búfer nulo;
+- el panel de recaptura dice en cada comprobación lo mismo que uno recién creado con las mismas
+  elecciones y que la concatenación de siempre, y propone la misma fuerza que la propuesta de
+  siempre, en 30 comprobaciones: sin enlace y con el sector en pie (oculto, solo los totales);
+  caído con la fuerza propuesta, sin fuerza, con una escuadra, con el plan deliberado y luego con
+  el inmediato y las mismas dos, con demasiadas escuadras y con la propuesta otra vez; sin
+  combustible y con la simulación detenida; una recaptura entera por el alistamiento (también a
+  mitad de minuto), la marcha, el asalto y la consolidación, con puntos de control contenidos; otra
+  caída, con la infestación creciendo y en su tope, un asalto rechazado y una operación suspendida;
+  y una partida guardada con cada total en singular, ocho asientos y dos asaltos rechazados, y luego
+  con dos asientos. Lo que no cambia sigue siendo la misma cadena, y un segundo refresco sin ciclo
+  de por medio devuelve las mismas;
+- el panel de recaptura dice lo mismo que la concatenación de siempre también con planes y
+  escuadras que el catálogo no trae: un plan sin autorizar, sin material, para una sola escuadra y
+  sin consolidación ni ruinas en servicio, que bate medio infectado por punto y pide potencias de
+  tres cifras; otro que consolida sin contener infiltraciones; una
+  escuadra tipo sin autorizar y otra, menos potente, la primera del catálogo; un sector con ocho
+  plazas, para llegar al tope del plan; una reserva que no alcanza para una escuadra más ni para la
+  fuerza; y el sector que cae otra vez en plena consolidación, con la fuerza aún en él;
+- el panel de recaptura recompone 200 veces seguidas sin asignar memoria cuando lo que dice no
+  cambia, con el sector en pie, caído con la fuerza propuesta, en el alistamiento, en el asalto y
+  en la consolidación con un asiento, y conserva sus cadenas;
+- la relación compuesta dice lo mismo que con cadena, con negativos, límites de redondeo, millones,
+  infinito y NaN, también detrás de otro texto, y rechaza un búfer nulo;
 - el búfer busca lo último compuesto en un tramo de lo anterior igual que `IndexOf` ordinal sobre la
   cadena de antes, en listas vacías, con una parte, con varias, con mayúsculas y acentos, y con
   trozos que solo encajan a medias; y rechaza cada argumento fuera de rango con su nombre;
