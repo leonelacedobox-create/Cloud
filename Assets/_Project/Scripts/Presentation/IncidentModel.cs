@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using Retaguardia.Core;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Progression.Incidents;
 
@@ -80,6 +81,9 @@ namespace Retaguardia.Presentation
         private readonly List<string> _journal = new List<string>();
         private readonly RefreshGate _gate = new RefreshGate();
 
+        // 0.0.91: los textos se componen aquí y se conserva la cadena que dice lo mismo.
+        private readonly TextComposer _text = new TextComposer(256);
+
         public bool Visible { get; private set; }
 
         /// <summary>"CENTRO DE OPERACIONES TÁCTICAS · 1 INCIDENTE ABIERTO" · "… · SIN INCIDENTES ABIERTOS".</summary>
@@ -133,50 +137,86 @@ namespace Retaguardia.Presentation
             _gate.Watch(s.Economy.Base);
             if (!_gate.End()) return;
             using RefreshGate.Reading reads = _gate.Record();
+            TextComposer t = _text;
             int open = s.Open.Count;
-            HeaderText = IncidentState.Callsign + " · " + (open == 0 ? "SIN INCIDENTES ABIERTOS" : open + (open == 1 ? " INCIDENTE ABIERTO" : " INCIDENTES ABIERTOS"));
+            t.Begin().Add(IncidentState.Callsign).Add(" · ");
+            HeaderText = (open == 0 ? t.Add("SIN INCIDENTES ABIERTOS") : t.Add(open).Add(open == 1 ? " INCIDENTE ABIERTO" : " INCIDENTES ABIERTOS")).Text(HeaderText);
             IncidentDefinition b = s.Board;
             if (s.Suspended) CadenceText = "INCIDENTES ALEATORIOS SUSPENDIDOS POR LA CONFIGURACIÓN DE LA CAMPAÑA";
             else if (!s.Started) CadenceText = "SIN DATOS DE CADENCIA";
-            else if (now < s.QuietUntil) CadenceText = "SIN INCIDENTES HASTA " + IncidentState.When(s.QuietUntil) + " · MEDIA DE " + Hours(b.Mean) + " ENTRE INCIDENTES";
-            else CadenceText = "MEDIA DE " + Hours(b.Mean) + " ENTRE INCIDENTES · SEPARACIÓN MÍNIMA " + b.Gap + " H · HASTA " + b.MaxOpen + " ABIERTOS"
-                               + (s.LastOpened >= 0 ? " · ÚLTIMO " + IncidentState.When(s.LastOpened) : string.Empty);
-            TotalsText = "ABIERTOS " + s.TotalOpened + " · POR ORDEN DEL MANDO " + s.TotalOrdered + " · SIN ORDEN " + s.TotalDefaulted
-                         + " · FRACASOS " + s.TotalFailed + " · A ENFERMERÍA " + s.TotalInjured;
+            else if (now < s.QuietUntil)
+            {
+                AddHours(IncidentState.AddWhen(t.Begin().Add("SIN INCIDENTES HASTA "), s.QuietUntil).Add(" · MEDIA DE "), b.Mean).Add(" ENTRE INCIDENTES");
+                CadenceText = t.Text(CadenceText);
+            }
+            else
+            {
+                AddHours(t.Begin().Add("MEDIA DE "), b.Mean).Add(" ENTRE INCIDENTES · SEPARACIÓN MÍNIMA ").Add(b.Gap).Add(" H · HASTA ").Add(b.MaxOpen).Add(" ABIERTOS");
+                if (s.LastOpened >= 0) IncidentState.AddWhen(t.Add(" · ÚLTIMO "), s.LastOpened);
+                CadenceText = t.Text(CadenceText);
+            }
+
+            TotalsText = t.Begin().Add("ABIERTOS ").Add(s.TotalOpened).Add(" · POR ORDEN DEL MANDO ").Add(s.TotalOrdered).Add(" · SIN ORDEN ").Add(s.TotalDefaulted)
+                .Add(" · FRACASOS ").Add(s.TotalFailed).Add(" · A ENFERMERÍA ").Add(s.TotalInjured).Text(TotalsText);
             Urgent = false;
             while (_rows.Count < open) _rows.Add(new IncidentRow());
             while (_rows.Count > open) _rows.RemoveAt(_rows.Count - 1);
             for (int i = 0; i < open; i++)
             {
-                Fill(s, s.Open[i], _rows[i], now);
+                Fill(s, s.Open[i], _rows[i], now, t);
                 Urgent |= _rows[i].Urgent;
             }
 
-            _effects.Clear();
+            // Los efectos entran al final y salen de cualquier sitio: de arriba abajo, la línea de una fila estaba antes en esa
+            // fila o en una de debajo, que todavía no se ha reescrito, y si dice lo mismo conserva su cadena.
+            int had = _effects.Count;
+            while (_effects.Count < s.Effects.Count) _effects.Add(string.Empty);
             for (int i = 0; i < s.Effects.Count; i++)
             {
                 IncidentEffect e = s.Effects[i];
-                _effects.Add(e.Code + " · " + e.Outcome.Legend + " · HASTA " + IncidentState.When(e.Until));
+                IncidentState.AddWhen(IncidentState.AddCode(t.Begin(), e.Definition, e.Serial).Add(" · ").Add(e.Outcome.Legend).Add(" · HASTA "), e.Until);
+                string line = null;
+                for (int j = i; j < had && line == null; j++)
+                {
+                    if (t.Matches(_effects[j])) line = _effects[j];
+                }
+
+                _effects[i] = line ?? t.ToString();
             }
 
-            _journal.Clear();
-            for (int i = 0; i < s.Journal.Count && _journal.Count < MaxJournalRows; i++)
+            if (_effects.Count > s.Effects.Count) _effects.RemoveRange(s.Effects.Count, _effects.Count - s.Effects.Count);
+
+            // El diario mete lo nuevo arriba: de abajo arriba, la línea de una fila estaba antes en esa fila o en una de encima,
+            // que todavía no se ha reescrito, y si dice lo mismo conserva su cadena.
+            int n = Math.Min(MaxJournalRows, s.Journal.Count);
+            while (_journal.Count < n) _journal.Add(string.Empty);
+            if (_journal.Count > n) _journal.RemoveRange(n, _journal.Count - n);
+            for (int i = n - 1; i >= 0; i--)
             {
                 IncidentEntry e = s.Journal[i];
-                _journal.Add(IncidentState.When(e.Minute) + " · " + e.Text);
+                IncidentState.AddWhen(t.Begin(), e.Minute).Add(" · ").Add(e.Text);
+                string line = null;
+                for (int j = i; j >= 0 && line == null; j--)
+                {
+                    if (t.Matches(_journal[j])) line = _journal[j];
+                }
+
+                _journal[i] = line ?? t.ToString();
             }
         }
 
-        private static void Fill(IncidentState s, OpenIncident inc, IncidentRow r, long now)
+        private static void Fill(IncidentState s, OpenIncident inc, IncidentRow r, long now, TextComposer t)
         {
             IncidentDefinition d = inc.Definition;
             r.Serial = inc.Serial;
-            r.Code = inc.Code;
+            r.Code = IncidentState.AddCode(t.Begin(), d, inc.Serial).Text(r.Code);
             r.Name = d.Name;
             r.BranchText = Branch(d.Branch);
             r.Report = d.Report;
             long left = Math.Max(0, inc.Deadline - now);
-            r.DeadlineText = "ABIERTO " + IncidentState.When(inc.OpenedAt) + " · PLAZO " + IncidentState.When(inc.Deadline) + " · QUEDAN " + IncidentState.Span(left);
+            IncidentState.AddWhen(t.Begin().Add("ABIERTO "), inc.OpenedAt).Add(" · PLAZO ");
+            IncidentState.AddSpan(IncidentState.AddWhen(t, inc.Deadline).Add(" · QUEDAN "), left);
+            r.DeadlineText = t.Text(r.DeadlineText);
             r.Fill = d.Deadline > 0 ? Math.Max(0, Math.Min(1, left / (double)d.Deadline)) : 0;
             r.Urgent = left <= IncidentState.ReminderMinutes;
             List<IncidentOptionRow> list = r.OptionList;
@@ -187,16 +227,24 @@ namespace Retaguardia.Presentation
                 IncidentOption o = d.Options[k];
                 IncidentOptionRow row = list[k];
                 row.Index = k;
-                row.Label = (k + 1) + ") " + o.Label;
+                row.Label = t.Begin().Add(k + 1).Add(") ").Add(o.Label).Text(row.Label);
                 row.Text = o.Label;
                 row.IsDefault = k == d.Default;
                 row.Risky = o.Risky;
-                row.TermsText = (o.Cost.IsEmpty ? "SIN COSTE" : "COSTE " + s.Describe(o.Cost)) + (o.Risky ? " · ÉXITO " + IncidentState.Percent(o.Chance) : " · SIN RIESGO")
-                                + (row.IsDefault ? " · SE APLICA AL VENCER EL PLAZO" : string.Empty);
-                row.OutcomeText = o.Risky ? "ÉXITO: " + Consequences(s, o.Success) + " · FRACASO: " + Consequences(s, o.Failure) : Consequences(s, o.Success);
-                string reason;
-                row.CanChoose = s.CanChoose(inc, k, out reason) == IncidentResult.Ok;
-                row.Reason = row.CanChoose ? string.Empty : reason;
+                t.Begin();
+                if (o.Cost.IsEmpty) t.Add("SIN COSTE");
+                else s.AddDescribe(t.Add("COSTE "), o.Cost);
+                if (o.Risky) IncidentState.AddPercent(t.Add(" · ÉXITO "), o.Chance);
+                else t.Add(" · SIN RIESGO");
+                if (row.IsDefault) t.Add(" · SE APLICA AL VENCER EL PLAZO");
+                row.TermsText = t.Text(row.TermsText);
+                t.Begin();
+                if (o.Risky) AddConsequences(AddConsequences(t.Add("ÉXITO: "), s, o.Success).Add(" · FRACASO: "), s, o.Failure);
+                else AddConsequences(t, s, o.Success);
+                row.OutcomeText = t.Text(row.OutcomeText);
+                IncidentResult can = s.Judge(inc, k);
+                row.CanChoose = can == IncidentResult.Ok;
+                row.Reason = row.CanChoose ? string.Empty : s.AddDetail(t.Begin(), inc, k, can).Text(row.Reason);
             }
         }
 
@@ -227,7 +275,40 @@ namespace Retaguardia.Presentation
             return sb.ToString();
         }
 
-        private static string Hours(double h) => h.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',') + " H";
+        /// <summary>El mismo texto que <see cref="Consequences"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        public static TextComposer AddConsequences(TextComposer into, IncidentState s, IncidentOutcome o)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            if (o == null || o.IsEmpty) return into.Add("SIN CONSECUENCIAS");
+            int start = into.Length;
+            if (!o.Gain.IsEmpty) s.AddDescribe(into.Add("RECUPERA "), o.Gain);
+            for (int i = 0; i < o.Losses.Count; i++)
+            {
+                if (into.Length > start) into.Add(" · ");
+                IncidentState.AddPercent(into.Add("PIERDE "), o.Losses[i].Share).Add(" DE ").Add(s.Economy.Catalog[o.Losses[i].Item].Name);
+            }
+
+            if (o.Injured > 0)
+            {
+                if (into.Length > start) into.Add(" · ");
+                into.Add(o.Injured).Add(o.Injured == 1 ? " HOMBRE" : " HOMBRES").Add(" A ENFERMERÍA ").Add(o.InjuredHours).Add(" H");
+            }
+
+            if (o.Effects.Count > 0)
+            {
+                if (into.Length > start) into.Add(" · ");
+                into.Add(o.Legend).Add(" DURANTE ").Add(o.Hours).Add(" H");
+            }
+
+            return into;
+        }
+
+        /// <summary>"14 H", "7,5 H": horas con coma decimal, compuestas en <paramref name="into"/> (0.0.91).</summary>
+        private static TextComposer AddHours(TextComposer into, double h)
+        {
+            int start = into.Length;
+            return into.Add(h, "0.#").Replace(start, '.', ',').Add(" H");
+        }
 
         public static string Branch(IncidentBranch b)
         {

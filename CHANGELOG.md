@@ -649,6 +649,23 @@ anterior, el panel conserva lo que ya mostraba.
   KB por refresco, los depósitos de 0,28 a 0,05 y el plano de 1,12 a 0,90, lo que queda son sus
   textos nuevos, y el Puesto de Mando entero, de 5,5 a 4,8 KB; en la fase 4 y en la campaña 2 no
   componen convoyes y no cambian.
+- **Centro de operaciones tácticas** (`IncidentModel`): concatenaba en cada recomposición la
+  cabecera, la cadencia (con sus horas en una cadena suelta), los totales, cada efecto en vigor y
+  cada asiento del diario con su hora, y en cada incidente abierto su código y su plazo y, en cada
+  opción, la etiqueta, las condiciones (con el coste y el porcentaje en cadenas sueltas), las
+  consecuencias de cada desenlace (con un `StringBuilder`) y el motivo de no poder ordenarla, que
+  componía lo que falta en Base Central con otro. Ahora lo compone todo en un búfer y conserva la
+  cadena que dice lo mismo. Los efectos entran al final y salen de cualquier sitio: se recorren de
+  arriba abajo y cada uno toma la cadena de su fila o de una de debajo, que todavía no se ha
+  reescrito, si dice lo mismo; los asientos del diario entran arriba y se recorren de abajo arriba.
+  `IncidentState` tiene versiones compuestas del porcentaje, el código, el coste, la cantidad y lo
+  que falta (`AddPercent`, `AddCode`, `AddDescribe`, `AddAmount` y `AddShortfall`, junto a las de
+  siempre), y separa el veredicto de una orden (`Judge`) de su motivo (`AddDetail`). `CanChoose`, por
+  el que pasan las órdenes del mando, se apoya en los dos y responde lo mismo: las huellas no
+  cambian. Cada recomposición reservaba de 424 B (sin incidentes) a 22 KB (cinco abiertos cuyo coste
+  no cubre Base Central); ahora, 0 B cuando lo que dice no cambia. En las partidas de la fase 3, de
+  la fase 4 y de la campaña 2 el centro se recompone en cada minuto sin que cambie lo que dice: pasa
+  de 0,04 KB por refresco a 0, y ningún refresco asigna.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1064,7 +1081,7 @@ de 62–301 B por ciclo según la hora a 47–133, y la consola entera, de 6,2�
 2,4–8,6; el refresco rápido, que este trabajo no toca, se queda igual (1,2–7,2 KB). El parte de
 rendimiento del juego pasa de 615 a 430 KB/s asignados, y el pico de un cuadro, de 219 a 92 KB. La
 memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que guardan los
-paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.457 KB, sin deriva
+paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.466 KB, sin deriva
 (vigilancia estable).
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
@@ -1080,7 +1097,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.90 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1354/1354, de ellas 198 nuevas:
+**Pruebas:** 1357/1357, de ellas 201 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1704,6 +1721,22 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   sueltas (uno con más artículos que los vectores de trabajo) no asigna memoria una vez creadas
   sus listas, y el panel de depósitos con palés que expedir recompone 200 veces sin asignar y
   conserva sus cadenas;
+- el centro de operaciones dice en cada recomposición lo mismo que uno recién creado y que la
+  concatenación de antes, copiada tal cual en la prueba: sin partida, sin incidentes, con los
+  aleatorios suspendidos, sin datos de cadencia, en calma (con medias enteras y con decimales), con
+  la media y el último abierto, de uno a once incidentes abiertos con el coste cubierto y sin
+  cubrir, con un solo hombre a enfermería, con el plazo que corre hasta su última media hora y
+  vence, con efectos en vigor que cesan del medio, del principio y del final, con el diario que
+  crece por encima de sus seis filas y en otra partida de diario más corto; lo que no cambia es la
+  misma cadena, y los efectos que suben de fila y los asientos que bajan conservan la suya;
+- el centro de operaciones recompone 200 veces sin asignar memoria cuando lo que dice no cambia:
+  sin incidentes, en calma, con la media y el último abierto, suspendido, con cinco incidentes
+  abiertos cuyo coste no cubre Base Central y con efectos en vigor y el diario lleno;
+- el porcentaje, el código, el coste, la cantidad (con unidad y sin ella), lo que falta (de uno o
+  de varios artículos), el veredicto y el motivo de no poder ordenar (cubierto, sin cubrir, opción
+  no prevista y cerrado, frente a `CanChoose` de antes, copiado tal cual) y las consecuencias de
+  cada desenlace del catálogo compuestos dicen lo mismo que con cadena, también detrás de otro
+  texto, y rechazan un búfer nulo;
 - el búfer busca lo último compuesto en un tramo de lo anterior igual que `IndexOf` ordinal sobre la
   cadena de antes, en listas vacías, con una parte, con varias, con mayúsculas y acentos, y con
   trozos que solo encajan a medias; y rechaza cada argumento fuera de rango con su nombre;
