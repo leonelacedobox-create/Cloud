@@ -6,6 +6,8 @@ using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Persistence;
 using Retaguardia.Core.Json;
+using Retaguardia.Core.Text;
+using Retaguardia.Core.Timing;
 using Retaguardia.Core.Trends;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
@@ -547,6 +549,330 @@ namespace Retaguardia.Tests.EditMode
             {
                 g.Dispose();
             }
+        }
+
+        [Test]
+        public void TheTrendFormatsComposeWhatTheirStringsSaid()
+        {
+            // AddValue, AddSigned, AddInterval y AddHours (0.0.91) frente a Value, Signed, Interval y Hours: cada decimal del
+            // catálogo y los de la caché, con y sin unidad, en los puntos medios de cada redondeo, en el paso a la notación con
+            // prefijo (100.000), con ceros con signo, NaN e infinitos.
+            var t = new TextComposer();
+            var values = new List<double>
+            {
+                0, -0.0, 1e-9, -1e-9, 0.0004, 0.0005, 0.00049999, 0.004, 0.005, 0.0049, 0.04, 0.05, 0.049, 0.45, 0.5, 0.55, 0.95, 1, 1.5, 2.5,
+                -0.5, -0.05, -0.005, -0.0005, 12.345, -12.345, 99999.4, 99999.5, 99999.99, 99999.9996, 100000, -100000, -99999.99, 123456.789,
+                1e9, -2.5e12, 1e300, double.Epsilon, -double.Epsilon, double.NaN, double.PositiveInfinity, double.NegativeInfinity,
+            };
+            for (int i = -4000; i <= 4000; i++) values.Add(i * 0.0125 + i * (double)i * 1e-7);
+            int plus = 0, minus = 0, zero = 0;
+            for (int decimals = 0; decimals <= 7; decimals++)
+            {
+                foreach (string unit in new[] { string.Empty, "U", "CART./H" })
+                {
+                    var d = new TrendDefinition { Decimals = decimals, Unit = unit };
+                    foreach (double v in values)
+                    {
+                        string what = decimals + " " + unit + " " + v.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+                        Assert.AreEqual(TrendFormat.Value(d, v, true), TrendFormat.AddValue(t.Begin(), d, v, true).ToString(), what);
+                        Assert.AreEqual(TrendFormat.Value(d, v, false), TrendFormat.AddValue(t.Begin(), d, v, false).ToString(), what);
+                        string signed = TrendFormat.Signed(d, v);
+                        Assert.AreEqual(signed, TrendFormat.AddSigned(t.Begin(), d, v).ToString(), what + " (con signo)");
+                        if (signed[0] == '±') zero++;
+                        else if (signed[0] == '-') minus++;
+                        else plus++;
+                    }
+                }
+            }
+
+            Assert.Greater(zero, 100, "Valores que se escriben como el cero.");
+            Assert.Greater(minus, 1000);
+            Assert.Greater(plus, 1000);
+            foreach (int minutes in new[] { 0, 1, 5, 10, 59, 60, 61, 90, 120, 360, 1439, 1440, 1500, 2880, 10080, -60, -1440 })
+            {
+                Assert.AreEqual(TrendFormat.Interval(minutes), TrendFormat.AddInterval(t.Begin(), minutes).ToString(), minutes.ToString());
+            }
+
+            // Con los puntos medios exactos de la décima (2,25 y 2,75 H; 54 y 66 H, que son 2,25 y 2,75 D): «F1» va al par.
+            foreach (double hours in new[] { -5, -0.001, 0, 1e-6, 0.0166, 0.0167, 0.5, 0.999, 0.9999999, 1, 1.04, 1.05, 1.25, 2.25, 2.35, 2.75, 47.94, 47.95, 47.96, 47.9999, 48, 48.1, 54, 66,
+                         100.45, 1e6,
+                         double.NaN, double.PositiveInfinity, double.NegativeInfinity })
+            {
+                Assert.AreEqual(TrendFormat.Hours(hours), TrendFormat.AddHours(t.Begin(), hours).ToString(), hours.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            }
+
+            Assert.AreEqual("12.3 H", TrendFormat.AddHours(t.Begin().Add("EN "), 12.34).ToString().Substring(3), "Detrás de otro texto.");
+        }
+
+        [Test]
+        public void TheTrendsTabComposesWhatItSaidAndKeepsTheStringsThatSayTheSame()
+        {
+            // La pestaña TENDENCIAS compone sus textos en el búfer (0.0.91): en cada paso dice lo que decía la concatenación de
+            // antes y lo que dice una pestaña recién creada con la misma selección, conserva la cadena de lo que dice lo mismo
+            // (también los rótulos de las marcas de los ejes) y, reconstruida sin que cambie nada, no asigna.
+            var gauges = new GaugeRegistry();
+            double minute = 0;
+            double rounds = 0;
+            gauges.Register("t.fuel", () => 1000 - minute % 3000 * 0.3);
+            gauges.Register("t.rounds", () => rounds);
+            gauges.Register("t.ratio", () => 0.5 + 0.4 * Math.Sin(minute / 400));
+            gauges.Register("t.gap", () => (long)minute / 200 % 5 == 0 ? double.NaN : minute * 0.01);
+            gauges.Register("t.big", () => 95000 + minute * 0.7);
+            gauges.Register("t.neg", () => -50 + minute % 900 * 0.02);
+            TrendDefinition fuel = Ser("trd.t.fuel", "FUEL", "t.fuel");
+            fuel.HasWarnBelow = true;
+            fuel.WarnBelow = 300;
+            TrendDefinition rate = Ser("trd.t.rounds", "RDS", "t.rounds", TrendMode.Rate, TrendGroup.Logistics);
+            rate.Unit = "CART./H";
+            TrendDefinition ratio = Ser("trd.t.ratio", "RAT", "t.ratio", TrendMode.Level, TrendGroup.Front);
+            ratio.Decimals = 2;
+            ratio.Unit = string.Empty;
+            ratio.ZeroBased = false;
+            ratio.HasWarnAbove = true;
+            ratio.WarnAbove = 0.8;
+            TrendDefinition gap = Ser("trd.t.gap", "GAP", "t.gap", TrendMode.Level, TrendGroup.Front);
+            gap.Decimals = 1;
+            gap.Unit = "KM";
+            gap.HasWarnAbove = true;
+            gap.WarnAbove = 100;
+            TrendDefinition big = Ser("trd.t.big", "BIG", "t.big", TrendMode.Level, TrendGroup.Rear);
+            big.Decimals = 1;
+            big.Unit = "L";
+            big.HasWarnAbove = true;
+            big.WarnAbove = 100500;
+            TrendDefinition neg = Ser("trd.t.neg", "NEG", "t.neg", TrendMode.Level, TrendGroup.Command);
+            var defs = new List<TrendDefinition>
+            {
+                Res("trd.res.fine", "F", 10, 12, 4),
+                Res("trd.res.coarse", "C", 60, 6, 3),
+                Res("trd.res.week", "S", 120, 80, 6),
+                Res("trd.res.day", "D", 1440, 10, 3),
+                fuel, rate, ratio, gap, big, neg,
+            };
+            var state = new TrendState(new TrendCatalog(defs), gauges);
+            state.Resolve();
+
+            var m = new TrendModel();
+            var rebuild = (Action)typeof(TrendModel).GetMethod("Rebuild", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .CreateDelegate(typeof(Action), m);
+            var seen = new HashSet<string>();
+            Dictionary<string, string> last = null;
+            int checks = 0, kept = 0, changed = 0;
+            string[] ids = { "trd.t.fuel", "trd.t.rounds", "trd.t.ratio", "trd.t.gap", "trd.t.big", "trd.t.neg" };
+
+            void Look(string where)
+            {
+                m.Refresh(state);
+                var fresh = new TrendModel();
+                fresh.SelectResolution(m.ResolutionIndex);
+                fresh.Select(m.Selected.Id);
+                fresh.SetCompare(m.Compare != null ? m.Compare.Id : null);
+                fresh.Refresh(state);
+                if (m.Hover >= 0) fresh.HoverAt(m.Chart.X(m.Hover));
+                Dictionary<string, string> now = Texts(m);
+                PanelTexts.AreEqual(Texts(fresh), now, where + " (recién creada) ");
+                PanelTexts.AreEqual(AsBefore(m, state, seen), now, where + " (como antes) ");
+                PanelTexts.Kept(last, now, where + " ", ref kept, ref changed);
+                last = now;
+                checks++;
+
+                // Reconstruida otra vez sin que cambie nada: las mismas cadenas, sin asignar.
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                rebuild();
+                m.HoverAt(m.Hover >= 0 ? m.Chart.X(m.Hover) : -1);
+                long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+                Assert.AreEqual(0, bytes, where + ": reconstruida sin cambios");
+                foreach (KeyValuePair<string, string> kv in Texts(m)) Assert.AreSame(now[kv.Key], kv.Value, where + " (otra vez) " + kv.Key);
+            }
+
+            Look("sin muestras");
+            for (long t = 0; t <= 15000; t++)
+            {
+                minute = t;
+                rounds += 2 + (t / 500 % 3);
+                state.Sample(t);
+                if (t % 50 != 0) continue;
+                long step = t / 50;
+                if (step % 7 == 0) m.Select(ids[(int)(step / 7 % ids.Length)]);
+                if (step % 11 == 0) m.SelectResolution((int)(step / 11 % 4));
+                if (step % 13 == 0) m.SetCompare(step % 26 == 0 ? null : ids[(int)((step / 13 + 2) % ids.Length)]);
+                m.Refresh(state);
+                m.HoverAt(step % 5 == 0 ? -1 : (float)(step % 17) / 16);
+                Look("minuto " + t);
+            }
+
+            // La serie con huecos en la resolución fina, toda su ventana dentro de un hueco (de 15.000 a 15.200).
+            m.Select("trd.t.gap");
+            m.SelectResolution(0);
+            for (long t = 15001; t <= 15150; t++)
+            {
+                minute = t;
+                state.Sample(t);
+                if (t % 30 == 0) Look("en el hueco, minuto " + t);
+            }
+
+            // La primera muestra tras el hueco ya pasa del umbral, sin muestras para el ajuste: rebasado sin ajuste; y con ellas.
+            for (long t = 15151; t <= 15230; t++)
+            {
+                minute = t;
+                state.Sample(t);
+                if (t == 15200 || t == 15230) Look("tras el hueco, minuto " + t);
+            }
+
+            string[] required =
+            {
+                "aproximándose", "rebasado", "rebasado desde antes", "rebasado sin ajuste", "sin riesgo", "sin umbral", "insuficientes", "sin muestras", "con comparación", "cursor",
+                "marcas de hora", "marcas de día", "con prefijo", "±", "alarmas", "una alarma", "sin alarmas", "sin datos",
+            };
+            foreach (string r in required) Assert.IsTrue(seen.Contains(r), "Sin pasar por «" + r + "»: " + string.Join(", ", seen.OrderBy(x => x)));
+            string counts = " (" + checks + " comprobaciones, " + kept + " conservadas, " + changed + " cambiadas)";
+            Assert.Greater(checks, 300, counts);
+            Assert.Greater(kept, 4500, counts);
+            Assert.Greater(changed, 2000, counts);
+        }
+
+        private static Dictionary<string, string> Texts(TrendModel m)
+        {
+            var d = new Dictionary<string, string>
+            {
+                [".Status"] = m.Status,
+                [".AlarmText"] = m.AlarmText,
+                [".HeaderText"] = m.HeaderText,
+                [".SpanText"] = m.SpanText,
+                [".StatsText"] = m.StatsText,
+                [".SlopeText"] = m.SlopeText,
+                [".ForecastText"] = m.ForecastText,
+                [".HoverText"] = m.HoverText,
+            };
+            for (int i = 0; i < m.Rows.Count; i++)
+            {
+                d[".Rows[" + i + "].ValueText"] = m.Rows[i].ValueText;
+                d[".Rows[" + i + "].DeltaText"] = m.Rows[i].DeltaText;
+            }
+
+            for (int i = 0; i < m.Chart.ValueTicks.Count; i++) d[".Chart.ValueTicks[" + i + "]"] = m.Chart.ValueTicks[i].Label;
+            for (int i = 0; i < m.Chart.TimeTicks.Count; i++) d[".Chart.TimeTicks[" + i + "]"] = m.Chart.TimeTicks[i].Label;
+            return d;
+        }
+
+        /// <summary>Los textos de la pestaña como los concatenaba la 0.0.74–0.0.90, a partir de sus cifras.</summary>
+        private static Dictionary<string, string> AsBefore(TrendModel m, TrendState state, HashSet<string> seen)
+        {
+            TrendTrack track = state.Tracks[m.ResolutionIndex];
+            TrendDefinition res = track.Resolution;
+            TrendChart c = m.Chart;
+            var e = new Dictionary<string, string>
+            {
+                [".Status"] = m.Status,
+                [".AlarmText"] = m.Alarms == 0 ? "SIN INDICADORES EN ALARMA" : m.Alarms == 1 ? "1 INDICADOR EN ALARMA" : m.Alarms + " INDICADORES EN ALARMA",
+                [".HeaderText"] = "RESOLUCIÓN " + res.Name + " · " + res.Abbreviation + " · MUESTRA CADA " + TrendFormat.Interval(res.IntervalMinutes),
+                [".SpanText"] = track.Count == 0 ? "SIN MUESTRAS" : track.Count + " DE " + track.Capacity + " MUESTRAS · ÚLTIMA " + new CampaignTime(track.LastMinute * 60),
+                [".StatsText"] = string.Empty,
+                [".SlopeText"] = string.Empty,
+                [".ForecastText"] = string.Empty,
+                [".HoverText"] = string.Empty,
+            };
+            seen.Add(m.Alarms == 0 ? "sin alarmas" : m.Alarms == 1 ? "una alarma" : "alarmas");
+            for (int i = 0; i < m.Rows.Count; i++)
+            {
+                TrendRow row = m.Rows[i];
+                e[".Rows[" + i + "].ValueText"] = TrendFormat.Value(row.Definition, row.Latest, true);
+                e[".Rows[" + i + "].DeltaText"] = double.IsNaN(row.Delta) ? string.Empty : TrendFormat.Signed(row.Definition, row.Delta);
+                if (e[".Rows[" + i + "].DeltaText"].StartsWith("±", StringComparison.Ordinal)) seen.Add("±");
+                if (Math.Abs(row.Latest) >= 100000) seen.Add("con prefijo");
+            }
+
+            int n = track.Count;
+            TrendRow sel = m.Selected;
+            if (sel == null || n == 0)
+            {
+                e[".ForecastText"] = "SIN MUESTRAS DEL REGISTRADOR";
+                seen.Add("sin muestras");
+                return e;
+            }
+
+            TrendDefinition d = sel.Definition;
+            int s = sel.SeriesIndex;
+            bool valid = !double.IsNaN(c.Min);
+            double low = valid ? c.Min : 0, high = valid ? c.Max : 1;
+            if (d.ZeroBased && low > 0) low = 0;
+            if (d.ZeroBased && high < 0) high = 0;
+            if (d.HasThreshold)
+            {
+                low = Math.Min(low, d.Threshold);
+                high = Math.Max(high, d.Threshold);
+            }
+
+            TrendMath.Axis(low, high, 4, out double axisLow, out double axisHigh, out double axisStep);
+            int k = 0;
+            for (double t = axisLow; t <= axisHigh + axisStep * 1e-6; t += axisStep) e[".Chart.ValueTicks[" + k++ + "]"] = TrendFormat.Value(d, Math.Abs(t) < axisStep * 1e-9 ? 0 : t, false);
+            long step = c.SpanMinutes <= 36 * 60 ? 240 : c.SpanMinutes <= 8 * 1440 ? 1440 : 2880;
+            if (step < track.IntervalMinutes) step = track.IntervalMinutes;
+            long first = Math.Max(0, (c.FirstMinute + step - 1) / step * step);
+            k = 0;
+            for (long at = first; at <= c.LastMinute; at += step)
+            {
+                var time = new CampaignTime(at * 60);
+                e[".Chart.TimeTicks[" + k++ + "]"] = step < 1440 ? time.Hour.ToString("00", System.Globalization.CultureInfo.InvariantCulture) + ":00" : "D+" + time.Day.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                seen.Add(step < 1440 ? "marcas de hora" : "marcas de día");
+            }
+
+            e[".StatsText"] = !valid
+                ? "SIN DATOS EN LA VENTANA"
+                : "MÍN " + TrendFormat.Value(d, c.Min, false) + " · MÁX " + TrendFormat.Value(d, c.Max, false) + " · MEDIA " + TrendFormat.Value(d, c.Mean, false) + " " + d.Unit;
+            if (!valid) seen.Add("sin datos");
+            if (m.Hover >= 0)
+            {
+                string hover = new CampaignTime(track.MinuteAt(m.Hover) * 60) + " · " + sel.Abbr + " " + TrendFormat.Value(d, track.Value(s, m.Hover), true);
+                if (m.Compare != null) hover += " · " + m.Compare.Abbr + " " + TrendFormat.Value(m.Compare.Definition, track.Value(m.Compare.SeriesIndex, m.Hover), true);
+                e[".HoverText"] = hover;
+                seen.Add("cursor");
+                if (m.Compare != null) seen.Add("con comparación");
+            }
+
+            int from = Math.Max(0, n - Math.Max(2, res.FitSamples));
+            string breached = null;
+            if (m.Forecast == TrendForecast.Breached)
+            {
+                int start = (int)((m.ForecastMinute - track.MinuteAt(0)) / track.IntervalMinutes);
+                breached = (d.HasWarnBelow ? "BAJO EL UMBRAL DE " : "SOBRE EL UMBRAL DE ") + TrendFormat.Value(d, d.Threshold, true)
+                    + (start == 0 && track.Count == track.Capacity ? " DESDE ANTES DE " : " DESDE ") + new CampaignTime(m.ForecastMinute * 60);
+                seen.Add(start == 0 && track.Count == track.Capacity ? "rebasado desde antes" : "rebasado");
+            }
+
+            if (!TrendMath.Fit(track, s, from, n, out double slope, out double intercept, out int used))
+            {
+                e[".SlopeText"] = "AJUSTE: MUESTRAS INSUFICIENTES";
+                e[".ForecastText"] = breached ?? (d.HasThreshold ? "PRONÓSTICO DE UMBRAL: MUESTRAS INSUFICIENTES" : "SIN UMBRAL DE REGLAMENTO");
+                seen.Add(breached != null ? "rebasado sin ajuste" : "insuficientes");
+                return e;
+            }
+
+            e[".SlopeText"] = "RITMO " + TrendFormat.Signed(d, slope * 60) + " " + d.Unit + " POR HORA · AJUSTE SOBRE " + used + " MUESTRAS";
+            if (!d.HasThreshold)
+            {
+                e[".ForecastText"] = "SIN UMBRAL DE REGLAMENTO";
+                seen.Add("sin umbral");
+            }
+            else if (breached != null)
+            {
+                e[".ForecastText"] = breached;
+            }
+            else if (m.Forecast == TrendForecast.Approaching)
+            {
+                double reference = double.IsNaN(sel.Latest) ? intercept : sel.Latest;
+                double minutes = (d.Threshold - reference) / slope;
+                e[".ForecastText"] = "UMBRAL DE " + TrendFormat.Value(d, d.Threshold, true) + " PREVISTO EN " + TrendFormat.Hours(minutes / 60.0) + " (" + new CampaignTime(m.ForecastMinute * 60) + ")";
+                seen.Add("aproximándose");
+            }
+            else
+            {
+                Assert.AreEqual(TrendForecast.Clear, m.Forecast);
+                e[".ForecastText"] = "SIN RIESGO DE UMBRAL AL RITMO ACTUAL";
+                seen.Add("sin riesgo");
+            }
+
+            return e;
         }
 
         private static bool SettingsModelShortcut(string id, out CommandTab tab) => ShortcutMap.TryAction(id, out ShortcutAction _, out tab);

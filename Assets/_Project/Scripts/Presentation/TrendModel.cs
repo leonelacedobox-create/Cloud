@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Retaguardia.Core;
 using Retaguardia.Core.Numerics;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Simulation.Trends;
@@ -188,6 +189,12 @@ namespace Retaguardia.Presentation
 
         private readonly List<TrendBlock> _blocks = new List<TrendBlock>();
         private readonly List<TrendRow> _rows = new List<TrendRow>();
+
+        // 0.0.91: los textos se componen en el búfer y conservan su cadena mientras dicen lo mismo; las marcas de los ejes,
+        // la suya en la misma posición.
+        private readonly TextComposer _text = new TextComposer();
+        private readonly List<string> _valueLabels = new List<string>(16);
+        private readonly List<string> _timeLabels = new List<string>(16);
         private TrendState _state;
         private int _builtRevision = -1;
         private int _selectionRevision;
@@ -393,7 +400,7 @@ namespace Retaguardia.Presentation
                 for (int r = 0; r < block.Rows.Count; r++)
                 {
                     TrendRow row = block.Rows[r];
-                    BuildRow(row, track, fit);
+                    BuildRow(_text, row, track, fit);
                     row.Selected = row.Id == _selected;
                     if (row.Selected) Selected = row;
                     if (row.Alarm) block.Alarms++;
@@ -411,25 +418,27 @@ namespace Retaguardia.Presentation
                 }
             }
 
-            AlarmText = Alarms == 0 ? "SIN INDICADORES EN ALARMA" : Alarms == 1 ? "1 INDICADOR EN ALARMA" : Alarms + " INDICADORES EN ALARMA";
-            HeaderText = "RESOLUCIÓN " + res.Name + " · " + res.Abbreviation + " · MUESTRA CADA " + TrendFormat.Interval(res.IntervalMinutes);
+            TextComposer t = _text;
+            AlarmText = Alarms == 0 ? "SIN INDICADORES EN ALARMA" : Alarms == 1 ? "1 INDICADOR EN ALARMA" : t.Begin().Add(Alarms).Add(" INDICADORES EN ALARMA").Text(AlarmText);
+            HeaderText = TrendFormat.AddInterval(t.Begin().Add("RESOLUCIÓN ").Add(res.Name).Add(" · ").Add(res.Abbreviation).Add(" · MUESTRA CADA "), res.IntervalMinutes)
+                .Text(HeaderText);
             SpanText = track.Count == 0
                 ? "SIN MUESTRAS"
-                : track.Count + " DE " + track.Capacity + " MUESTRAS · ÚLTIMA " + new CampaignTime(track.LastMinute * 60);
+                : new CampaignTime(track.LastMinute * 60).AddTo(t.Begin().Add(track.Count).Add(" DE ").Add(track.Capacity).Add(" MUESTRAS · ÚLTIMA ")).Text(SpanText);
             BuildChart(track, fit);
             if (_hover >= Chart.Count) _hover = -1;
             BuildHover();
             Revision++;
         }
 
-        private static void BuildRow(TrendRow row, TrendTrack track, int fit)
+        private static void BuildRow(TextComposer t, TrendRow row, TrendTrack track, int fit)
         {
             TrendDefinition d = row.Definition;
             int s = row.SeriesIndex;
             int n = track.Count;
             double latest = n > 0 ? track.Value(s, n - 1) : double.NaN;
             row.Latest = latest;
-            row.ValueText = TrendFormat.Value(d, latest, true);
+            row.ValueText = TrendFormat.AddValue(t.Begin(), d, latest, true).Text(row.ValueText);
             row.Alarm = !double.IsNaN(latest) && d.Alarming(latest);
 
             int from = Math.Max(0, n - fit);
@@ -437,7 +446,7 @@ namespace Retaguardia.Presentation
             for (int i = from; i < n - 1 && double.IsNaN(earlier); i++) earlier = track.Value(s, i);
             row.Delta = double.IsNaN(latest) || double.IsNaN(earlier) ? double.NaN : latest - earlier;
             row.Direction = TrendMath.Direction(row.Delta, latest, earlier);
-            row.DeltaText = double.IsNaN(row.Delta) ? string.Empty : TrendFormat.Signed(d, row.Delta);
+            row.DeltaText = double.IsNaN(row.Delta) ? string.Empty : TrendFormat.AddSigned(t.Begin(), d, row.Delta).Text(row.DeltaText);
 
             row.Worsening = false;
             if (!row.Alarm && d.HasThreshold && TrendMath.Fit(track, s, Math.Max(0, n - fit), n, out double slope, out _, out _) && !double.IsNaN(latest))
@@ -456,6 +465,8 @@ namespace Retaguardia.Presentation
         private void BuildChart(TrendTrack track, int fit)
         {
             TrendChart c = Chart;
+            Keep(c.ValueTicks, _valueLabels);
+            Keep(c.TimeTicks, _timeLabels);
             c.ValueTicks.Clear();
             c.TimeTicks.Clear();
             c.HasFit = false;
@@ -478,9 +489,11 @@ namespace Retaguardia.Presentation
             c.FirstMinute = track.LastMinute - c.SpanMinutes;
             Forecast = TrendForecast.Insufficient;
             ForecastMinute = -1;
+            string forecast = ForecastText, stats = StatsText, slopeText = SlopeText;
             ForecastText = string.Empty;
             StatsText = string.Empty;
             SlopeText = string.Empty;
+            TextComposer t = _text;
             TrendRow row = Selected;
             if (row == null || n == 0)
             {
@@ -522,9 +535,10 @@ namespace Retaguardia.Presentation
             TrendMath.Axis(low, high, 4, out double axisLow, out double axisHigh, out double step);
             c.AxisLow = axisLow;
             c.AxisHigh = axisHigh;
-            for (double t = axisLow; t <= axisHigh + step * 1e-6; t += step)
+            for (double tick = axisLow; tick <= axisHigh + step * 1e-6; tick += step)
             {
-                c.ValueTicks.Add(new TrendTick(Norm(t, axisLow, axisHigh), TrendFormat.Value(d, Math.Abs(t) < step * 1e-9 ? 0 : t, false)));
+                string label = TrendFormat.AddValue(t.Begin(), d, Math.Abs(tick) < step * 1e-9 ? 0 : tick, false).Text(Label(_valueLabels, c.ValueTicks.Count));
+                c.ValueTicks.Add(new TrendTick(Norm(tick, axisLow, axisHigh), label));
             }
 
             for (int i = 0; i < n; i++)
@@ -539,12 +553,13 @@ namespace Retaguardia.Presentation
                 c.ThresholdY = Norm(d.Threshold, axisLow, axisHigh);
             }
 
-            BuildTimeTicks(c, track.IntervalMinutes);
+            BuildTimeTicks(t, c, track.IntervalMinutes, _timeLabels);
             BuildOverlay(c, track);
 
             StatsText = valid == 0
                 ? "SIN DATOS EN LA VENTANA"
-                : "MÍN " + TrendFormat.Value(d, min, false) + " · MÁX " + TrendFormat.Value(d, max, false) + " · MEDIA " + TrendFormat.Value(d, c.Mean, false) + " " + d.Unit;
+                : TrendFormat.AddValue(TrendFormat.AddValue(TrendFormat.AddValue(t.Begin().Add("MÍN "), d, min, false).Add(" · MÁX "), d, max, false).Add(" · MEDIA "), d, c.Mean, false)
+                    .Add(' ').Add(d.Unit).Text(stats);
 
             int from = Math.Max(0, n - fit);
             if (!TrendMath.Fit(track, s, from, n, out double slope, out double intercept, out int used))
@@ -552,7 +567,7 @@ namespace Retaguardia.Presentation
                 Forecast = d.HasThreshold ? TrendForecast.Insufficient : TrendForecast.NoThreshold;
                 SlopeText = "AJUSTE: MUESTRAS INSUFICIENTES";
                 ForecastText = d.HasThreshold ? "PRONÓSTICO DE UMBRAL: MUESTRAS INSUFICIENTES" : "SIN UMBRAL DE REGLAMENTO";
-                if (d.HasThreshold && row.Alarm) Breached(track, s, d);
+                if (d.HasThreshold && row.Alarm) Breached(track, s, d, forecast);
                 return;
             }
 
@@ -564,7 +579,8 @@ namespace Retaguardia.Presentation
             c.FitY0 = Norm(intercept + slope * x0, axisLow, axisHigh);
             c.FitY1 = Norm(intercept, axisLow, axisHigh);
             c.SlopePerHour = slope * 60;
-            SlopeText = "RITMO " + TrendFormat.Signed(d, c.SlopePerHour) + " " + d.Unit + " POR HORA · AJUSTE SOBRE " + used + " MUESTRAS";
+            SlopeText = TrendFormat.AddSigned(t.Begin().Add("RITMO "), d, c.SlopePerHour).Add(' ').Add(d.Unit).Add(" POR HORA · AJUSTE SOBRE ").Add(used).Add(" MUESTRAS")
+                .Text(slopeText);
 
             if (!d.HasThreshold)
             {
@@ -576,7 +592,7 @@ namespace Retaguardia.Presentation
             double latest = row.Latest;
             if (row.Alarm)
             {
-                Breached(track, s, d);
+                Breached(track, s, d, forecast);
                 return;
             }
 
@@ -587,8 +603,8 @@ namespace Retaguardia.Presentation
             {
                 Forecast = TrendForecast.Approaching;
                 ForecastMinute = track.LastMinute + (long)Math.Ceiling(minutes);
-                ForecastText = "UMBRAL DE " + TrendFormat.Value(d, d.Threshold, true) + " PREVISTO EN " + TrendFormat.Hours(minutes / 60.0)
-                    + " (" + new CampaignTime(ForecastMinute * 60) + ")";
+                TrendFormat.AddHours(TrendFormat.AddValue(t.Begin().Add("UMBRAL DE "), d, d.Threshold, true).Add(" PREVISTO EN "), minutes / 60.0).Add(" (");
+                ForecastText = new CampaignTime(ForecastMinute * 60).AddTo(t).Add(')').Text(forecast);
             }
             else
             {
@@ -597,7 +613,7 @@ namespace Retaguardia.Presentation
             }
         }
 
-        private void Breached(TrendTrack track, int s, TrendDefinition d)
+        private void Breached(TrendTrack track, int s, TrendDefinition d, string forecast)
         {
             Forecast = TrendForecast.Breached;
             int start = track.Count - 1;
@@ -609,11 +625,12 @@ namespace Retaguardia.Presentation
             }
 
             ForecastMinute = track.MinuteAt(start);
-            ForecastText = (d.HasWarnBelow ? "BAJO EL UMBRAL DE " : "SOBRE EL UMBRAL DE ") + TrendFormat.Value(d, d.Threshold, true)
-                + (start == 0 && track.Count == track.Capacity ? " DESDE ANTES DE " : " DESDE ") + new CampaignTime(ForecastMinute * 60);
+            TrendFormat.AddValue(_text.Begin().Add(d.HasWarnBelow ? "BAJO EL UMBRAL DE " : "SOBRE EL UMBRAL DE "), d, d.Threshold, true)
+                .Add(start == 0 && track.Count == track.Capacity ? " DESDE ANTES DE " : " DESDE ");
+            ForecastText = new CampaignTime(ForecastMinute * 60).AddTo(_text).Text(forecast);
         }
 
-        private static void BuildTimeTicks(TrendChart c, int interval)
+        private static void BuildTimeTicks(TextComposer text, TrendChart c, int interval, List<string> labels)
         {
             long step = c.SpanMinutes <= 36 * 60 ? 240 : c.SpanMinutes <= 8 * 1440 ? 1440 : 2880;
             if (step < interval) step = interval;
@@ -622,10 +639,9 @@ namespace Retaguardia.Presentation
             for (long m = first; m <= c.LastMinute; m += step)
             {
                 var t = new CampaignTime(m * 60);
-                string label = step < 1440
-                    ? t.Hour.ToString("00", CultureInfo.InvariantCulture) + ":00"
-                    : "D+" + t.Day.ToString(CultureInfo.InvariantCulture);
-                c.TimeTicks.Add(new TrendTick((float)((m - c.FirstMinute) / (double)c.SpanMinutes), label));
+                if (step < 1440) text.Begin().Add((long)t.Hour, "00").Add(":00");
+                else text.Begin().Add("D+").Add((long)t.Day, "0");
+                c.TimeTicks.Add(new TrendTick((float)((m - c.FirstMinute) / (double)c.SpanMinutes), text.Text(Label(labels, c.TimeTicks.Count))));
             }
         }
 
@@ -664,10 +680,20 @@ namespace Retaguardia.Presentation
 
             TrendTrack track = _state.Tracks[_resolution];
             double v = track.Value(Selected.SeriesIndex, _hover);
-            string text = new CampaignTime(track.MinuteAt(_hover) * 60) + " · " + Selected.Abbr + " " + TrendFormat.Value(Selected.Definition, v, true);
-            if (Compare != null) text += " · " + Compare.Abbr + " " + TrendFormat.Value(Compare.Definition, track.Value(Compare.SeriesIndex, _hover), true);
-            HoverText = text;
+            TextComposer t = new CampaignTime(track.MinuteAt(_hover) * 60).AddTo(_text.Begin()).Add(" · ").Add(Selected.Abbr).Add(' ');
+            TrendFormat.AddValue(t, Selected.Definition, v, true);
+            if (Compare != null) TrendFormat.AddValue(t.Add(" · ").Add(Compare.Abbr).Add(' '), Compare.Definition, track.Value(Compare.SeriesIndex, _hover), true);
+            HoverText = t.Text(HoverText);
         }
+
+        /// <summary>Guarda los rótulos de las marcas antes de rehacerlas, para conservar el de cada posición si dice lo mismo.</summary>
+        private static void Keep(List<TrendTick> ticks, List<string> labels)
+        {
+            labels.Clear();
+            for (int i = 0; i < ticks.Count; i++) labels.Add(ticks[i].Label);
+        }
+
+        private static string Label(List<string> labels, int index) => index < labels.Count ? labels[index] : null;
 
         private static float Norm(double v, double low, double high) => high > low ? (float)((v - low) / (high - low)) : 0.5f;
     }
@@ -817,6 +843,55 @@ namespace Retaguardia.Presentation
             if (double.IsNaN(v) || double.IsInfinity(v)) return NoData;
             string text = Math.Abs(v) >= 100000 ? NumberFormatter.Format(v) : v.ToString("F" + d.Decimals, CultureInfo.InvariantCulture);
             return unit && d.Unit.Length > 0 ? text + " " + d.Unit : text;
+        }
+
+        private static readonly string[] Fixed = { "F0", "F1", "F2", "F3", "F4", "F5", "F6" };
+
+        private static string FixedOf(int decimals) => decimals >= 0 && decimals < Fixed.Length ? Fixed[decimals] : "F" + decimals;
+
+        /// <summary>El texto de <see cref="Value"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        public static TextComposer AddValue(TextComposer into, TrendDefinition d, double v, bool unit)
+        {
+            if (double.IsNaN(v) || double.IsInfinity(v)) return into.Add(NoData);
+            if (Math.Abs(v) >= 100000) NumberFormatter.AddFormat(into, v);
+            else into.Add(v, FixedOf(d.Decimals));
+            return unit && d.Unit.Length > 0 ? into.Add(' ').Add(d.Unit) : into;
+        }
+
+        /// <summary>
+        /// El texto de <see cref="Signed"/>, compuesto en <paramref name="into"/> (0.0.91): «±» si el valor se escribe como el cero de
+        /// la serie, el signo si no.
+        /// </summary>
+        public static TextComposer AddSigned(TextComposer into, TrendDefinition d, double v)
+        {
+            double a = Math.Abs(v);
+            return AddValue(into.Add(PrintsZero(d, a) ? '±' : v < 0 ? '-' : '+'), d, a, false);
+        }
+
+        /// <summary>Si <paramref name="a"/> (no negativo) se escribe como <c>Value(d, 0, false)</c>: solo ceros con los decimales de la serie.</summary>
+        private static bool PrintsZero(TrendDefinition d, double a)
+        {
+            if (double.IsNaN(a) || double.IsInfinity(a) || a >= 100000) return false;
+            Span<char> buf = stackalloc char[32];
+            if (!a.TryFormat(buf, out int written, FixedOf(d.Decimals), CultureInfo.InvariantCulture)) return false;
+            for (int i = 0; i < written; i++)
+            {
+                if (buf[i] != '0' && buf[i] != '.') return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>El texto de <see cref="Interval"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        public static TextComposer AddInterval(TextComposer into, int minutes) =>
+            minutes % 1440 == 0 ? into.Add(minutes / 1440).Add(" D") : minutes % 60 == 0 ? into.Add(minutes / 60).Add(" H") : into.Add(minutes).Add(" MIN");
+
+        /// <summary>El texto de <see cref="Hours"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        public static TextComposer AddHours(TextComposer into, double hours)
+        {
+            if (hours < 1) return into.Add((long)Math.Max(1, (int)Math.Ceiling(hours * 60)), "0").Add(" MIN");
+            if (hours < 48) return into.Add(hours, "F1").Add(" H");
+            return into.Add(hours / 24, "F1").Add(" D");
         }
 
         public static string Signed(TrendDefinition d, double v)

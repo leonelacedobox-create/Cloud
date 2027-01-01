@@ -766,6 +766,14 @@ anterior, el panel conserva lo que ya mostraba.
   M.TABLERO pasa de 0,60 KB por refresco a 0,22, y asignan 19 de 60 refrescos en vez de 22; el
   Puesto de Mando entero, de 4,5 a 4,1 KB. El avance del acopio se calcula en un solo sitio, sin el
   tope en 1 de cada artículo, que sobraba.
+- **Tendencias** (`TrendModel`): la pestaña se reconstruye con cada muestra del registrador, y
+  concatenaba el valor y la variación de cada serie, los rótulos de las marcas de los ejes, la
+  cabecera, el lapso, las estadísticas, el ritmo, el pronóstico y la lectura del cursor. Ahora los
+  compone en un búfer y conserva la cadena que dice lo mismo, también el rótulo de cada marca en su
+  posición; `TrendFormat.AddValue`, `AddSigned`, `AddInterval` y `AddHours` (nuevos) componen lo
+  mismo que `Value`, `Signed`, `Interval` y `Hours`. En dos horas del escenario de estrés, la
+  pestaña pasa de 206 KB a 35 en sus 24 reconstrucciones: lo que queda es lo que cambia con cada
+  muestra, el último valor, la variación y la hora de la última.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1179,9 +1187,9 @@ Otras 9 líneas bajan entre 1,8 y 4,7 B; ninguna sube.
 En el escenario de estrés de la 0.0.90 (diez horas de juego a x100, sin sondas), la simulación pasa
 de 62–301 B por ciclo según la hora a 47–133, y la consola entera, de 6,2–17,6 KB por cuadro a
 1,1–1,9; el refresco rápido (el reloj, la radio y las alertas) pasa de 1,2–7,2 KB a 0,3–0,6. El
-parte de rendimiento del juego pasa de 615 a 274 KB/s asignados, y el pico de un cuadro, de 219 a
+parte de rendimiento del juego pasa de 615 a 268 KB/s asignados, y el pico de un cuadro, de 219 a
 66 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
-guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.447 KB, sin
+guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.448 KB, sin
 deriva (vigilancia estable).
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
@@ -1197,7 +1205,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.90 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1379/1379, de ellas 223 nuevas:
+**Pruebas:** 1381/1381, de ellas 225 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1902,6 +1910,14 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   su obra, las tres competencias y al retirarlas. El plano del tablero da en cada paso del plano de
   fábrica los mismos estados, limitantes, recuentos, resumen y línea corta que el plano entero, sin
   sus textos, y refrescado sin cambios no asigna;
+- los formatos de las tendencias componen lo que decían sus cadenas con 0 a 7 decimales, con y sin
+  unidad y con 8.000 valores, también en blanco, infinitos, con prefijo, a punto de redondear a
+  cero (±) y en los puntos medios de la décima; y la pestaña dice lo que decía la concatenación de
+  antes y lo que dice una recién creada durante diez días de muestras en cuatro resoluciones: con
+  comparación, cursor, marcas de hora y de día, alarmas, series con huecos y toda la ventana en
+  blanco, y el pronóstico sin umbral, con muestras insuficientes, sin riesgo, aproximándose y
+  rebasado, antes de la ventana y sin ajuste. Lo que dice lo mismo conserva su cadena, y
+  reconstruirla sin muestras nuevas no asigna;
 - el búfer busca lo último compuesto en un tramo de lo anterior igual que `IndexOf` ordinal sobre la
   cadena de antes, en listas vacías, con una parte, con varias, con mayúsculas y acentos, y con
   trozos que solo encajan a medias; y rechaza cada argumento fuera de rango con su nombre;
