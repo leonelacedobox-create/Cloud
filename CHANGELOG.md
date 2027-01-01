@@ -1165,9 +1165,9 @@ Otras 9 líneas bajan entre 1,8 y 4,7 B; ninguna sube.
 
 En el escenario de estrés de la 0.0.90 (diez horas de juego a x100, sin sondas), la simulación pasa
 de 62–301 B por ciclo según la hora a 47–133, y la consola entera, de 6,2–17,6 KB por cuadro a
-1,3–2,1; el refresco rápido (el reloj, la radio y las alertas) pasa de 1,2–7,2 KB a 0,3–0,6. El
-parte de rendimiento del juego pasa de 615 a 278 KB/s asignados, y el pico de un cuadro, de 219 a
-82 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
+1,1–1,9; el refresco rápido (el reloj, la radio y las alertas) pasa de 1,2–7,2 KB a 0,3–0,6. El
+parte de rendimiento del juego pasa de 615 a 276 KB/s asignados, y el pico de un cuadro, de 219 a
+75 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
 guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.465 KB, sin
 deriva (vigilancia estable).
 
@@ -1998,6 +1998,12 @@ también la primera llamada de `EmergencyFeedback.Step`. Esa llamada puede prepa
 lo que usa (4160 B en una suite completa con la máquina cargada, 0 B en otras), según el momento del
 compilador en segundo plano, y la comprobación fallaba a veces sin que cambiara nada. El escenario ya
 llamaba una vez a `Observe` antes de medir; ahora llama también a `Step` con 0 s, que no cambia nada.
+
+La comprobación del coste de los ajustes de la 0.0.71 (escenario `CommandSettings`) medía una sola tanda
+de 200.000 lecturas, que debían quedar por debajo de 200 ns cada una. Con el mismo código y la máquina
+en reposo, una tanda daba 120-170 ns o 210-350 ns según la ejecución, también en la base: la tanda
+puede correr antes de que el compilador optimice lo que lee. Ahora mide cinco tandas y se queda con la
+mejor, y cuenta la asignación de las cinco, que sigue en 0 B. En ocho ejecuciones seguidas da 130-145 ns.
 
 La comprobación de integridad del código de campaña de la 0.0.83 (escenario `Transfer`) pedía que se
 rechazara cada uno de 240 caracteres cambiados al azar. Pero DEFLATE admite a veces otro código para
