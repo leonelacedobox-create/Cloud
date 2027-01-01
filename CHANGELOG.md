@@ -512,6 +512,24 @@ anterior, el panel conserva lo que ya mostraba.
   pasa de 2,7 KB por refresco a 0,1 KB en la fase 3 (asignan los refrescos que traen tráfico nuevo)
   y de 1,2 KB a 0,0 KB en la campaña 2 (ninguno de los 60 refrescos asigna). El Puesto de Mando
   entero pasa de 14,4 a 11,7 KB en la fase 3 y de 7,2 a 6,1 KB en la campaña 2.
+- **Contratos al recomponer** (`ContractModel`): vaciaba y volvía a crear en cada recomposición las
+  filas de las ofertas, de los contratos en curso y de las medidas, y las líneas del libro y del
+  diario; concatenaba el crédito, su detalle, las plazas, el próximo pliego, el legado, los totales y
+  el título del pliego; de cada oferta, su título, su objetivo, su recompensa (con un
+  `StringBuilder` y un lote de artículos nuevo), su penalización, su plazo y el motivo para no
+  aceptarla; de cada contrato en curso, su título, su objetivo, su avance, su plazo, su recompensa,
+  su penalización y lo que puede entregar; y de cada medida, cada cierre del libro y cada entrada del
+  diario, su línea, aunque solo hubiera bajado de fila. Ahora compone todo en un búfer, conserva la
+  cadena que dice lo mismo, reutiliza las filas, y la línea del libro o del diario que baja de fila
+  conserva la suya; cuenta lo que recompone en `Compositions`. Las cifras, el objetivo, la
+  recompensa, la penalización, el avance, el tiempo que queda y los motivos para no aceptar ni
+  entregar tienen versiones compuestas (`ContractState.AddNumber`, `AddGoalText`, `AddRewardText`,
+  `AddPenaltyText`, `AddProgressText`, `CanAccept` y `CanDeliver` con un búfer, y
+  `ContractModel.AddSpan`). Medido igual, los contratos pasan de 1,4 KB por refresco a 0,0 KB en la
+  fase 3 y de 1,3 KB a 0,0 KB en la fase 4 (ninguno de los 60 refrescos asigna), y de 2,0 KB a
+  0,0 KB en la campaña 2 (los 6 refrescos que recomponen crean solo el tiempo que queda de los
+  contratos en curso, que cambia cada minuto). El Puesto de Mando entero pasa de 11,7 a 10,3 KB en la
+  fase 3, de 5,5 a 4,2 KB en la fase 4 y de 6,1 a 4,1 KB en la campaña 2.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -943,7 +961,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.90 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1322/1322, de ellas 166 nuevas:
+**Pruebas:** 1325/1325, de ellas 169 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1392,6 +1410,23 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   no cambia, con una actividad enemiga ínfima en cada una: sin unidades, con repetidores en
   instalación, con convoyes y tráfico, y con un repetidor en servicio, más alcance y material que
   falta;
+- el panel de contratos dice en cada comprobación lo mismo que un panel recién creado y que la
+  concatenación de siempre, en más de 100 comprobaciones: oculto y sin pliego; ofertas, una sin
+  plaza y ninguna; contratos de cifra, de entrega y de límite; una entrega sin existencias y con
+  decimales, un avance con decimales y cifras con millares; el plazo que se acerca, a menos de 12 h
+  y en minutos; cumplido con lo recibido, incumplido al vencer y rescindido; una medida y una
+  penalización en vigor; un límite con margen; el libro y el diario que pasan de su tope; el legado
+  tras el repliegue con el mismo panel, que vuelve a empezar el libro y el diario; y el crédito tope,
+  sin escalón siguiente. Lo que no cambia sigue siendo la misma cadena, las filas se reutilizan, y
+  una línea del libro o del diario que baja de fila conserva la suya. De paso, aceptar y entregar con
+  el motivo compuesto responden lo mismo que con cadena, con cada motivo;
+- las versiones compuestas de los contratos (la cifra en un barrido de valores, negativos, con
+  decimales, millares, enormes, infinitos y NaN; el tiempo que queda; y el objetivo, la recompensa a
+  varios factores y la penalización de cada contrato, también sin artículos en la recompensa) dicen
+  lo mismo que con cadena, también detrás de otro texto, y rechazan un búfer nulo;
+- el panel de contratos recompone 200 veces seguidas sin asignar memoria cuando lo que dice no
+  cambia, con una revisión más de la oficina en cada una: sin pliego, con tres ofertas, con
+  contratos en curso y una oferta sin plaza, y con una medida, el libro y el diario;
 - los topes compuestos dicen lo mismo que con cadena (enteros, decimales, millones y más), también
   detrás de otro texto, y las versiones compuestas de la ficha rechazan un búfer nulo;
 - la jefatura de operaciones, la inteligencia y el reconocimiento dicen en cada ciclo lo mismo que un
