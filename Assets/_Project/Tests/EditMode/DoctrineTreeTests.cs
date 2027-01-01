@@ -1,14 +1,20 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Json;
+using Retaguardia.Core.Modifiers;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
+using Retaguardia.Economy.Personnel;
 using Retaguardia.Presentation;
 using Retaguardia.Progression.Doctrine;
 using Retaguardia.Progression.Prestige;
@@ -516,6 +522,444 @@ namespace Retaguardia.Tests
             // Sin partida, el panel se oculta y su forma lo dice.
             model.Refresh(null);
             StringAssert.StartsWith("False:", model.Shape());
+        }
+
+        // ---------------------------------------------------------------- Textos compuestos (0.0.91)
+
+        /// <summary>
+        /// El catálogo del proyecto con una norma de dos requisitos (los analistas piden también el criterio R2), otra con
+        /// efecto, acopio con decimales y autorizaciones a la vez (las prensas) y un efecto porcentual negativo (el fuego).
+        /// </summary>
+        private static GameCatalog TreeCatalog()
+        {
+            var src = new InMemoryCatalogSource(new DirectoryCatalogSource(CatalogLocator.FindDirectory()));
+            JsonObject doc = JsonReader.ParseObject(src.Get(CatalogDocuments.Tree));
+            JsonArray entries = doc.GetArray("entries");
+            Entry(entries, "tre.cmd.analysts").GetArray("requires").Add(new JsonObject().Set("node", "tre.cmd.criterion").Set("rank", 2));
+            Entry(entries, "tre.ind.presses").Set("label", "CADENCIA DE PRENSA")
+                .Set("effects", new JsonArray()
+                    .Add(new JsonObject().Set("stat", "ind.speed").Set("kind", "Add").Set("value", -0.25))
+                    .Add(new JsonObject().Set("stat", "ind.speed").Set("kind", "Multiply").Set("value", 1)))
+                .Set("stock", new JsonArray().Add(new JsonObject().Set("item", "res.scrap").Set("amount", 12.5)));
+            Entry(entries, "tre.fre.marksmanship").GetArray("effects")[0].AsObject().Set("value", -0.015);
+            src.Set(CatalogDocuments.Tree, JsonWriter.Write(doc));
+            return GameCatalog.Load(src);
+        }
+
+        private void RegroupInto(GameCatalog catalog)
+        {
+            Count(PrestigeState.DaysCounter, 6);
+            Count("prod.rounds", 45000);
+            Assert.AreEqual(RegroupResult.Ok, Run(new RequestRegroupCommand()).Result);
+            RegroupOutcome outcome = RegroupService.Execute(_game, cfg => GameComposition.CreateGame(cfg, null, catalog));
+            Assert.IsTrue(outcome.Executed, outcome.Detail);
+            _game.Dispose();
+            _game = outcome.Game;
+            Bind(_game);
+        }
+
+        private void AdoptAndCheck(TreePanelCheck check, string id)
+        {
+            Assert.AreEqual(DoctrineTreeResult.Ok, Adopt(id), id);
+            check.Check(_game, "adoptada " + id);
+        }
+
+        /// <summary>
+        /// El panel del árbol (0.0.91) dice en cada paso lo mismo que un panel recién creado y que las concatenaciones de
+        /// siempre, y lo que no cambia sigue siendo la misma cadena: oculto, con la oficina sin constituir y constituida,
+        /// con el archivo en decimales, en tres campañas (sin normas heredadas, con una y con varias, y con su acopio
+        /// entregado), con cada situación de una norma y cada motivo, uno y dos requisitos que faltan, cada clase de efecto
+        /// (también negativos), acopio de uno y de varios artículos, autorizaciones y las tres cosas a la vez.
+        /// </summary>
+        [Test]
+        public void ThePanelWritesAsBeforeAndKeepsWhatItSays()
+        {
+            GameCatalog catalog = TreeCatalog();
+            _game.Dispose();
+            _game = GameComposition.CreateGame(TestGames.Config(), null, catalog);
+            _game.Start();
+            Bind(_game);
+            var check = new TreePanelCheck();
+            check.Check(null, "sin partida");
+            Give(6.5);
+            Minutes(1);
+            check.Check(_game, "oficina sin constituir");
+            OpenOffice();
+            check.Check(_game, "junta abierta");
+            AdoptAndCheck(check, "tre.cmd.staff");
+            Give(0.04);
+            check.Check(_game, "archivo con decimales");
+            // Un pelo por debajo del entero: lo que falta se redondea como la cifra del archivo, que ya dice el entero.
+            Give(Math.Ceiling(_tree.Held) - _tree.Held - 1e-10);
+            check.Check(_game, "archivo un pelo bajo el entero");
+            DoctrineTreeNode shortOne = _tree.Nodes.First(n => _tree.StatusOf(n) == DoctrineTreeStatus.Short);
+            string faltan = "ARCHIVO INSUFICIENTE: FALTAN " + (shortOne.NextCost - (int)Math.Ceiling(_tree.Held)) + " " + _tree.ItemAbbr;
+            Assert.AreEqual(faltan, check.Model.Branches.SelectMany(b => b.Nodes).First(r => r.Id == shortOne.Id).StatusText);
+            RegroupInto(catalog);
+            Minutes(1);
+            check.Check(_game, "segunda campaña");
+            Give(400 + Math.Ceiling(_tree.Held) - _tree.Held);
+            check.Check(_game, "archivo lleno y entero");
+            // Se guarda con una sola norma en vigor, la heredada, para cargarla con muchas más.
+            var saves = new SaveGameService(new MemorySaveStorage(), new SaveOptions { ApplyOfflineProgress = false });
+            Assert.IsTrue(saves.Save(_game, SaveReason.Manual));
+            AdoptAndCheck(check, "tre.cmd.staff");
+            foreach (string id in new[]
+            {
+                "tre.cmd.drafting", "tre.cmd.criterion", "tre.cmd.criterion", "tre.cmd.analysts", "tre.ind.stock", "tre.ind.presses", "tre.ind.lines",
+                "tre.ind.maintenance", "tre.ind.maintenance", "tre.log.fuel", "tre.log.stores", "tre.log.convoy", "tre.fre.watch", "tre.fre.watch",
+                "tre.fre.watch", "tre.fre.marksmanship", "tre.fre.marksmanship",
+            })
+            {
+                AdoptAndCheck(check, id);
+            }
+
+            Minutes(1);
+            check.Check(_game, "segunda campaña, un minuto después");
+            Assert.Greater(check.Model.InForce.Count, 10);
+            LoadOutcome load = saves.Load(cfg => GameComposition.CreateGame(cfg, null, catalog), TestGames.Config());
+            Assert.AreEqual(LoadStatus.Loaded, load.Status, load.Error);
+            try
+            {
+                check.Check(load.Game, "partida anterior cargada");
+                Assert.AreEqual(1, check.Model.InForce.Count);
+            }
+            finally
+            {
+                load.Game.Dispose();
+            }
+
+            check.Check(_game, "de vuelta a la partida");
+            RegroupInto(catalog);
+            Minutes(1);
+            check.Check(_game, "tercera campaña");
+            AdoptAndCheck(check, "tre.ind.stock");
+            check.Check(null, "sin partida otra vez");
+            check.Check(_game, "de vuelta");
+
+            var required = new[]
+            {
+                "oculto", "cerrada", "abierta", "archivo con decimales", "archivo entero", "bonificación", "sin heredar", "un rango heredado", "rangos heredados",
+                "ninguno adoptado", "uno adoptado", "varios adoptados", "acopio entregado", "sin acopio entregado",
+                "situación Available Ok", "situación Available Closed", "situación Short", "situación Locked", "situación Maxed",
+                "motivo Closed", "motivo RequirementMissing", "motivo Insufficient", "motivo Maxed",
+                "un requisito que falta", "dos requisitos que faltan", "requiere uno", "requiere dos", "sin requisitos",
+                "sin adoptar", "en vigor", "heredada", "efecto Add", "efecto Percent", "efecto Multiply", "efecto negativo",
+                "acopio de un artículo", "acopio de varios", "acopio con decimales", "autorizaciones", "efecto, acopio y autorizaciones",
+                "normas en vigor 1", "normas en vigor varias", "diario",
+            };
+            CollectionAssert.IsSubsetOf(required, check.Seen, string.Join(", ", check.Seen.OrderBy(x => x)));
+            Assert.Greater(check.Checks, 25);
+            Assert.Greater(check.Kept, check.Changed, "Lo que dice lo mismo se conserva: " + check.Kept + " conservados, " + check.Changed + " cambiados.");
+        }
+
+        /// <summary>
+        /// Las versiones compuestas del árbol (0.0.91) dicen lo mismo que las de cadena, también detrás de otro texto: el
+        /// título, lo que rige cada rango (efectos, acopio, autorizaciones y las tres cosas), los requisitos que faltan,
+        /// cada motivo para no adoptar y las cifras del archivo; y rechazan un búfer nulo.
+        /// </summary>
+        [Test]
+        public void TheComposedTreeTextsSayWhatTheStringsSay()
+        {
+            GameCatalog catalog = TreeCatalog();
+            _game.Dispose();
+            _game = GameComposition.CreateGame(TestGames.Config(), null, catalog);
+            _game.Start();
+            Bind(_game);
+            var t = new TextComposer(16);
+            int compared = 0;
+            void Same(string old, TextComposer now, string where)
+            {
+                Assert.AreEqual("› " + old, now.ToString(), where);
+                compared++;
+            }
+
+            void Nodes(string where)
+            {
+                foreach (DoctrineTreeNode n in _tree.Nodes)
+                {
+                    DoctrineTreeDefinition d = n.Definition;
+                    string at = where + " · " + n.Id;
+                    Same(n.Title, n.AddTitle(t.Begin().Add("› ")), at);
+                    Same(_tree.MissingRequirements(n), _tree.AddMissingRequirements(t.Begin().Add("› "), n), at);
+                    for (int rank = -1; rank <= n.Ranks + 1; rank++)
+                    {
+                        Same(DoctrineTreeState.EffectText(d, rank), DoctrineTreeState.AddEffectText(t.Begin().Add("› "), d, rank), at + " R" + rank);
+                        Same(_tree.StockText(d, rank), _tree.AddStockText(t.Begin().Add("› "), d, rank), at + " R" + rank);
+                        Same(_tree.Measures(d, rank), _tree.AddMeasures(t.Begin().Add("› "), d, rank), at + " R" + rank);
+                    }
+
+                    Same(_tree.UnlockText(d), _tree.AddUnlockText(t.Begin().Add("› "), d), at);
+                    string detail;
+                    DoctrineTreeResult old = _tree.CanAdopt(n, out detail);
+                    Assert.AreEqual(old, _tree.CanAdopt(n, t.Begin().Add("› ")), at);
+                    Same(detail, t, at + " · motivo");
+                }
+
+                string none;
+                Assert.AreEqual(_tree.CanAdopt(null, out none), _tree.CanAdopt(null, t.Begin().Add("› ")), where);
+                Same(none, t, where + " · sin norma");
+            }
+
+            Give(3.5);
+            Nodes("cerrada");
+            OpenOffice();
+            Nodes("abierta");
+            Give(_tree.Find("tre.cmd.staff").NextCost - _tree.Held - 1e-10);
+            Nodes("un pelo bajo el coste");
+            Give(400);
+            foreach (string id in new[] { "tre.cmd.staff", "tre.cmd.drafting", "tre.cmd.criterion", "tre.ind.stock", "tre.ind.presses", "tre.fre.watch", "tre.fre.marksmanship" })
+            {
+                Assert.AreEqual(DoctrineTreeResult.Ok, Adopt(id), id);
+                Nodes("adoptada " + id);
+            }
+
+            foreach (double v in new[] { 0, 1e-7, 0.04, 0.05, 0.5, 0.94, 0.95, 0.96, 1 - 1e-7, 1, 1 + 1e-7, 2.5, 12.25, 12.35, 99.96, 1234.56, 1e6 + 0.5, -0.04, -3.5, -12 })
+            {
+                Same(DoctrineTreeState.Number(v), DoctrineTreeState.AddNumber(t.Begin().Add("› "), v), v.ToString("R", CultureInfo.InvariantCulture));
+            }
+
+            DoctrineTreeNode staff = _tree.Find("tre.cmd.staff");
+            DoctrineTreeDefinition presses = _tree.Find("tre.ind.presses").Definition;
+            // Dos efectos, el segundo un factor de 1, que no cambia nada y se escribe «+0 %».
+            Assert.AreEqual("› CADENCIA DE PRENSA −0.25 · CADENCIA DE PRENSA +0 %", DoctrineTreeState.AddEffectText(t.Begin().Add("› "), presses, 1).ToString());
+            Assert.Throws<ArgumentNullException>(() => staff.AddTitle(null));
+            Assert.Throws<ArgumentNullException>(() => _tree.AddMissingRequirements(null, staff));
+            Assert.Throws<ArgumentNullException>(() => _tree.CanAdopt(staff, (TextComposer)null));
+            Assert.Throws<ArgumentNullException>(() => DoctrineTreeState.AddEffectText(null, presses, 1));
+            Assert.Throws<ArgumentNullException>(() => _tree.AddStockText(null, presses, 1));
+            Assert.Throws<ArgumentNullException>(() => _tree.AddUnlockText(null, presses));
+            Assert.Throws<ArgumentNullException>(() => _tree.AddMeasures(null, presses, 1));
+            Assert.Throws<ArgumentNullException>(() => DoctrineTreeState.AddNumber(null, 1));
+            Assert.Greater(compared, 1500);
+        }
+
+        /// <summary>
+        /// El panel del árbol (0.0.91) recompone sin asignar memoria cuando lo que dice no cambia: un pelo más de archivo
+        /// cambia lo que lee de Base Central, pero no la cifra que escribe ni ninguna situación.
+        /// </summary>
+        [Test]
+        public void ThePanelRecomposesWithoutAllocatingWhenWhatItSaysHoldsStill()
+        {
+            var model = new DoctrineTreeModel();
+            void HoldsStill(string where)
+            {
+                model.Refresh(_game);
+                model.Refresh(_game);
+                Dictionary<string, string> before = PanelTexts.Of(model);
+                string shape = model.Shape();
+                int compositions = model.Compositions;
+                long bytes = 0;
+                for (int i = 0; i < 200; i++)
+                {
+                    Give(1e-4);
+                    long start = GC.GetAllocatedBytesForCurrentThread();
+                    model.Refresh(_game);
+                    bytes += GC.GetAllocatedBytesForCurrentThread() - start;
+                }
+
+                Assert.AreEqual(compositions + 200, model.Compositions, where + ": recompone en cada refresco.");
+                Dictionary<string, string> now = PanelTexts.Of(model);
+                foreach (KeyValuePair<string, string> text in before) Assert.AreSame(text.Value, now[text.Key], where + " · " + text.Key);
+                Assert.AreSame(shape, model.Shape(), where);
+                Assert.Less(bytes, 64, where + ": sin reservas al recomponer lo que dice lo mismo: " + bytes + " B en 200 recomposiciones.");
+            }
+
+            // Con la oficina sin constituir, las normas sin requisitos son adoptables, pero no se pueden adoptar.
+            Give(10.2);
+            HoldsStill("oficina sin constituir");
+            StringAssert.StartsWith("ADOPTABLE · OFICINA DE DOCTRINA SIN CONSTITUIR", model.Branches.SelectMany(b => b.Nodes).First(r => r.Id == "tre.cmd.staff").StatusText);
+            OpenOffice();
+            Assert.AreEqual(DoctrineTreeResult.Ok, Adopt("tre.cmd.staff"));
+            Assert.AreEqual(DoctrineTreeResult.Ok, Adopt("tre.ind.stock"));
+            HoldsStill("oficina abierta");
+            StringAssert.Contains(": 1.2 EXD EN EL ARCHIVO", model.BoardText);
+        }
+    }
+
+    /// <summary>
+    /// 0.0.91: refresca un panel del árbol y lo compara con uno recién creado y con lo que escribía antes de componer en el
+    /// búfer; lo que dice lo mismo que en el refresco anterior tiene que ser la misma cadena.
+    /// </summary>
+    internal sealed class TreePanelCheck
+    {
+        private Dictionary<string, string> _last;
+        public int Checks;
+        public int Kept;
+        public int Changed;
+        public readonly HashSet<string> Seen = new HashSet<string>();
+
+        public DoctrineTreeModel Model { get; } = new DoctrineTreeModel();
+
+        public void Check(GameManager game, string where)
+        {
+            Model.Refresh(game);
+            var fresh = new DoctrineTreeModel();
+            fresh.Refresh(game);
+            Assert.AreEqual(fresh.Visible, Model.Visible, where);
+            Assert.AreEqual(fresh.Shape(), Model.Shape(), where);
+            if (!Model.Visible)
+            {
+                Seen.Add("oculto");
+                _last = null;
+                return;
+            }
+
+            Dictionary<string, string> now = PanelTexts.Of(Model);
+            PanelTexts.AreEqual(PanelTexts.Of(fresh), now, where + " (recién creado) ");
+            AsBefore(game, where);
+            PanelTexts.Kept(_last, now, where + " ", ref Kept, ref Changed);
+            _last = now;
+            Checks++;
+        }
+
+        private static void Eq(string old, string now, string where) => Assert.AreEqual(old, now, where);
+
+        /// <summary>Lo que rige con el rango dado, anotando las clases de lo que dice.</summary>
+        private string Measures(DoctrineTreeState s, DoctrineTreeDefinition d, int rank)
+        {
+            if (rank > 0)
+            {
+                for (int i = 0; i < d.Effects.Count; i++)
+                {
+                    StatModifier m = d.Effects[i].Scaled(rank);
+                    Seen.Add("efecto " + m.Kind);
+                    if (m.Kind == ModifierKind.Add ? m.Value < 0 : m.Kind == ModifierKind.Percent ? m.Value < 0 : m.Value < 1) Seen.Add("efecto negativo");
+                }
+
+                if (d.Stock.Count > 0) Seen.Add(d.Stock.Count == 1 ? "acopio de un artículo" : "acopio de varios");
+                for (int i = 0; i < d.Stock.Count; i++)
+                    if (Math.Abs(d.Stock[i].Amount * rank - Math.Round(d.Stock[i].Amount * rank)) > 1e-6) Seen.Add("acopio con decimales");
+                if (d.Unlocks.Count > 0) Seen.Add("autorizaciones");
+                if (d.Effects.Count > 0 && d.Stock.Count > 0 && d.Unlocks.Count > 0) Seen.Add("efecto, acopio y autorizaciones");
+            }
+
+            return s.Measures(d, rank);
+        }
+
+        /// <summary>Los textos del árbol como los concatenaba la 0.0.91 antes de componerlos en el búfer.</summary>
+        private void AsBefore(GameManager game, string where)
+        {
+            DoctrineTreeState s = game.Context.Services.Get<DoctrineTreeState>();
+            PrestigeState prestige;
+            game.Context.Services.TryGet(out prestige);
+            DoctrineTreeModel m = Model;
+            Assert.AreEqual(s.Open, m.Open, where);
+            Seen.Add(s.Open ? "abierta" : "cerrada");
+            string abbr = s.ItemAbbr;
+            int ranks = s.RanksAdopted(), total = s.RanksTotal();
+            Eq(s.Board.Name + ": " + DoctrineTreeState.Number(s.Held) + " " + abbr + " EN EL ARCHIVO", m.BoardText, where + " · junta");
+            Seen.Add(Math.Abs(s.Held - Math.Round(s.Held)) < 1e-6 ? "archivo entero" : "archivo con decimales");
+            Eq(ranks + " DE " + total + " RANGOS EN " + s.NodesAdopted() + " DE " + s.Nodes.Count + " NORMAS · ADOPTABLES " + s.CountOf(DoctrineTreeStatus.Available)
+                + " · ARCHIVO INSUFICIENTE " + s.CountOf(DoctrineTreeStatus.Short) + " · BLOQUEADAS " + s.CountOf(DoctrineTreeStatus.Locked), m.SummaryText, where + " · resumen");
+            Assert.AreEqual(total > 0 ? (double)ranks / total : 0, m.Fill, where);
+            Eq(prestige != null && prestige.Configured
+                ? "BONIFICACIÓN DEL ARCHIVO: CUENTAN " + prestige.Counted + " EXPEDIENTES (TOPE " + prestige.Regroup.BonusCap + "). CADA EXPEDIENTE INVERTIDO SALE DEL ARCHIVO, DEJA DE CONTAR Y NO PASA CON EL REPLIEGUE."
+                : "CADA EXPEDIENTE INVERTIDO SALE DEL ARCHIVO.", m.BonusText, where + " · bonificación");
+            Seen.Add(prestige != null && prestige.Configured ? "bonificación" : "sin bonificación");
+            Eq("CAMPAÑA " + s.Campaign + " · " + (s.InheritedRanks > 0 ? s.InheritedRanks + (s.InheritedRanks == 1 ? " RANGO HEREDADO" : " RANGOS HEREDADOS") : "SIN NORMAS HEREDADAS")
+                + " · " + s.CampaignRanks + (s.CampaignRanks == 1 ? " ADOPTADO" : " ADOPTADOS") + " EN ESTA CAMPAÑA", m.CampaignText, where + " · campaña");
+            Seen.Add(s.InheritedRanks == 0 ? "sin heredar" : s.InheritedRanks == 1 ? "un rango heredado" : "rangos heredados");
+            Seen.Add(s.CampaignRanks == 0 ? "ninguno adoptado" : s.CampaignRanks == 1 ? "uno adoptado" : "varios adoptados");
+            Eq(s.Delivered.Length > 0 ? "ACOPIO ENTREGADO AL ABRIR LA CAMPAÑA: " + s.Delivered : string.Empty, m.DeliveredText, where + " · acopio");
+            Seen.Add(s.Delivered.Length > 0 ? "acopio entregado" : "sin acopio entregado");
+            Eq(s.Open
+                ? "LO ADOPTADO NO SE REVOCA: RIGE DESDE ESE MINUTO Y EN CADA CAMPAÑA NUEVA, CON SU ACOPIO Y SUS AUTORIZACIONES DESDE EL PRIMER MINUTO."
+                : "LA JUNTA ADMITE ÓRDENES CON LA OFICINA DE DOCTRINA CONSTITUIDA.", m.LegacyText, where + " · legado");
+            Eq("INVERTIDOS EN ESTA CAMPAÑA: " + s.CampaignSpent + " " + abbr + " · EN TOTAL: " + s.TotalSpent + " " + abbr + " · PARA COMPLETAR EL ÁRBOL: " + s.RemainingCost() + " " + abbr,
+                m.Totals, where + " · totales");
+
+            IReadOnlyList<DoctrineTreeDefinition> branches = s.Catalog.TreeBranches;
+            Assert.AreEqual(branches.Count, m.Branches.Count, where);
+            int nodes = 0;
+            for (int k = 0; k < branches.Count; k++)
+            {
+                DoctrineTreeBranchRow b = m.Branches[k];
+                DoctrineTreeDefinition d = branches[k];
+                Assert.AreEqual(d.Id, b.Id, where);
+                int done = 0, all = 0;
+                foreach (DoctrineTreeNodeRow row in b.Nodes)
+                {
+                    DoctrineTreeNode n = s.Find(row.Id);
+                    Node(s, n, row, where + " · " + n.Id);
+                    done += n.Rank;
+                    all += n.Ranks;
+                    nodes++;
+                }
+
+                Eq(d.Name, b.Name, where);
+                Assert.AreEqual(all > 0 ? (double)done / all : 0, b.Fill, where);
+                Eq(d.Abbr + " · " + d.Name + " · " + done + " DE " + all + " RANGOS", b.Text, where + " · rama " + d.Id);
+            }
+
+            var inForce = new List<string>();
+            for (int i = 0; i < s.Nodes.Count; i++)
+            {
+                DoctrineTreeNode n = s.Nodes[i];
+                if (n.Rank > 0) inForce.Add(n.Title + " · " + s.Measures(n.Definition, n.Rank) + " · DESDE LA CAMPAÑA " + n.AdoptedCampaign);
+            }
+
+            CollectionAssert.AreEqual(inForce, m.InForce, where + " · en vigor");
+            if (inForce.Count > 0) Seen.Add(inForce.Count == 1 ? "normas en vigor 1" : "normas en vigor varias");
+            var journal = new List<string>();
+            for (int i = 0; i < s.Journal.Count; i++) journal.Add(RearPersonnelState.When(s.Journal[i].Minute) + " · " + s.Journal[i].Text);
+            CollectionAssert.AreEqual(journal, m.Journal, where + " · diario");
+            if (journal.Count > 0) Seen.Add("diario");
+            Eq(m.Visible + ":" + m.Branches.Count + ":" + nodes + ":" + inForce.Count + ":" + journal.Count, m.Shape(), where + " · forma");
+        }
+
+        private void Node(DoctrineTreeState s, DoctrineTreeNode n, DoctrineTreeNodeRow row, string where)
+        {
+            DoctrineTreeDefinition d = n.Definition;
+            Eq(d.Name, row.Name, where);
+            Assert.AreEqual(n.Rank, row.Rank, where);
+            Assert.AreEqual(n.Ranks, row.Ranks, where);
+            Eq("R" + n.Rank.ToString(CultureInfo.InvariantCulture) + "/" + n.Ranks.ToString(CultureInfo.InvariantCulture), row.RankText, where + " · rango");
+            DoctrineTreeStatus status = s.StatusOf(n);
+            Assert.AreEqual(status, row.Status, where);
+            Assert.AreEqual(n.Ranks > 0 ? (double)n.Rank / n.Ranks : 0, row.Fill, where);
+            Assert.AreEqual(n.InheritedRank > 0, row.Inherited, where);
+            Eq(n.Rank > 0
+                ? "EN VIGOR: " + Measures(s, d, n.Rank) + " · DESDE LA CAMPAÑA " + n.AdoptedCampaign + (n.InheritedRank > 0 ? " · HEREDADA R" + n.InheritedRank : string.Empty)
+                : "SIN ADOPTAR", row.CurrentText, where + " · en vigor");
+            Seen.Add(n.Rank == 0 ? "sin adoptar" : n.InheritedRank > 0 ? "heredada" : "en vigor");
+            Eq(n.Maxed ? string.Empty : "RANGO " + (n.Rank + 1) + ": " + Measures(s, d, n.Rank + 1) + " · " + n.NextCost + " " + s.ItemAbbr, row.NextText, where + " · siguiente");
+            var req = new StringBuilder();
+            for (int i = 0; i < d.Requires.Count; i++)
+            {
+                DoctrineTreeNode r = s.Find(d.Requires[i].Node);
+                req.Append(req.Length == 0 ? "REQUIERE " : ", ").Append(r != null ? r.Name : d.Requires[i].Node).Append(" R").Append(d.Requires[i].Rank);
+            }
+
+            Eq(req.ToString(), row.RequiresText, where + " · requisitos");
+            Seen.Add(d.Requires.Count == 0 ? "sin requisitos" : d.Requires.Count == 1 ? "requiere uno" : "requiere dos");
+            string detail;
+            DoctrineTreeResult can = s.CanAdopt(n, out detail);
+            Assert.AreEqual(can == DoctrineTreeResult.Ok, row.CanAdopt, where);
+            Eq(row.CanAdopt ? string.Empty : detail, row.AdoptDetail, where + " · motivo");
+            if (can != DoctrineTreeResult.Ok) Seen.Add("motivo " + can);
+            Eq(n.Maxed ? "COMPLETA" : "ADOPTAR R" + (n.Rank + 1) + " · " + n.NextCost + " " + s.ItemAbbr, row.AdoptLabel, where + " · adoptar");
+            string text;
+            switch (status)
+            {
+                case DoctrineTreeStatus.Maxed:
+                    text = "RANGOS COMPLETOS";
+                    break;
+                case DoctrineTreeStatus.Available:
+                    text = row.CanAdopt ? "ADOPTABLE" : "ADOPTABLE · " + detail;
+                    break;
+                case DoctrineTreeStatus.Short:
+                    text = "ARCHIVO INSUFICIENTE: FALTAN " + DoctrineTreeState.Number(Math.Ceiling(n.NextCost - s.Held - 1e-9)) + " " + s.ItemAbbr;
+                    break;
+                default:
+                    string missing = s.MissingRequirements(n);
+                    text = "REQUIERE " + missing;
+                    Seen.Add(missing.Contains(", ") ? "dos requisitos que faltan" : "un requisito que falta");
+                    break;
+            }
+
+            Eq(text, row.StatusText, where + " · situación");
+            Seen.Add("situación " + status + (status == DoctrineTreeStatus.Available ? " " + can : string.Empty));
         }
     }
 }

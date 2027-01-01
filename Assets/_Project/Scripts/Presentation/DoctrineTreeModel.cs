@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using Retaguardia.Core;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy.Personnel;
 using Retaguardia.Progression.Doctrine;
@@ -82,7 +82,8 @@ namespace Retaguardia.Presentation
         private readonly List<string> _journal = new List<string>();
         private readonly Dictionary<string, DoctrineTreeNodeRow> _rows = new Dictionary<string, DoctrineTreeNodeRow>(StringComparer.Ordinal);
         private readonly RefreshGate _gate = new RefreshGate();
-        private string _shape;
+        private readonly TextComposer _text = new TextComposer(256);
+        private string _shape, _shapeLast;
 
         public bool Visible { get; private set; }
 
@@ -134,8 +135,12 @@ namespace Retaguardia.Presentation
             if (_shape != null) return _shape;
             int nodes = 0;
             for (int i = 0; i < _branches.Count; i++) nodes += _branches[i].NodeList.Count;
-            return _shape = Visible + ":" + _branches.Count + ":" + nodes + ":" + _inForce.Count + ":" + _journal.Count;
+            _text.Begin().Add(Visible ? "True" : "False").Add(':').Add(_branches.Count).Add(':').Add(nodes).Add(':').Add(_inForce.Count).Add(':').Add(_journal.Count);
+            return _shape = _shapeLast = _text.Text(_shapeLast);
         }
+
+        /// <summary>Veces que el panel ha recompuesto sus textos tras pasar la puerta (0.0.91).</summary>
+        public int Compositions { get; private set; }
 
         public void Refresh(GameManager game)
         {
@@ -160,39 +165,51 @@ namespace Retaguardia.Presentation
             DoctrineSignature.Add(_gate, game.Context);
             if (!_gate.End()) return;
             using RefreshGate.Reading reads = _gate.Record();
+            Compositions++;
             _shape = null;
             Open = s.Open;
+
+            // Cada texto se compone en el búfer y conserva su cadena si dice lo mismo (0.0.91).
+            TextComposer t = _text;
             string abbr = s.ItemAbbr;
             int ranks = s.RanksAdopted(), total = s.RanksTotal();
-            BoardText = s.Board.Name + ": " + DoctrineTreeState.Number(s.Held) + " " + abbr + " EN EL ARCHIVO";
-            SummaryText = ranks + " DE " + total + " RANGOS EN " + s.NodesAdopted() + " DE " + s.Nodes.Count + " NORMAS · ADOPTABLES " + s.CountOf(DoctrineTreeStatus.Available)
-                + " · ARCHIVO INSUFICIENTE " + s.CountOf(DoctrineTreeStatus.Short) + " · BLOQUEADAS " + s.CountOf(DoctrineTreeStatus.Locked);
+            BoardText = DoctrineTreeState.AddNumber(t.Begin().Add(s.Board.Name).Add(": "), s.Held).Add(' ').Add(abbr).Add(" EN EL ARCHIVO").Text(BoardText);
+            SummaryText = t.Begin().Add(ranks).Add(" DE ").Add(total).Add(" RANGOS EN ").Add(s.NodesAdopted()).Add(" DE ").Add(s.Nodes.Count).Add(" NORMAS · ADOPTABLES ")
+                .Add(s.CountOf(DoctrineTreeStatus.Available)).Add(" · ARCHIVO INSUFICIENTE ").Add(s.CountOf(DoctrineTreeStatus.Short)).Add(" · BLOQUEADAS ")
+                .Add(s.CountOf(DoctrineTreeStatus.Locked)).Text(SummaryText);
             Fill = total > 0 ? (double)ranks / total : 0;
             BonusText = prestige != null && prestige.Configured
-                ? "BONIFICACIÓN DEL ARCHIVO: CUENTAN " + prestige.Counted + " EXPEDIENTES (TOPE " + prestige.Regroup.BonusCap + "). CADA EXPEDIENTE INVERTIDO SALE DEL ARCHIVO, DEJA DE CONTAR Y NO PASA CON EL REPLIEGUE."
+                ? t.Begin().Add("BONIFICACIÓN DEL ARCHIVO: CUENTAN ").Add(prestige.Counted).Add(" EXPEDIENTES (TOPE ").Add(prestige.Regroup.BonusCap)
+                    .Add("). CADA EXPEDIENTE INVERTIDO SALE DEL ARCHIVO, DEJA DE CONTAR Y NO PASA CON EL REPLIEGUE.").Text(BonusText)
                 : "CADA EXPEDIENTE INVERTIDO SALE DEL ARCHIVO.";
-            CampaignText = "CAMPAÑA " + s.Campaign + " · " + (s.InheritedRanks > 0 ? s.InheritedRanks + (s.InheritedRanks == 1 ? " RANGO HEREDADO" : " RANGOS HEREDADOS") : "SIN NORMAS HEREDADAS")
-                + " · " + s.CampaignRanks + (s.CampaignRanks == 1 ? " ADOPTADO" : " ADOPTADOS") + " EN ESTA CAMPAÑA";
-            DeliveredText = s.Delivered.Length > 0 ? "ACOPIO ENTREGADO AL ABRIR LA CAMPAÑA: " + s.Delivered : string.Empty;
+            t.Begin().Add("CAMPAÑA ").Add(s.Campaign).Add(" · ");
+            if (s.InheritedRanks > 0) t.Add(s.InheritedRanks).Add(s.InheritedRanks == 1 ? " RANGO HEREDADO" : " RANGOS HEREDADOS");
+            else t.Add("SIN NORMAS HEREDADAS");
+            CampaignText = t.Add(" · ").Add(s.CampaignRanks).Add(s.CampaignRanks == 1 ? " ADOPTADO" : " ADOPTADOS").Add(" EN ESTA CAMPAÑA").Text(CampaignText);
+            DeliveredText = s.Delivered.Length > 0 ? t.Begin().Add("ACOPIO ENTREGADO AL ABRIR LA CAMPAÑA: ").Add(s.Delivered).Text(DeliveredText) : string.Empty;
             LegacyText = Open
                 ? "LO ADOPTADO NO SE REVOCA: RIGE DESDE ESE MINUTO Y EN CADA CAMPAÑA NUEVA, CON SU ACOPIO Y SUS AUTORIZACIONES DESDE EL PRIMER MINUTO."
                 : "LA JUNTA ADMITE ÓRDENES CON LA OFICINA DE DOCTRINA CONSTITUIDA.";
-            Totals = "INVERTIDOS EN ESTA CAMPAÑA: " + s.CampaignSpent + " " + abbr + " · EN TOTAL: " + s.TotalSpent + " " + abbr + " · PARA COMPLETAR EL ÁRBOL: " + s.RemainingCost() + " " + abbr;
+            Totals = t.Begin().Add("INVERTIDOS EN ESTA CAMPAÑA: ").Add(s.CampaignSpent).Add(' ').Add(abbr).Add(" · EN TOTAL: ").Add(s.TotalSpent).Add(' ').Add(abbr)
+                .Add(" · PARA COMPLETAR EL ÁRBOL: ").Add(s.RemainingCost()).Add(' ').Add(abbr).Text(Totals);
 
-            BuildBranches(s);
+            BuildBranches(s, t);
 
-            _inForce.Clear();
+            int inForce = 0;
             for (int i = 0; i < s.Nodes.Count; i++)
             {
                 DoctrineTreeNode n = s.Nodes[i];
-                if (n.Rank > 0) _inForce.Add(n.Title + " · " + s.Measures(n.Definition, n.Rank) + " · DESDE LA CAMPAÑA " + n.AdoptedCampaign);
+                if (n.Rank <= 0) continue;
+                s.AddMeasures(n.AddTitle(t.Begin()).Add(" · "), n.Definition, n.Rank).Add(" · DESDE LA CAMPAÑA ").Add(n.AdoptedCampaign);
+                Set(_inForce, inForce++, t);
             }
 
-            _journal.Clear();
-            for (int i = 0; i < s.Journal.Count; i++) _journal.Add(RearPersonnelState.When(s.Journal[i].Minute) + " · " + s.Journal[i].Text);
+            Trim(_inForce, inForce);
+            for (int i = 0; i < s.Journal.Count; i++) Set(_journal, i, RearPersonnelState.AddWhen(t.Begin(), s.Journal[i].Minute).Add(" · ").Add(s.Journal[i].Text));
+            Trim(_journal, s.Journal.Count);
         }
 
-        private void BuildBranches(DoctrineTreeState s)
+        private void BuildBranches(DoctrineTreeState s, TextComposer t)
         {
             IReadOnlyList<DoctrineTreeDefinition> branches = s.Catalog.TreeBranches;
             if (_branches.Count != branches.Count) _branches.Clear();
@@ -218,59 +235,81 @@ namespace Retaguardia.Presentation
                 for (int i = 0; i < b.NodeList.Count; i++)
                 {
                     DoctrineTreeNode n = s.Find(b.NodeList[i].Id);
-                    NodeRow(s, n, b.NodeList[i]);
+                    NodeRow(s, n, b.NodeList[i], t);
                     done += n.Rank;
                     all += n.Ranks;
                 }
 
                 b.Name = d.Name;
                 b.Fill = all > 0 ? (double)done / all : 0;
-                b.Text = d.Abbr + " · " + d.Name + " · " + done + " DE " + all + " RANGOS";
+                b.Text = t.Begin().Add(d.Abbr).Add(" · ").Add(d.Name).Add(" · ").Add(done).Add(" DE ").Add(all).Add(" RANGOS").Text(b.Text);
             }
         }
 
-        private static void NodeRow(DoctrineTreeState s, DoctrineTreeNode n, DoctrineTreeNodeRow row)
+        private static void NodeRow(DoctrineTreeState s, DoctrineTreeNode n, DoctrineTreeNodeRow row, TextComposer t)
         {
             DoctrineTreeDefinition d = n.Definition;
+            string abbr = s.ItemAbbr;
             row.Name = d.Name;
             row.Rank = n.Rank;
             row.Ranks = n.Ranks;
-            row.RankText = "R" + n.Rank.ToString(CultureInfo.InvariantCulture) + "/" + n.Ranks.ToString(CultureInfo.InvariantCulture);
+            row.RankText = t.Begin().Add('R').Add(n.Rank).Add('/').Add(n.Ranks).Text(row.RankText);
             row.Status = s.StatusOf(n);
             row.Fill = n.Ranks > 0 ? (double)n.Rank / n.Ranks : 0;
             row.Inherited = n.InheritedRank > 0;
-            row.CurrentText = n.Rank > 0
-                ? "EN VIGOR: " + s.Measures(d, n.Rank) + " · DESDE LA CAMPAÑA " + n.AdoptedCampaign + (n.InheritedRank > 0 ? " · HEREDADA R" + n.InheritedRank : string.Empty)
-                : "SIN ADOPTAR";
-            row.NextText = n.Maxed ? string.Empty : "RANGO " + (n.Rank + 1) + ": " + s.Measures(d, n.Rank + 1) + " · " + n.NextCost + " " + s.ItemAbbr;
-            var req = new System.Text.StringBuilder();
+            if (n.Rank > 0)
+            {
+                s.AddMeasures(t.Begin().Add("EN VIGOR: "), d, n.Rank).Add(" · DESDE LA CAMPAÑA ").Add(n.AdoptedCampaign);
+                if (n.InheritedRank > 0) t.Add(" · HEREDADA R").Add(n.InheritedRank);
+                row.CurrentText = t.Text(row.CurrentText);
+            }
+            else
+            {
+                row.CurrentText = "SIN ADOPTAR";
+            }
+
+            row.NextText = n.Maxed
+                ? string.Empty
+                : s.AddMeasures(t.Begin().Add("RANGO ").Add(n.Rank + 1).Add(": "), d, n.Rank + 1).Add(" · ").Add(n.NextCost).Add(' ').Add(abbr).Text(row.NextText);
+            t.Begin();
             for (int i = 0; i < d.Requires.Count; i++)
             {
                 DoctrineTreeNode r = s.Find(d.Requires[i].Node);
-                req.Append(req.Length == 0 ? "REQUIERE " : ", ").Append(r != null ? r.Name : d.Requires[i].Node).Append(" R").Append(d.Requires[i].Rank);
+                t.Add(i == 0 ? "REQUIERE " : ", ").Add(r != null ? r.Name : d.Requires[i].Node).Add(" R").Add(d.Requires[i].Rank);
             }
 
-            row.RequiresText = req.ToString();
-            string detail;
-            DoctrineTreeResult can = s.CanAdopt(n, out detail);
+            row.RequiresText = t.Text(row.RequiresText);
+            DoctrineTreeResult can = s.CanAdopt(n, t.Begin());
             row.CanAdopt = can == DoctrineTreeResult.Ok;
-            row.AdoptDetail = row.CanAdopt ? string.Empty : detail;
-            row.AdoptLabel = n.Maxed ? "COMPLETA" : "ADOPTAR R" + (n.Rank + 1) + " · " + n.NextCost + " " + s.ItemAbbr;
+            row.AdoptDetail = row.CanAdopt ? string.Empty : t.Text(row.AdoptDetail);
+            row.AdoptLabel = n.Maxed ? "COMPLETA" : t.Begin().Add("ADOPTAR R").Add(n.Rank + 1).Add(" · ").Add(n.NextCost).Add(' ').Add(abbr).Text(row.AdoptLabel);
             switch (row.Status)
             {
                 case DoctrineTreeStatus.Maxed:
                     row.StatusText = "RANGOS COMPLETOS";
                     break;
                 case DoctrineTreeStatus.Available:
-                    row.StatusText = row.CanAdopt ? "ADOPTABLE" : "ADOPTABLE · " + detail;
+                    row.StatusText = row.CanAdopt ? "ADOPTABLE" : t.Begin().Add("ADOPTABLE · ").Add(row.AdoptDetail).Text(row.StatusText);
                     break;
                 case DoctrineTreeStatus.Short:
-                    row.StatusText = "ARCHIVO INSUFICIENTE: FALTAN " + DoctrineTreeState.Number(Math.Ceiling(n.NextCost - s.Held - 1e-9)) + " " + s.ItemAbbr;
+                    DoctrineTreeState.AddNumber(t.Begin().Add("ARCHIVO INSUFICIENTE: FALTAN "), Math.Ceiling(n.NextCost - s.Held - 1e-9));
+                    row.StatusText = t.Add(' ').Add(abbr).Text(row.StatusText);
                     break;
                 default:
-                    row.StatusText = "REQUIERE " + s.MissingRequirements(n);
+                    row.StatusText = s.AddMissingRequirements(t.Begin().Add("REQUIERE "), n).Text(row.StatusText);
                     break;
             }
+        }
+
+        private static void Set(List<string> list, int i, TextComposer t)
+        {
+            if (i < list.Count) list[i] = t.Text(list[i]);
+            else list.Add(t.ToString());
+        }
+
+        private static void Trim<T>(List<T> list, int n)
+        {
+            if (list.Count > n) list.RemoveRange(n, list.Count - n);
         }
 
         // ---------------------------------------------------------------- Órdenes

@@ -48,8 +48,8 @@ propiedad.
 
 ## 0.0.91: Simulación y paneles sin asignaciones de rutina
 
-Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 368
-partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.89,
+Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 374
+partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.90,
 y la salida solo cambia en los tiempos y bytes medidos. Los paneles del puesto de mando muestran lo
 mismo que antes, pero ya no recomponen lo que no ha cambiado.
 
@@ -57,8 +57,8 @@ Se midió cada subsistema en toda la suite: cuánta memoria asigna, en qué part
 qué tamaños y si en ese ciclo publicó algún parte. Lo que asigna sin publicar nada es el primer
 sospechoso. Así se separa el trabajo de rutina que asigna sin necesidad de los hechos reales (partes,
 despachos, cambios de estado). Se corrigió el trabajo de rutina. Las cifras en MB de cada punto se
-midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.89; la tabla de
-memoria por ciclo de más abajo compara ya con la 0.0.89.
+midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.90; la tabla de
+memoria por ciclo de más abajo compara ya con la 0.0.90.
 
 - **Mesa de movimientos** (`log.orders`): una orden en espera o con el despacho rechazado ya no
   asigna memoria cada minuto ni en sus reintentos.
@@ -453,6 +453,20 @@ anterior, el panel conserva lo que ya mostraba.
   si su revisión está vencida, cambian sin revisión (`FleetState.Drive`), y sin desgaste no cambiaba
   nada firmado. El taller seguía entonces sin recomponer y decía «REVISIÓN ANTICIPADA» de un vehículo
   con la revisión ya vencida. La firma lleva ahora también los kilómetros de cada vehículo.
+- **Árbol de doctrina al recomponer** (`DoctrineTreeModel`): concatenaba el archivo, el resumen, la
+  bonificación, la campaña, el acopio entregado y los totales; de cada rama, su texto; y de cada
+  norma, su rango, lo que rige el rango en vigor y el siguiente (efectos, acopio y autorizaciones,
+  cada uno en su cadena), sus requisitos con un `StringBuilder`, el motivo por el que no se adopta,
+  el botón y su situación. Vaciaba y volvía a llenar las normas en vigor y el diario, y concatenaba
+  la forma que leen las vistas. Ahora compone todo en un búfer, conserva la cadena que dice lo mismo
+  y cuenta lo que recompone en `Compositions`. El título de una norma, lo que rige cada rango, los
+  requisitos que faltan, el motivo para no adoptar y las cifras del archivo tienen versiones
+  compuestas (`DoctrineTreeNode.AddTitle`, `DoctrineTreeState.AddMeasures`, `AddEffectText`,
+  `AddStockText`, `AddUnlockText`, `AddMissingRequirements`, `CanAdopt` con un búfer y
+  `AddNumber`). Medido igual, el árbol pasa de 2,8 KB por refresco a 0,0 KB en las fases 3 y 4 y de
+  3,3 KB a 0,0 KB en la campaña 2 (ninguno de los 60 refrescos asigna). El Puesto de Mando entero
+  pasa de 21,0 a 18,3 KB en la fase 3, de 12,6 a 9,8 KB en la fase 4 y de 15,0 a 11,7 KB en la
+  campaña 2.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -813,7 +827,7 @@ de la jefatura de operaciones. Con el desgaste son 19 de 60. Fuera de los sistem
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
 
-| Línea de coste | 0.0.89 | 0.0.91 |
+| Línea de coste | 0.0.90 | 0.0.91 |
 |---|---|---|
 | DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 126,8 | 48,0 |
 | CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 110,8 | 48,8 |
@@ -829,12 +843,12 @@ cambio de al menos 5 B:
 | CON MORAL Y RANCHO | 40,3 | 16,3 |
 | CON SECTORES CAÍDOS Y RECAPTURAS | 57,4 | 33,8 |
 | CON CONVOYES EN MARCHA | 52,3 | 29,2 |
-| CON EL CUADRO DE MANDO | 42,4 | 19,4 |
+| CON EL CUADRO DE MANDO | 42,4 | 19,3 |
 | CON CONVOYES MIXTOS EN MARCHA | 60,5 | 39,1 |
 | CON ESCOLTAS | 38,7 | 17,6 |
 | CON EL ENLACE DEL ALTO MANDO | 44,2 | 23,1 |
+| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,6 | 33,7 |
 | DURANTE LA EVACUACIÓN TOTAL | 81,3 | 63,7 |
-| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,5 | 34,0 |
 | CON EL MONITOR | 36,0 | 18,5 |
 | CON LA JUNTA DE RECOMPENSAS | 33,1 | 16,2 |
 | CON DEPÓSITO AVANZADO | 43,5 | 26,7 |
@@ -842,26 +856,34 @@ cambio de al menos 5 B:
 | CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 27,6 | 11,6 |
 | CON 17 LÍNEAS | 42,3 | 27,3 |
 | CON 17 LÍNEAS CON DESGASTE | 56,3 | 41,7 |
-| CON LA JEFATURA DE ESTADO MAYOR | 36,3 | 23,2 |
+| CON LA JEFATURA DE ESTADO MAYOR | 36,3 | 22,9 |
 | CON RED DE RUTAS | 18,9 | 6,8 |
-| CON EL GABINETE DEL MANDO | 31,8 | 20,1 |
 | CON 7 LÍNEAS | 33,2 | 21,7 |
-| CON LA FILIACIÓN Y AMENAZA ×2 | 42,9 | 31,6 |
+| CON EL GABINETE DEL MANDO | 31,6 | 20,1 |
+| CON LA FILIACIÓN Y AMENAZA ×2 | 42,8 | 31,6 |
 | CON FATIGA Y ROTACIÓN AUTOMÁTICA | 25,0 | 14,2 |
 | CON EL CENTRO DE OPERACIONES TÁCTICAS | 36,5 | 26,8 |
-| DE LA CAMPAÑA (JEFATURA) | 42,5 | 33,6 |
+| DE LA CAMPAÑA (JEFATURA) | 42,6 | 33,6 |
 | CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 27,5 | 18,8 |
 | CON 17 LÍNEAS Y 3 COLAS | 47,4 | 39,5 |
 | CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 22,1 | 14,4 |
 | `RearVeterancy` (ESTABLE) | 10,4 | 2,7 |
 | CON PARQUE MÓVIL | 36,9 | 29,3 |
 | CON LÍNEAS | 38,8 | 31,5 |
-| CON SECTORES SOSTENIDOS | 22,5 | 15,3 |
+| CON SECTORES SOSTENIDOS | 22,5 | 15,5 |
 | CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,6 | 25,7 |
 | CON MUELLE DE EXPEDICIÓN | 63,4 | 57,7 |
 | CON EL CUADRO DE VETERANOS | 19,8 | 14,7 |
 
 Otras 9 líneas bajan entre 1,8 y 4,7 B; ninguna sube.
+
+En el escenario de estrés de la 0.0.90 (diez horas de juego a x100, sin sondas), la simulación pasa
+de 62–301 B por ciclo según la hora a 48–135, y la consola entera, de 6,2–17,6 KB por cuadro a
+2,8–9,5; el refresco rápido, que este trabajo no toca, se queda igual (1,2–7,2 KB). El parte de
+rendimiento del juego pasa de 615 a 476 KB/s asignados, y el pico de un cuadro, de 219 a 111 KB. La
+memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que guardan los
+paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.442 KB, sin deriva
+(vigilancia estable).
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
 ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
@@ -873,10 +895,10 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   corre dentro del ciclo medido. Para buscar la línea de la refinería usaba una lambda sobre la
   receta, y C# creaba el cierre al entrar en el suscriptor, en cada entrega de cualquier línea
   (24 B). Ahora busca con un bucle (`LineWith`), que encuentra la misma línea. La línea de coste
-  del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.89 a 29,8. No
+  del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.90 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1310/1310, de ellas 154 nuevas:
+**Pruebas:** 1313/1313, de ellas 157 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1253,6 +1275,26 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   escriben como antes, y los textos compuestos del taller (el trabajo en todas sus combinaciones, la
   revisión, los kilómetros y el material) dicen lo mismo que con cadena, también detrás de otro texto,
   y rechazan un búfer nulo;
+- el panel del árbol de doctrina dice en cada comprobación lo mismo que un panel recién creado y que
+  la concatenación de siempre, en 31 comprobaciones por 43 situaciones a lo largo de tres campañas:
+  oculto; la oficina cerrada y abierta; el archivo con decimales, entero y un pelo por debajo del
+  entero (lo que falta se redondea como la cifra del archivo), con su bonificación; sin
+  rangos heredados, con uno y con varios; ninguna, una y varias normas adoptadas en la campaña, con
+  el acopio entregado y sin él; cada situación de una norma (adoptable, con la oficina cerrada, con
+  el archivo insuficiente, bloqueada y completa) y cada motivo para no adoptarla; uno y dos
+  requisitos que faltan, y normas con uno, con dos y sin requisitos; normas sin adoptar, en vigor y
+  heredadas; efectos que suman, en porcentaje, que multiplican y negativos; acopio de uno y de varios
+  artículos y con decimales; autorizaciones y las tres cosas en un mismo rango; una y varias normas
+  en vigor, con el diario; y una partida anterior cargada con una sola norma en vigor donde había
+  más de diez. Lo que no cambia sigue siendo la misma cadena;
+- las versiones compuestas del árbol (el título, lo que rige cada rango en todos sus rangos y fuera
+  de ellos, los requisitos que faltan, cada motivo para no adoptar, también sin norma y con el archivo
+  un pelo por debajo del coste, y las cifras del archivo en los límites del redondeo) dicen lo mismo
+  que con cadena, también detrás de otro texto, y rechazan un búfer nulo; una norma con dos efectos,
+  el segundo un factor de 1, escribe los dos, el segundo «+0 %»;
+- el panel del árbol recompone 200 veces seguidas sin asignar memoria cuando lo que dice no cambia,
+  con un pelo más de archivo en cada una, con la oficina sin constituir (normas adoptables que no se
+  pueden adoptar) y constituida;
 - los topes compuestos dicen lo mismo que con cadena (enteros, decimales, millones y más), también
   detrás de otro texto, y las versiones compuestas de la ficha rechazan un búfer nulo;
 - la jefatura de operaciones, la inteligencia y el reconocimiento dicen en cada ciclo lo mismo que un
@@ -1388,7 +1430,7 @@ fuentes con sus efectos, que recorren las sumas y ahora también la inspección,
 los efectos de una fuente que vuelve a aplicarse sin cambios; los contadores llevan la lista de
 claves en orden de alta de la base junto a su revisión y sus lecturas.
 
-Suite sin cabeza: 812/812 conformes.
+Suite sin cabeza: 821/821 conformes.
 
 ## 0.0.90: Pruebas de estrés de simulación larga
 
