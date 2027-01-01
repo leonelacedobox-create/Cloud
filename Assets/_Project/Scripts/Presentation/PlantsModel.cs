@@ -307,8 +307,12 @@ namespace Retaguardia.Presentation
                     key = 2_000_000 + (long)Math.Ceiling(left);
                     if (key != c.StatusKey)
                     {
+                        // 0.0.91: compuesto; asignaba la cadena, el número de horas y la lista de la concatenación cada
+                        // vez que faltaba una hora menos. Si la hora cambia y el texto no (de mil horas arriba se
+                        // escriben en miles), conserva su cadena.
                         c.StatusKey = key;
-                        c.ReformStatus = "REQUIERE NIVEL " + m.Level.ToString(CultureInfo.InvariantCulture) + " · FALTAN " + Hours(Math.Ceiling(left)) + " H-MÁQUINA";
+                        AddHours(_text.Begin().Add("REQUIERE NIVEL ").Add((long)m.Level, "0").Add(" · FALTAN "), Math.Ceiling(left)).Add(" H-MÁQUINA");
+                        c.ReformStatus = _text.Text(c.ReformStatus);
                     }
 
                     break;
@@ -316,8 +320,10 @@ namespace Retaguardia.Presentation
                     key = 3_000_000 + ShortfallKey(economy, m.Cost);
                     if (key != c.StatusKey)
                     {
+                        // 0.0.91: compuesto, sin el lote de lo que falta. Cada clave nueva es otra falta y dice otro texto:
+                        // ninguna reforma pide mil unidades de nada, que se escribirían en miles.
                         c.StatusKey = key;
-                        c.ReformStatus = "RECURSOS INSUFICIENTES · FALTAN " + Shortfall(economy, m.Cost).Describe(items);
+                        c.ReformStatus = AddShortfall(_text.Begin().Add("RECURSOS INSUFICIENTES · FALTAN "), economy, m.Cost, items).ToString();
                     }
 
                     break;
@@ -380,16 +386,23 @@ namespace Retaguardia.Presentation
             return key & 0xFFFFFFFFFFFL;
         }
 
-        private static ItemBundle Shortfall(EconomyState economy, ItemBundle cost)
+        /// <summary>
+        /// Lo que falta en Base Central para el coste, en unidades enteras: "3 U REPUESTOS, 12 KG LATÓN", o "NADA". Es el
+        /// texto del lote de lo que falta (<c>new ItemBundle(faltas).Describe(items)</c>), compuesto en
+        /// <paramref name="into"/> sin crear el lote ni cadenas (0.0.91); el coste ya viene sin repetidos y en el orden del lote.
+        /// </summary>
+        private static TextComposer AddShortfall(TextComposer into, EconomyState economy, ItemBundle cost, ItemCatalog items)
         {
-            var list = new List<ItemAmount>();
+            int written = 0;
             for (int i = 0; i < cost.Count; i++)
             {
                 double missing = cost[i].Amount - economy.Base.Get(cost[i].Item);
-                if (missing > 1e-9) list.Add(new ItemAmount(cost[i].Item, Math.Ceiling(missing)));
+                if (!(missing > 1e-9)) continue;
+                if (written++ > 0) into.Add(", ");
+                ItemBundle.AddDescribeSingle(into, items, cost[i].Item, Math.Ceiling(missing));
             }
 
-            return new ItemBundle(list);
+            return written == 0 ? into.Add("NADA") : into;
         }
 
         /// <summary>"0.4", "12.6", "212", "1.2 k".</summary>

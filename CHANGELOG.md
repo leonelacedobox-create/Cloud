@@ -691,6 +691,15 @@ anterior, el panel conserva lo que ya mostraba.
   tablero de mando (M.TABLERO, que lleva el plano) pasa de 0,85 KB por refresco, 0,25 fuera de los
   textos, a 0,62 y 0,03, y el Puesto de Mando entero, de 4,7 a 4,5 KB; en la fase 4 y en la
   campaña 2 el plano no se redispone y nada cambia.
+- **Plantas: lo que falta para la reforma** (`PlantsModel`): el aviso «REQUIERE NIVEL 25 · FALTAN
+  64.0 H-MÁQUINA» se concatenaba cada vez que faltaba una hora menos, con la cadena de las horas y la
+  lista de la concatenación: unos 240 B cada vez, más de la mitad fuera del texto. Ahora se compone
+  en el búfer y, de mil horas arriba, donde se escriben en miles, la hora que cambia sin cambiar el
+  texto conserva su cadena. «RECURSOS INSUFICIENTES · FALTAN 1 KG LATÓN, 2 U REPUESTOS» se compone
+  sin crear el lote de lo que falta, su lista ni su descripción. En la fase 3 el tablero de mando
+  pasa de 0,62 KB por refresco, 0,03 fuera de los textos, a 0,60 y 0,01; lo que queda fuera de los
+  textos son las filas nuevas del diagnóstico y de la dirección, y el búfer del diagnóstico al
+  crecer una vez, cuando la fábrica crece.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1103,10 +1112,10 @@ Otras 9 líneas bajan entre 1,8 y 4,7 B; ninguna sube.
 
 En el escenario de estrés de la 0.0.90 (diez horas de juego a x100, sin sondas), la simulación pasa
 de 62–301 B por ciclo según la hora a 47–133, y la consola entera, de 6,2–17,6 KB por cuadro a
-2,3–8,5; el refresco rápido, del que este trabajo solo toca el reloj, pasa de 1,2–7,2 KB a 1,2–7,1.
+2,3–8,4; el refresco rápido, del que este trabajo solo toca el reloj, pasa de 1,2–7,2 KB a 1,2–7,1.
 El parte de rendimiento del juego pasa de 615 a 425 KB/s asignados, y el pico de un cuadro, de 219 a
-86 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
-guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.461 KB, sin
+85 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
+guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.469 KB, sin
 deriva (vigilancia estable).
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
@@ -1122,7 +1131,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.90 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1363/1363, de ellas 207 nuevas:
+**Pruebas:** 1365/1365, de ellas 209 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1780,6 +1789,12 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   empates de baricentro entre recetas distintas y entre la misma, retornos, el muelle, las remesas,
   un puesto manual que aparece y se va y un filtro de cadena; y con trece nodos, 200
   redisposiciones seguidas no asignan memoria y lo dejan como estaba, con las mismas aristas;
+- el aviso de las horas que faltan para el hito dice lo que decía la concatenación en las cuatro
+  reformas, en décimas, centenas y miles y en cuatro culturas, conserva su cadena cuando la hora
+  cambia y el texto no, y un refresco en que solo avanzan las horas asigna solo las cadenas de los
+  textos que cambian; lo que falta para pagar la reforma dice lo que decía el lote de lo que falta
+  con ninguna, una o varias faltas, de menos de una unidad, de una, de varias y por debajo del
+  margen, y un refresco asigna solo las cadenas de los textos que cambian;
 - el búfer busca lo último compuesto en un tramo de lo anterior igual que `IndexOf` ordinal sobre la
   cadena de antes, en listas vacías, con una parte, con varias, con mayúsculas y acentos, y con
   trozos que solo encajan a medias; y rechaza cada argumento fuera de rango con su nombre;

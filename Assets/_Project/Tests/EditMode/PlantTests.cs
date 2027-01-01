@@ -349,6 +349,178 @@ namespace Retaguardia.Tests
             StringAssert.Contains("LATÓN", model.Cards[0].ReformStatus, "Al final falta latón y lo nombra.");
         }
 
+        private static readonly string[] Cultures = { "", "de-CH", "ar-SA", "fa-IR" };
+
+        private static long SizeOf(string text) => (22 + 2 * text.Length + 7) / 8 * 8;
+
+        /// <summary>Lo que asigna un refresco si solo crea las cadenas de los textos de la tarjeta y del resumen que cambian.</summary>
+        private static long NewStrings(PlantsModel model, PlantCard card, string level, string progress, string status, string summary)
+        {
+            long bytes = 0;
+            if (!ReferenceEquals(level, card.LevelText)) bytes += SizeOf(card.LevelText);
+            if (!ReferenceEquals(progress, card.ProgressText)) bytes += SizeOf(card.ProgressText);
+            if (!ReferenceEquals(status, card.ReformStatus)) bytes += SizeOf(card.ReformStatus);
+            if (!ReferenceEquals(summary, model.SummaryText)) bytes += SizeOf(model.SummaryText);
+            return bytes;
+        }
+
+        /// <summary>
+        /// El aviso de las horas que faltan para el hito (0.0.91: compuesto en el búfer) dice lo que decía la concatenación en
+        /// cada tramo (décimas, centenas y miles) y en cada cultura; conserva su cadena si la hora cambia y el texto no, y un
+        /// refresco en que solo avanzan las horas no asigna más que las cadenas de los textos que cambian. Antes asignaba
+        /// además el número de horas y la lista de la concatenación cada vez que faltaba una hora menos.
+        /// </summary>
+        [Test]
+        public void TheHoursToTheMilestoneReadAsTheyAlwaysDidWithoutAllocatingTheirPieces()
+        {
+            BuildPress();
+            PlantDefinition def = PressRecord.Definition;
+            var model = new PlantsModel();
+            double[] lefts =
+            {
+                1299.9, 1299.2, 1298.6, 1297.1, 1244.9, 1243.2, 1236.7, 1235.2, 1234.5, 1051.9, 1050.5, 1049.5, 1048.2, 1000.4,
+                1000, 999.9, 999.2, 512.4, 100.8, 100.2, 100, 99.96, 99.04, 64.5, 23, 22.99, 7.55, 7.45, 1.0001, 1, 0.95, 0.3, 0.01,
+            };
+            var bands = new System.Collections.Generic.HashSet<int>();
+            int compared = 0, kept = 0;
+            long bytes = 0, expected = 0;
+            System.Globalization.CultureInfo culture = System.Threading.Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                foreach (int reformed in new[] { 0, 10, 25, 50 })
+                {
+                    if (reformed > 0)
+                    {
+                        SetLevel(reformed);
+                        Reform();
+                    }
+
+                    PlantMilestone m = PressRecord.PendingMilestone;
+                    double target = def.HoursForLevel(m.Level), start = reformed > 0 ? def.HoursForLevel(reformed) + 0.01 : 0;
+                    model.Refresh(_game); // la reforma nueva compone su título y su coste: no se mide
+                    string previous = null, previousText = null;
+                    double previousLeft = -1;
+                    foreach (double left in lefts)
+                    {
+                        if (target - left < start) continue;
+                        _plants.SetHours(PressPlant, target - left);
+                        foreach (string name in Cultures)
+                        {
+                            System.Threading.Thread.CurrentThread.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo(name);
+                            PlantCard card = model.Cards[0];
+                            string level = card.LevelText, progress = card.ProgressText, status = card.ReformStatus, summary = model.SummaryText;
+                            long before = System.GC.GetAllocatedBytesForCurrentThread();
+                            model.Refresh(_game);
+                            bytes += System.GC.GetAllocatedBytesForCurrentThread() - before;
+                            expected += NewStrings(model, card, level, progress, status, summary);
+
+                            double missing = System.Math.Ceiling(System.Math.Max(0, target - PressRecord.Hours));
+                            string old = "REQUIERE NIVEL " + m.Level.ToString(System.Globalization.CultureInfo.InvariantCulture) + " · FALTAN "
+                                + PlantsModel.Hours(missing) + " H-MÁQUINA";
+                            string what = "hito " + m.Level + ", faltan " + left.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + " H, cultura «" + name + "»";
+                            Assert.AreEqual(PressPlant, card.PlantId, what);
+                            Assert.AreEqual(old, card.ReformStatus, what);
+                            var fresh = new PlantsModel();
+                            fresh.Refresh(_game);
+                            Assert.AreEqual(old, fresh.Cards[0].ReformStatus, what);
+                            compared++;
+                            bands.Add(missing < 100 ? 0 : missing < 1000 ? 1 : 2);
+                            if (previous != null && missing != previousLeft && old == previousText)
+                            {
+                                Assert.AreSame(previous, card.ReformStatus, what + ": la hora cambia y el texto no");
+                                kept++;
+                            }
+
+                            previous = card.ReformStatus;
+                            previousText = old;
+                            previousLeft = missing;
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = culture;
+            }
+
+            Assert.AreEqual(3, bands.Count, "Décimas, centenas y miles.");
+            Assert.Greater(compared, 3 * Cultures.Length * 6, "Comparados en las cuatro reformas.");
+            Assert.Greater(kept, 6, "Hay horas distintas que se escriben igual.");
+            Assert.LessOrEqual(bytes, expected, "Solo las cadenas de los textos que cambian.");
+        }
+
+        /// <summary>
+        /// Lo que falta para la reforma (0.0.91: compuesto sin crear el lote de lo que falta) dice lo que decía el lote en
+        /// cada mezcla de faltas (ninguna, una o varias, de menos de una unidad, de una, de varias, por debajo del margen) y en
+        /// cada cultura, y un refresco no asigna más que las cadenas de los textos que cambian.
+        /// </summary>
+        [Test]
+        public void TheMissingMaterialReadsAsTheBundleOfWhatIsMissingWithoutBuildingIt()
+        {
+            BuildPress();
+            SetLevel(10);
+            Stock();
+            var model = new PlantsModel();
+            model.Refresh(_game);
+            PlantMilestone m = PressRecord.PendingMilestone;
+            ItemBundle cost = m.Cost;
+            Assert.Greater(cost.Count, 1, "La reforma pide varios artículos.");
+            double[] gaps = { -5, 0, 5e-10, 2e-9, 0.4, 0.6, 1, 1.2, 3, 17.5 };
+            int compared = 0, several = 0, single = 0;
+            long bytes = 0, expected = 0;
+            System.Globalization.CultureInfo culture = System.Threading.Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                for (int round = 0; round < 40; round++)
+                {
+                    for (int i = 0; i < cost.Count; i++)
+                    {
+                        double gap = System.Math.Min(cost[i].Amount, gaps[(round * (i + 3) + i * 5 + round / gaps.Length) % gaps.Length]);
+                        _eco.Base.SetAmount(cost[i].Item, cost[i].Amount - gap);
+                    }
+
+                    foreach (string name in Cultures)
+                    {
+                        System.Threading.Thread.CurrentThread.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo(name);
+                        PlantCard card = model.Cards[0];
+                        string level = card.LevelText, progress = card.ProgressText, status = card.ReformStatus, summary = model.SummaryText;
+                        long before = System.GC.GetAllocatedBytesForCurrentThread();
+                        model.Refresh(_game);
+                        bytes += System.GC.GetAllocatedBytesForCurrentThread() - before;
+                        expected += NewStrings(model, card, level, progress, status, summary);
+                        if (!card.ReformStatus.StartsWith("RECURSOS INSUFICIENTES", System.StringComparison.Ordinal)) continue;
+
+                        // El texto de antes: el lote de lo que falta, en unidades enteras, descrito.
+                        var list = new System.Collections.Generic.List<ItemAmount>();
+                        for (int i = 0; i < cost.Count; i++)
+                        {
+                            double missing = cost[i].Amount - _eco.Base.Get(cost[i].Item);
+                            if (missing > 1e-9) list.Add(new ItemAmount(cost[i].Item, System.Math.Ceiling(missing)));
+                        }
+
+                        string old = "RECURSOS INSUFICIENTES · FALTAN " + new ItemBundle(list).Describe(_eco.Catalog);
+                        string what = "ronda " + round + ", cultura «" + name + "»";
+                        Assert.AreEqual(old, card.ReformStatus, what);
+                        var fresh = new PlantsModel();
+                        fresh.Refresh(_game);
+                        Assert.AreEqual(old, fresh.Cards[0].ReformStatus, what);
+                        compared++;
+                        if (list.Count > 1) several++;
+                        else if (list.Count == 1) single++;
+                    }
+                }
+            }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = culture;
+            }
+
+            Assert.Greater(several, 8, "Faltan varios.");
+            Assert.Greater(single, 8, "Falta uno.");
+            Assert.Greater(compared, 60);
+            Assert.LessOrEqual(bytes, expected, "Solo las cadenas de los textos que cambian.");
+        }
+
         [Test]
         public void HoursChangeTheStateHash()
         {
