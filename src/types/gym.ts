@@ -47,6 +47,8 @@ export interface WorkoutItem {
   targetWeight: number;
   restSeconds: number;
   logs: WorkoutSetLog[];
+  /** Entrada de la rutina de la que procede, para poder actualizarla al terminar. */
+  routineItemId?: string;
 }
 
 export interface WorkoutSession {
@@ -55,10 +57,11 @@ export interface WorkoutSession {
   date: string;
   name: string;
   items: WorkoutItem[];
+  routineId?: string;
 }
 
 /** Ejercicio planificado en una rutina: un WorkoutItem que aún no tiene registros. */
-export interface RoutineItem extends Omit<WorkoutItem, 'logs'> {
+export interface RoutineItem extends Omit<WorkoutItem, 'logs' | 'routineItemId'> {
   /** Propio de la entrada: la misma máquina puede aparecer dos veces. */
   id: string;
 }
@@ -69,11 +72,21 @@ export interface Routine {
   items: RoutineItem[];
 }
 
+/** Se guarda la hora de fin, no los segundos, para que la cuenta siga siendo exacta
+ *  aunque el navegador congele la app. */
+export interface Countdown {
+  endsAt: number;
+  totalSeconds: number;
+}
+
 /** Entrenamiento en curso. Se guarda en cada cambio para sobrevivir a un cierre de la app. */
 export interface ActiveWorkout {
   session: WorkoutSession;
   itemIndex: number;
-  /** null: toca hacer la serie. Se guarda la hora de fin, no los segundos, para que
-   *  el descanso siga siendo exacto aunque el navegador congele la app. */
-  rest: { endsAt: number; totalSeconds: number; changesMachine: boolean } | null;
+  /** null: toca hacer la serie. */
+  rest: (Countdown & { changesMachine: boolean }) | null;
+  /** Cronómetro de la serie de cardio en marcha. */
+  cardio?: Countdown | null;
+  /** Última serie completada, para poder deshacerla. */
+  lastCompleted?: { itemIndex: number; setNumber: number; reps: number } | null;
 }

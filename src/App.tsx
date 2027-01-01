@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { BottomNav } from './components/BottomNav';
 import { Notices } from './components/Notices';
-import { useRestTicker } from './hooks/useRest';
+import { useCountdownTicker } from './hooks/useCountdown';
 import { CatalogPage } from './pages/CatalogPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { RoutineEditorPage } from './pages/RoutineEditorPage';
@@ -23,7 +23,7 @@ function Shell() {
   const { pathname } = useLocation();
   const ready = useGymStore((state) => state.ready);
   const training = useGymStore((state) => state.active !== null);
-  useRestTicker();
+  useCountdownTicker();
 
   useEffect(() => {
     void useGymStore.getState().load();

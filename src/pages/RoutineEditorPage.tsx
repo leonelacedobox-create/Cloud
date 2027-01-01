@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ChevronLeft, Play, Plus, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronLeft, Copy, Play, Plus, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { MachineBrowser } from '../components/MachineBrowser';
@@ -16,6 +16,7 @@ export function RoutineEditorPage() {
   const routine = useGymStore((state) => state.routines.find(({ id }) => id === routineId));
   const machines = useGymStore((state) => state.machines);
   const saveRoutine = useGymStore((state) => state.saveRoutine);
+  const createRoutine = useGymStore((state) => state.createRoutine);
   const deleteRoutine = useGymStore((state) => state.deleteRoutine);
   const [picking, setPicking] = useState(false);
   const navigate = useNavigate();
@@ -33,6 +34,8 @@ export function RoutineEditorPage() {
     next.splice(index + offset, 0, moved!);
     setItems(next);
   };
+  const duplicate = () =>
+    void navigate(`/routines/${createRoutine(`${routine.name} (copia)`, items)}`, { replace: true });
   const remove = () => {
     if (!window.confirm(`¿Eliminar la rutina "${routine.name}"? El historial se conserva.`)) return;
     void navigate('/routines', { replace: true });
@@ -160,6 +163,11 @@ export function RoutineEditorPage() {
             onClick={() => start(routine)}
           >
             <Play /> Empezar entrenamiento
+          </button>
+        )}
+        {items.length > 0 && (
+          <button type="button" className="btn-secondary w-full" onClick={duplicate}>
+            <Copy size={18} /> Duplicar rutina
           </button>
         )}
       </div>

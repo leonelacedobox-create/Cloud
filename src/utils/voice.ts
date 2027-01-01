@@ -51,6 +51,10 @@ export const phrases = {
   machineChange: (nextMachineName: string) =>
     `Ejercicio finalizado. Pasa a: ${nextMachineName}.`,
   workoutComplete: () => '¡Entrenamiento completado! Buen trabajo.',
+  cardioStart: (minutes: number) => `Empieza. ${quantity(minutes, 'Un minuto', 'minutos')}.`,
+  cardioHalf: () => 'Vas por la mitad.',
+  cardioLastMinute: () => 'Último minuto.',
+  newRecord: (machineNames: string[]) => `¡Nuevo récord en ${machineNames.join(' y en ')}!`,
   voiceOn: () => 'Voz activada.',
   test: () => 'Hola, soy tu guía de entrenamiento. La voz funciona correctamente.',
 };
@@ -68,6 +72,17 @@ export function getRestCue(previous: number, current: number): RestCue | null {
   // Con menos de 4 segundos reales el aviso ya sería falso; se espera al final.
   if (previous > 5 && current <= 5) return current >= 4 ? 'five' : null;
   if (previous > 10 && current <= 10) return current >= 9 ? 'ten' : null;
+  return null;
+}
+
+export type CardioCue = 'half' | 'minute' | 'five';
+
+/** Igual que getRestCue, para la cuenta atrás de una serie de cardio. */
+export function getCardioCue(previous: number, current: number, total: number): CardioCue | null {
+  if (previous > 5 && current <= 5) return current >= 4 ? 'five' : null;
+  if (total > 60 && previous > 60 && current <= 60) return current >= 55 ? 'minute' : null;
+  const half = total / 2;
+  if (total >= 240 && previous > half && current <= half) return current >= half - 5 ? 'half' : null;
   return null;
 }
 

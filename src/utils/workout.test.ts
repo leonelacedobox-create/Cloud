@@ -60,4 +60,22 @@ describe('entrenamiento', () => {
     expect(w.extendRest(active, 15, NOW).rest).toMatchObject({ endsAt: NOW + 75_000, totalSeconds: 75 });
     expect(w.extendRest(active, -90, NOW).rest?.endsAt).toBe(NOW);
   });
+
+  it('deshace la última serie, también al cambiar de máquina', () => {
+    const first = start(item('a', 1), item('b', 1));
+    const undone = w.undoSet(step(first).active);
+    expect(undone.itemIndex).toBe(0);
+    expect(undone.rest).toBeNull();
+    expect(undone.session).toEqual(first.session);
+    expect(w.undoSet(undone)).toBe(undone);
+  });
+
+  it('el cronómetro de cardio anota los minutos hechos y se puede deshacer', () => {
+    const running = w.startCardio(start(item('cinta', 2)), NOW);
+    expect(running.cardio).toEqual({ endsAt: NOW + 600_000, totalSeconds: 600 });
+    const { active } = w.completeSet(running, NOW + 240_000);
+    expect(active.cardio).toBeNull();
+    expect(active.session.items[0]!.logs.map((log) => log.reps)).toEqual([4, 10]);
+    expect(w.undoSet(active).session.items[0]!.logs[0]!.reps).toBe(10);
+  });
 });

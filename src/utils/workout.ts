@@ -11,8 +11,10 @@ export function startWorkout(routine: Routine, now: number): ActiveWorkout {
       id: createId(),
       date: new Date(now).toISOString(),
       name: routine.name,
-      items: routine.items.map(({ id: _id, ...item }) => ({
+      routineId: routine.id,
+      items: routine.items.map(({ id, ...item }) => ({
         ...item,
+        routineItemId: id,
         logs: Array.from({ length: item.targetSets }, (_, i) => ({
           setNumber: i + 1,
           weight: item.targetWeight,
@@ -63,10 +65,24 @@ export function completeSet(active: ActiveWorkout, now: number): CompletedSet {
   const step = currentStep(active);
   if (!step || active.rest) return { active, outcome: 'next-set' };
 
+  // Con cronómetro se anotan los minutos hechos, aunque se corte antes de tiempo.
+  const { cardio } = active;
+  const reps = cardio
+    ? Math.max(1, Math.round((cardio.totalSeconds - remainingSeconds(cardio.endsAt, now)) / 60))
+    : step.log.reps;
   const session = updateCurrentLogs(active, (log) =>
-    log.setNumber === step.log.setNumber ? { ...log, completed: true } : log,
+    log.setNumber === step.log.setNumber ? { ...log, reps, completed: true } : log,
   );
-  const updated: ActiveWorkout = { ...active, session };
+  const updated: ActiveWorkout = {
+    ...active,
+    session,
+    cardio: null,
+    lastCompleted: {
+      itemIndex: active.itemIndex,
+      setNumber: step.log.setNumber,
+      reps: step.log.reps,
+    },
+  };
   const changesMachine = isItemDone(session.items[active.itemIndex]!);
   const nextIndex = changesMachine ? nextPendingIndex(updated) : active.itemIndex;
   if (nextIndex === null) return { active: updated, outcome: 'finished' };
@@ -74,7 +90,7 @@ export function completeSet(active: ActiveWorkout, now: number): CompletedSet {
   const { restSeconds } = step.item;
   return {
     active: {
-      session,
+      ...updated,
       itemIndex: nextIndex,
       rest:
         restSeconds > 0
@@ -82,6 +98,30 @@ export function completeSet(active: ActiveWorkout, now: number): CompletedSet {
           : null,
     },
     outcome: changesMachine ? 'next-machine' : 'next-set',
+  };
+}
+
+/** Arranca la cuenta atrás de la serie de cardio actual. */
+export function startCardio(active: ActiveWorkout, now: number): ActiveWorkout {
+  const step = currentStep(active);
+  if (!step || active.rest) return active;
+  const totalSeconds = step.log.reps * 60;
+  return { ...active, cardio: { endsAt: now + totalSeconds * 1000, totalSeconds } };
+}
+
+/** Vuelve a dejar pendiente la última serie completada (toque accidental). */
+export function undoSet(active: ActiveWorkout): ActiveWorkout {
+  const last = active.lastCompleted;
+  if (!last) return active;
+  const target = { ...active, itemIndex: last.itemIndex };
+  return {
+    ...target,
+    rest: null,
+    cardio: null,
+    lastCompleted: null,
+    session: updateCurrentLogs(target, (log) =>
+      log.setNumber === last.setNumber ? { ...log, reps: last.reps, completed: false } : log,
+    ),
   };
 }
 

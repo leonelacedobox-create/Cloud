@@ -6,6 +6,7 @@ import type { Settings } from '../types/settings';
 import { DEFAULT_SETTINGS } from '../utils/backup';
 import type { GymData } from '../utils/backup';
 import { createId } from '../utils/id';
+import { findRecords } from '../utils/progress';
 import { fromKg } from '../utils/units';
 import { configureVoice, phrases, speak, stopSpeaking } from '../utils/voice';
 import type { SetAnnouncement } from '../utils/voice';
@@ -42,7 +43,8 @@ interface GymState {
   dismissStorageError: () => void;
   saveMachine: (machine: Machine) => void;
   deleteMachine: (id: string) => void;
-  createRoutine: () => string;
+  /** Crea una rutina y devuelve su id. Si el nombre ya existe, le añade un número. */
+  createRoutine: (name: string, items?: RoutineItem[]) => string;
   saveRoutine: (routine: Routine) => void;
   deleteRoutine: (id: string) => void;
   deleteSession: (id: string) => void;
@@ -52,6 +54,8 @@ interface GymState {
 
   startWorkout: (routine: Routine) => void;
   completeSet: () => void;
+  startCardio: () => void;
+  undoSet: () => void;
   adjustSet: (change: { weight?: number; reps?: number }) => void;
   /** Descanso del ejercicio actual, solo para este entrenamiento. */
   adjustRest: (seconds: number) => void;
@@ -115,7 +119,8 @@ export const useGymStore = create<GymState>()((set, get) => {
     async load() {
       try {
         const saved = await db.loadAll();
-        const settings = saved.settings ?? DEFAULT_SETTINGS;
+        // Los ajustes guardados por una versión anterior pueden no tener todos los campos.
+        const settings = { ...DEFAULT_SETTINGS, ...saved.settings };
         configureVoice(settings.voice);
         set({
           ready: true,
@@ -162,11 +167,15 @@ export const useGymStore = create<GymState>()((set, get) => {
       persist(db.deleteMachine(id, affected));
     },
 
-    createRoutine() {
+    createRoutine(baseName, items = []) {
       const names = new Set(get().routines.map(({ name }) => name));
-      let number = names.size + 1;
-      while (names.has(`Rutina ${number}`)) number++;
-      const routine: Routine = { id: createId(), name: `Rutina ${number}`, items: [] };
+      let name = baseName;
+      for (let number = 2; names.has(name); number++) name = `${baseName} ${number}`;
+      const routine: Routine = {
+        id: createId(),
+        name,
+        items: items.map((item) => ({ ...item, id: createId() })),
+      };
       get().saveRoutine(routine);
       return routine.id;
     },
@@ -250,6 +259,22 @@ export const useGymStore = create<GymState>()((set, get) => {
       if (!next.rest) announceSet(next, true);
     },
 
+    startCardio() {
+      const { active } = get();
+      const step = active && workout.currentStep(active);
+      if (!active || !step) return;
+      setActive(workout.startCardio(active, Date.now()));
+      speak(phrases.cardioStart(step.log.reps));
+    },
+
+    undoSet() {
+      const { active } = get();
+      if (!active?.lastCompleted) return;
+      const previous = workout.undoSet(active);
+      setActive(previous);
+      announceSet(previous);
+    },
+
     adjustSet(change) {
       const { active } = get();
       if (active) setActive(workout.adjustSet(active, change));
@@ -283,7 +308,7 @@ export const useGymStore = create<GymState>()((set, get) => {
       const { active } = get();
       const itemIndex = active && workout.nextPendingIndex(active);
       if (!active || itemIndex === null) return;
-      const next = { ...active, itemIndex, rest: null };
+      const next = { ...active, itemIndex, rest: null, cardio: null };
       setActive(next);
       announceSet(next);
     },
@@ -292,6 +317,7 @@ export const useGymStore = create<GymState>()((set, get) => {
       const { active } = get();
       if (!active) return;
       const { session } = active;
+      const { machines, sessions: previous } = get();
       if (workout.sessionStats(session).completed === 0) {
         stopSpeaking();
         setActive(null);
@@ -304,6 +330,10 @@ export const useGymStore = create<GymState>()((set, get) => {
       }));
       persist(db.finishActive(session));
       speak(phrases.workoutComplete());
+      const records = findRecords(session, previous).flatMap(
+        (id) => machines.find((machine) => machine.id === id)?.name ?? [],
+      );
+      if (records.length > 0) speak(phrases.newRecord(records), { queue: true });
     },
 
     dismissFinished: () => set({ finished: null }),

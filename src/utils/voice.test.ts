@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getRestCue, phrases } from './voice';
+import { getCardioCue, getRestCue, phrases } from './voice';
 
 const base = {
   setNumber: 1,
@@ -55,4 +55,13 @@ describe('getRestCue', () => {
     expect(getRestCue(18, 3)).toBeNull();
     expect(getRestCue(12, -3)).toBe('end');
   });
+});
+
+it('avisos de cardio: mitad, último minuto y cinco segundos', () => {
+  const cues = [];
+  for (let s = 600; s > 0; s--) {
+    const cue = getCardioCue(s, s - 1, 600);
+    if (cue) cues.push([s - 1, cue]);
+  }
+  expect(cues).toEqual([[300, 'half'], [60, 'minute'], [5, 'five']]);
 });

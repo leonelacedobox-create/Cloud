@@ -23,7 +23,11 @@ export interface GymData {
 const APP = 'gymvoz';
 const VERSION = 1;
 
-export const DEFAULT_SETTINGS: Settings = { unit: 'kg', voice: DEFAULT_VOICE_SETTINGS };
+export const DEFAULT_SETTINGS: Settings = {
+  unit: 'kg',
+  voice: DEFAULT_VOICE_SETTINGS,
+  vibration: true,
+};
 
 export const serializeBackup = (data: GymData, now = new Date()): string =>
   JSON.stringify({ app: APP, version: VERSION, exportedAt: now.toISOString(), ...data });
@@ -86,7 +90,7 @@ function parseMachine(fields: Fields, where: string): Machine {
   };
 }
 
-const parseTargets = (fields: Fields, where: string): Omit<WorkoutItem, 'logs'> => ({
+const parseTargets = (fields: Fields, where: string): Omit<WorkoutItem, 'logs' | 'routineItemId'> => ({
   machineId: text(fields, 'machineId', where),
   targetSets: number(fields, 'targetSets', where, 1, LIMITS.sets),
   targetReps: number(fields, 'targetReps', where, 1, LIMITS.reps),
@@ -117,9 +121,11 @@ function parseSession(fields: Fields, where: string): WorkoutSession {
     id: text(fields, 'id', where),
     date,
     name: text(fields, 'name', where),
+    ...(typeof fields.routineId === 'string' && { routineId: fields.routineId }),
     items: list(fields.items, `ejercicio de ${where}`, (item, at) => ({
       ...parseTargets(item, at),
       logs: list(item.logs, `serie de ${at}`, parseLog),
+      ...(typeof item.routineItemId === 'string' && { routineItemId: item.routineItemId }),
     })),
   };
 }
@@ -129,6 +135,7 @@ function parseSettings(value: unknown): Settings {
   const voice = object(fields.voice, 'ajustes de voz');
   return {
     unit: fields.unit === 'lb' ? 'lb' : 'kg',
+    vibration: fields.vibration !== false,
     voice: {
       enabled: voice.enabled !== false,
       voiceURI: typeof voice.voiceURI === 'string' ? voice.voiceURI : null,

@@ -1,10 +1,13 @@
 import { Download, Upload, Volume2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { InstallCard } from '../components/InstallCard';
 import { Page } from '../components/Page';
+import { Switch } from '../components/Switch';
 import { useGymStore } from '../store/gym';
 import type { WeightUnit } from '../types/gym';
 import { parseBackup, serializeBackup } from '../utils/backup';
 import { saveFile } from '../utils/file';
+import { VIBRATION_TIME_UP, canVibrate, vibrate } from '../utils/haptics';
 import {
   getSpanishVoices,
   isVoiceSupported,
@@ -32,26 +35,16 @@ export function SettingsPage() {
   return (
     <Page title="Ajustes">
       <div className="space-y-4">
+        <InstallCard />
         <section className="space-y-4 rounded-2xl bg-slate-900 p-4">
           <h2 className="text-lg font-bold">Guía por voz</h2>
           {isVoiceSupported ? (
             <>
-              <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3">
-                Anunciar series y descansos
-                <input
-                  type="checkbox"
-                  role="switch"
-                  className="peer sr-only"
-                  checked={voice.enabled}
-                  onChange={(event) => updateVoice({ enabled: event.target.checked })}
-                />
-                <span
-                  aria-hidden="true"
-                  className="h-8 w-14 shrink-0 rounded-full bg-slate-700 p-1 transition-colors peer-checked:bg-cyan-400 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cyan-400 *:transition-transform peer-checked:*:translate-x-6"
-                >
-                  <span className="block size-6 rounded-full bg-white" />
-                </span>
-              </label>
+              <Switch
+                label="Anunciar series y descansos"
+                checked={voice.enabled}
+                onChange={(enabled) => updateVoice({ enabled })}
+              />
               <label className="block">
                 <span className="mb-1 block text-sm text-slate-400">Voz</span>
                 <select
@@ -99,6 +92,20 @@ export function SettingsPage() {
             <p className="text-amber-200">Este navegador no puede leer los avisos en voz alta.</p>
           )}
         </section>
+
+        {canVibrate && (
+          <section className="rounded-2xl bg-slate-900 p-4">
+            <h2 className="mb-2 text-lg font-bold">Vibración</h2>
+            <Switch
+              label="Vibrar al terminar el tiempo"
+              checked={settings.vibration}
+              onChange={(vibration) => {
+                updateSettings({ vibration });
+                if (vibration) vibrate(VIBRATION_TIME_UP);
+              }}
+            />
+          </section>
+        )}
 
         <fieldset className="rounded-2xl bg-slate-900 p-4">
           <legend className="float-left mb-3 w-full text-lg font-bold">Unidad de peso</legend>

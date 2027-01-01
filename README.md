@@ -29,12 +29,13 @@ moverlos, exporta e importa la copia desde Ajustes).
 src/
 ├── App.tsx              Rutas y navegación
 ├── types/               Modelos de datos
-├── data/machines.ts     Catálogo inicial (23 máquinas)
+├── data/                Catálogo inicial (23 máquinas) y rutinas de partida
 ├── db/index.ts          IndexedDB
 ├── store/gym.ts         Estado (Zustand); guarda cada cambio y lanza la voz
-├── hooks/               Cronómetro de descanso, pantalla encendida, inicio de rutina
+├── hooks/               Cuentas atrás, pantalla encendida, inicio de rutina
 ├── utils/
 │   ├── workout.ts       Reglas del entrenamiento (funciones puras)
+│   ├── progress.ts      Última vez, récords y evolución
 │   ├── voice.ts         Frases y motor de voz
 │   ├── image.ts         Compresión de fotos y descarga desde URL
 │   ├── machineCard.tsx  Ficha de máquina en PNG

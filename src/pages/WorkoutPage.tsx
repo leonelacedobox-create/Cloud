@@ -1,15 +1,30 @@
-import { Check, ChevronLeft, Flag, Play, Volume2, VolumeX } from 'lucide-react';
+import {
+  Check,
+  ChevronLeft,
+  Flag,
+  Play,
+  Save,
+  Square,
+  Timer,
+  Trophy,
+  Undo2,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { CountdownRing } from '../components/CountdownRing';
 import { MachineImage } from '../components/MachineImage';
 import { NumberField } from '../components/NumberField';
 import { Page } from '../components/Page';
 import { RestTimer } from '../components/RestTimer';
-import { SessionDetail } from '../components/SessionDetail';
+import { SessionDetail, describeLogs } from '../components/SessionDetail';
 import { useStartWorkout } from '../hooks/useStartWorkout';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { useGymStore } from '../store/gym';
 import type { ActiveWorkout, Machine, WorkoutSession } from '../types/gym';
 import { LIMITS } from '../utils/backup';
+import { findRecords, lastLogs, routineWithResults } from '../utils/progress';
 import { fromKg, toKg, weightStep } from '../utils/units';
 import { phrases, speak } from '../utils/voice';
 import { currentStep, nextPendingIndex, sessionStats } from '../utils/workout';
@@ -59,15 +74,46 @@ function ChooseRoutineView() {
 
 function SummaryView({ session }: { session: WorkoutSession }) {
   const dismiss = useGymStore((state) => state.dismissFinished);
+  const machines = useGymStore((state) => state.machines);
+  const sessions = useGymStore((state) => state.sessions);
+  const routine = useGymStore((state) => state.routines.find(({ id }) => id === session.routineId));
+  const saveRoutine = useGymStore((state) => state.saveRoutine);
+  const [routineSaved, setRoutineSaved] = useState(false);
   const { completed, total } = sessionStats(session);
+  const records = findRecords(session, sessions);
+  const updatedRoutine = routine && routineWithResults(routine, session);
   return (
     <Page title="¡Entrenamiento completado!">
       <p className="mb-4 text-lg text-slate-300">
         {session.name}: {completed} de {total} series. Guardado en tu historial.
       </p>
+      {records.length > 0 && (
+        <div className="mb-4 flex items-start gap-3 rounded-2xl bg-amber-400/15 p-4 text-amber-100">
+          <Trophy className="shrink-0 text-amber-300" />
+          <div>
+            <p className="font-bold">¡Nuevo récord de peso!</p>
+            <p>{records.map((id) => machines.find((m) => m.id === id)?.name).join(', ')}</p>
+          </div>
+        </div>
+      )}
       <div className="rounded-2xl bg-slate-900 p-4">
         <SessionDetail session={session} />
       </div>
+      {updatedRoutine && (
+        <button
+          type="button"
+          className="btn-secondary mt-4 min-h-14 w-full"
+          onClick={() => {
+            saveRoutine(updatedRoutine);
+            setRoutineSaved(true);
+          }}
+        >
+          <Save size={20} /> Usar estos pesos y descansos en la rutina
+        </button>
+      )}
+      <p role="status" className="mt-3 text-center text-green-300 empty:hidden">
+        {routineSaved ? 'Rutina actualizada.' : ''}
+      </p>
       <button type="button" className="btn-primary mt-4 min-h-16 w-full text-lg" onClick={dismiss}>
         Listo
       </button>
@@ -93,6 +139,9 @@ function ActiveView({ active }: { active: ActiveWorkout }) {
   const machines = useGymStore((state) => state.machines);
   const settings = useGymStore((state) => state.settings);
   const updateSettings = useGymStore((state) => state.updateSettings);
+  const sessions = useGymStore((state) => state.sessions);
+  const startCardio = useGymStore((state) => state.startCardio);
+  const undoSet = useGymStore((state) => state.undoSet);
   const completeSet = useGymStore((state) => state.completeSet);
   const adjustSet = useGymStore((state) => state.adjustSet);
   const adjustRest = useGymStore((state) => state.adjustRest);
@@ -107,6 +156,7 @@ function ActiveView({ active }: { active: ActiveWorkout }) {
     machines.find(({ id }) => id === item.machineId) ?? missingMachine(item.machineId);
   const isCardio = machine.muscleGroup === 'Cardio';
   const { completed, total } = sessionStats(active.session);
+  const previousLogs = lastLogs(sessions, machine.id);
   const canPostpone = nextPendingIndex(active) !== null;
 
   const toggleVoice = () => {
@@ -133,6 +183,15 @@ function ActiveView({ active }: { active: ActiveWorkout }) {
           <p className="min-w-0 flex-1 truncate font-semibold text-slate-300">
             {active.session.name}
           </p>
+          <button
+            type="button"
+            className="btn-icon"
+            onClick={undoSet}
+            disabled={!active.lastCompleted}
+            aria-label="Deshacer la última serie"
+          >
+            <Undo2 />
+          </button>
           <button
             type="button"
             className="btn-icon"
@@ -180,10 +239,25 @@ function ActiveView({ active }: { active: ActiveWorkout }) {
             </div>
           </section>
         </>
+      ) : active.cardio ? (
+        <div className="flex flex-1 flex-col items-center justify-evenly gap-3">
+          <h1 className="text-center text-2xl font-bold">{machine.name}</h1>
+          <CountdownRing
+            label={`Serie ${log.setNumber} de ${item.logs.length}`}
+            countdown={active.cardio}
+          />
+          <button
+            type="button"
+            className="btn min-h-22 w-full bg-green-400 text-2xl font-black text-slate-950 active:bg-green-300"
+            onClick={completeSet}
+          >
+            <Square fill="currentColor" /> Terminar ahora
+          </button>
+        </div>
       ) : (
         <>
           {/* La imagen ocupa el hueco que sobra: el botón principal siempre queda a la vista. */}
-          <div className="relative min-h-28 flex-1">
+          <div className="relative min-h-22 flex-1">
             <MachineImage
               machine={machine}
               className="absolute inset-0 size-full rounded-2xl bg-slate-50"
@@ -198,6 +272,11 @@ function ActiveView({ active }: { active: ActiveWorkout }) {
               </span>
             </p>
           </div>
+          {previousLogs.length > 0 && (
+            <p className="-mt-2 truncate text-sm text-slate-300">
+              Última vez: {describeLogs(previousLogs, isCardio, unit)}
+            </p>
+          )}
           <div className={`grid gap-3 ${isCardio ? '' : 'grid-cols-2'}`}>
             {!isCardio && (
               <NumberField
@@ -231,17 +310,34 @@ function ActiveView({ active }: { active: ActiveWorkout }) {
             step={15}
             integer
           />
+          {isCardio && (
+            <button
+              type="button"
+              className="btn min-h-22 bg-green-400 text-2xl font-black text-slate-950 active:bg-green-300"
+              onClick={startCardio}
+            >
+              <Timer size={32} strokeWidth={3} /> Iniciar {log.reps} min
+            </button>
+          )}
           <button
             type="button"
-            className="btn min-h-22 bg-green-400 text-2xl font-black text-slate-950 active:bg-green-300"
+            className={
+              isCardio
+                ? 'btn-secondary min-h-14'
+                : 'btn min-h-22 bg-green-400 text-2xl font-black text-slate-950 active:bg-green-300'
+            }
             onClick={completeSet}
           >
-            <Check size={32} strokeWidth={3} /> Completar serie
+            <Check size={isCardio ? 20 : 32} strokeWidth={3} /> Completar serie
           </button>
         </>
       )}
       {canPostpone && (
-        <button type="button" className="btn text-slate-300 active:bg-slate-800" onClick={postponeMachine}>
+        <button
+          type="button"
+          className="btn text-slate-300 active:bg-slate-800"
+          onClick={postponeMachine}
+        >
           Máquina ocupada: dejar para después
         </button>
       )}

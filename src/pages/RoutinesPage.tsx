@@ -2,14 +2,24 @@ import { ChevronRight, Play, Plus } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Page } from '../components/Page';
 import { useStartWorkout } from '../hooks/useStartWorkout';
-import { useGymStore } from '../store/gym';
+import { ROUTINE_TEMPLATES } from '../data/routines';
+import type { RoutineTemplate } from '../data/routines';
+import { newRoutineItem, useGymStore } from '../store/gym';
 
 export function RoutinesPage() {
   const routines = useGymStore((state) => state.routines);
+  const machines = useGymStore((state) => state.machines);
   const createRoutine = useGymStore((state) => state.createRoutine);
   const navigate = useNavigate();
   const start = useStartWorkout();
-  const create = () => void navigate(`/routines/${createRoutine()}`);
+  const create = () => void navigate(`/routines/${createRoutine('Mi rutina')}`);
+  const addTemplate = ({ name, machineIds }: RoutineTemplate) => {
+    const items = machineIds.flatMap((id) => {
+      const machine = machines.find((candidate) => candidate.id === id);
+      return machine ? [newRoutineItem(machine)] : [];
+    });
+    void navigate(`/routines/${createRoutine(name, items)}`);
+  };
 
   return (
     <Page
@@ -63,6 +73,31 @@ export function RoutinesPage() {
           })}
         </ul>
       )}
+      <section className="mt-8">
+        <h2 className="text-lg font-bold">Listas para usar</h2>
+        <p className="mb-3 text-sm text-slate-400">
+          Agrega una y cambia lo que quieras. Ajusta los pesos a tu nivel.
+        </p>
+        <ul className="space-y-3">
+          {ROUTINE_TEMPLATES.map((template) => (
+            <li key={template.name}>
+              <button
+                type="button"
+                className="flex w-full items-center gap-3 rounded-2xl border border-slate-800 p-4 text-left active:bg-slate-900"
+                onClick={() => addTemplate(template)}
+              >
+                <span className="flex-1">
+                  <span className="block font-semibold">{template.name}</span>
+                  <span className="text-sm text-slate-400">
+                    {template.description} Máquinas: {template.machineIds.length}.
+                  </span>
+                </span>
+                <Plus className="shrink-0 text-cyan-300" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
     </Page>
   );
 }
