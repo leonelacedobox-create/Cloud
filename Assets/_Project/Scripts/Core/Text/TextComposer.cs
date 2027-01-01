@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace Retaguardia.Core.Text
@@ -233,6 +234,86 @@ namespace Retaguardia.Core.Text
         private void Reserve(int extra)
         {
             if (_length + extra > _chars.Length) Array.Resize(ref _chars, Math.Max(_chars.Length * 2, _length + extra));
+        }
+    }
+
+    /// <summary>
+    /// Líneas de un diario que crece por la cabeza y se recorta por la cola (0.0.91). La línea de una entrada se compone una
+    /// vez, a partir de su minuto y de su texto, y se conserva mientras la entrada siga en el diario, aunque entren otras por
+    /// delante y la desplacen: al recomponer solo se componen, y asignan, las líneas de las entradas nuevas. La entrada se
+    /// reconoce por su minuto y por la cadena de su texto (la misma referencia), de modo que la línea conservada es la que se
+    /// compondría: quien la usa solo debe componerla a partir de esos dos datos. No es segura entre hilos.
+    /// </summary>
+    public sealed class TextLines
+    {
+        private readonly List<long> _minutes = new List<long>();
+        private readonly List<string> _texts = new List<string>();
+        private readonly List<string> _lines = new List<string>();
+        private readonly List<long> _nextMinutes = new List<long>();
+        private readonly List<string> _nextTexts = new List<string>();
+        private readonly List<string> _nextLines = new List<string>();
+
+        /// <summary>Empieza a recomponer: las entradas se dan luego en su orden, con <see cref="Keep"/> o <see cref="Add"/>.</summary>
+        public void Begin()
+        {
+            _nextMinutes.Clear();
+            _nextTexts.Clear();
+            _nextLines.Clear();
+        }
+
+        /// <summary>
+        /// Conserva la línea ya compuesta para la entrada si ya se mostraba; si no, devuelve false y la línea se compone y se
+        /// da con <see cref="Add"/>.
+        /// </summary>
+        public bool Keep(long minute, string text)
+        {
+            for (int j = 0; j < _lines.Count; j++)
+            {
+                if (_minutes[j] != minute || !ReferenceEquals(_texts[j], text)) continue;
+                Push(minute, text, _lines[j]);
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>La línea compuesta para una entrada nueva.</summary>
+        public void Add(long minute, string text, string line) => Push(minute, text, line);
+
+        /// <summary>Termina: deja en <paramref name="lines"/>, en su orden, las líneas de las entradas dadas desde <see cref="Begin"/>.</summary>
+        public void End(List<string> lines)
+        {
+            // Se copian (no se intercambian las listas): tras la primera recomposición ninguna lista vuelve a crecer.
+            Copy(_nextMinutes, _minutes);
+            Copy(_nextTexts, _texts);
+            Copy(_nextLines, _lines);
+            Copy(_nextLines, lines);
+        }
+
+        /// <summary>Olvida las líneas compuestas (el diario deja de mostrarse).</summary>
+        public void Clear()
+        {
+            _minutes.Clear();
+            _texts.Clear();
+            _lines.Clear();
+            Begin();
+        }
+
+        private void Push(long minute, string text, string line)
+        {
+            _nextMinutes.Add(minute);
+            _nextTexts.Add(text);
+            _nextLines.Add(line);
+        }
+
+        private static void Copy<T>(List<T> from, List<T> into)
+        {
+            if (into.Count > from.Count) into.RemoveRange(from.Count, into.Count - from.Count);
+            for (int i = 0; i < from.Count; i++)
+            {
+                if (i < into.Count) into[i] = from[i];
+                else into.Add(from[i]);
+            }
         }
     }
 }

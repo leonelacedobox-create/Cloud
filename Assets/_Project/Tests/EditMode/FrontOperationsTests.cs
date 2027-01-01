@@ -9,6 +9,7 @@ using Retaguardia.Combat.Integrity;
 using Retaguardia.Combat.Operations;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Combat.Recon;
+using Retaguardia.Combat.Threat;
 using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Json;
@@ -530,6 +531,73 @@ namespace Retaguardia.Tests
             stopped.Refresh(_game);
             for (int k = 0; k < parts.Length; k++) PanelTexts.AreEqual(PanelTexts.Of(parts[k](stopped)), PanelTexts.Of(parts[k](model)), names[k] + ", campaña detenida");
             Assert.IsTrue(model.Recon.Choices.Count > 0 && model.Recon.Choices.All(c => !c.CanOrder), "Sin campaña, ninguna misión se puede ordenar.");
+        }
+
+        /// <summary>
+        /// 0.0.91: los diarios de la jefatura y del reconocimiento crecen por la cabeza. Cada entrada conserva la línea que se
+        /// compuso para ella aunque entren otras por delante y la desplacen, también cuando el diario llega a su tope y suelta
+        /// las más antiguas, y cada línea dice lo que dice en un frente recién creado.
+        /// </summary>
+        [Test]
+        public void EachJournalEntryKeepsItsLineWhileOthersComeInFront()
+        {
+            Create();
+            Link();
+            ReconState recon = _game.Context.Services.Get<ReconState>();
+            var model = new PerimeterModel();
+            model.Refresh(_game);
+            var staff = new Dictionary<OperationsEntry, KeyValuePair<int, string>>();
+            var patrols = new Dictionary<ReconEntry, KeyValuePair<int, string>>();
+            int moved = 0, reconKept = 0, reconMoved = 0;
+            for (int n = 0; n < 100; n++)
+            {
+                FrontOperationsPanel p = model.Operations;
+                Assert.IsNotNull(FrontOperationsPanel.Toggle(_game, p, p.Delegations[n % FrontOperationsState.DelegationCount]));
+                if (n % 5 == 0 || n >= 60) _game.Enqueue(new ReconMissionCommand("rcn.foot", n % 2 == 0 ? Ce : Pn));
+                Minutes(n < 60 ? 1 + n % 3 : 40);
+                model.Refresh(_game);
+                var fresh = new PerimeterModel();
+                fresh.Select(model.SelectedId);
+                fresh.Refresh(_game);
+                CollectionAssert.AreEqual(fresh.Operations.Journal, p.Journal, "Diario de la jefatura, vuelta " + n);
+                CollectionAssert.AreEqual(fresh.Recon.Journal, model.Recon.Journal, "Diario del reconocimiento, vuelta " + n);
+                Assert.AreEqual(_ops.Journal.Count, p.Journal.Count);
+                for (int i = 0; i < _ops.Journal.Count; i++)
+                {
+                    OperationsEntry e = _ops.Journal[i];
+                    Assert.AreEqual(ThreatState.When(e.Minute) + " · " + e.Text, p.Journal[i]);
+                    if (staff.TryGetValue(e, out KeyValuePair<int, string> was))
+                    {
+                        Assert.AreSame(was.Value, p.Journal[i], "La entrada " + e.Text + " conserva su línea.");
+                        if (was.Key != i) moved++;
+                    }
+
+                    staff[e] = new KeyValuePair<int, string>(i, p.Journal[i]);
+                }
+
+                int lines = Math.Min(recon.Journal.Count, ReconPanel.JournalLines);
+                Assert.AreEqual(lines, model.Recon.Journal.Count);
+                for (int i = 0; i < lines; i++)
+                {
+                    ReconEntry e = recon.Journal[i];
+                    Assert.AreEqual(ThreatState.Clock(e.Minute) + " " + e.Text, model.Recon.Journal[i]);
+                    if (patrols.TryGetValue(e, out KeyValuePair<int, string> was))
+                    {
+                        Assert.AreSame(was.Value, model.Recon.Journal[i], "La entrada " + e.Text + " conserva su línea.");
+                        reconKept++;
+                        if (was.Key != i) reconMoved++;
+                    }
+
+                    patrols[e] = new KeyValuePair<int, string>(i, model.Recon.Journal[i]);
+                }
+            }
+
+            // 118 entradas de la jefatura, 3.202 líneas conservadas y desplazadas; 14 del reconocimiento, 390 conservadas y 51 desplazadas.
+            Assert.AreEqual(FrontOperationsState.JournalCap, _ops.Journal.Count, "El diario llega a su tope y suelta las más antiguas.");
+            Assert.Greater(staff.Count, FrontOperationsState.JournalCap);
+            Assert.Greater(moved, 2500);
+            Assert.Greater(reconKept, 300);
+            Assert.Greater(reconMoved, 30);
         }
 
         // ---------------------------------------------------------------- Guardado

@@ -118,6 +118,7 @@ namespace Retaguardia.Presentation
 
         // 0.0.91: los textos se componen aquí y conservan su cadena mientras dicen lo mismo.
         private readonly TextComposer _text = new TextComposer(256);
+        private readonly TextLines _journalLines = new TextLines();
 
         public bool Visible { get; private set; }
 
@@ -202,6 +203,7 @@ namespace Retaguardia.Presentation
                 _missions.Clear();
                 _teams.Clear();
                 _journal.Clear();
+                _journalLines.Clear();
                 return;
             }
 
@@ -222,14 +224,16 @@ namespace Retaguardia.Presentation
             BindSectors(state, selected, now);
             BindChoices(game, state, selected, now, running);
             BindMissions(state, now, running);
-            int lines = 0;
-            for (int i = 0; i < state.Journal.Count && i < JournalLines; i++, lines++)
+            // Cada entrada del diario conserva su línea aunque entren otras por delante.
+            TextLines journal = _journalLines;
+            journal.Begin();
+            for (int i = 0; i < state.Journal.Count && i < JournalLines; i++)
             {
-                ThreatState.AddClock(t.Begin(), state.Journal[i].Minute).Add(' ').Add(state.Journal[i].Text);
-                Keep(_journal, i, t);
+                ReconEntry e = state.Journal[i];
+                if (!journal.Keep(e.Minute, e.Text)) journal.Add(e.Minute, e.Text, ThreatState.AddClock(t.Begin(), e.Minute).Add(' ').Add(e.Text).ToString());
             }
 
-            if (_journal.Count > lines) _journal.RemoveRange(lines, _journal.Count - lines);
+            journal.End(_journal);
             int dead = state.TotalDead, wounded = state.TotalWounded;
             t.Begin().Add("MISIONES ").Add(state.TotalMissions).Add(" · CUMPLIDAS ").Add(state.TotalCompleted).Add(" · REPLEGADAS ").Add(state.TotalWithdrawn + state.TotalRecalled)
                 .Add(" · CONTACTOS ").Add(state.TotalContacts).Add(" · BAJAS ").Add(dead).Add(dead == 1 ? " MUERTO, " : " MUERTOS, ").Add(wounded).Add(wounded == 1 ? " HERIDO" : " HERIDOS")

@@ -74,6 +74,94 @@ namespace Retaguardia.Tests
             Assert.AreSame(string.Empty, t.Begin().Text(string.Empty));
         }
 
+        /// <summary>
+        /// 0.0.91: las líneas de un diario que crece por la cabeza. Cada entrada conserva la línea que se compuso para ella aunque
+        /// entren otras por delante, el diario llegue a su tope, se muestren solo las primeras o dos entradas digan lo mismo a la
+        /// misma hora; solo se componen las que no se mostraban (una copia del texto en otra cadena es otra entrada), lo
+        /// olvidado se vuelve a componer y recomponer sin entradas nuevas no asigna.
+        /// </summary>
+        [Test]
+        public void AJournalComposesEachLineOnceAndKeepsItWhileItsEntryStays()
+        {
+            var random = new Random(61);
+            string[] pool = { "ENLACE", "PARTE", "VETO" }; // literales: la misma cadena en entradas distintas
+            var entries = new List<KeyValuePair<long, string>>();
+            var previous = new List<KeyValuePair<KeyValuePair<long, string>, string>>();
+            var lines = new TextLines();
+            var shown = new List<string> { "SOBRA" };
+            int composed = 0, kept = 0, still = 0, duplicated = 0, forgotten = 0, twins = 0;
+            long minute = 0;
+            string Compose(long m, string x)
+            {
+                composed++;
+                return m.ToString(CultureInfo.InvariantCulture) + " · " + x;
+            }
+
+            for (int round = 0; round < 600; round++)
+            {
+                if (round % 97 == 96) entries.Clear(); // otra partida
+                int k = round % 5 == 0 ? 0 : random.Next(0, 4);
+                for (int i = 0; i < k; i++)
+                {
+                    minute += random.Next(0, 2);
+                    int kind = random.Next(8);
+                    string x = kind < 2 ? pool[random.Next(pool.Length)] : kind == 2 ? new string(pool[random.Next(pool.Length)].ToCharArray()) : "ENTRADA " + round + "." + i;
+                    entries.Insert(0, new KeyValuePair<long, string>(minute, x));
+                }
+
+                while (entries.Count > 12) entries.RemoveAt(entries.Count - 1);
+                if (round % 150 == 149)
+                {
+                    lines.Clear();
+                    previous.Clear();
+                    forgotten++;
+                }
+
+                int limit = round % 60 < 30 ? 12 : 5, n = Math.Min(limit, entries.Count), before = composed;
+                long bytes = GC.GetAllocatedBytesForCurrentThread();
+                lines.Begin();
+                for (int i = 0; i < n; i++)
+                {
+                    if (lines.Keep(entries[i].Key, entries[i].Value)) kept++;
+                    else lines.Add(entries[i].Key, entries[i].Value, Compose(entries[i].Key, entries[i].Value));
+                }
+
+                lines.End(shown);
+                bytes = GC.GetAllocatedBytesForCurrentThread() - bytes;
+
+                Assert.AreEqual(n, shown.Count, "Ronda " + round);
+                int expected = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    Assert.AreEqual(entries[i].Key.ToString(CultureInfo.InvariantCulture) + " · " + entries[i].Value, shown[i], "Ronda " + round + ", línea " + i);
+                    int j = previous.FindIndex(p => p.Key.Key == entries[i].Key && ReferenceEquals(p.Key.Value, entries[i].Value));
+                    if (j < 0)
+                    {
+                        expected++;
+                        if (previous.Exists(p => p.Key.Key == entries[i].Key && p.Key.Value == entries[i].Value)) twins++;
+                    }
+                    else Assert.AreSame(previous[j].Value, shown[i], "Ronda " + round + ", línea " + i + ": la entrada conserva su línea.");
+                    for (int d = 0; d < i; d++) if (entries[d].Key == entries[i].Key && ReferenceEquals(entries[d].Value, entries[i].Value)) duplicated++;
+                }
+
+                Assert.AreEqual(expected, composed - before, "Ronda " + round + ": solo se componen las que no se mostraban.");
+                if (composed == before && round > 20)
+                {
+                    Assert.AreEqual(0, bytes, "Ronda " + round + ": sin entradas nuevas no asigna.");
+                    still++;
+                }
+
+                previous.Clear();
+                for (int i = 0; i < n; i++) previous.Add(new KeyValuePair<KeyValuePair<long, string>, string>(entries[i], shown[i]));
+            }
+
+            Assert.Greater(kept, 3000);
+            Assert.Greater(still, 100);
+            Assert.Greater(duplicated, 5, "Hay entradas que dicen lo mismo a la misma hora.");
+            Assert.Greater(twins, 5, "Y copias de un texto que se mostraba, a su misma hora.");
+            Assert.AreEqual(4, forgotten);
+        }
+
         [Test]
         public void ComposerGrowsBeyondItsInitialCapacity()
         {

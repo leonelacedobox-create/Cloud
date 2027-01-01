@@ -113,6 +113,7 @@ namespace Retaguardia.Presentation
         private readonly RefreshGate _gate = new RefreshGate();
         private readonly List<SectorOperations> _order = new List<SectorOperations>();
         private readonly TextComposer _text = new TextComposer(256);
+        private readonly TextLines _journalLines = new TextLines();
 
         private static readonly string[] StatusNames = { "VERDE", "ÁMBAR", "ROJO", "CAÍDO" };
 
@@ -246,6 +247,7 @@ namespace Retaguardia.Presentation
                 _proposals.Clear();
                 _balance.Clear();
                 _journal.Clear();
+                _journalLines.Clear();
                 _history.Clear();
                 return;
             }
@@ -360,8 +362,16 @@ namespace Retaguardia.Presentation
                 _history[i - 1] = t.Text(_history[i - 1]);
             }
 
-            Resize(_journal, state.Journal.Count);
-            for (int i = 0; i < state.Journal.Count; i++) _journal[i] = ThreatState.AddWhen(t.Begin(), state.Journal[i].Minute).Add(" · ").Add(state.Journal[i].Text).Text(_journal[i]);
+            // Cada entrada del diario conserva su línea aunque entren otras por delante (0.0.91).
+            TextLines journal = _journalLines;
+            journal.Begin();
+            for (int i = 0; i < state.Journal.Count; i++)
+            {
+                OperationsEntry e = state.Journal[i];
+                if (!journal.Keep(e.Minute, e.Text)) journal.Add(e.Minute, e.Text, ThreatState.AddWhen(t.Begin(), e.Minute).Add(" · ").Add(e.Text).ToString());
+            }
+
+            journal.End(_journal);
 
             t.Begin().Add("DESDE EL ENLACE: ").Add(state.TotalMeasures).Add(state.TotalMeasures == 1 ? " MEDIDA DE LA JEFATURA · " : " MEDIDAS DE LA JEFATURA · ")
                 .Add(state.TotalProposals).Add(state.TotalProposals == 1 ? " PROPUESTA (" : " PROPUESTAS (").Add(state.TotalApproved).Add(state.TotalApproved == 1 ? " APROBADA, " : " APROBADAS, ")

@@ -740,6 +740,13 @@ anterior, el panel conserva lo que ya mostraba.
   compone `ReconState.Check` cuando una misión no puede salir. En dos horas del escenario de estrés,
   el reconocimiento pasa de 217 KB a 8 en sus 24 recomposiciones, y esos 8 son los de la primera,
   que crea sus filas y sus textos.
+- **Diarios del frente** (`TextLines`, nuevo): los diarios de la jefatura y del reconocimiento
+  crecen por la cabeza. Con cada entrada nueva, la línea de cada posición pasaba a decir otra cosa
+  y se componía y asignaba otra vez el diario entero, hasta 40 líneas. Ahora cada entrada conserva
+  la línea que se compuso para ella, reconocida por su minuto y la cadena de su texto, aunque la
+  desplacen otras, y solo se componen las nuevas. En dos horas del escenario de estrés, la
+  jefatura pasa de 168 KB a 81 en sus 24 recomposiciones, y su diario de 138 KB a 51: las líneas de
+  sus entradas nuevas.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1171,7 +1178,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.90 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1372/1372, de ellas 216 nuevas:
+**Pruebas:** 1374/1374, de ellas 218 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1857,6 +1864,12 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   motivo por el que una misión no sale, también con la campaña cerrada; misiones con y sin equipo,
   con contactos y del plan; el diario y los totales. Lo que dice lo mismo conserva su cadena, y
   recompuesto sin que cambie nada solo asigna lo que asignan las comprobaciones de sus misiones;
+- las líneas de un diario se componen una vez por entrada y se conservan mientras la entrada siga,
+  aunque entren otras por delante, el diario llegue a su tope, se muestren solo las primeras o dos
+  entradas digan lo mismo a la misma hora; lo olvidado se vuelve a componer, y recomponer sin
+  entradas nuevas no asigna. En el frente, durante casi dos días, las 118 entradas de la jefatura
+  y las 14 del reconocimiento conservan su línea al desplazarse, y cada línea dice lo que dice en
+  un frente recién creado;
 - el búfer busca lo último compuesto en un tramo de lo anterior igual que `IndexOf` ordinal sobre la
   cadena de antes, en listas vacías, con una parte, con varias, con mayúsculas y acentos, y con
   trozos que solo encajan a medias; y rechaza cada argumento fuera de rango con su nombre;
