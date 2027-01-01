@@ -96,7 +96,7 @@ namespace Retaguardia.Economy
         public long Revision { get; private set; }
 
         /// <summary>
-        /// Revisión del artículo (0.0.89): el valor de <see cref="Revision"/> la última vez que cambió su cantidad,
+        /// Revisión del artículo (0.0.90): el valor de <see cref="Revision"/> la última vez que cambió su cantidad,
         /// capacidad, límite o desperdicio. Las tasas cambian además al cerrar cada segundo de simulación. No entra
         /// en la huella ni en el guardado.
         /// </summary>
@@ -175,7 +175,7 @@ namespace Retaguardia.Economy
 
         /// <summary>
         /// Verdadero si hay al menos <paramref name="amount"/> del artículo. Una lectura abierta anota la comprobación,
-        /// no el artículo (0.0.89): solo cuenta como cambio que la respuesta sea otra.
+        /// no el artículo (0.0.90): solo cuenta como cambio que la respuesta sea otra.
         /// </summary>
         public bool Has(ItemId item, double amount)
         {
@@ -190,7 +190,7 @@ namespace Retaguardia.Economy
 
         /// <summary>
         /// Lo que <paramref name="view"/> muestra del artículo, con sus parámetros <paramref name="a"/> y
-        /// <paramref name="b"/>. Una lectura abierta anota la vista y su resultado, no el artículo (0.0.89): solo cuenta
+        /// <paramref name="b"/>. Una lectura abierta anota la vista y su resultado, no el artículo (0.0.90): solo cuenta
         /// como cambio que la vista dé otro resultado. La vista ha de ser una función pura de lo que hay y de sus
         /// parámetros.
         /// </summary>
@@ -233,7 +233,7 @@ namespace Retaguardia.Economy
                 _lifetimeWasted[i] = SafeNumber.SaturatingAdd(_lifetimeWasted[i], wasted);
             }
 
-            // El desperdicio también cambia lo que se muestra (0.0.89): antes no subía la revisión.
+            // El desperdicio también cambia lo que se muestra (0.0.90): antes no subía la revisión.
             Changed(i);
 
             return accepted;
@@ -472,7 +472,7 @@ namespace Retaguardia.Economy
         }
 
         /// <summary>
-        /// Abre una lectura (0.0.89): hasta <see cref="EndReads"/>, cada consulta de un artículo queda anotada en
+        /// Abre una lectura (0.0.90): hasta <see cref="EndReads"/>, cada consulta de un artículo queda anotada en
         /// <paramref name="reads"/> y en las lecturas abiertas antes. Se cierran en orden inverso.
         /// </summary>
         public void BeginReads(StockReads reads)

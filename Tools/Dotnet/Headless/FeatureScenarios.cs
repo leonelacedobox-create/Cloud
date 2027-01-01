@@ -110,10 +110,15 @@ namespace Retaguardia.Headless
                 (nameof(EarlyPhase), EarlyPhase),
                 (nameof(MidPhase), MidPhase),
                 (nameof(LatePhase), LatePhase),
+                (nameof(Exploits), Exploits),
             };
             foreach (var s in scenarios)
             {
-                if (only == null || Array.Exists(only.Split(','), n => string.Equals(n.Trim(), s.Name, StringComparison.OrdinalIgnoreCase))) s.Run(report, seed);
+                if (only != null && !Array.Exists(only.Split(','), n => string.Equals(n.Trim(), s.Name, StringComparison.OrdinalIgnoreCase))) continue;
+                IntegrityWatch.Close();
+                IntegrityWatch.Scenario = s.Name;
+                s.Run(report, seed);
+                IntegrityWatch.Close();
             }
         }
 

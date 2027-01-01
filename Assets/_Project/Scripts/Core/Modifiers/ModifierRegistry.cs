@@ -68,13 +68,13 @@ namespace Retaguardia.Core.Modifiers
     /// orden ejecutiva...). Valor final = (base + Σadd) × (1 + Σpct) × Πmul, saneado.
     /// Cada fuente reemplaza sus modificadores completos: aplicar es idempotente.
     /// </summary>
-    public sealed class ModifierRegistry : IStateHashContributor
+    public sealed class ModifierRegistry : IStateHashContributor, IIntegrityParticipant
     {
         private readonly SortedDictionary<string, StatModifier[]> _bySource =
             new SortedDictionary<string, StatModifier[]>(StringComparer.Ordinal);
 
-        // Las mismas fuentes en el orden del diccionario (ordinal), para sumarlas sin enumerar el árbol,
-        // que asigna su pila de recorrido en cada enumeración (0.0.89).
+        // Las mismas fuentes en el orden del diccionario (ordinal), para sumarlas e inspeccionarlas sin enumerar el árbol,
+        // que asigna su pila de recorrido en cada enumeración (0.0.91).
         private readonly List<string> _orderedKeys = new List<string>();
         private readonly List<StatModifier[]> _ordered = new List<StatModifier[]>();
 
@@ -88,12 +88,41 @@ namespace Retaguardia.Core.Modifiers
 
         public IEnumerable<string> Sources => _bySource.Keys;
 
+        /// <summary>Techo de cordura de un factor agregado: por encima, un modificador se acumula sin control.</summary>
+        public const double SaneFactor = 100;
+
+        public string IntegrityKey => "core.modifiers";
+
+        private readonly HashSet<string> _inspected = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Inspección (0.0.89): cada modificador en vigor es un número utilizable y el factor agregado de su estadística es finito,
+        /// no negativo y no mayor que <see cref="SaneFactor"/> (sin acumulación descontrolada de efectos).
+        /// </summary>
+        public void Inspect(IntegrityInspection inspection)
+        {
+            _inspected.Clear();
+            for (int s = 0; s < _orderedKeys.Count; s++)
+            {
+                string source = _orderedKeys[s];
+                StatModifier[] list = _ordered[s];
+                for (int i = 0; i < list.Length; i++)
+                {
+                    StatModifier m = list[i];
+                    inspection.Finite(new IntegrityLabel(source, m.Stat), m.Value);
+                    if (!_inspected.Add(m.Stat)) continue;
+                    inspection.Within(new IntegrityLabel(m.Stat, "FACTOR"), Factor(m.Stat), 0, SaneFactor);
+                    inspection.Finite(new IntegrityLabel(m.Stat, "ADITIVO"), AdditiveOf(m.Stat));
+                }
+            }
+        }
+
         /// <summary>Copia en <paramref name="into"/> (vaciada antes) las fuentes en vigor, en orden ordinal, sin asignar memoria.</summary>
         public void CopySourcesTo(List<string> into)
         {
             Guard.NotNull(into, nameof(into));
             into.Clear();
-            // Por la lista ordenada: enumerar el diccionario asignaría su pila de recorrido (0.0.89).
+            // Por la lista ordenada: enumerar el diccionario asignaría su pila de recorrido (0.0.91).
             for (int i = 0; i < _orderedKeys.Count; i++) into.Add(_orderedKeys[i]);
         }
 
@@ -106,7 +135,7 @@ namespace Retaguardia.Core.Modifiers
                 return;
             }
 
-            // Sin cambios no hay copia (0.0.89): muchas fuentes se vuelven a aplicar cada minuto.
+            // Sin cambios no hay copia (0.0.91): muchas fuentes se vuelven a aplicar cada minuto.
             StatModifier[] existing;
             if (_bySource.TryGetValue(sourceId, out existing) && SameModifiers(existing, modifiers))
             {

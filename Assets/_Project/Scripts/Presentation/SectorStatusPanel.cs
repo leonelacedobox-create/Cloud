@@ -96,7 +96,7 @@ namespace Retaguardia.Presentation
 
         internal string Shape() => Visible ? "S" + _factors.Count + (Fallen ? "F" : string.Empty) : "-";
 
-        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
         internal TextComposer AddShape(TextComposer into) => Visible ? into.Add('S').Add(_factors.Count).Add(Fallen ? "F" : string.Empty) : into.Add('-');
 
         internal void Refresh(GameManager game, FrontSector front)
@@ -121,7 +121,7 @@ namespace Retaguardia.Presentation
             SectorStatusDefinition fallen = state.Definition(SectorStatus.Fallen), current = state.Definition(s.Status);
             GreenFloor = green.Floor;
             AmberFloor = amber.Floor;
-            // 0.0.89: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            // 0.0.90: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
             TextComposer t = _text;
             SectorIntegrityState.AddPercent(t.Begin().Add(green.Name).Add(" DESDE "), green.Floor).Add(" (VUELVE AL ");
             SectorIntegrityState.AddPercent(t, green.Floor + green.Margin).Add(") · ").Add(amber.Name).Add(" DESDE ");
@@ -276,7 +276,7 @@ namespace Retaguardia.Presentation
             return m == 0 ? h + " H" : h + " H " + m + " MIN";
         }
 
-        /// <summary>El mismo texto que <see cref="Ago"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
+        /// <summary>El mismo texto que <see cref="Ago"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
         internal static TextComposer AddAgo(TextComposer into, long minutes)
         {
             minutes = Math.Max(0, minutes);

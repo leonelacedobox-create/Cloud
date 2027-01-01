@@ -181,7 +181,7 @@ namespace Retaguardia.Presentation
 
         internal string Shape() => Visible ? "F" + _sources.Count + "." + _choices.Count + "." + _missions.Count + "." + _front.Count + "." + _history.Count : "-";
 
-        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
         internal TextComposer AddShape(TextComposer into)
             => Visible ? into.Add('F').Add(_sources.Count).Add('.').Add(_choices.Count).Add('.').Add(_missions.Count).Add('.').Add(_front.Count).Add('.').Add(_history.Count) : into.Add('-');
 
@@ -227,7 +227,7 @@ namespace Retaguardia.Presentation
                 _pickedMission = string.Empty;
             }
 
-            // 0.0.89: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            // 0.0.90: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
             TextComposer t = _text;
             BindPressure(t, state, f);
             BindSources(t, state, front);
@@ -278,7 +278,7 @@ namespace Retaguardia.Presentation
 
         private void BindSources(TextComposer t, FireSupportState state, FrontSector front)
         {
-            // 0.0.89: las filas se reutilizan, para que sus textos conserven la cadena mientras dicen lo mismo.
+            // 0.0.90: las filas se reutilizan, para que sus textos conserven la cadena mientras dicen lo mismo.
             int k = AddSource(t, state, front, front, 0);
             k = AddSource(t, state, front.Left, front, k);
             k = AddSource(t, state, front.Right, front, k);
@@ -600,7 +600,7 @@ namespace Retaguardia.Presentation
 
     internal static class FireSupportStateText
     {
-        /// <summary>"2 H", "1 H 30 MIN" o "45 MIN", compuesto en <paramref name="into"/> sin crear cadenas (0.0.89; antes, <c>Hours</c>).</summary>
+        /// <summary>"2 H", "1 H 30 MIN" o "45 MIN", compuesto en <paramref name="into"/> sin crear cadenas (0.0.90; antes, <c>Hours</c>).</summary>
         public static TextComposer AddHours(TextComposer into, double minutes)
         {
             long m = (long)Math.Floor(Math.Max(0, minutes) + 1e-9);

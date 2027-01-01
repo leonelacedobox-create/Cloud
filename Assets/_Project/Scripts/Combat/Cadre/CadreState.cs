@@ -368,7 +368,7 @@ namespace Retaguardia.Combat.Cadre
         }
 
         /// <summary>
-        /// Hombres de la propuesta que pasarían ahora con el repliegue. Los cuenta sin componer la propuesta (0.0.89): la
+        /// Hombres de la propuesta que pasarían ahora con el repliegue. Los cuenta sin componer la propuesta (0.0.90): la
         /// propuesta toma, por orden de mérito, a cada uno que alcanza el mínimo mientras queden plazas y, en la retaguardia,
         /// mientras su oficio no tenga ya sus plazas. Cuántos toma no depende del orden: en el frente, los que alcanzan el
         /// mínimo hasta llenar las plazas; en la retaguardia, lo que cabe de cada oficio hasta llenarlas.

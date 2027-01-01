@@ -34,6 +34,7 @@ namespace Retaguardia.Data.Catalog
                 case NoticeSources.ContractDue: return new[] { "name", "left", "n" };
                 case NoticeSources.HonourProposal: return new[] { "name", "detail" };
                 case NoticeSources.RegroupAdvised: return new[] { "n", "detail" };
+                case NoticeSources.IntegrityFault: return new[] { "n", "detail", "when" };
                 default: return Array.Empty<string>();
             }
         }

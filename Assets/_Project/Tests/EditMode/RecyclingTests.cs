@@ -374,7 +374,7 @@ namespace Retaguardia.Tests
             model.Refresh(_game);
             StringAssert.StartsWith("RECEPCIÓN SUSPENDIDA", model.NextText);
 
-            // 0.0.89: la línea del tablero se compone; dice lo mismo que la concatenación de siempre, ciclo a ciclo.
+            // 0.0.90: la línea del tablero se compone; dice lo mismo que la concatenación de siempre, ciclo a ciclo.
             for (int c = 0; c < 4 * _game.Config.TicksPerSecond; c++)
             {
                 if (c == 3) _eco.Base.SetAmount(state.SpentItem(0), 1234.9999999999);
@@ -388,7 +388,7 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("RECICLAJE: PRÓXIMA REMESA EN ", dashboard.RecyclingText);
         }
 
-        /// <summary>La línea de reciclaje del tablero tal como se escribía antes de 0.0.89.</summary>
+        /// <summary>La línea de reciclaje del tablero tal como se escribía antes de 0.0.90.</summary>
         private string OldRecyclingText(RecyclingState state)
         {
             var sb = new System.Text.StringBuilder();

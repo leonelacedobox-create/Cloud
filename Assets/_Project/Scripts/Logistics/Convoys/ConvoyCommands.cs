@@ -355,6 +355,7 @@ namespace Retaguardia.Logistics.Convoys
             }
 
             convoy.Cargo.AddRange(loads);
+            state.Custody.Load(loads);
             convoy.Pallets = plan.Pallets;
             convoy.Liters = plan.Liters;
             convoy.MassKg = plan.MassKg;

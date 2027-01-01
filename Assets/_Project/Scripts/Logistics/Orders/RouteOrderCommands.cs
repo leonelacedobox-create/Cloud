@@ -104,7 +104,8 @@ namespace Retaguardia.Logistics.Orders
 
             RouteNodeDefinition origin = ConvoyNodes.Resolve(state.Catalog, Origin, true);
             RouteNodeDefinition target = ConvoyNodes.Resolve(state.Catalog, Target, false);
-            if (origin == null || target == null || (Kind == ConvoyKind.Fuel && !fleet.HasFuelItem))
+            // 0.0.89: una clase de convoy fuera del catálogo se rechaza aquí, igual que la descarta el cargador del guardado.
+            if (origin == null || target == null || Kind < 0 || Kind > ConvoyKind.Fuel || (Kind == ConvoyKind.Fuel && !fleet.HasFuelItem))
             {
                 Result = StandingOrderResult.Invalid;
                 return;
@@ -390,7 +391,7 @@ namespace Retaguardia.Logistics.Orders
 
         public static string Percent(double fraction) => (Math.Max(0, fraction) * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
 
-        /// <summary>El mismo texto que <see cref="TriggerText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
+        /// <summary>El mismo texto que <see cref="TriggerText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
         public static TextComposer AddTriggerText(TextComposer into, StandingRouteOrder o)
         {
             if (o.Trigger == RouteOrderTrigger.Interval) return into.Add("SERVICIO CADA ").Add(o.IntervalHours).Add(" H");
@@ -399,7 +400,7 @@ namespace Retaguardia.Logistics.Orders
             return AddPercent(AddSubject(into.Add("CUANDO "), o).Add(" BAJE DEL "), o.Threshold);
         }
 
-        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
         public static TextComposer AddHours(TextComposer into, double hours)
         {
             if (double.IsNaN(hours)) return into.Add("SIN SEGUIMIENTO");
@@ -412,7 +413,7 @@ namespace Retaguardia.Logistics.Orders
             return m > 0 ? into.Add(' ').Add(m).Add(" MIN") : into;
         }
 
-        /// <summary>El mismo texto que <see cref="Subject"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
+        /// <summary>El mismo texto que <see cref="Subject"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
         public static TextComposer AddSubject(TextComposer into, StandingRouteOrder o)
         {
             bool depot = o.Target.Kind == RouteNodeKind.Depot;
@@ -420,7 +421,7 @@ namespace Retaguardia.Logistics.Orders
             return into.Add(depot ? "DEL DEPÓSITO" : "DEL PUESTO");
         }
 
-        /// <summary>El mismo texto que <see cref="ConditionsText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
+        /// <summary>El mismo texto que <see cref="ConditionsText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
         public static TextComposer AddConditionsText(TextComposer into, StandingRouteOrder o)
         {
             if (o.MaxRisk > 0) AddPercent(into.Add("RIESGO MÁXIMO "), o.MaxRisk);
@@ -430,7 +431,7 @@ namespace Retaguardia.Logistics.Orders
             return into.Add(" · ").Add(o.MaxInFlight).Add(o.MaxInFlight == 1 ? " CONVOY EN MARCHA" : " CONVOYES EN MARCHA");
         }
 
-        /// <summary>El mismo texto que <see cref="HoldText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
+        /// <summary>El mismo texto que <see cref="HoldText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
         public static TextComposer AddHoldText(TextComposer into, StandingRouteOrder o)
         {
             switch (o.Hold)
@@ -444,7 +445,7 @@ namespace Retaguardia.Logistics.Orders
             }
         }
 
-        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
+        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
         public static TextComposer AddPercent(TextComposer into, double fraction) => into.Add(Math.Max(0, fraction) * 100, "0").Add(" %");
     }
 }

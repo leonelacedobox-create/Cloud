@@ -49,11 +49,11 @@ namespace Retaguardia.Logistics.Air
         private readonly List<Outpost> _due = new List<Outpost>();
         private readonly List<double> _dueCover = new List<double>();
 
-        /// <summary>Motivo de espera del automático (0.0.89): se compone aquí y solo crea la cadena si cambia.</summary>
+        /// <summary>Motivo de espera del automático (0.0.90): se compone aquí y solo crea la cadena si cambia.</summary>
         private readonly TextComposer _hold = new TextComposer();
 
         /// <summary>
-        /// Último motivo de vuelo automático por nodo (0.0.89): mientras el lanzamiento no sale se pide
+        /// Último motivo de vuelo automático por nodo (0.0.90): mientras el lanzamiento no sale se pide
         /// en cada evaluación con el mismo texto; se compone en <see cref="_hold"/> y solo crea la cadena si cambia.
         /// </summary>
         private string[] _reasons;
@@ -247,6 +247,7 @@ namespace Retaguardia.Logistics.Air
             _state.TotalLost++;
             Context.Counters.Increment(LogisticsCounters.AirLost);
             s.Lost.AddRange(s.Cargo);
+            for (int i = 0; i < s.Cargo.Count; i++) _state.Custody.Lose(s.Cargo[i].Item, s.Cargo[i].Amount);
             string what = AirPlanner.CargoText(_state.Catalog, s.Cargo);
             string callsign = unit != null ? unit.Callsign : "EL HELICÓPTERO";
             if (unit != null) _fleet.Remove(unit);
@@ -281,7 +282,12 @@ namespace Retaguardia.Logistics.Air
                         palletBoxes += added;
                         pallets += unload;
                         s.DeliveredBoxes += added;
-                        if (_dock.HasFrames) Add(s.Backload, _dock.EmptyPallet, unload);
+                        _state.Custody.Deliver(line.Item, unload);
+                        if (_dock.HasFrames)
+                        {
+                            Add(s.Backload, _dock.EmptyPallet, unload);
+                            _state.Custody.Pick(_dock.EmptyPallet, unload);
+                        }
                     }
 
                     if (line.Amount - unload > 1e-9)
@@ -294,6 +300,7 @@ namespace Retaguardia.Logistics.Air
                 }
 
                 double put = Put(post, line.Item, line.Amount, catalog.CargoOf(line.Item));
+                _state.Custody.Deliver(line.Item, put);
                 if (put > 1e-9) Tally(s, line.Item, put, other);
                 if (line.Amount - put > 1e-6)
                 {
@@ -349,10 +356,12 @@ namespace Retaguardia.Logistics.Air
                         if (rng.NextDouble() >= accuracy)
                         {
                             Add(s.Lost, line.Item, 1);
+                            _state.Custody.Lose(line.Item, 1);
                             continue;
                         }
 
                         recovered++;
+                        _state.Custody.Deliver(line.Item, 1);
                         double added = post != null ? post.Add(rule.Box, rule.BoxesPerPallet) : 0;
                         if (added > 0)
                         {
@@ -379,11 +388,14 @@ namespace Retaguardia.Logistics.Air
                     if (rng.NextDouble() >= accuracy)
                     {
                         Add(s.Lost, line.Item, chunk);
+                        _state.Custody.Lose(line.Item, chunk);
                         continue;
                     }
 
                     recovered++;
                     double put = Put(post, line.Item, chunk, packing);
+                    _state.Custody.Deliver(line.Item, put);
+                    _state.Custody.Discard(line.Item, chunk - put);
                     if (put > 1e-9)
                     {
                         Tally(s, line.Item, put, null);
@@ -453,6 +465,8 @@ namespace Retaguardia.Logistics.Air
             {
                 ConvoyLoad line = s.Backload[i];
                 double accepted = stock.Add(line.Item, line.Amount);
+                _state.Custody.Return(line.Item, accepted);
+                _state.Custody.Discard(line.Item, line.Amount - accepted);
                 if (line.Amount - accepted > 1e-6) Append(lost, ConvoySystem.Count(line.Amount - accepted) + " " + items[line.Item].Unit + " DE " + items[line.Item].Name);
             }
 

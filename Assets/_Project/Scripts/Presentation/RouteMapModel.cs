@@ -151,7 +151,7 @@ namespace Retaguardia.Presentation
 
         public bool Visible { get; private set; }
 
-        /// <summary>Veces que ha recompuesto (0.0.89): la puerta decide cuándo; los textos que no cambian conservan su cadena.</summary>
+        /// <summary>Veces que ha recompuesto (0.0.90): la puerta decide cuándo; los textos que no cambian conservan su cadena.</summary>
         public int Compositions { get; private set; }
 
         /// <summary>"15 ABIERTAS · 1 DEGRADADA · 1 BLOQUEADA · NOCHE: RIESGO ×1.7".</summary>
@@ -200,7 +200,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.89): la firma común de la logística.
+            // Puerta de refresco (0.0.90): la firma común de la logística.
             _gate.Begin(game);
             LogisticsSignature.Add(_gate, game.Context);
             if (!_gate.End()) return;
@@ -214,7 +214,7 @@ namespace Retaguardia.Presentation
             BindSectors(state, speed, _onRoute);
             BindEdges(state, _onRoute);
 
-            // Textos compuestos (0.0.89): los mismos que antes, y la misma cadena si no cambian.
+            // Textos compuestos (0.0.90): los mismos que antes, y la misma cadena si no cambian.
             int blocked = state.Count(RouteStatus.Blocked);
             int isolated = state.IsolatedCount;
             Alert = blocked > 0 || isolated > 0;
@@ -292,7 +292,7 @@ namespace Retaguardia.Presentation
                 row.NodeId = node.Id;
                 row.Callsign = node.Callsign;
                 row.Name = node.Sector != null ? node.Sector.Name : node.Name;
-                // El itinerario de RoutePlanner.Plan, sin crear el plan (0.0.89).
+                // El itinerario de RoutePlanner.Plan, sin crear el plan (0.0.90).
                 bool reachable = RoutePlanner.PlanInto(state, state.Base, node, speed, state.Criterion, _planNodes, _planLegs, out double km, out double hours, out double risk);
                 row.Isolated = !reachable;
                 if (!reachable)
@@ -373,7 +373,7 @@ namespace Retaguardia.Presentation
         /// <summary>Situación de una ruta en una línea.</summary>
         public static string StatusOf(RouteEdgeState e) => AddStatusOf(new TextComposer(), e).ToString();
 
-        /// <summary>El mismo texto que <see cref="StatusOf"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
+        /// <summary>El mismo texto que <see cref="StatusOf"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
         public static TextComposer AddStatusOf(TextComposer into, RouteEdgeState e)
         {
             if (!e.Opened) return into.Add("VÍA SECUNDARIA SIN ABRIR: PENDIENTE DE OBRA DE APERTURA");
@@ -390,7 +390,7 @@ namespace Retaguardia.Presentation
             }
         }
 
-        /// <summary>Zapadores y lo que despejan (0.0.89: compuesto, el mismo texto que antes).</summary>
+        /// <summary>Zapadores y lo que despejan (0.0.90: compuesto, el mismo texto que antes).</summary>
         private static TextComposer AddEngineers(TextComposer into, RouteNetworkState state)
         {
             into.Add("ZAPADORES (").Add(state.Engineers).Add(state.Engineers == 1 ? " SECCIÓN" : " SECCIONES").Add("): ");
@@ -435,7 +435,7 @@ namespace Retaguardia.Presentation
         /// <summary>Texto corto para el panel de mando: "RUTAS: 16/17 TRANSITABLES · 1 BLOQUEO · CE SIN RUTA".</summary>
         public static string DashboardText(GameManager game) => AddDashboardText(new TextComposer(), game).ToString();
 
-        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
+        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
         public static TextComposer AddDashboardText(TextComposer into, GameManager game)
         {
             RouteNetworkState state;

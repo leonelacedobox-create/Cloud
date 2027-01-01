@@ -161,7 +161,7 @@ namespace Retaguardia.Presentation
                 if (daily > 1e-9 && stock.Get(_items[k]) / daily < CoverageDays && _made[k] + 1e-9 < _demand[k]) deficit = true;
             }
 
-            // Las cifras tal como se escriben (0.0.89). Antes se anotaba Math.Floor de las existencias (el texto suma 1e-9),
+            // Las cifras tal como se escriben (0.0.90). Antes se anotaba Math.Floor de las existencias (el texto suma 1e-9),
             // Math.Round de la capacidad y de lo fabricado (el "0" y el "0.0" del texto se alejan de cero en los puntos medios),
             // y ni la demanda diaria, ni los días de cobertura ni el déficit: con las mismas existencias redondeadas, la
             // cobertura podía pasar de 2 a 3 días sin que el texto cambiara. Las revisiones ya no se dejan de anotar a partir
@@ -185,7 +185,7 @@ namespace Retaguardia.Presentation
             Sig(state.Records.Count);
             for (int i = 0; i < state.Records.Count; i++)
             {
-                // Cada activo, con los mismos redondeos que su texto (0.0.89): antes se anotaba Math.Floor del uso sin el 1e-9
+                // Cada activo, con los mismos redondeos que su texto (0.0.90): antes se anotaba Math.Floor del uso sin el 1e-9
                 // del texto (17,999… escribe 18), ni el uso total, que tras una revisión cruza las horas enteras a otro ritmo,
                 // ni si ya tiene uso (habilita REVISAR desde el primer minuto), ni su estado ni si alcanzan las existencias.
                 ServiceRecord r = state.Records[i];
@@ -356,7 +356,7 @@ namespace Retaguardia.Presentation
         private string Short(Stockpile stock, int k) => stock.Catalog[_items[k]].Abbreviation + " " + Num(Math.Floor(stock.Get(_items[k]) + 1e-9));
 
         /// <summary>
-        /// El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89):
+        /// El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90):
         /// el tablero lo pide en cada refresco y solo crea la cadena cuando dice otra cosa.
         /// </summary>
         public TextComposer AddDashboardText(TextComposer into, Stockpile stock)

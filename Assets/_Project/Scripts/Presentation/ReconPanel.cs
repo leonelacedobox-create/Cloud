@@ -143,12 +143,12 @@ namespace Retaguardia.Presentation
 
         internal string Shape() => Visible ? "R" + _sectors.Count + "." + _choices.Count + "." + _missions.Count + "." + _teams.Count + "." + _journal.Count : "-";
 
-        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
         internal TextComposer AddShape(TextComposer into)
             => Visible ? into.Add('R').Add(_sectors.Count).Add('.').Add(_choices.Count).Add('.').Add(_missions.Count).Add('.').Add(_teams.Count).Add('.').Add(_journal.Count) : into.Add('-');
 
         /// <summary>
-        /// Puerta de la parte (0.0.89): la sección cambia con su revisión. Sin ella cambian el valor de la información, que
+        /// Puerta de la parte (0.0.90): la sección cambia con su revisión. Sin ella cambian el valor de la información, que
         /// cae con el minuto, el que está en vigor, que se pone cada hora, la ventana de las misiones con la hora, las esperas,
         /// las autorizaciones y las caídas de sectores: entran por su valor, y el minuto solo mientras haya información con
         /// valor o una misión en curso. De Base Central, lo que se leyó al componer.

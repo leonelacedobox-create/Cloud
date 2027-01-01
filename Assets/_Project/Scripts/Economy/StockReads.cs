@@ -4,13 +4,13 @@ namespace Retaguardia.Economy
 {
     /// <summary>
     /// Lo que una vista muestra de un artículo, en función de lo que hay de él (<paramref name="amount"/>) y de dos
-    /// parámetros de la vista (0.0.89). Ha de ser una función pura y guardarse en un campo estático, para que leerla no
+    /// parámetros de la vista (0.0.90). Ha de ser una función pura y guardarse en un campo estático, para que leerla no
     /// asigne memoria.
     /// </summary>
     public delegate double StockView(double amount, double a, double b);
 
     /// <summary>
-    /// Registro de lo que una vista lee de unas existencias mientras compone (0.0.89). Abierto con
+    /// Registro de lo que una vista lee de unas existencias mientras compone (0.0.90). Abierto con
     /// <see cref="Stockpile.BeginReads"/>, cada consulta de un artículo lo anota. Cerrado con
     /// <see cref="Stockpile.EndReads"/>, <see cref="Stockpile.ChangedSince"/> dice si alguno de los artículos
     /// leídos ha cambiado desde entonces. Así un panel que lee las raciones no recompone porque los grupos

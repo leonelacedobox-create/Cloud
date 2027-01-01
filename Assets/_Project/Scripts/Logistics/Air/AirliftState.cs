@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Retaguardia.Core.Determinism;
+using Retaguardia.Core.Diagnostics;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Persistence;
 using Retaguardia.Data;
@@ -51,7 +52,7 @@ namespace Retaguardia.Logistics.Air
     }
 
     /// <summary>Vuelo del puente aéreo: un helicóptero de Base Central a un puesto avanzado y vuelta.</summary>
-    public sealed class AirSortie
+    public sealed class AirSortie : ICargoCarrier
     {
         internal AirSortie(int number, int serial, RouteNodeDefinition target, AirMode mode, bool auto)
         {
@@ -149,6 +150,9 @@ namespace Retaguardia.Logistics.Air
 
         public string Label => AirliftState.SortiePrefix + Number;
 
+        /// <summary>Lo que va a bordo: la carga de ida hasta la toma o la pasada y la de vuelta después.</summary>
+        public List<ConvoyLoad> Aboard => Phase == AirPhase.Return ? Backload : Cargo;
+
         /// <summary>El vuelo aún no ha entregado: su carga cuenta como en camino.</summary>
         public bool Inbound => Phase == AirPhase.Loading || Phase == AirPhase.Outbound || Phase == AirPhase.OverTarget;
 
@@ -160,7 +164,7 @@ namespace Retaguardia.Logistics.Air
     /// línea recta, sin depender de la red viaria, con aterrizaje en la zona de toma o lanzamiento
     /// en paracaídas; equipos de lanzamiento, política automática y registro.
     /// </summary>
-    public sealed class AirliftState : ISaveParticipant, IStateHashContributor, IRestoreFinalizer
+    public sealed class AirliftState : ISaveParticipant, IStateHashContributor, IRestoreFinalizer, IIntegrityParticipant
     {
         public const string Callsign = "PUENTE AÉREO";
 
@@ -261,6 +265,40 @@ namespace Retaguardia.Logistics.Air
         public bool HasAircraftType { get; }
 
         public IReadOnlyList<AirSortie> Sorties => _sorties;
+
+        /// <summary>Libro de custodia de la carga aerotransportada (0.0.89).</summary>
+        public CargoCustody Custody { get; } = new CargoCustody();
+
+        public string IntegrityKey => "log.air";
+
+        private static readonly string Word = SortiePrefix.TrimEnd();
+
+        private readonly HashSet<int> _inspected = new HashSet<int>();
+
+        /// <summary>Inspección (0.0.89): carga a bordo positiva, magnitudes de cada vuelo, un aparato por vuelo y el cuadre de custodia.</summary>
+        public void Inspect(IntegrityInspection inspection)
+        {
+            _inspected.Clear();
+            for (int i = 0; i < _sorties.Count; i++)
+            {
+                AirSortie s = _sorties[i];
+                int n = s.Number;
+                List<ConvoyLoad> aboard = s.Aboard;
+                for (int k = 0; k < aboard.Count; k++) inspection.Positive(new IntegrityLabel(Word, n, "CARGA"), aboard[k].Amount);
+                inspection.NonNegative(new IntegrityLabel(Word, n, "MASA"), s.LoadKg);
+                inspection.NonNegative(new IntegrityLabel(Word, n, "MASA DE VUELTA"), s.BackKg);
+                inspection.NonNegative(new IntegrityLabel(Word, n, "KM"), s.Km);
+                inspection.NonNegative(new IntegrityLabel(Word, n, "TRAMO"), s.LegKm);
+                inspection.NonNegative(new IntegrityLabel(Word, n, "QUEROSENO"), s.Fuel);
+                inspection.NonNegative(new IntegrityLabel(Word, n, "MANIOBRA"), s.PhaseMinutes);
+                inspection.Within(new IntegrityLabel(Word, n, "AMENAZA"), s.Threat, 0, 1);
+                inspection.That(new IntegrityLabel("APARATO", s.Serial, "EN VUELO"), _inspected.Add(s.Serial), "ASIGNADO A DOS VUELOS");
+            }
+
+            inspection.Within("EQUIPOS DE LANZAMIENTO", Rigs, 0, MaxRigs);
+            inspection.NonNegative("KG TRANSPORTADOS", TotalKg);
+            Custody.Inspect(inspection, "PUENTE AÉREO", Catalog.Items, _sorties);
+        }
 
         public long Minute { get; internal set; }
 
@@ -395,6 +433,7 @@ namespace Retaguardia.Logistics.Air
             }
 
             root.Set("nodes", nodes);
+            root.Set("custody", Custody.Capture(Catalog.Items));
             var list = new JsonArray();
             for (int i = 0; i < _sorties.Count; i++)
             {
@@ -524,6 +563,8 @@ namespace Retaguardia.Logistics.Air
                 NextNumber = Math.Max(NextNumber, number + 1);
             }
 
+            if (state.Has("custody")) Custody.Restore(state.GetObject("custody"), Catalog.Items);
+            else Custody.Seed(_sorties);
             Revision++;
         }
 
@@ -572,6 +613,8 @@ namespace Retaguardia.Logistics.Air
                 Hash(hasher, s.Backload);
                 Hash(hasher, s.Lost);
             }
+
+            Custody.WriteStateHash(hasher);
         }
 
         private static void Hash(StateHasher hasher, List<ConvoyLoad> loads)

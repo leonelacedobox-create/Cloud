@@ -174,7 +174,7 @@ namespace Retaguardia.Logistics.Radio
             return t.Hour.ToString("00", CultureInfo.InvariantCulture) + t.Minute.ToString("00", CultureInfo.InvariantCulture);
         }
 
-        /// <summary>El mismo texto que <see cref="Clock"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
+        /// <summary>El mismo texto que <see cref="Clock"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
         public static Core.Text.TextComposer AddClock(Core.Text.TextComposer into, SimulationContext context, long minute)
         {
             CampaignTime t = context.Calendar.TimeAtTick(Math.Max(0, minute) * context.Clock.TicksPerSecond);
@@ -193,7 +193,7 @@ namespace Retaguardia.Logistics.Radio
 
         public static string Km(double km) => Math.Round(Math.Max(0, km), 1).ToString("0.#", CultureInfo.InvariantCulture);
 
-        /// <summary>El mismo texto que <see cref="Km"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
+        /// <summary>El mismo texto que <see cref="Km"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
         public static Core.Text.TextComposer AddKm(Core.Text.TextComposer into, double km) => into.Add(Math.Round(Math.Max(0, km), 1), "0.#");
 
         /// <summary>"HUECOS DE COBERTURA: PISTA DE LAS SALINAS 10 KM, …" (vacío sin huecos).</summary>

@@ -497,7 +497,7 @@ namespace Retaguardia.Tests
         [Test]
         public void TheDashboardWritesTheLogisticsLinesAsTheirPanelsAndKeepsWhatSaysTheSame()
         {
-            // 0.0.89: el tablero compone sus líneas sin crear cadenas y solo crea la que dice otra cosa.
+            // 0.0.90: el tablero compone sus líneas sin crear cadenas y solo crea la que dice otra cosa.
             var d = new ProductionDashboardModel();
             Dictionary<string, string> before = null;
             int kept = 0, changed = 0, cycles = 0;
@@ -721,7 +721,7 @@ namespace Retaguardia.Tests
         }
     
 
-        // ---------------------------------------------------------------- 0.0.89: el panel de convoyes compuesto en un búfer
+        // ---------------------------------------------------------------- 0.0.90: el panel de convoyes compuesto en un búfer
 
         private int _checks;
         private int _kept;
@@ -800,7 +800,7 @@ namespace Retaguardia.Tests
         private static string Callsigns(FleetState fleet, List<int> serials) =>
             string.Join(", ", serials.Select(s => fleet.Unit(s) != null ? fleet.Unit(s).Callsign : "#" + s));
 
-        /// <summary>Los textos del panel como los concatenaba la 0.0.89 antes de componerlos en el búfer.</summary>
+        /// <summary>Los textos del panel como los concatenaba la 0.0.90 antes de componerlos en el búfer.</summary>
         private void AsBefore(ConvoyModel m, string where)
         {
             RouteNetworkState network = _game.Context.Services.Get<RouteNetworkState>();

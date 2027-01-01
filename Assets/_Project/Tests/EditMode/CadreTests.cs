@@ -560,7 +560,7 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("HAN PASADO CON EL REPLIEGUE ", m.TotalsText);
         }
 
-        // ---------------------------------------------------------------- Recuento sin propuesta (0.0.89)
+        // ---------------------------------------------------------------- Recuento sin propuesta (0.0.90)
 
         /// <summary>
         /// El recuento de los que pasarían con el repliegue, que ya no compone la propuesta, da lo mismo que contar los

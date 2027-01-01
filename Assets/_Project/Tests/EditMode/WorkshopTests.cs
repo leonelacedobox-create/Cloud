@@ -435,7 +435,7 @@ namespace Retaguardia.Tests
         [Test]
         public void TheWorkshopPanelFollowsCoverageAndDeficitBetweenWholeParts()
         {
-            // Antes de la 0.0.89 la firma anotaba las existencias redondeadas hacia abajo y ni los días de cobertura ni el
+            // Antes de la 0.0.90 la firma anotaba las existencias redondeadas hacia abajo y ni los días de cobertura ni el
             // déficit: con 7,4 y 7,6 rodamientos firmaba igual aunque la cobertura pasara de un día al siguiente, y el déficit
             // se encendía o apagaba a los tres días sin que el panel lo dijera.
             GridLoad();
@@ -475,7 +475,7 @@ namespace Retaguardia.Tests
         [Test]
         public void TheWorkshopPanelFollowsEachAssetMinuteByMinute()
         {
-            // Antes de la 0.0.89 la firma de cada activo anotaba Math.Floor del uso sin el 1e-9 del texto (un uso de 0,999…
+            // Antes de la 0.0.90 la firma de cada activo anotaba Math.Floor del uso sin el 1e-9 del texto (un uso de 0,999…
             // ya escribe 1 H), y no anotaba el uso total, ni si el activo ya tenía uso, ni si alcanzaban las existencias:
             // tras una revisión, el total cruzaba las horas enteras a otro ritmo, REVISAR no se habilitaba en el primer
             // minuto de marcha y el panel no veía que faltara o volviera el material.
@@ -595,7 +595,7 @@ namespace Retaguardia.Tests
             model.Refresh(_game);
             StringAssert.StartsWith("TALLER DE FABRICACIÓN: 1 LÍNEA, 1 MÁQUINA · REP +7.5/H · ROD +0.0/H · FLT +0.0/H", model.LinesText);
 
-            // Dentro del minuto de taller, la red conserva la cadena del grupo en revisión (0.0.89).
+            // Dentro del minuto de taller, la red conserva la cadena del grupo en revisión (0.0.90).
             int kept = 0;
             for (int c = 0; c < 2 * _tps; c++)
             {

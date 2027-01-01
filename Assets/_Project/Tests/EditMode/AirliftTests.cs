@@ -308,6 +308,14 @@ namespace Retaguardia.Tests
             Assert.Greater(_air.TotalFuel, 0);
             Assert.Greater(_game.Context.Counters.Get(LogisticsCounters.AirDeliveredKg), 0);
             StringAssert.Contains(s.Label + " DE REGRESO EN BASE CENTRAL", Latest(" DE REGRESO EN BASE CENTRAL").Message);
+
+            // 0.0.89: custodia del vuelo. Lo cargado se entrega en el puesto; los palés vacíos suben y vuelven.
+            Assert.AreEqual(pallets, CargoCustody.Amount(_air.Custody.Loaded, rule762.Pallet), 1e-9);
+            Assert.AreEqual(pallets, CargoCustody.Amount(_air.Custody.Delivered, rule762.Pallet), 1e-9);
+            Assert.AreEqual(pallets, CargoCustody.Amount(_air.Custody.Picked, _dock.EmptyPallet), 1e-9);
+            Assert.AreEqual(pallets, CargoCustody.Amount(_air.Custody.Returned, _dock.EmptyPallet), 1e-9);
+            Core.Diagnostics.IntegrityInspection inspection = Core.Diagnostics.IntegrityInspection.Run(_game.Context.Services.All);
+            Assert.IsTrue(inspection.Clean, string.Join(" | ", inspection.Findings));
         }
 
         [Test]
@@ -420,6 +428,19 @@ namespace Retaguardia.Tests
             Assert.AreEqual(s.DeliveredBoxes, recoveredBoxes, 1.0, "Cajas recuperadas en el depósito del puesto (más lo consumido entretanto).");
             StringAssert.Contains(s.Label + " LANZA SOBRE ZONA INDUSTRIAL (ZI): LA GUARNICIÓN RECUPERA " + s.Recovered + " DE " + s.Positions, Latest(" LANZA SOBRE ").Message);
             Assert.AreEqual(0, s.BackKg, 1e-9, "No vuelve carga ni palés vacíos.");
+            // 0.0.89: custodia del lanzamiento. Cada posición se recupera (entregada, o desechada si no cabe) o se dispersa (perdida).
+            foreach (ConvoyLoad line in cargo)
+            {
+                double loaded = CargoCustody.Amount(_air.Custody.Loaded, line.Item);
+                double settled = CargoCustody.Amount(_air.Custody.Delivered, line.Item) + CargoCustody.Amount(_air.Custody.Discarded, line.Item)
+                    + CargoCustody.Amount(_air.Custody.Lost, line.Item);
+                Assert.AreEqual(line.Amount, loaded, 1e-9);
+                Assert.AreEqual(loaded, settled, 1e-6, _catalog.Items[line.Item].Id + ": lo lanzado cuadra.");
+                Assert.AreEqual(s.Lost.Where(l => l.Item == line.Item).Sum(l => l.Amount), CargoCustody.Amount(_air.Custody.Lost, line.Item), 1e-9);
+            }
+
+            Core.Diagnostics.IntegrityInspection dropInspection = Core.Diagnostics.IntegrityInspection.Run(_game.Context.Services.All);
+            Assert.IsTrue(dropInspection.Clean, string.Join(" | ", dropInspection.Findings));
             int rigs = _air.Rigs;
             Until(() => _air.Find(s.Number) == null, 30, "Regreso.");
             Assert.AreEqual(rigs, _air.Rigs, "Los equipos lanzados no vuelven.");

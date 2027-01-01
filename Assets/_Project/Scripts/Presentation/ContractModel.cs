@@ -138,7 +138,7 @@ namespace Retaguardia.Presentation
             Visible = game != null && game.Context.Services.TryGet(out s) && s.Configured && s.Started;
             if (Visible)
             {
-                // Puerta de refresco (0.0.89): la oficina y Base Central, de donde salen las entregas.
+                // Puerta de refresco (0.0.90): la oficina y Base Central, de donde salen las entregas.
                 _gate.Begin(game);
                 _gate.Add(s.Revision);
                 _gate.Add(s.Now);

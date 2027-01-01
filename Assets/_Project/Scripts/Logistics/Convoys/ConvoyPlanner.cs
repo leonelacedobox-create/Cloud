@@ -246,7 +246,7 @@ namespace Retaguardia.Logistics.Convoys
             return plan;
         }
 
-        /// <summary>El mismo texto que <see cref="ShortfallText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
+        /// <summary>El mismo texto que <see cref="ShortfallText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
         public static TextComposer AddShortfallText(TextComposer into, GameCatalog catalog, LoadPlan plan, IReadOnlyList<ConvoyLoad> cargo)
         {
             if (plan == null || plan.Fits || plan.ShortLine < 0 || plan.ShortLine >= cargo.Count) return into;
@@ -279,7 +279,7 @@ namespace Retaguardia.Logistics.Convoys
             }
         }
 
-        /// <summary>El mismo texto que <see cref="AmountText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
+        /// <summary>El mismo texto que <see cref="AmountText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
         public static TextComposer AddAmountText(TextComposer into, GameCatalog catalog, ItemId item, double amount)
         {
             CargoDefinition rule = catalog.CargoOf(item);
@@ -336,7 +336,7 @@ namespace Retaguardia.Logistics.Convoys
             }
 
             // Sin carga suelta hace falta al menos un palé y una posición de carga: si no, no hay convoy y
-            // se sale sin crear listas (las órdenes permanentes reintentan con el muelle vacío; 0.0.89).
+            // se sale sin crear listas (las órdenes permanentes reintentan con el muelle vacío; 0.0.90).
             if (loose == null && (TotalAvailable(stock, dock, quota) < 1 || Lift(fleet, home) < 1)) return 0;
 
             var candidates = new List<FleetUnit>();
@@ -665,7 +665,7 @@ namespace Retaguardia.Logistics.Convoys
         /// </summary>
         /// <summary>
         /// Litros enteros que <see cref="ComposeFuel"/> pediría para una cisterna de <c>b</c> litros, con <c>a</c> litros de
-        /// reserva: <c>⌊mín(b, máx(0, hay − a))⌋</c> (0.0.89). Lo que se carga solo depende de lo disponible por esta
+        /// reserva: <c>⌊mín(b, máx(0, hay − a))⌋</c> (0.0.90). Lo que se carga solo depende de lo disponible por esta
         /// cuenta, así que <c>ComposeFuel</c> con ella como disponible compone lo mismo, y un panel que la lee como
         /// vista de Base Central no recompone por cada litro que se gaste por encima de una cisterna.
         /// </summary>

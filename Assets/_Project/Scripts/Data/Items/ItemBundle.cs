@@ -121,7 +121,7 @@ namespace Retaguardia.Data.Items
         }
 
         /// <summary>
-        /// El mismo texto que <see cref="Describe"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).
+        /// El mismo texto que <see cref="Describe"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).
         /// </summary>
         public TextComposer AddDescribe(TextComposer into, ItemCatalog catalog, NotationStyle style = NotationStyle.SiPrefix)
         {
@@ -132,7 +132,7 @@ namespace Retaguardia.Data.Items
 
         /// <summary>
         /// El mismo texto que <c>Scale(factor).Describe(catalog, style)</c>, compuesto en <paramref name="into"/> sin crear el
-        /// lote escalado ni cadenas (0.0.89). Como el lote escalado, deja fuera lo que no queda en positivo.
+        /// lote escalado ni cadenas (0.0.90). Como el lote escalado, deja fuera lo que no queda en positivo.
         /// </summary>
         public TextComposer AddDescribeScaled(TextComposer into, ItemCatalog catalog, double factor, NotationStyle style = NotationStyle.SiPrefix)
         {
@@ -149,7 +149,7 @@ namespace Retaguardia.Data.Items
 
         /// <summary>
         /// El mismo texto que <c>Single(item, amount).Describe(catalog, style)</c>, compuesto en <paramref name="into"/> sin
-        /// crear el lote ni cadenas (0.0.89). Valida la cantidad como <see cref="Single"/>.
+        /// crear el lote ni cadenas (0.0.90). Valida la cantidad como <see cref="Single"/>.
         /// </summary>
         public static TextComposer AddDescribeSingle(TextComposer into, ItemCatalog catalog, ItemId item, double amount, NotationStyle style = NotationStyle.SiPrefix)
         {

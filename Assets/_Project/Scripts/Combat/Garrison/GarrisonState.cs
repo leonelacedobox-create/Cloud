@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Core.Determinism;
+using Retaguardia.Core.Diagnostics;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
@@ -36,7 +37,7 @@ namespace Retaguardia.Combat.Garrison
     /// relación de bajas guarda cada baja con su filiación, y la junta diaria asciende en campaña a
     /// quien tiene la experiencia y una plaza de más empleo.
     /// </summary>
-    public sealed class GarrisonState : ISaveParticipant, IStateHashContributor
+    public sealed class GarrisonState : ISaveParticipant, IStateHashContributor, IIntegrityParticipant
     {
         public const string Callsign = "JEFATURA DE PERSONAL DEL PERÍMETRO";
 
@@ -130,6 +131,37 @@ namespace Retaguardia.Combat.Garrison
 
         /// <summary>Escuadras por identificador, incluidas las que se repliegan.</summary>
         public IReadOnlyList<Squad> Squads => _squads;
+
+        public string IntegrityKey => "cbt.garrison";
+
+        /// <summary>
+        /// Inspección (0.0.89): munición de dotación y de reserva no negativa, fatiga y moral en su escala, plazos no negativos,
+        /// experiencia de cada hombre no negativa y ningún hombre en dos escuadras.
+        /// </summary>
+        public void Inspect(IntegrityInspection inspection)
+        {
+            _inspected.Clear();
+            for (int i = 0; i < _squads.Count; i++)
+            {
+                Squad q = _squads[i];
+                string what = q.Callsign;
+                inspection.NonNegative(new IntegrityLabel(what, "CARTUCHOS"), q.Rounds);
+                inspection.NonNegative(new IntegrityLabel(what, "CARTUCHOS DE ARMA AUXILIAR"), q.SideRounds);
+                inspection.Within(new IntegrityLabel(what, "FATIGA"), q.Fatigue, 0, MaxFatigue);
+                inspection.Within(new IntegrityLabel(what, "MORAL"), q.Morale, 0, 100);
+                inspection.NonNegative(new IntegrityLabel(what, "PLAZO"), q.Remaining);
+                inspection.Finite(new IntegrityLabel(what, "DEUDA DE GUARDIA"), q.WatchDebt);
+                for (int k = 0; k < q.Members.Length; k++)
+                {
+                    Soldier s = q.Members[k];
+                    if (s == null) continue;
+                    inspection.That(new IntegrityLabel(what, "PUESTO", k + 1), _inspected.Add(s), "HOMBRE EN DOS ESCUADRAS");
+                    inspection.NonNegative(new IntegrityLabel(what, "EXPERIENCIA DEL PUESTO", k + 1), s.Experience);
+                }
+            }
+        }
+
+        private readonly HashSet<Soldier> _inspected = new HashSet<Soldier>();
 
         /// <summary>Hombres vivos de la guarnición y de la reserva, por filiación.</summary>
         public IReadOnlyList<Soldier> Soldiers => _soldiers;
@@ -1279,7 +1311,7 @@ namespace Retaguardia.Combat.Garrison
             return received;
         }
 
-        /// <summary>El mismo texto que <see cref="Minutes"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
+        /// <summary>El mismo texto que <see cref="Minutes"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
         public static TextComposer AddMinutes(TextComposer into, double minutes)
         {
             double m = Math.Max(0, Math.Ceiling(minutes));

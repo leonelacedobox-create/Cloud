@@ -113,7 +113,7 @@ namespace Retaguardia.Logistics.Depots
         }
 
         /// <summary>
-        /// Unidades enteras que faltan de la cantidad <c>a</c> (0 si alcanza): lo que muestra «FALTAN …» (0.0.89). En una
+        /// Unidades enteras que faltan de la cantidad <c>a</c> (0 si alcanza): lo que muestra «FALTAN …» (0.0.90). En una
         /// lectura abierta de Base Central se anota esta vista, y el panel no recompone por cada unidad que se gaste.
         /// </summary>
         public static readonly StockView Shortfall = (have, amount, unused) =>
@@ -138,7 +138,7 @@ namespace Retaguardia.Logistics.Depots
             return sb.Length > 0 ? sb.ToString() : "NADA";
         }
 
-        /// <summary><see cref="Missing"/> compuesto en <paramref name="into"/> (0.0.89).</summary>
+        /// <summary><see cref="Missing"/> compuesto en <paramref name="into"/> (0.0.90).</summary>
         public static TextComposer AddMissing(TextComposer into, EconomyState economy, ItemBundle cost)
         {
             int start = into.Length;

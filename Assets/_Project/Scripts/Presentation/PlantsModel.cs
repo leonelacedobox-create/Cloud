@@ -120,7 +120,7 @@ namespace Retaguardia.Presentation
         private readonly List<PlantCard> _cards = new List<PlantCard>();
         private readonly StringBuilder _sb = new StringBuilder();
 
-        // 0.0.89: el resumen y el progreso de cada planta se componen aquí; solo se crea la cadena del que dice otra cosa.
+        // 0.0.90: el resumen y el progreso de cada planta se componen aquí; solo se crea la cadena del que dice otra cosa.
         private readonly TextComposer _text = new TextComposer();
         private int _summaryKey = -1;
 
@@ -176,7 +176,7 @@ namespace Retaguardia.Presentation
             if (key != _summaryKey)
             {
                 _summaryKey = key;
-                // 0.0.89: compuesto; si la clave cambia y el texto no (el nivel medio redondea), conserva su cadena.
+                // 0.0.90: compuesto; si la clave cambia y el texto no (el nivel medio redondea), conserva su cadena.
                 SummaryText = n == 0 ? string.Empty
                     : _text.Begin().Add("PLANTAS ").Add(n).Add(" · NIVEL MEDIO ").Add(Math.Floor((double)levels / n), "0")
                         .Add(" · REFORMAS DISPONIBLES ").Add(due).Add(" · EN REFORMA ").Add(reforming).Add(" · CONCLUIDAS ").Add(done).Text(SummaryText);
@@ -213,7 +213,7 @@ namespace Retaguardia.Presentation
                 machines += lines.Lines[i].Machines;
             }
 
-            // Compuesto en cada refresco y guardado si dice lo mismo (0.0.89). Antes, hasta la 0.0.89, solo se recomponía al
+            // Compuesto en cada refresco y guardado si dice lo mismo (0.0.90). Antes, hasta la 0.0.90, solo se recomponía al
             // cambiar las décimas enteras de horas, pero el texto las redondea: de x,x5 a la décima siguiente seguía atrasado.
             TextComposer t = _text.Begin();
             if (p.AtMaxLevel)
@@ -252,7 +252,7 @@ namespace Retaguardia.Presentation
                     v.Position = (double)(m.Level - 1) / (PlantDefinition.MaxLevel - 1);
                 }
 
-                // El nombre es el del hito, sin más: antes de la 0.0.89 se guardaba con el nivel y, si la tarjeta pasaba a otra
+                // El nombre es el del hito, sin más: antes de la 0.0.90 se guardaba con el nivel y, si la tarjeta pasaba a otra
                 // planta con los mismos niveles de hito, seguía con los nombres de la anterior.
                 v.Name = m.Name;
 
@@ -296,7 +296,7 @@ namespace Retaguardia.Presentation
             switch (status)
             {
                 case ReformOrderStatus.InProgress:
-                    // Compuesto en cada refresco y guardado si dice lo mismo (0.0.89). Antes solo se recomponía al cambiar el
+                    // Compuesto en cada refresco y guardado si dice lo mismo (0.0.90). Antes solo se recomponía al cambiar el
                     // minuto que falta, y el porcentaje avanza varias veces por minuto: decía «EN CURSO 0 %» hasta el minuto siguiente.
                     c.StatusKey = 1;
                     NumberFormatter.AddPercent(_text.Begin().Add("EN CURSO "), p.ReformProgress).Add(" · ").Add(Math.Ceiling(p.ReformRemaining), "0").Add(" MIN");
@@ -368,7 +368,7 @@ namespace Retaguardia.Presentation
 
         private static long ShortfallKey(EconomyState economy, ItemBundle cost)
         {
-            // Con el mismo umbral que el texto (0.0.89): una falta de hasta 1e-9 no se escribe, pero Math.Ceiling la contaba como
+            // Con el mismo umbral que el texto (0.0.90): una falta de hasta 1e-9 no se escribe, pero Math.Ceiling la contaba como
             // una unidad; cuando faltaba una de verdad la clave no cambiaba y el texto seguía sin nombrar el artículo.
             long key = 0;
             for (int i = 0; i < cost.Count; i++)
@@ -399,7 +399,7 @@ namespace Retaguardia.Presentation
             return NumberFormatter.Format(Math.Floor(hours));
         }
 
-        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
         public static TextComposer AddHours(TextComposer into, double hours)
         {
             if (hours < 100) return into.Add(hours, "0.0");

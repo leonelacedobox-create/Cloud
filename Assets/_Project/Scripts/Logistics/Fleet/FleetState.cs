@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Retaguardia.Core.Determinism;
+using Retaguardia.Core.Diagnostics;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Persistence;
 using Retaguardia.Data;
@@ -184,7 +185,7 @@ namespace Retaguardia.Logistics.Fleet
     /// parque; surtidor de repostaje. Las asignaciones a misiones (convoyes desde 0.0.28) reservan y
     /// liberan unidades a través de <see cref="TryAssign"/> y <see cref="Release"/>.
     /// </summary>
-    public sealed class FleetState : ISaveParticipant, IStateHashContributor
+    public sealed class FleetState : ISaveParticipant, IStateHashContributor, IIntegrityParticipant
     {
         /// <summary>Autorización que constituye el parque móvil (con el centro de control de rutas).</summary>
         public const string Unlock = "unl.routes";
@@ -211,7 +212,7 @@ namespace Retaguardia.Logistics.Fleet
         }
 
         /// <summary>
-        /// Ordena una cola de repostaje por <see cref="RefuelCompare"/> (0.0.89). El número de unidad es
+        /// Ordena una cola de repostaje por <see cref="RefuelCompare"/> (0.0.90). El número de unidad es
         /// único, así que el orden es total y la inserción da el mismo orden que <c>List.Sort</c>, sin el
         /// comparador envuelto que <c>Sort</c> crea en cada llamada.
         /// </summary>
@@ -296,6 +297,34 @@ namespace Retaguardia.Logistics.Fleet
 
         /// <summary>Unidades en servicio por número de registro.</summary>
         public IReadOnlyList<FleetUnit> Units => _units;
+
+        public string IntegrityKey => "log.fleet";
+
+        private readonly HashSet<int> _inspected = new HashSet<int>();
+
+        /// <summary>
+        /// Inspección (0.0.89): depósito entre cero y la capacidad del tanque, estado entre 0 y 1, cuentakilómetros y munición
+        /// de escolta dentro de su dotación, números de serie únicos y acumulados de gasóleo no negativos.
+        /// </summary>
+        public void Inspect(IntegrityInspection inspection)
+        {
+            _inspected.Clear();
+            for (int i = 0; i < _units.Count; i++)
+            {
+                FleetUnit u = _units[i];
+                string what = u.Callsign;
+                inspection.That(new IntegrityLabel(what, "SERIE", u.Serial), _inspected.Add(u.Serial), "NÚMERO DE SERIE DUPLICADO");
+                inspection.Within(new IntegrityLabel(what, "DEPÓSITO"), u.Fuel, 0, Math.Max(0, u.Definition.TankLiters));
+                inspection.Within(new IntegrityLabel(what, "ESTADO"), u.Condition, 0, 1);
+                inspection.NonNegative(new IntegrityLabel(what, "CUENTAKILÓMETROS"), u.Odometer);
+                inspection.Within(new IntegrityLabel(what, "REVISIÓN"), u.ServiceOdometer, 0, u.Odometer);
+                inspection.Within(new IntegrityLabel(what, "MUNICIÓN"), u.Ammo, 0, Math.Max(0, u.Loadout));
+            }
+
+            inspection.NonNegative("GASÓLEO SURTIDO", FuelDrawn);
+            inspection.NonNegative("GASÓLEO RECIBIDO", FuelSupplied);
+            inspection.NonNegative("MUNICIÓN CARGADA", AmmoLoaded);
+        }
 
         /// <summary>Altas en orden de llegada.</summary>
         public IReadOnlyList<FleetOrder> Queue => _queue;

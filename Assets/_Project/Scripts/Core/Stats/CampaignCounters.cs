@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Retaguardia.Core.Determinism;
+using Retaguardia.Core.Diagnostics;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Numerics;
 using Retaguardia.Core.Persistence;
@@ -12,10 +13,14 @@ namespace Retaguardia.Core.Stats
     /// "log.delivered.kg"...). Alimentan condiciones de autorización, estadísticas y registros.
     /// Persistentes y parte de la huella de estado.
     /// </summary>
-    public sealed class CampaignCounters : ISaveParticipant, IStateHashContributor
+    public sealed class CampaignCounters : ISaveParticipant, IStateHashContributor, IIntegrityParticipant
     {
         private readonly SortedDictionary<string, double> _values = new SortedDictionary<string, double>(StringComparer.Ordinal);
         private CounterReads _reads;
+
+        // Claves en orden de alta, para la inspección horaria (0.0.89): recorrer el diccionario ordenado asigna su pila en
+        // cada pasada; la lista se mantiene al dar de alta cada clave y no asigna al recorrerla.
+        private readonly List<string> _keys = new List<string>();
 
         public int Count
         {
@@ -27,7 +32,7 @@ namespace Retaguardia.Core.Stats
         }
 
         /// <summary>
-        /// Cuenta cada escritura (0.0.89). La firman los paneles que leen contadores, para no recomponer sin
+        /// Cuenta cada escritura (0.0.90). La firman los paneles que leen contadores, para no recomponer sin
         /// cambios. No entra en la huella ni en el guardado.
         /// </summary>
         public long Revision { get; private set; }
@@ -56,7 +61,7 @@ namespace Retaguardia.Core.Stats
         }
 
         /// <summary>
-        /// El contador, como mucho <paramref name="cap"/>: <c>Math.Min(valor, cap)</c> (0.0.89). Una lectura abierta anota
+        /// El contador, como mucho <paramref name="cap"/>: <c>Math.Min(valor, cap)</c> (0.0.90). Una lectura abierta anota
         /// la clave con el tope y lo que dio, no su valor: solo cuenta como cambio que dé otro resultado. Así una barra
         /// de pruebas ya completa no recompone porque el contador siga subiendo.
         /// </summary>
@@ -74,8 +79,10 @@ namespace Retaguardia.Core.Stats
         public double Add(string key, double delta)
         {
             if (string.IsNullOrEmpty(key)) throw new ArgumentException("Clave vacía.", nameof(key));
-            double value = SafeNumber.SaturatingAdd(Peek(key), SafeNumber.Sanitize(delta));
+            bool known = _values.TryGetValue(key, out double current);
+            double value = SafeNumber.SaturatingAdd(current, SafeNumber.Sanitize(delta));
             _values[key] = value;
+            if (!known) _keys.Add(key);
             Revision++;
             return value;
         }
@@ -86,9 +93,11 @@ namespace Retaguardia.Core.Stats
         public double Max(string key, double candidate)
         {
             double current;
-            if (!_values.TryGetValue(key, out current) || candidate > current)
+            bool known = _values.TryGetValue(key, out current);
+            if (!known || candidate > current)
             {
                 _values[key] = SafeNumber.Sanitize(candidate);
+                if (!known) _keys.Add(key);
                 Revision++;
             }
 
@@ -97,6 +106,7 @@ namespace Retaguardia.Core.Stats
 
         public void Set(string key, double value)
         {
+            if (!_values.ContainsKey(key)) _keys.Add(key);
             _values[key] = SafeNumber.Sanitize(value);
             Revision++;
         }
@@ -104,11 +114,12 @@ namespace Retaguardia.Core.Stats
         public void Clear()
         {
             _values.Clear();
+            _keys.Clear();
             Revision++;
         }
 
         /// <summary>
-        /// Abre una lectura (0.0.89): hasta <see cref="EndReads"/>, cada clave consultada queda anotada con su valor en
+        /// Abre una lectura (0.0.90): hasta <see cref="EndReads"/>, cada clave consultada queda anotada con su valor en
         /// <paramref name="reads"/> y en las lecturas abiertas antes. Se cierran en orden inverso.
         /// </summary>
         public void BeginReads(CounterReads reads)
@@ -197,6 +208,18 @@ namespace Retaguardia.Core.Stats
 
         public string SaveKey => "core.counters";
 
+        public string IntegrityKey => "core.counters";
+
+        /// <summary>Inspección (0.0.89): todo contador de campaña es un acumulado finito y no negativo.</summary>
+        public void Inspect(IntegrityInspection inspection)
+        {
+            for (int i = 0; i < _keys.Count; i++)
+            {
+                string key = _keys[i];
+                inspection.NonNegative(key, _values.TryGetValue(key, out double value) ? value : 0);
+            }
+        }
+
         public JsonObject CaptureState()
         {
             var values = new JsonObject();
@@ -211,9 +234,11 @@ namespace Retaguardia.Core.Stats
         public void RestoreState(JsonObject state, RestoreContext context)
         {
             _values.Clear();
+            _keys.Clear();
             JsonObject values = state.GetObject("values");
             foreach (string key in values.Keys)
             {
+                if (!_values.ContainsKey(key)) _keys.Add(key);
                 _values[key] = SafeNumber.Sanitize(values.GetDouble(key));
             }
 

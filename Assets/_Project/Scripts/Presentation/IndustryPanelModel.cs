@@ -64,7 +64,7 @@ namespace Retaguardia.Presentation
         private readonly List<StationRow> _rows = new List<StationRow>();
         private readonly RefreshGate _gate = new RefreshGate();
 
-        // 0.0.89: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa.
+        // 0.0.90: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa.
         private readonly TextComposer _text = new TextComposer();
 
         public IReadOnlyList<StationRow> Rows => _rows;
@@ -88,7 +88,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.89): los puestos manuales avanzan en cada ciclo, y el resumen lee los contadores.
+            // Puerta de refresco (0.0.90): los puestos manuales avanzan en cada ciclo, y el resumen lee los contadores.
             // Sin ciclo de por medio solo se interpola el avance.
             _gate.Begin(game);
             _gate.Add(game.CurrentTick);

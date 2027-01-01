@@ -340,11 +340,14 @@ namespace Retaguardia.Progression.Staff
 
         public void Touch() => Revision++;
 
-        public bool IsDelegated(StaffArea a) => _delegated[(int)a];
+        /// <summary>El valor es una competencia del catálogo de áreas (0.0.89: una orden con un área fuera de rango se rechaza).</summary>
+        public static bool IsArea(StaffArea a) => (int)a >= 0 && (int)a < AreaCount;
 
-        public StaffDefinition DefinitionOf(StaffArea a) => _areas[(int)a];
+        public bool IsDelegated(StaffArea a) => IsArea(a) && _delegated[(int)a];
 
-        public int ActionsOf(StaffArea a) => _actions[(int)a];
+        public StaffDefinition DefinitionOf(StaffArea a) => IsArea(a) ? _areas[(int)a] : null;
+
+        public int ActionsOf(StaffArea a) => IsArea(a) ? _actions[(int)a] : 0;
 
         public int DelegatedCount
         {
