@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Text;
 using Retaguardia.Core;
 using Retaguardia.Core.Numerics;
 using Retaguardia.Core.Systems;
@@ -249,8 +248,13 @@ namespace Retaguardia.Presentation
         private readonly Dictionary<int, FlowMaterialRow> _rowOf = new Dictionary<int, FlowMaterialRow>();
         private int _rowStamp;
         private readonly HashSet<int> _chainItems = new HashSet<int>();
-        private readonly StringBuilder _sb = new StringBuilder();
         private string _chain;
+        // 0.0.91: el último coste de ampliación compuesto, para conservar su cadena entre un nodo y otro.
+        private string _expandText;
+
+        // El coste de la máquina siguiente de la línea en la ficha, con su firma (definición y máquinas): sin rehacerlo en cada refresco.
+        private readonly TextKey _costKey = new TextKey();
+        private ItemBundle _cost;
 
         // 0.0.91: los textos de nodos y materiales se componen aquí y solo se crea la cadena cuando dice otra cosa.
         private readonly TextComposer _text = new TextComposer();
@@ -1281,13 +1285,21 @@ namespace Retaguardia.Presentation
             if (key == _summaryKey && ReferenceEquals(firstLimiting, _summaryLimiting) && SummaryText.Length > 0) return;
             _summaryKey = key;
             _summaryLimiting = firstLimiting;
-            string limiting = firstLimiting != null
-                ? " · LIMITANTE " + firstLimiting.Code + " (" + firstLimiting.Title + ")" + (LimitingCount > 1 ? " +" + (LimitingCount - 1) : string.Empty)
-                : string.Empty;
-            SummaryText = "PLANO: " + _nodes.Count + " NODOS · " + Running + " EN SERVICIO · " + Warnings + " CON AVISO · " + Stopped
-                + (Stopped == 1 ? " DETENIDO" : " DETENIDOS") + " · " + Waiting + " EN ESPERA · " + _edges.Count + " FLUJOS" + limiting;
-            ShortText = "PLANO: " + Running + " EN SERVICIO · " + Warnings + " CON AVISO · " + Stopped + (Stopped == 1 ? " DETENIDO" : " DETENIDOS")
-                + (firstLimiting != null ? " · LIMITANTE " + firstLimiting.Code : string.Empty);
+
+            // 0.0.91: el resumen y la línea corta se componen en el búfer y conservan su cadena mientras dicen lo mismo.
+            TextComposer t = _text;
+            t.Begin().Add("PLANO: ").Add(_nodes.Count).Add(" NODOS · ").Add(Running).Add(" EN SERVICIO · ").Add(Warnings).Add(" CON AVISO · ").Add(Stopped)
+                .Add(Stopped == 1 ? " DETENIDO" : " DETENIDOS").Add(" · ").Add(Waiting).Add(" EN ESPERA · ").Add(_edges.Count).Add(" FLUJOS");
+            if (firstLimiting != null)
+            {
+                t.Add(" · LIMITANTE ").Add(firstLimiting.Code).Add(" (").Add(firstLimiting.Title).Add(')');
+                if (LimitingCount > 1) t.Add(" +").Add(LimitingCount - 1);
+            }
+
+            SummaryText = t.Text(SummaryText);
+            t.Begin().Add("PLANO: ").Add(Running).Add(" EN SERVICIO · ").Add(Warnings).Add(" CON AVISO · ").Add(Stopped).Add(Stopped == 1 ? " DETENIDO" : " DETENIDOS");
+            if (firstLimiting != null) t.Add(" · LIMITANTE ").Add(firstLimiting.Code);
+            ShortText = t.Text(ShortText);
         }
 
         // ---------------------------------------------------------------- ficha
@@ -1295,6 +1307,8 @@ namespace Retaguardia.Presentation
         private void BindInspect(GameManager game, LineState lines, ManualProductionState manual, DockState dock, RecyclingState recycling,
             ProductionTelemetry telemetry, Stockpile stock, ItemCatalog items)
         {
+            // 0.0.91: cada texto de la ficha se compone en el búfer y conserva su cadena mientras dice lo mismo.
+            TextComposer t = _text;
             _inspect.Clear();
             InspectIsLine = false;
             CanExpand = false;
@@ -1316,23 +1330,27 @@ namespace Retaguardia.Presentation
                 case FlowNodeKind.Line:
                 {
                     ProductionLine line = lines.Lines[n.Slot];
-                    InspectTitle = line.Callsign + " · " + line.Definition.Name + " · " + items[n.Primary].Name;
-                    Add("ESTADO: " + LinesModel.StatusText(line), n.State);
-                    Add("MÁQUINAS " + line.Machines + "/" + line.MaxMachines + " · CAPACIDAD " + NumberFormatter.Format(line.NominalPerHour) + " "
-                        + items[n.Primary].Name + "/H · ENTREGADO " + NumberFormatter.Format(line.Produced), FlowState.Idle);
+                    InspectTitle = t.Begin().Add(line.Callsign).Add(" · ").Add(line.Definition.Name).Add(" · ").Add(items[n.Primary].Name).Text(InspectTitle);
+                    Add(LinesModel.AddStatusText(t.Begin().Add("ESTADO: "), line), n.State);
+                    t.Begin().Add("MÁQUINAS ").Add(line.Machines).Add('/').Add(line.MaxMachines).Add(" · CAPACIDAD ");
+                    NumberFormatter.AddFormat(t, line.NominalPerHour).Add(' ').Add(items[n.Primary].Name).Add("/H · ENTREGADO ");
+                    Add(NumberFormatter.AddFormat(t, line.Produced), FlowState.Idle);
                     if (telemetry != null && telemetry.LineSamples(n.Slot) >= 2)
                     {
-                        Add("ÚLTIMA HORA: CARGA " + NumberFormatter.FormatPercent(n.Load)
-                            + " · SIN MATERIAL " + NumberFormatter.FormatPercent(telemetry.LineShare(n.Slot, LineStatus.Starved))
-                            + " · SIN ESPACIO " + NumberFormatter.FormatPercent(telemetry.LineShare(n.Slot, LineStatus.OutputBlocked))
-                            + " · EN TOPE " + NumberFormatter.FormatPercent(telemetry.LineShare(n.Slot, LineStatus.AtTarget))
-                            + " · SIN ENERGÍA " + NumberFormatter.FormatPercent(telemetry.LineShare(n.Slot, LineStatus.NoPower)), n.Limiting ? FlowState.Warning : FlowState.Idle);
+                        NumberFormatter.AddPercent(t.Begin().Add("ÚLTIMA HORA: CARGA "), n.Load);
+                        NumberFormatter.AddPercent(t.Add(" · SIN MATERIAL "), telemetry.LineShare(n.Slot, LineStatus.Starved));
+                        NumberFormatter.AddPercent(t.Add(" · SIN ESPACIO "), telemetry.LineShare(n.Slot, LineStatus.OutputBlocked));
+                        NumberFormatter.AddPercent(t.Add(" · EN TOPE "), telemetry.LineShare(n.Slot, LineStatus.AtTarget));
+                        Add(NumberFormatter.AddPercent(t.Add(" · SIN ENERGÍA "), telemetry.LineShare(n.Slot, LineStatus.NoPower)), n.Limiting ? FlowState.Warning : FlowState.Idle);
                     }
 
                     InspectIsLine = true;
                     ToggleText = line.Enabled ? "PARAR LÍNEA" : "PONER EN MARCHA";
-                    CanExpand = line.CanExpand && stock.CanAfford(line.Definition.CostForMachine(line.Machines));
-                    ExpandText = line.CanExpand ? "+ MÁQUINA · " + line.Definition.CostForMachine(line.Machines).Describe(items) : "AL MÁXIMO DE MÁQUINAS";
+                    if (_costKey.Begin().AddRef(line.Definition).Add(line.Machines).Changed()) _cost = line.Definition.CostForMachine(line.Machines);
+                    ItemBundle cost = _cost;
+                    CanExpand = line.CanExpand && stock.CanAfford(cost);
+                    ExpandText = line.CanExpand ? cost.AddDescribe(t.Begin().Add("+ MÁQUINA · "), items).Text(_expandText) : "AL MÁXIMO DE MÁQUINAS";
+                    if (line.CanExpand) _expandText = ExpandText;
                     CanMaintain = line.Definition.HasWear && !line.Broken && !line.InService && !line.MaintenanceOrdered;
                     break;
                 }
@@ -1341,20 +1359,23 @@ namespace Retaguardia.Presentation
                 {
                     ManualStation st;
                     manual.TryGet(n.Id, out st);
-                    InspectTitle = "PUESTO MANUAL · " + st.Recipe.Name;
-                    Add("ESTADO: " + n.StatusText + (st.Status == StationStatus.Blocked && !string.IsNullOrEmpty(st.BlockDetail) ? " · " + st.BlockDetail : string.Empty)
-                        + " · COLA " + st.Pending, n.State);
+                    InspectTitle = t.Begin().Add("PUESTO MANUAL · ").Add(st.Recipe.Name).Text(InspectTitle);
+                    t.Begin().Add("ESTADO: ").Add(n.StatusText);
+                    if (st.Status == StationStatus.Blocked && !string.IsNullOrEmpty(st.BlockDetail)) t.Add(" · ").Add(st.BlockDetail);
+                    Add(t.Add(" · COLA ").Add(st.Pending), n.State);
                     break;
                 }
 
                 case FlowNodeKind.Dock:
                     InspectTitle = "MUE · MUELLE DE EXPEDICIÓN · PALÉS DE CARGA";
-                    Add("ESTADO: " + n.StatusText + " · " + n.MetricText + (dock.Active ? string.Empty : " · PALETIZADO SUSPENDIDO"), n.State);
+                    t.Begin().Add("ESTADO: ").Add(n.StatusText).Add(" · ").Add(n.MetricText);
+                    if (!dock.Active) t.Add(" · PALETIZADO SUSPENDIDO");
+                    Add(t, n.State);
                     break;
 
                 default:
                     InspectTitle = "FRENTE · REMESAS DE VAINAS SERVIDAS";
-                    Add("ESTADO: " + n.StatusText + " · " + n.MetricText + " · " + recycling.Remesas + " REMESAS RECIBIDAS", n.State);
+                    Add(t.Begin().Add("ESTADO: ").Add(n.StatusText).Add(" · ").Add(n.MetricText).Add(" · ").Add(recycling.Remesas).Add(" REMESAS RECIBIDAS"), n.State);
                     break;
             }
 
@@ -1370,8 +1391,10 @@ namespace Retaguardia.Presentation
                 FlowState state = row.State;
                 if (n.Starved && row.Stock + 1e-9 < NeedOf(n, row.Item)) state = FlowState.Critical;
                 else if (state == FlowState.Critical) state = FlowState.Warning;
-                Add("ENTRA " + row.Abbreviation + " " + row.Name + ": EN BASE " + row.StockText + " · CONSUMO " + row.OutText.Substring(1) + " · " + row.CoverageText
-                    + (state == FlowState.Critical ? " · FALTA" : string.Empty), state);
+                t.Begin().Add("ENTRA ").Add(row.Abbreviation).Add(' ').Add(row.Name).Add(": EN BASE ").Add(row.StockText).Add(" · CONSUMO ").Add(row.OutText.AsSpan(1))
+                    .Add(" · ").Add(row.CoverageText);
+                if (state == FlowState.Critical) t.Add(" · FALTA");
+                Add(t, state);
             }
 
             for (int k = 0; k < n.Outputs.Count; k++)
@@ -1380,40 +1403,61 @@ namespace Retaguardia.Presentation
                 if (!_materialOf.TryGetValue(n.Outputs[k].Index, out row)) continue;
                 bool blocked = n.Blocked && n.Primary.Index == row.Item.Index;
                 FlowState state = blocked ? FlowState.Critical : row.State == FlowState.Critical ? FlowState.Warning : row.State;
-                Add("SALE " + row.Abbreviation + " " + row.Name + ": EN BASE " + row.StockText + " · ENTRADAS " + row.InText.Substring(1)
-                    + (blocked && !string.IsNullOrEmpty(n.BlockText) ? " · " + n.BlockText : string.Empty), state);
+                t.Begin().Add("SALE ").Add(row.Abbreviation).Add(' ').Add(row.Name).Add(": EN BASE ").Add(row.StockText).Add(" · ENTRADAS ").Add(row.InText.AsSpan(1));
+                if (blocked && !string.IsNullOrEmpty(n.BlockText)) t.Add(" · ").Add(n.BlockText);
+                Add(t, state);
             }
 
-            Add("ABASTECIDO POR: " + Neighbours(index, false), FlowState.Idle);
-            Add("ABASTECE A: " + Neighbours(index, true), FlowState.Idle);
+            Add(AddNeighbours(t.Begin().Add("ABASTECIDO POR: "), index, false), FlowState.Idle);
+            Add(AddNeighbours(t.Begin().Add("ABASTECE A: "), index, true), FlowState.Idle);
         }
 
-        private string Neighbours(int index, bool outgoing)
+        /// <summary>
+        /// Quién abastece al nodo o a quién abastece, sin repetir una parte que ya diga lo escrito (como <c>IndexOf</c> sobre la
+        /// lista), o quién no hay. Compone tras lo que ya tenga el búfer (0.0.91).
+        /// </summary>
+        private TextComposer AddNeighbours(TextComposer t, int index, bool outgoing)
         {
-            _sb.Clear();
+            int start = t.Length;
             for (int i = 0; i < _edges.Count; i++)
             {
                 FlowEdge e = _edges[i];
                 if ((outgoing ? e.From : e.To) != index) continue;
                 FlowNode other = _nodes[outgoing ? e.To : e.From];
-                string part = other.Code + " (" + e.Abbreviation + ")";
-                if (_sb.ToString().IndexOf(part, StringComparison.Ordinal) >= 0) continue;
-                if (_sb.Length > 0) _sb.Append(", ");
-                _sb.Append(part);
+                int mark = t.Length;
+                if (mark > start) t.Add(", ");
+                int part = t.Length;
+                t.Add(other.Code).Add(" (").Add(e.Abbreviation).Add(')');
+                if (t.IndexOf(start, mark, part) >= 0) t.Truncate(mark);
             }
 
-            return _sb.Length > 0 ? _sb.ToString() : outgoing ? "NADIE EN EL PLANO: VA AL ALMACÉN" : "NADIE EN EL PLANO: SALE DEL ALMACÉN";
+            if (t.Length == start) t.Add(outgoing ? "NADIE EN EL PLANO: VA AL ALMACÉN" : "NADIE EN EL PLANO: SALE DEL ALMACÉN");
+            return t;
         }
 
         private void Add(string text, FlowState state)
         {
             // 0.0.91: las filas de la ficha se reutilizan de un refresco a otro, como las de los demás paneles.
+            FlowInspectRow row = NextRow();
+            row.Text = text;
+            row.State = state;
+        }
+
+        /// <summary>Una fila de la ficha con lo compuesto: conserva su cadena mientras dice lo mismo (0.0.91).</summary>
+        private void Add(TextComposer text, FlowState state)
+        {
+            FlowInspectRow row = NextRow();
+            row.Text = text.Text(row.Text);
+            row.State = state;
+        }
+
+        private FlowInspectRow NextRow()
+        {
             int i = _inspect.Count;
             if (i == _inspectRows.Count) _inspectRows.Add(new FlowInspectRow());
             FlowInspectRow row = _inspectRows[i];
-            row.Text = text;
-            row.State = state;
             _inspect.Add(row);
+            return row;
         }
 
         /// <summary>"2.4 H", "35 MIN", "&gt; 99 H".</summary>

@@ -580,6 +580,19 @@ anterior, el panel conserva lo que ya mostraba.
   (`AddCommissionText`). Medido igual, el tablero del Puesto de Mando pasa de 2,0 a 1,1 KB por
   refresco en la fase 3, y el Puesto de Mando entero, de 6,9 a 5,9 KB; en la fase 4 y en la campaña
   2 la dirección no recompone.
+- **Plano de fábrica: resumen y ficha** (`FactoryFlowModel`): concatenaba el resumen y la línea
+  corta del tablero, y la ficha de la unidad seleccionada entera en cada refresco: su título, el
+  estado, las máquinas con la capacidad y lo entregado, la última hora, el coste de la máquina
+  siguiente (rehecho dos veces), cada material que entra y que sale, y quién la abastece y a quién
+  abastece (con un `StringBuilder` que se convertía en cadena en cada vecino para no repetirlo).
+  Ahora lo compone todo en el búfer y conserva la cadena que dice lo mismo, también en el coste de
+  ampliación al pasar de un nodo a otro; guarda el coste de la máquina siguiente con su firma
+  (definición y máquinas), como el panel de líneas; y busca el vecino repetido en lo ya compuesto
+  con `TextComposer.IndexOf`, nuevo, que busca lo último compuesto en un tramo de lo anterior como
+  `IndexOf` ordinal. Con la ficha abierta, cada refresco reservaba 5,1 KB en una prensa, 4,2 en una
+  empaquetadora, 4,3 en el muelle, 2,1 en un puesto manual y 1,4 en las remesas; ahora, 0 B cuando
+  lo que dice no cambia. En la partida de la fase 3, donde no se abre la ficha, el resumen pasa de
+  109 a 53 B por refresco y el tablero del Puesto de Mando, de 1,1 a 1,0 KB.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1011,7 +1024,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.90 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1338/1338, de ellas 182 nuevas:
+**Pruebas:** 1340/1340, de ellas 184 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1546,6 +1559,22 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - la dirección de producción recompone 200 veces seguidas sin asignar memoria cuando lo que dice no
   cambia, con el latón reunido que cambia por encima de lo que pide el acopio: en un acopio sin
   encargos, y con un encargo a la espera y el equilibrio delegado;
+- el plano de fábrica dice en cada comprobación lo mismo que uno recién creado con la misma
+  selección y que la concatenación de siempre, en más de 70 comprobaciones con la ficha de cada
+  nodo, una tras otra, y sin ella: sin unidades; una prensa recién construida, con dos muestras de
+  telemetría y con más; prensa y empaquetadora en marcha; otra prensa parada por orden, con la que
+  el resumen cambia y la línea corta no; tres puestos manuales, dos que dan latón y uno que solo lo
+  consume, de modo que su vecino repetido es el primero; el muelle y las remesas recién concedidos,
+  con el paletizado en marcha y suspendido; la prensa sin hueco para su salida y la empaquetadora
+  sin material; la prensa ampliada con su ficha abierta, cuya máquina siguiente cuesta más, y al
+  máximo de máquinas; y dos cadenas limitadas a la vez. Lo que no cambia sigue siendo la misma
+  cadena, y un segundo refresco sin ciclo de por medio devuelve las mismas;
+- el plano de fábrica recompone 200 veces seguidas sin asignar memoria cuando lo que dice no cambia,
+  con la ficha de una prensa, de una empaquetadora, del muelle, de las remesas y de un puesto
+  manual, y sin ficha;
+- el búfer busca lo último compuesto en un tramo de lo anterior igual que `IndexOf` ordinal sobre la
+  cadena de antes, en listas vacías, con una parte, con varias, con mayúsculas y acentos, y con
+  trozos que solo encajan a medias; y rechaza cada argumento fuera de rango con su nombre;
 - el panel de la cadena de suministro dice también los totales de la Jefatura de Logística con su
   cifra cada uno y en singular: una orden propia, un alta de orden, un ajuste, una política, un alta
   de vehículo y una negativa; y nombra cada veto con el catálogo de su partida: el mismo panel, en

@@ -1,9 +1,15 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using System.Text;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Json;
+using Retaguardia.Core.Numerics;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Economy.Storage;
@@ -423,6 +429,490 @@ namespace Retaguardia.Tests
             Assert.AreEqual("> 99 H", FactoryFlowModel.Hours(double.PositiveInfinity));
             Assert.AreEqual("9MM", FactoryFlowModel.ShortName("CARTUCHOS 9MM"));
             Assert.AreEqual("PALÉS VACÍOS", FactoryFlowModel.ShortName("PALÉS VACÍOS"));
+        }
+
+        [Test]
+        public void TheFactoryPlanComposesItsSummaryAndItsCardAndKeepsTheStringsThatSayTheSame()
+        {
+            var seen = new HashSet<string>();
+            var check = new FactoryFlowPanelCheck(seen);
+            FactoryFlowModel plan = check.Model;
+            void Look(string where) => check.Check(_game, where);
+            void Card(string where)
+            {
+                // Cada nodo en la ficha, uno tras otro, y al final ninguno.
+                foreach (string id in plan.Nodes.Select(n => n.Id).ToList())
+                {
+                    plan.Select(id);
+                    Look(where + " · " + id);
+                }
+
+                if (plan.SelectedId != null) plan.Select(plan.SelectedId);
+                Look(where + " · sin ficha");
+            }
+
+            Look("sin unidades");
+            ProductionLine press = Build("line.press", Press9);
+            plan.Select(press.Key);
+            Look("la prensa recién construida");
+            ProductionTelemetry telemetry = _game.Context.Services.Get<ProductionTelemetry>();
+            for (int i = 0; i < 10 && telemetry.LineSamples(0) < 2; i++) Seconds(1);
+            Assert.AreEqual(2, telemetry.LineSamples(0), "Con dos muestras ya dice la última hora.");
+            Look("la prensa con dos muestras");
+            StringAssert.StartsWith("ÚLTIMA HORA: CARGA ", plan.Inspect[2].Text);
+            Seconds(3);
+            Look("la prensa con telemetría");
+            ProductionLine pack = Build("line.pack", Pack9);
+            for (int i = 1; i <= 40; i++)
+            {
+                Stock();
+                Seconds(1);
+                if (i % 10 == 0) Card("prensa y empaquetadora +" + i + " S");
+            }
+
+            // Otra prensa, parada por orden: un nodo más en espera y un flujo más, y la línea corta dice lo mismo.
+            Stock();
+            Look("antes de la prensa de reserva");
+            ProductionLine spare = Build("line.press", Press9);
+            Run(new ToggleLineCommand(spare.Key, false));
+            Look("la prensa de reserva parada");
+            Assert.IsTrue(seen.Contains("resumen distinto con la misma línea corta"), plan.SummaryText);
+
+            // Dos puestos manuales que dan latón: la ficha de la prensa los nombra una vez.
+            SetAmount(ItemKeys.Scrap, 500);
+            Run(new ManualOrderCommand("rec.manual.scrap", 3));
+            Run(new ManualOrderCommand("rec.manual.smelt.brass", 3));
+            Card("puestos manuales");
+            // Y un tercero que solo consume latón: los dos que lo dan, y el repetido es el primero.
+            Run(new ManualOrderCommand("rec.manual.casing.light", 3));
+            Card("tres puestos manuales");
+
+            // Muelle y remesas, con el paletizado en marcha y suspendido.
+            Grant(DockState.Unlock, RecyclingState.Unlock);
+            Card("recién concedidos el muelle y las remesas");
+            Seconds(2);
+            Card("muelle y remesas");
+            Run(new SetDockActiveCommand(false));
+            Card("paletizado suspendido");
+
+            // La empaquetadora parada, la prensa sin hueco para su salida y, después, la empaquetadora sin material.
+            Run(new ToggleLineCommand(pack.Key, false));
+            Run(new SetStockLimitCommand(EconomyState.BaseLocationId, ItemKeys.Ammo9, 100));
+            Seconds(20);
+            Card("prensa sin hueco");
+            Run(new SetStockLimitCommand(EconomyState.BaseLocationId, ItemKeys.Ammo9, 1e9));
+            Run(new ToggleLineCommand(press.Key, false));
+            Run(new ToggleLineCommand(pack.Key, true));
+            SetAmount(ItemKeys.Ammo9, 0);
+            Seconds(3);
+            Card("empaquetadora sin material");
+
+            // La prensa ampliada con su ficha abierta: la máquina siguiente cuesta más.
+            plan.Select(press.Key);
+            Look("la prensa antes de ampliarla");
+            string nextMachine = plan.ExpandText;
+            SetAmount(ItemKeys.Scrap, 500);
+            SetAmount(ItemKeys.Brass, 200);
+            Assert.AreEqual(LineOrderStatus.Done, Run(new ExpandLineCommand(press.Key)).Status);
+            Look("la prensa recién ampliada");
+            StringAssert.StartsWith("+ MÁQUINA · ", plan.ExpandText);
+            Assert.AreNotEqual(nextMachine, plan.ExpandText, "La máquina siguiente cuesta más.");
+            Card("prensa ampliada");
+
+            // La prensa al máximo de máquinas.
+            JsonObject state = _lines.CaptureState();
+            foreach (JsonValue v in state.GetArray("lines").Items)
+            {
+                JsonObject o = v.AsObject();
+                if (o.GetString("type", null) == press.Definition.Id) o.Set("machines", press.MaxMachines);
+            }
+
+            _lines.RestoreState(state, new RestoreContext(_game.Context));
+            press = _lines.Lines.Single(l => l.Key == press.Key);
+            Assert.IsFalse(press.CanExpand);
+            Run(new ToggleLineCommand(press.Key, true));
+            Seconds(2);
+            Card("prensa al máximo");
+
+            // Dos cadenas limitadas a la vez: «+1».
+            TearDown();
+            SetUp();
+            Grant("unl.press.rifle");
+            Build("line.press", Press9);
+            Build("line.pack", Pack9);
+            Build("line.press", Press556);
+            Build("line.pack", "rec.auto.pack.556");
+            for (int i = 1; i <= 60; i++)
+            {
+                Stock();
+                Seconds(1);
+                if (i % 15 == 0) Card("dos cadenas +" + i + " S");
+            }
+
+            string[] required =
+            {
+                "sin unidades", "visible", "un detenido", "varios detenidos", "limitante", "ficha vacía", "línea", "línea sin telemetría", "línea con telemetría",
+                "línea limitante", "ampliable", "al máximo", "en marcha", "parada", "manual", "muelle", "muelle suspendido", "remesas", "entra", "entra con falta",
+                "sale", "sale sin hueco con motivo", "nadie abastece", "nadie recibe", "abastecido", "abastece", "vecino repetido",
+                "resumen distinto con la misma línea corta", "vecino repetido el primero",
+            };
+            foreach (string r in required) Assert.IsTrue(seen.Contains(r), "Sin pasar por «" + r + "»: " + string.Join(", ", seen.OrderBy(x => x)));
+            string counts = " (" + check.Checks + " comprobaciones, " + check.Kept + " conservadas, " + check.Changed + " cambiadas, " + check.Held + " iguales)";
+            Assert.Greater(check.Checks, 70, counts);
+            Assert.Greater(check.Kept, 100, "Lo que dice lo mismo conserva su cadena" + counts);
+            Assert.Greater(check.Held, 800, counts);
+        }
+
+        [Test]
+        public void TheFactoryPlanRecomposesItsCardWithoutAllocatingWhenItSaysTheSame()
+        {
+            ProductionLine press = Build("line.press", Press9);
+            ProductionLine pack = Build("line.pack", Pack9);
+            SetAmount(ItemKeys.Scrap, 500);
+            Run(new ManualOrderCommand("rec.manual.scrap", 3));
+            Run(new ManualOrderCommand("rec.manual.smelt.brass", 3));
+            Grant(DockState.Unlock, RecyclingState.Unlock);
+            Seconds(5);
+            foreach (string id in new[] { press.Key, pack.Key, FactoryFlowModel.DockId, FactoryFlowModel.RemittanceId, "rec.manual.scrap", null })
+            {
+                string where = id ?? "sin ficha";
+                _model.Select(id ?? _model.SelectedId);
+                _model.Refresh(_game);
+                _model.Refresh(_game);
+                Assert.AreEqual(id, _model.SelectedId, where);
+                string summary = _model.SummaryText, shortText = _model.ShortText, title = _model.InspectTitle, expand = _model.ExpandText;
+                FlowInspectRow[] rows = _model.Inspect.ToArray();
+                string[] texts = rows.Select(r => r.Text).ToArray();
+                long bytes = 0;
+                for (int i = 0; i < 200; i++)
+                {
+                    long start = GC.GetAllocatedBytesForCurrentThread();
+                    _model.Refresh(_game);
+                    bytes += GC.GetAllocatedBytesForCurrentThread() - start;
+                }
+
+                Assert.AreSame(summary, _model.SummaryText, where);
+                Assert.AreSame(shortText, _model.ShortText, where);
+                Assert.AreSame(title, _model.InspectTitle, where);
+                Assert.AreSame(expand, _model.ExpandText, where);
+                Assert.AreEqual(rows.Length, _model.Inspect.Count, where);
+                for (int i = 0; i < rows.Length; i++)
+                {
+                    Assert.AreSame(rows[i], _model.Inspect[i], where + " · fila " + i);
+                    Assert.AreSame(texts[i], _model.Inspect[i].Text, where + " · fila " + i);
+                }
+
+                Assert.Less(bytes, 64, where + ": sin reservas al recomponer la ficha que dice lo mismo: " + bytes + " B en 200 recomposiciones.");
+            }
+        }
+    }
+
+    /// <summary>
+    /// El plano de fábrica frente a uno recién creado y a la concatenación de siempre (0.0.91): el resumen, la línea corta y la
+    /// ficha dicen lo mismo, y lo que no cambia es la misma cadena. Lo interno de los nodos se lee por reflexión, como lo leía la
+    /// ficha de antes.
+    /// </summary>
+    internal sealed class FactoryFlowPanelCheck
+    {
+        private Dictionary<string, string> _last;
+        public int Checks;
+        public int Kept;
+        public int Changed;
+        public int Held;
+        public readonly HashSet<string> Seen;
+
+        public FactoryFlowPanelCheck(HashSet<string> seen) => Seen = seen;
+
+        public FactoryFlowModel Model { get; } = new FactoryFlowModel();
+
+        public void Check(GameManager game, string where)
+        {
+            Model.Refresh(game);
+            var fresh = new FactoryFlowModel();
+            if (Model.SelectedId != null) fresh.Select(Model.SelectedId);
+            fresh.SelectChain(Model.ChainKey);
+            fresh.Refresh(game);
+            Dictionary<string, string> now = Texts(Model);
+            PanelTexts.AreEqual(Texts(fresh), now, where + " (recién creado) ");
+            AsBefore(game, where);
+            if (_last != null && _last[".SummaryText"] != now[".SummaryText"] && _last[".ShortText"] == now[".ShortText"] && now[".ShortText"].Length > 0)
+            {
+                Seen.Add("resumen distinto con la misma línea corta");
+            }
+
+            PanelTexts.Kept(_last, now, where + " ", ref Kept, ref Changed);
+            _last = now;
+            Checks++;
+
+            // Otro refresco sin que pase nada: las mismas cadenas.
+            Model.Refresh(game);
+            foreach (KeyValuePair<string, string> kv in Texts(Model))
+            {
+                Assert.AreSame(now[kv.Key], kv.Value, where + " (otra vez) " + kv.Key);
+                Held++;
+            }
+        }
+
+        private static Dictionary<string, string> Texts(FactoryFlowModel m)
+        {
+            var d = new Dictionary<string, string>
+            {
+                [".SummaryText"] = m.SummaryText,
+                [".ShortText"] = m.ShortText,
+                [".InspectTitle"] = m.InspectTitle,
+                [".ToggleText"] = m.ToggleText,
+                [".ExpandText"] = m.ExpandText,
+            };
+            for (int i = 0; i < m.Inspect.Count; i++) d[".Inspect[" + i + "].Text"] = m.Inspect[i].Text;
+            return d;
+        }
+
+        private static T Get<T>(object o, string name)
+        {
+            FieldInfo f = o.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            Assert.IsNotNull(f, name);
+            return (T)f.GetValue(o);
+        }
+
+        /// <summary>El resumen y la ficha de antes (0.0.20–0.0.90), tal cual, frente a lo que dice el plano.</summary>
+        private void AsBefore(GameManager game, string where)
+        {
+            FactoryFlowModel m = Model;
+            EconomyState economy = game.Context.Services.Get<EconomyState>();
+            ItemCatalog items = economy.Catalog;
+            Stockpile stock = economy.Base;
+            LineState lines = game.Context.Services.Get<LineState>();
+            ManualProductionState manual = game.Context.Services.Get<ManualProductionState>();
+            DockState dock = game.Context.Services.Get<DockState>();
+            RecyclingState recycling = game.Context.Services.Get<RecyclingState>();
+            ProductionTelemetry telemetry = game.Context.Services.Get<ProductionTelemetry>();
+
+            int running = 0, warnings = 0, stopped = 0, waiting = 0;
+            FlowNode firstLimiting = null;
+            for (int i = 0; i < m.Nodes.Count; i++)
+            {
+                FlowNode n = m.Nodes[i];
+                switch (n.State)
+                {
+                    case FlowState.Normal: running++; break;
+                    case FlowState.Warning: warnings++; break;
+                    case FlowState.Critical: stopped++; break;
+                    default: waiting++; break;
+                }
+
+                if (n.Limiting && firstLimiting == null) firstLimiting = n;
+            }
+
+            Assert.AreEqual(running, m.Running, where);
+            Assert.AreEqual(warnings, m.Warnings, where);
+            Assert.AreEqual(stopped, m.Stopped, where);
+            Assert.AreEqual(waiting, m.Waiting, where);
+            string summary, shortText;
+            if (!m.Visible)
+            {
+                summary = "PLANO DE FÁBRICA SIN UNIDADES EN SERVICIO";
+                shortText = string.Empty;
+                Seen.Add("sin unidades");
+            }
+            else
+            {
+                string limiting = firstLimiting != null
+                    ? " · LIMITANTE " + firstLimiting.Code + " (" + firstLimiting.Title + ")" + (m.LimitingCount > 1 ? " +" + (m.LimitingCount - 1) : string.Empty)
+                    : string.Empty;
+                summary = "PLANO: " + m.Nodes.Count + " NODOS · " + running + " EN SERVICIO · " + warnings + " CON AVISO · " + stopped
+                    + (stopped == 1 ? " DETENIDO" : " DETENIDOS") + " · " + waiting + " EN ESPERA · " + m.Edges.Count + " FLUJOS" + limiting;
+                shortText = "PLANO: " + running + " EN SERVICIO · " + warnings + " CON AVISO · " + stopped + (stopped == 1 ? " DETENIDO" : " DETENIDOS")
+                    + (firstLimiting != null ? " · LIMITANTE " + firstLimiting.Code : string.Empty);
+                Seen.Add("visible");
+                Seen.Add(stopped == 1 ? "un detenido" : "varios detenidos");
+                if (firstLimiting != null) Seen.Add(m.LimitingCount > 1 ? "varios limitantes" : "limitante");
+            }
+
+            Assert.AreEqual(summary, m.SummaryText, where + " · resumen");
+            Assert.AreEqual(shortText, m.ShortText, where + " · línea corta");
+
+            // Ficha.
+            var rows = new List<KeyValuePair<string, FlowState>>();
+            void Add(string text, FlowState state) => rows.Add(new KeyValuePair<string, FlowState>(text, state));
+            string title, toggle = string.Empty, expand = string.Empty;
+            bool isLine = false, canExpand = false, canMaintain = false;
+            FlowNode node = m.SelectedId != null ? m.Find(m.SelectedId) : null;
+            if (node == null)
+            {
+                title = "SELECCIONE UNA UNIDAD DEL PLANO";
+                Add("Pulse un nodo para ver su estado, sus materiales y quién lo abastece.", FlowState.Idle);
+                Seen.Add("ficha vacía");
+            }
+            else
+            {
+                FlowNode n = node;
+                int index = -1;
+                for (int i = 0; i < m.Nodes.Count; i++)
+                {
+                    if (ReferenceEquals(m.Nodes[i], n)) index = i;
+                }
+
+                int slot = Get<int>(n, "Slot");
+                ItemId primary = Get<ItemId>(n, "Primary");
+                switch (n.Kind)
+                {
+                    case FlowNodeKind.Line:
+                    {
+                        ProductionLine line = lines.Lines[slot];
+                        title = line.Callsign + " · " + line.Definition.Name + " · " + items[primary].Name;
+                        Add("ESTADO: " + LinesModel.StatusText(line), n.State);
+                        Add("MÁQUINAS " + line.Machines + "/" + line.MaxMachines + " · CAPACIDAD " + NumberFormatter.Format(line.NominalPerHour) + " "
+                            + items[primary].Name + "/H · ENTREGADO " + NumberFormatter.Format(line.Produced), FlowState.Idle);
+                        if (telemetry != null && telemetry.LineSamples(slot) >= 2)
+                        {
+                            Add("ÚLTIMA HORA: CARGA " + NumberFormatter.FormatPercent(n.Load)
+                                + " · SIN MATERIAL " + NumberFormatter.FormatPercent(telemetry.LineShare(slot, LineStatus.Starved))
+                                + " · SIN ESPACIO " + NumberFormatter.FormatPercent(telemetry.LineShare(slot, LineStatus.OutputBlocked))
+                                + " · EN TOPE " + NumberFormatter.FormatPercent(telemetry.LineShare(slot, LineStatus.AtTarget))
+                                + " · SIN ENERGÍA " + NumberFormatter.FormatPercent(telemetry.LineShare(slot, LineStatus.NoPower)), n.Limiting ? FlowState.Warning : FlowState.Idle);
+                            Seen.Add("línea con telemetría");
+                        }
+                        else
+                        {
+                            Seen.Add("línea sin telemetría");
+                        }
+
+                        isLine = true;
+                        toggle = line.Enabled ? "PARAR LÍNEA" : "PONER EN MARCHA";
+                        canExpand = line.CanExpand && stock.CanAfford(line.Definition.CostForMachine(line.Machines));
+                        expand = line.CanExpand ? "+ MÁQUINA · " + line.Definition.CostForMachine(line.Machines).Describe(items) : "AL MÁXIMO DE MÁQUINAS";
+                        canMaintain = line.Definition.HasWear && !line.Broken && !line.InService && !line.MaintenanceOrdered;
+                        Seen.Add("línea");
+                        Seen.Add(line.CanExpand ? "ampliable" : "al máximo");
+                        Seen.Add(line.Enabled ? "en marcha" : "parada");
+                        if (n.Limiting) Seen.Add("línea limitante");
+                        break;
+                    }
+
+                    case FlowNodeKind.Manual:
+                    {
+                        ManualStation st;
+                        manual.TryGet(n.Id, out st);
+                        title = "PUESTO MANUAL · " + st.Recipe.Name;
+                        Add("ESTADO: " + n.StatusText + (st.Status == StationStatus.Blocked && !string.IsNullOrEmpty(st.BlockDetail) ? " · " + st.BlockDetail : string.Empty)
+                            + " · COLA " + st.Pending, n.State);
+                        Seen.Add("manual");
+                        if (st.Status == StationStatus.Blocked && !string.IsNullOrEmpty(st.BlockDetail)) Seen.Add("manual bloqueado");
+                        break;
+                    }
+
+                    case FlowNodeKind.Dock:
+                        title = "MUE · MUELLE DE EXPEDICIÓN · PALÉS DE CARGA";
+                        Add("ESTADO: " + n.StatusText + " · " + n.MetricText + (dock.Active ? string.Empty : " · PALETIZADO SUSPENDIDO"), n.State);
+                        Seen.Add(dock.Active ? "muelle" : "muelle suspendido");
+                        break;
+
+                    default:
+                        title = "FRENTE · REMESAS DE VAINAS SERVIDAS";
+                        Add("ESTADO: " + n.StatusText + " · " + n.MetricText + " · " + recycling.Remesas + " REMESAS RECIBIDAS", n.State);
+                        Seen.Add("remesas");
+                        break;
+                }
+
+                if (n.Limiting)
+                {
+                    Add("LIMITANTE: A PLENA CARGA Y AGUAS ABAJO SIN MATERIAL. AMPLÍE MÁQUINAS O DUPLIQUE LA LÍNEA", FlowState.Warning);
+                }
+
+                List<ItemId> inputs = Get<List<ItemId>>(n, "Inputs");
+                List<ItemId> outputs = Get<List<ItemId>>(n, "Outputs");
+                bool starved = Get<bool>(n, "Starved"), blockedNode = Get<bool>(n, "Blocked");
+                string blockText = Get<string>(n, "BlockText");
+                RecipeDefinition recipe = Get<RecipeDefinition>(n, "Recipe");
+                for (int k = 0; k < inputs.Count; k++)
+                {
+                    FlowMaterialRow row = RowOf(inputs[k]);
+                    if (row == null) continue;
+                    FlowState state = row.State;
+                    if (starved && row.Stock + 1e-9 < NeedOf(recipe, Get<ItemId>(row, "Item"))) state = FlowState.Critical;
+                    else if (state == FlowState.Critical) state = FlowState.Warning;
+                    Add("ENTRA " + row.Abbreviation + " " + row.Name + ": EN BASE " + row.StockText + " · CONSUMO " + row.OutText.Substring(1) + " · " + row.CoverageText
+                        + (state == FlowState.Critical ? " · FALTA" : string.Empty), state);
+                    Seen.Add(state == FlowState.Critical ? "entra con falta" : "entra");
+                }
+
+                for (int k = 0; k < outputs.Count; k++)
+                {
+                    FlowMaterialRow row = RowOf(outputs[k]);
+                    if (row == null) continue;
+                    bool blocked = blockedNode && primary.Index == Get<ItemId>(row, "Item").Index;
+                    FlowState state = blocked ? FlowState.Critical : row.State == FlowState.Critical ? FlowState.Warning : row.State;
+                    Add("SALE " + row.Abbreviation + " " + row.Name + ": EN BASE " + row.StockText + " · ENTRADAS " + row.InText.Substring(1)
+                        + (blocked && !string.IsNullOrEmpty(blockText) ? " · " + blockText : string.Empty), state);
+                    Seen.Add(blocked && !string.IsNullOrEmpty(blockText) ? "sale sin hueco con motivo" : "sale");
+                }
+
+                Add("ABASTECIDO POR: " + Neighbours(index, false), FlowState.Idle);
+                Add("ABASTECE A: " + Neighbours(index, true), FlowState.Idle);
+            }
+
+            Assert.AreEqual(title, m.InspectTitle, where + " · título de la ficha");
+            Assert.AreEqual(rows.Count, m.Inspect.Count, where + " · filas de la ficha: " + string.Join(" | ", m.Inspect.Select(r => r.Text)));
+            for (int i = 0; i < rows.Count; i++)
+            {
+                Assert.AreEqual(rows[i].Key, m.Inspect[i].Text, where + " · ficha [" + i + "]");
+                Assert.AreEqual(rows[i].Value, m.Inspect[i].State, where + " · ficha [" + i + "]");
+            }
+
+            Assert.AreEqual(toggle, m.ToggleText, where);
+            Assert.AreEqual(expand, m.ExpandText, where + " · ampliación");
+            Assert.AreEqual(isLine, m.InspectIsLine, where);
+            Assert.AreEqual(canExpand, m.CanExpand, where);
+            Assert.AreEqual(canMaintain, m.CanMaintain, where);
+        }
+
+        private FlowMaterialRow RowOf(ItemId item)
+        {
+            for (int i = 0; i < Model.Materials.Count; i++)
+            {
+                if (Get<ItemId>(Model.Materials[i], "Item").Index == item.Index) return Model.Materials[i];
+            }
+
+            return null;
+        }
+
+        private static double NeedOf(RecipeDefinition r, ItemId item)
+        {
+            if (r == null) return 0;
+            for (int i = 0; i < r.Inputs.Count; i++)
+            {
+                if (r.Inputs[i].Item.Index == item.Index) return r.Inputs[i].Amount;
+            }
+
+            return 0;
+        }
+
+        private string Neighbours(int index, bool outgoing)
+        {
+            var sb = new StringBuilder();
+            bool repeated = false;
+            string first = null;
+            for (int i = 0; i < Model.Edges.Count; i++)
+            {
+                FlowEdge e = Model.Edges[i];
+                if ((outgoing ? e.From : e.To) != index) continue;
+                FlowNode other = Model.Nodes[outgoing ? e.To : e.From];
+                string part = other.Code + " (" + e.Abbreviation + ")";
+                if (sb.ToString().IndexOf(part, StringComparison.Ordinal) >= 0)
+                {
+                    repeated = true;
+                    if (part == first) Seen.Add("vecino repetido el primero");
+                    continue;
+                }
+
+                if (first == null) first = part;
+                if (sb.Length > 0) sb.Append(", ");
+                sb.Append(part);
+            }
+
+            if (repeated) Seen.Add("vecino repetido");
+            Seen.Add(sb.Length > 0 ? (outgoing ? "abastece" : "abastecido") : (outgoing ? "nadie recibe" : "nadie abastece"));
+            return sb.Length > 0 ? sb.ToString() : outgoing ? "NADIE EN EL PLANO: VA AL ALMACÉN" : "NADIE EN EL PLANO: SALE DEL ALMACÉN";
         }
     }
 }

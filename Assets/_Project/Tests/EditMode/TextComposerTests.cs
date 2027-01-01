@@ -253,6 +253,32 @@ namespace Retaguardia.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => t.Begin().Add("abc").Truncate(4));
             Assert.Throws<ArgumentOutOfRangeException>(() => t.Begin().Add("abc").Truncate(-1));
 
+            // Lo último compuesto buscado en lo anterior, como IndexOf ordinal sobre la cadena de antes (0.0.91).
+            string[] lists = { string.Empty, "PRS-1 (LAT)", "MAN (LAT), MAN (PÓL)", "XPRS-1 (LAT), MUE (C9)", "A, A", "aAá, ÁA" };
+            string[] parts = { "PRS-1 (LAT)", "MAN (LAT)", "MAN (LA", "LAT)", "A", "a", "á", "Á", ", ", "(C9)" };
+            foreach (string list in lists)
+            {
+                foreach (string part in parts)
+                {
+                    t.Begin().Add("ABASTECE A: ").Add(list);
+                    int mark = t.Length;
+                    t.Add(part);
+                    int expected = list.IndexOf(part, StringComparison.Ordinal);
+                    Assert.AreEqual(expected < 0 ? -1 : 12 + expected, t.IndexOf(12, mark, mark), "«" + part + "» en «" + list + "»");
+                    Assert.AreEqual(("ABASTECE A: " + list).IndexOf(part, StringComparison.Ordinal), t.IndexOf(0, mark, mark), "desde el principio: «" + part + "» en «" + list + "»");
+                }
+            }
+
+            t.Begin().Add("abcabc");
+            Assert.AreEqual(3, t.IndexOf(1, 6, 3), "Lo buscado puede estar dentro del tramo.");
+            Assert.AreEqual(-1, t.IndexOf(1, 5, 3), "Sin entrar entero en el tramo no está.");
+            Assert.AreEqual(2, t.IndexOf(2, 2, 6), "Lo vacío está al principio del tramo, como en IndexOf.");
+            Assert.AreEqual("end", Assert.Throws<ArgumentOutOfRangeException>(() => t.IndexOf(0, 7, 3)).ParamName);
+            Assert.AreEqual("from", Assert.Throws<ArgumentOutOfRangeException>(() => t.IndexOf(0, 3, 7)).ParamName);
+            Assert.AreEqual("from", Assert.Throws<ArgumentOutOfRangeException>(() => t.IndexOf(0, 3, -1)).ParamName);
+            Assert.AreEqual("start", Assert.Throws<ArgumentOutOfRangeException>(() => t.IndexOf(4, 3, 3)).ParamName);
+            Assert.AreEqual("start", Assert.Throws<ArgumentOutOfRangeException>(() => t.IndexOf(-1, 3, 3)).ParamName);
+
             foreach (double f in new[] { -1, -0.0, 0, 0.004, 0.005, 0.0049999, 0.125, 0.5, 0.995, 0.9951, 1, 1.5, double.NaN, double.PositiveInfinity, double.NegativeInfinity })
             {
                 Assert.AreEqual(FleetSystem.Percent(f), FleetSystem.AddPercent(t.Begin(), f).ToString(), f.ToString("R", CultureInfo.InvariantCulture));

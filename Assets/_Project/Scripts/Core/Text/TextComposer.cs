@@ -161,6 +161,19 @@ namespace Retaguardia.Core.Text
             return this;
         }
 
+        /// <summary>
+        /// Posición de la primera aparición, en el tramo que va de <paramref name="start"/> a <paramref name="end"/>, de lo compuesto
+        /// desde <paramref name="from"/> hasta el final, o -1: como <c>IndexOf</c> ordinal de lo último sobre lo anterior (0.0.91).
+        /// </summary>
+        public int IndexOf(int start, int end, int from)
+        {
+            if ((uint)from > (uint)_length) throw new ArgumentOutOfRangeException(nameof(from));
+            if ((uint)end > (uint)_length) throw new ArgumentOutOfRangeException(nameof(end));
+            if ((uint)start > (uint)end) throw new ArgumentOutOfRangeException(nameof(start));
+            int at = new ReadOnlySpan<char>(_chars, start, end - start).IndexOf(new ReadOnlySpan<char>(_chars, from, _length - from));
+            return at < 0 ? -1 : start + at;
+        }
+
         /// <summary>Verdadero si lo compuesto dice exactamente lo mismo que <paramref name="current"/>.</summary>
         public bool Matches(string current)
             => current != null && new ReadOnlySpan<char>(_chars, 0, _length).SequenceEqual(current.AsSpan());
