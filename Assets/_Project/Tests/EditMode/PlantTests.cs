@@ -506,5 +506,56 @@ namespace Retaguardia.Tests
             Assert.AreEqual("RENDIMIENTO DE RECALIBRADO +5%", StatLabels.DescribeEffect(new StatModifier("ind.recycling.yield", ModifierKind.Percent, 0.05)));
             Assert.AreEqual("CADENCIA DE RECICLAJE +15%", StatLabels.DescribeEffect(new StatModifier("ind.recycling.speed", ModifierKind.Percent, 0.15)));
         }
+
+        /// <summary>
+        /// Los nombres de las estadísticas de línea (0.0.90: de una tabla compuesta una vez) dicen lo mismo que la
+        /// concatenación de siempre para cada familia y cada clase, son siempre la misma cadena y no asignan memoria; lo que
+        /// no es una estadística de línea sigue cayendo en su nombre en mayúsculas.
+        /// </summary>
+        [Test]
+        public void LineStatNamesSayWhatTheyAlwaysSaidWithoutAllocating()
+        {
+            string[] families = { "press", "pack", "foundry", "refinery", "diesel", "workshop", "heavy", "explosives", "recycling" };
+            string[] familyNames = { "PRENSA", "EMPAQUETADO", "FUNDICIÓN", "REFINERÍA", "DIÉSEL", "TALLER", "CALIBRE PESADO", "EXPLOSIVOS", "RECICLAJE" };
+            string[] kinds = { "speed", "yield", "power", "wear", "machines", "reject", "risk" };
+            string[] kindNames = { "CADENCIA DE ", "RENDIMIENTO DE ", "CONSUMO ELÉCTRICO DE ", "DESGASTE DE ", "PLAZAS DE MÁQUINA DE ", "RECHAZO EN BANCO DE ", "RIESGO DE ACCIDENTE DE " };
+            var stats = new System.Collections.Generic.List<string>();
+            int table = 0;
+            for (int f = 0; f < families.Length; f++)
+            {
+                for (int k = 0; k < kinds.Length; k++)
+                {
+                    string stat = "ind." + families[f] + "." + kinds[k];
+                    string name = StatLabels.NameOf(stat);
+                    stats.Add(stat);
+                    Assert.AreSame(name, StatLabels.NameOf(stat), stat);
+
+                    // Algunas tienen nombre propio en el catálogo de rótulos (el rendimiento del reciclaje es el del recalibrado).
+                    if (name != kindNames[k] + familyNames[f]) continue;
+                    table++;
+                }
+            }
+
+            Assert.Greater(table, 55);
+            Assert.AreEqual("RENDIMIENTO DE RECALIBRADO", StatLabels.NameOf("ind.recycling.yield"));
+            foreach (string other in new[] { "ind.heavy.reject.x", "ind.heavy", "ind.heavy.", "ind..speed", "ind.unknown.speed", "ind.press.speedy", "ind.pres.speed", "ind.press.Speed", "xind.press.speed", "IND.PRESS.SPEED" })
+            {
+                Assert.AreEqual(other.ToUpperInvariant(), StatLabels.NameOf(other), other);
+            }
+
+            for (int round = 0; round < 200; round++)
+            {
+                foreach (string stat in stats) StatLabels.NameOf(stat);
+            }
+
+            long before = System.GC.GetAllocatedBytesForCurrentThread();
+            for (int round = 0; round < 20; round++)
+            {
+                foreach (string stat in stats) StatLabels.NameOf(stat);
+            }
+
+            long bytes = System.GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.AreEqual(0, bytes, "Los nombres de línea no crean cadenas.");
+        }
     }
 }

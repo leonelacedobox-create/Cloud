@@ -361,6 +361,22 @@ anterior, el panel conserva lo que ya mostraba.
   que también lee los nombres, de 0,2 KB a 0,0, 0,1 y 0,0 KB; el Puesto de Mando entero, de 49,2 a
   45,5 KB, de 24,8 a 21,5 KB y de 30,3 a 26,4 KB. En una partida de prueba, de 600 refrescos
   seguidos del cuadro, uno por minuto, solo asignan los 10 en que cambia lo que dice, cada hora.
+- **Investigación al recomponer** (`ResearchModel`): concatenaba cada texto, con el título de cada
+  expediente concatenado de nuevo cada vez que se leía, los efectos en un `StringBuilder`, el coste
+  con `Describe` y el motivo por el que no se abre con su cadena, y creaba las filas de la cola en
+  cada refresco. Ahora compone sus textos en un búfer, conserva la cadena que dice lo mismo, reutiliza
+  las filas de la cola y cuenta lo que recompone en `Compositions`. `ResearchState` tiene versiones
+  compuestas de `Number`, `Hours`, los requisitos sin cerrar y el motivo por el que no se abre un
+  expediente (`CanOpen` con un `TextComposer`), y el título del expediente (`ResearchFile.Title`) se
+  compone una vez, al crearlo, porque la signatura y el nombre no cambian. Dos arreglos más que solo
+  se ven en la memoria: los nombres de las estadísticas de línea (`StatLabels`, como «RECHAZO EN
+  BANCO DE CALIBRE PESADO») salen de una tabla compuesta una vez, sin crear subcadenas ni concatenar
+  en cada llamada; y la creación de las filas de las ramas va aparte, porque la comparación de su
+  orden captura el estado y su cierre se creaba al entrar en el método en cada recomposición, aunque
+  solo se ordena al crearlas. Medido sobre la 0.0.89 fusionada, con un ciclo de por medio, la
+  investigación pasa de 5,9, 2,9 y 3,7 KB por refresco a 0,0 KB en la fase 3, la fase 4 y la
+  campaña 2, sin ningún refresco que asigne, y el Puesto de Mando entero, de 45,5 a 39,6 KB, de 21,5
+  a 18,6 KB y de 26,4 a 22,7 KB.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -784,7 +800,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.89 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1277/1277, de ellas 130 nuevas:
+**Pruebas:** 1282/1282, de ellas 135 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1052,6 +1068,28 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   memoria en ninguno de los refrescos en que no cambia nada de lo que dice;
 - con dos plazas por oficio en la retaguardia (catálogo de prueba), la regla, la propuesta y el
   motivo compuesto de un oficio ya cubierto dicen lo mismo que siempre;
+- el panel de investigación dice lo mismo que las concatenaciones de siempre y que un panel recién
+  creado, conserva la cadena de lo que no cambia, cuenta lo que recompone y no recompone sin ciclo
+  de por medio. Pasa por cada situación de un expediente y cada motivo por el que no se abre: antes
+  de constituirse la sección, con uno y con varios expedientes disponibles (también con pruebas que
+  suben sin cambiar lo disponible), en estudio, en cola y priorizados, sin ritmo, a días de cerrar,
+  con un solo analista, cerrados con sus medidas, anulados, sin material, con la cola llena y con el
+  parte diario; y en 20 estados restaurados con expedientes cerrados, abiertos con y sin avance
+  (también avances que por cien quedan un pelo por debajo del entero) y anunciados, colas en otro
+  orden y con más expedientes que plazas, partes y diarios, totales con decimales, pruebas a medias,
+  exactas y de sobra, y sin material;
+- al recomponer sin que cambie lo que dice, con pruebas que suben sin cambiar su cifra y minuto a
+  minuto con expedientes en estudio y en cola, el panel de investigación no asigna memoria;
+- el ritmo del panel de investigación dice lo mismo que siempre con una moral de la retaguardia que
+  enseña con dos decimales (catálogo de prueba), con salas de análisis y con velocidades de estudio
+  con decimales, que el texto redondea al entero (al par en el medio justo); y un expediente sin
+  material lo dice en su coste;
+- las versiones compuestas de `Number`, `Hours`, los requisitos sin cerrar y el motivo por el que no
+  se abre un expediente dicen lo mismo que con cadena, también detrás de otro texto y con más
+  expedientes abiertos que plazas en la cola, y el título del expediente es siempre la misma cadena;
+- los nombres de las estadísticas de línea dicen lo mismo que la concatenación de siempre para cada
+  familia y cada clase, son siempre la misma cadena y no asignan memoria; lo que no es una
+  estadística de línea sigue cayendo en su nombre en mayúsculas;
 - la jefatura de operaciones, la inteligencia y el reconocimiento dicen en cada ciclo lo mismo que un
   frente recién creado, también con un sector débil, propuestas abiertas y una patrulla en curso, y
   conservan sus textos cuando el frente recompone sin que ellos muestren nada nuevo;

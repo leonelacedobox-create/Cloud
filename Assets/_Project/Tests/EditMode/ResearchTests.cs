@@ -1,11 +1,15 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Modifiers;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
@@ -658,6 +662,626 @@ namespace Retaguardia.Tests
             }
 
             Assert.Greater(compared, 150);
+        }
+
+        // ---------------------------------------------------------------- Textos compuestos (0.0.90)
+
+        private readonly HashSet<string> _seen = new HashSet<string>();
+
+        /// <summary>Avances que, por cien, quedan un pelo por debajo o por encima del entero en coma flotante.</summary>
+        private static readonly double[] Shy = { 0.29, 0.57, 0.58, 0.07, 0.14, 0.28, 0.56 };
+
+        private static string OldPct(double fraction) => Math.Floor(fraction * 100 + 1e-9).ToString("0", CultureInfo.InvariantCulture) + " %";
+
+        private static string OldPercent(double factor) => Math.Round(factor * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
+
+        /// <summary>
+        /// Compara lo que dice el panel con lo que decían las concatenaciones de la 0.0.90 (el mismo cálculo, con
+        /// cadenas) y devuelve cuántos textos comparó; anota en <see cref="_seen"/> los casos por los que pasa.
+        /// </summary>
+        private int OldAndNow(ResearchModel m, string where)
+        {
+            ResearchState s = _research;
+            int n = 0;
+            void Eq(string old, string now, string what)
+            {
+                Assert.AreEqual(old, now, where + " · " + what);
+                n++;
+            }
+
+            double rate = s.Rate;
+            Assert.IsTrue(m.Visible, where);
+            Eq(s.Office.Name + ": " + s.Analysts + (s.Analysts == 1 ? " ANALISTA" : " ANALISTAS") + " · " + ResearchState.Number(rate) + " H DE ESTUDIO POR HORA", m.OfficeText, "oficina");
+            _seen.Add(s.Analysts == 1 ? "un analista" : "analistas");
+            var sb = new StringBuilder(160);
+            sb.Append("POR ANALISTA ").Append(ResearchState.Number(s.Office.HoursPerAnalyst)).Append(" H/H · VELOCIDAD DE ESTUDIO ").Append(OldPercent(s.Speed))
+                .Append(" · MORAL DE LA RETAGUARDIA ×").Append(s.Learning.ToString("0.##", CultureInfo.InvariantCulture));
+            UpgradeState upgrades = _game.Context.Services.Get<UpgradeState>();
+            UpgradeDefinition room;
+            Assert.IsTrue(upgrades.Definitions.TryGet(ResearchModel.RoomUpgrade, out room));
+            sb.Append(" · ").Append(room.Name).Append(' ').Append(upgrades.GetLevel(ResearchModel.RoomUpgrade)).Append('/').Append(room.MaxLevel);
+            sb.Append(" · TOPE ").Append(s.Office.MaxAnalysts).Append(" ANALISTAS");
+            Eq(sb.ToString(), m.RateText, "ritmo");
+            Eq("CERRADOS " + s.ClosedCount() + " DE " + s.Files.Count + " · EN ESTUDIO " + s.CountOf(ResearchStatus.Studying) + " · EN COLA " + s.CountOf(ResearchStatus.Queued)
+                + " · DISPONIBLES " + s.CountOf(ResearchStatus.Available) + " · FALTAN PRUEBAS " + s.CountOf(ResearchStatus.Gathering) + " · BLOQUEADOS " + s.CountOf(ResearchStatus.Locked),
+                m.SummaryText, "resumen");
+            Assert.AreEqual((double)s.ClosedCount() / s.Files.Count, m.Fill, where);
+
+            ResearchFile study = s.Studying;
+            int available = s.CountOf(ResearchStatus.Available);
+            Assert.AreEqual(study == null && available > 0, m.Idle, where);
+            if (study != null)
+            {
+                Eq("EN ESTUDIO: " + study.Definition.Code + " " + study.Definition.Name, m.StudyTitle, "estudio");
+                Eq(OldPct(study.Fraction) + " · " + ResearchState.Number(study.Progress) + " DE " + ResearchState.Number(study.Definition.Hours) + " H · CIERRE EN "
+                    + ResearchState.Hours(s.HoursToClose(study)) + " · " + study.Definition.Measures, m.StudyText, "avance del estudio");
+                Assert.AreEqual(study.Fraction, m.StudyFill, where);
+                _seen.Add("en estudio");
+            }
+            else
+            {
+                Eq("SIN EXPEDIENTE EN ESTUDIO", m.StudyTitle, "estudio");
+                Eq(available > 0
+                    ? available + (available == 1 ? " EXPEDIENTE DISPONIBLE" : " EXPEDIENTES DISPONIBLES") + ": LA SECCIÓN PIERDE " + ResearchState.Number(rate) + " H DE ESTUDIO CADA HORA."
+                    : "NINGÚN EXPEDIENTE DISPONIBLE: SE REÚNEN PRUEBAS EN LA CAMPAÑA.", m.StudyText, "sin estudio");
+                Assert.AreEqual(0, m.StudyFill, where);
+                _seen.Add(available == 0 ? "ninguno disponible" : available == 1 ? "uno disponible" : "varios disponibles");
+            }
+
+            Eq("COLA DE ESTUDIO " + s.Queue.Count + " DE " + s.QueueCapacity, m.QueueText, "cola");
+            if (s.Queue.Count > s.QueueCapacity) _seen.Add("cola de más");
+            Assert.AreEqual(s.Queue.Count, m.Queue.Count, where);
+            for (int i = 0; i < s.Queue.Count; i++)
+            {
+                ResearchFile f = s.Queue[i];
+                ResearchQueueRow r = m.Queue[i];
+                string at = "cola " + i;
+                Assert.AreEqual(f.Id, r.Id, where);
+                Eq(f.Definition.Code + " " + f.Definition.Name, r.Title, at);
+                Assert.AreEqual(i == 0, r.Studying, where);
+                Assert.AreEqual(i > 0, r.CanPrioritize, where);
+                Assert.AreEqual(f.Fraction, r.Fill, where);
+                string hours = ResearchState.Hours(s.HoursToClose(f));
+                Eq((i == 0 ? "EN ESTUDIO" : "PUESTO " + (i + 1)) + " · " + ResearchState.Number(f.Progress) + " DE " + ResearchState.Number(f.Definition.Hours) + " H · CIERRE EN " + hours, r.Text, at);
+                Eq("ANULAR (DEVUELVE " + OldPct(f.Progress > 1e-9 ? s.Office.Refund : 1) + ")", r.CancelLabel, at);
+                _seen.Add(hours == "—" ? "sin ritmo" : hours.EndsWith(" DÍAS") ? "días" : "horas");
+                _seen.Add(f.Progress > 1e-9 ? "reembolso parcial" : "reembolso entero");
+                if (Math.Floor(f.Fraction * 100) != Math.Floor(f.Fraction * 100 + 1e-9)) _seen.Add("porcentaje un pelo por debajo");
+                if (i > 0) _seen.Add("puesto");
+            }
+
+            Assert.AreEqual(s.Branches.Count, m.Branches.Count, where);
+            int files = 0;
+            for (int k = 0; k < s.Branches.Count; k++)
+            {
+                ResearchDefinition d = s.Branches[k];
+                ResearchBranchRow b = m.Branches[k];
+                int done = s.ClosedCount(d);
+                Assert.AreEqual(d.Id, b.Id, where);
+                Eq(d.Abbr + " · " + d.Name + " · " + done + " DE " + b.Files.Count + " CERRADOS", b.Text, "rama " + d.Id);
+                Assert.AreEqual(b.Files.Count > 0 ? (double)done / b.Files.Count : 0, b.Fill, where);
+                files += b.Files.Count;
+                foreach (ResearchFileRow row in b.Files) n += OldFile(s, s.Find(row.Id), row, where);
+            }
+
+            var measures = new List<string>();
+            foreach (ResearchFile f in s.Files)
+            {
+                if (f.Closed) measures.Add(f.Code + " · " + f.Definition.Measures);
+            }
+
+            CollectionAssert.AreEqual(measures, m.Measures, where);
+            n += measures.Count;
+            if (s.Reports.Count > 0)
+            {
+                Eq("ÚLTIMO PARTE · " + RearPersonnelState.When(s.Reports[0].Minute), m.ReportTitle, "parte");
+                Assert.AreSame(s.Reports[0].Text, m.ReportText, where);
+                _seen.Add("parte");
+            }
+            else
+            {
+                Eq("ÚLTIMO PARTE", m.ReportTitle, "parte");
+                Eq("SIN PARTES TODAVÍA: EL PRIMERO A LAS " + RearPersonnelState.Clock(s.Office.ReportMinute) + ".", m.ReportText, "sin parte");
+                _seen.Add("sin parte");
+            }
+
+            var journal = new List<string>();
+            for (int i = 0; i < s.Journal.Count; i++) journal.Add(RearPersonnelState.When(s.Journal[i].Minute) + " · " + s.Journal[i].Text);
+            CollectionAssert.AreEqual(journal, m.Journal, where);
+            n += journal.Count;
+            Eq("ABIERTOS " + s.TotalOpened + " · CERRADOS " + s.TotalClosed + " · ANULADOS " + s.TotalCancelled + " · " + ResearchState.Number(s.TotalStudied) + " H DE ESTUDIO · "
+                + ResearchState.Number(s.IdleHours) + " H SIN EXPEDIENTE", m.Totals, "totales");
+            Eq(m.Visible + ":" + m.Branches.Count + ":" + files + ":" + m.Queue.Count + ":" + m.Measures.Count + ":" + m.Journal.Count, m.Shape(), "forma");
+            return n;
+        }
+
+        private int OldFile(ResearchState s, ResearchFile f, ResearchFileRow row, string where)
+        {
+            int n = 0;
+            string at = where + " · " + f.Code;
+            void Eq(string old, string now, string what)
+            {
+                Assert.AreEqual(old, now, at + " · " + what);
+                n++;
+            }
+
+            ResearchDefinition d = f.Definition;
+            Assert.AreEqual(f.Id, row.Id, at);
+            Eq(d.Code, row.Code, "signatura");
+            Eq(d.Code + " " + d.Name, row.Title, "título");
+            Assert.AreEqual(d.Tier, row.Tier, at);
+            Assert.AreEqual(s.StatusOf(f), row.Status, at);
+            Assert.AreEqual(f.Fraction, row.Fill, at);
+            Eq(d.Measures, row.Measures, "medidas");
+            Eq(d.Description, row.Description, "descripción");
+            var effects = new StringBuilder();
+            for (int i = 0; i < d.Effects.Count; i++) effects.Append(i == 0 ? string.Empty : " · ").Append(StatLabels.DescribeEffect(d.Effects[i]));
+            Eq(effects.ToString(), row.Effects, "efectos");
+            if (d.Effects.Count > 1) _seen.Add("varios efectos");
+            Eq(f.Closed ? d.Findings : string.Empty, row.Findings, "conclusiones");
+            Eq(ResearchState.Number(d.Hours) + " H DE ESTUDIO · " + (d.Cost.IsEmpty ? "SIN MATERIAL" : "MATERIAL " + d.Cost.Describe(s.Economy.Catalog)), row.CostText, "coste");
+            if (d.Evidence != null)
+            {
+                double have = s.EvidenceUpTo(f);
+                Eq("PRUEBAS: " + ResearchState.Number(Math.Min(have, d.Evidence.Amount)) + " DE " + ResearchState.Number(d.Evidence.Amount) + " " + d.Evidence.Label, row.EvidenceText, "pruebas");
+                Assert.AreEqual(Math.Max(0, Math.Min(1, have / Math.Max(1e-9, d.Evidence.Amount))), row.EvidenceFill, at);
+            }
+            else
+            {
+                Eq(string.Empty, row.EvidenceText, "pruebas");
+                Assert.AreEqual(1, row.EvidenceFill, at);
+            }
+
+            string detail;
+            ResearchResult can = s.CanOpen(f, out detail);
+            Assert.AreEqual(can == ResearchResult.Ok, row.CanOpen, at);
+            Eq(row.CanOpen ? string.Empty : detail, row.OpenDetail, "motivo");
+            _seen.Add("motivo " + can);
+            if (can == ResearchResult.AlreadyOpen) _seen.Add("motivo " + detail);
+            string status;
+            switch (s.StatusOf(f))
+            {
+                case ResearchStatus.Closed:
+                    status = "CERRADO " + RearPersonnelState.When(f.ClosedAt);
+                    break;
+                case ResearchStatus.Studying:
+                    status = "EN ESTUDIO " + OldPct(f.Fraction) + " · CIERRE EN " + ResearchState.Hours(s.HoursToClose(f));
+                    break;
+                case ResearchStatus.Queued:
+                    status = "EN COLA " + OldPct(f.Fraction) + " · CIERRE EN " + ResearchState.Hours(s.HoursToClose(f));
+                    break;
+                case ResearchStatus.Available:
+                    status = can == ResearchResult.Ok ? "DISPONIBLE" : "DISPONIBLE · " + detail;
+                    break;
+                case ResearchStatus.Gathering:
+                    status = "FALTAN PRUEBAS";
+                    break;
+                default:
+                    status = "REQUIERE " + s.MissingRequirements(f);
+                    if (status.Contains(", ")) _seen.Add("varios requisitos");
+                    break;
+            }
+
+            Eq(status, row.StatusText, "situación");
+            _seen.Add("situación " + s.StatusOf(f) + (s.StatusOf(f) == ResearchStatus.Available ? " " + can : string.Empty));
+            return n;
+        }
+
+        /// <summary>Los textos del panel por secciones (la cabecera, la cola, las ramas, los expedientes, las medidas y el diario).</summary>
+        private static List<List<string>> TextsOf(ResearchModel m)
+        {
+            var head = new List<string> { m.OfficeText, m.RateText, m.SummaryText, m.StudyTitle, m.StudyText, m.QueueText, m.ReportTitle, m.Totals, m.Shape() };
+            var queue = new List<string>();
+            foreach (ResearchQueueRow q in m.Queue)
+            {
+                queue.Add(q.Title);
+                queue.Add(q.Text);
+                queue.Add(q.CancelLabel);
+            }
+
+            var branches = new List<string>();
+            var files = new List<string>();
+            foreach (ResearchBranchRow b in m.Branches)
+            {
+                branches.Add(b.Text);
+                foreach (ResearchFileRow r in b.Files)
+                {
+                    files.Add(r.Code);
+                    files.Add(r.Title);
+                    files.Add(r.StatusText);
+                    files.Add(r.CostText);
+                    files.Add(r.EvidenceText);
+                    files.Add(r.Measures);
+                    files.Add(r.Effects);
+                    files.Add(r.Findings);
+                    files.Add(r.Description);
+                    files.Add(r.OpenDetail);
+                }
+            }
+
+            return new List<List<string>> { head, queue, branches, files, m.Measures.ToList(), m.Journal.ToList() };
+        }
+
+        /// <summary>
+        /// El panel de investigación (0.0.90) dice lo mismo que las concatenaciones de siempre y que un panel recién creado,
+        /// conserva la cadena de lo que no cambia, cuenta lo que recompone y no recompone sin ciclo de por medio: antes de
+        /// constituirse la sección, con uno y con varios expedientes disponibles, en estudio, en cola, priorizados, sin
+        /// ritmo, a días de cerrar, cerrados con sus medidas, anulados, con la cola llena, sin material, con un solo
+        /// analista, con el parte diario y en 20 estados restaurados.
+        /// </summary>
+        [Test]
+        public void ThePanelComposesWhatTheOldConcatenationsSaidAndKeepsWhatItSays()
+        {
+            var model = new ResearchModel();
+            int checks = 0, kept = 0, renewed = 0, steps = 0;
+            void Step(string where)
+            {
+                List<List<string>> before = TextsOf(model);
+                model.Refresh(_game);
+                checks += OldAndNow(model, where);
+                List<List<string>> after = TextsOf(model);
+                for (int k = 0; k < after.Count; k++)
+                {
+                    int common = Math.Min(before[k].Count, after[k].Count);
+                    for (int i = 0; i < common; i++)
+                    {
+                        if (before[k][i] != after[k][i])
+                        {
+                            renewed++;
+                            continue;
+                        }
+
+                        Assert.AreSame(before[k][i], after[k][i], where + ": lo que dice lo mismo es la misma cadena (sección " + k + ", " + i + ").");
+                        kept++;
+                    }
+                }
+
+                var fresh = new ResearchModel();
+                fresh.Refresh(_game);
+                List<List<string>> other = TextsOf(fresh);
+                for (int k = 0; k < after.Count; k++) CollectionAssert.AreEqual(other[k], after[k], where + ": como un panel recién creado (sección " + k + ").");
+                Assert.AreEqual(fresh.ReportText, model.ReportText, where);
+
+                // Sin ciclo de por medio no recompone, y todo sigue siendo lo mismo.
+                int composed = model.Compositions;
+                model.Refresh(_game);
+                Assert.AreEqual(composed, model.Compositions, where + ": sin ciclo no recompone.");
+                List<List<string>> again = TextsOf(model);
+                for (int k = 0; k < after.Count; k++)
+                {
+                    for (int i = 0; i < after[k].Count; i++) Assert.AreSame(after[k][i], again[k][i], where);
+                }
+
+                steps++;
+            }
+
+            Step("antes de constituirse");
+            Started();
+            Step("constituida");
+            Material();
+            Evidence(Night);
+            Step("un expediente disponible");
+            Evidence(Fuel, Triage, Reload);
+            Step("varios disponibles");
+
+            // Las pruebas de otro expediente suben sin cambiar su cifra: recompone y lo de la sección parada sigue igual.
+            int idle = model.Compositions;
+            string idleText = model.StudyText;
+            _game.Context.Counters.Add(File(Hordes).Definition.Evidence.Counter, 0.001);
+            Step("pruebas que no cambian lo disponible");
+            Assert.Greater(model.Compositions, idle);
+            Assert.AreSame(idleText, model.StudyText);
+            Run(new OpenResearchCommand(Night));
+            Step("en estudio");
+            Hours(2);
+            Step("dos horas de estudio");
+            Run(new OpenResearchCommand(Fuel));
+            Run(new PrioritizeResearchCommand(Fuel));
+            Step("priorizado, el otro en cola con su avance");
+            Speed(0);
+            Step("sin ritmo");
+            Speed(0.05);
+            Step("a días de cerrar");
+            _game.Context.Modifiers.SetSource("test.rooms", new[] { new StatModifier(StatKeys.ResearchAnalysts, ModifierKind.Add, -1) });
+            Step("un analista");
+            _game.Context.Modifiers.ClearSource("test.rooms");
+            Speed(100);
+            ToHour();
+            Step("cerrados");
+            Speed(1);
+            Evidence(Impact, Hordes, Wear, Power);
+            Run(new OpenResearchCommand(Triage));
+            Run(new OpenResearchCommand(Reload));
+            Step("abiertos tras los cierres");
+            Hours(1);
+            Run(new CancelResearchCommand(Reload));
+            Step("anulado");
+            foreach (string item in new[] { "res.parts", "res.chemicals", "res.scrap" }) _eco.Base.SetAmount(_eco.Catalog.Require(item), 0);
+            Step("sin material");
+            Material();
+            foreach (ResearchFile f in _research.Files.Where(f => _research.StatusOf(f) == ResearchStatus.Available).ToArray())
+            {
+                if (_research.Queue.Count < _research.QueueCapacity) Run(new OpenResearchCommand(f.Id));
+            }
+
+            Step("cola llena");
+            for (int i = 0; i < 30 && _research.Reports.Count < 2; i++) Hours(1);
+            Step("parte diario");
+
+            // Estados restaurados: expedientes cerrados, abiertos con y sin avance (también avances que por cien quedan un
+            // pelo por debajo del entero: 0,29 × 100 = 28,999…) y anunciados, colas en otro orden,
+            // partes y diarios sintéticos, totales con decimales, pruebas a medias, exactas y de sobra, y material o no.
+            JsonObject baseline = _research.CaptureState();
+            ResearchFile[] all = _research.Files.ToArray();
+            for (int k = 0; k < 20; k++)
+            {
+                JsonObject o = JsonReader.ParseObject(JsonWriter.Write(baseline));
+                o.Set("opened", 3 + k).Set("closed", k % 5).Set("cancelled", k % 3).Set("studied", 100 + k * 7.349).Set("idle", k * 0.951);
+                var files = new JsonArray();
+                var open = new List<string>();
+                for (int i = 0; i < all.Length; i++)
+                {
+                    ResearchFile f = all[i];
+                    int pick = (i * 7 + k * 3) % 6;
+                    if (pick == 0 || pick == 5)
+                    {
+                        // Con la cola de más, también quedan abiertos sin avance.
+                        if (k % 4 != 1) continue;
+                        pick = 3;
+                    }
+
+                    double hours = f.Definition.Hours;
+                    var e = new JsonObject().Set("id", f.Id).Set("an", pick == 4 || k % 2 == 0);
+                    if (pick == 1) e.Set("c", true).Set("p", hours).Set("ca", 60L * (k * 11 + i) + k);
+                    else if (pick == 2) e.Set("o", true).Set("p", k % 3 == 2 ? hours * Shy[(k + i) % Shy.Length] : hours * ((k + i) % 9) / 9.37);
+                    else if (pick == 3) e.Set("o", true).Set("p", 0.0);
+                    files.Add(e);
+                    if (pick == 2 || pick == 3) open.Add(f.Id);
+                }
+
+                if (k % 2 == 1) open.Reverse();
+
+                // Una partida puede traer más expedientes abiertos que plazas en la cola (un catálogo con menos): se quedan.
+                while (k % 4 != 1 && open.Count > _research.QueueCapacity) open.RemoveAt(open.Count - 1);
+                var queue = new JsonArray();
+                foreach (string id in open) queue.Add(id);
+                var keep = new HashSet<string>(open);
+                var trimmed = new JsonArray();
+                for (int i = 0; i < files.Count; i++)
+                {
+                    JsonObject e = files[i].AsObject();
+                    if (e.GetBool("o", false) && !keep.Contains(e.GetString("id", string.Empty))) continue;
+                    trimmed.Add(e);
+                }
+
+                o.Set("files", trimmed).Set("queue", queue);
+                var reports = new JsonArray();
+                for (int i = 0; i < k % 4; i++) reports.Add(new JsonObject().Set("d", k + i).Set("m", 1440L * (k + 1 - i) + 420 + k).Set("r", 2.0).Set("s", 1.5 * i).Set("c", i).Set("x", "PARTE " + k + "." + i));
+                o.Set("reports", reports);
+                var log = new JsonArray();
+                for (int i = 0; i < k % 7; i++) log.Add(new JsonObject().Set("m", 1440L * k + 37 * i).Set("x", "ANOTACIÓN " + i + " DEL ESTADO " + k));
+                o.Set("log", log);
+                _research.RestoreState(o, null);
+                for (int i = 0; i < all.Length; i++)
+                {
+                    ResearchEvidence ev = all[i].Definition.Evidence;
+                    if (ev == null) continue;
+                    int q = (i + k) % 5;
+                    _game.Context.Counters.Set(ev.Counter, q == 0 ? 0 : q == 1 ? ev.Amount * 0.43 : q == 2 ? ev.Amount - 0.04 : q == 3 ? ev.Amount : ev.Amount * 2.5);
+                }
+
+                foreach (string item in new[] { "res.parts", "res.chemicals", "res.scrap" }) _eco.Base.SetAmount(_eco.Catalog.Require(item), k % 3 == 0 ? 0 : 500);
+                Speed(k % 5 == 0 ? 0.03 : k % 7 == 3 ? 0 : 1 + k * 0.01);
+                Step("estado " + k);
+            }
+
+            foreach (string c in new[]
+            {
+                "un analista", "analistas", "en estudio", "ninguno disponible", "uno disponible", "varios disponibles", "sin ritmo", "días", "horas", "reembolso parcial",
+                "reembolso entero", "puesto", "parte", "sin parte", "varios requisitos", "varios efectos", "cola de más", "porcentaje un pelo por debajo",
+                "motivo Ok", "motivo Closed", "motivo EN ESTUDIO", "motivo EN COLA", "motivo RequirementMissing", "motivo EvidenceMissing", "motivo QueueFull",
+                "motivo InsufficientResources", "situación Closed", "situación Studying", "situación Queued", "situación Available Ok", "situación Available QueueFull",
+                "situación Available InsufficientResources", "situación Gathering", "situación Locked",
+            })
+            {
+                Assert.IsTrue(_seen.Contains(c), "Sin pasar por «" + c + "»: " + string.Join(", ", _seen.OrderBy(x => x)));
+            }
+
+            Assert.Greater(checks, 5000);
+            Assert.Greater(kept, renewed);
+            Assert.Greater(renewed, 200);
+            Assert.AreEqual(37, steps);
+            Assert.GreaterOrEqual(model.Compositions, steps - 2, "Cada paso recompone, salvo los que no cambian nada de lo que lee.");
+        }
+
+        /// <summary>
+        /// El ritmo del panel de investigación (0.0.90) dice lo mismo que siempre con una moral de la retaguardia que enseña
+        /// con dos decimales (catálogo de prueba), con salas de análisis y con una velocidad de estudio con decimales, que
+        /// el texto redondea al entero; y un expediente sin material lo dice en su coste.
+        /// </summary>
+        [Test]
+        public void TheRateAndAFileWithoutMaterialSayWhatTheyAlwaysSaid()
+        {
+            var src = new InMemoryCatalogSource(new DirectoryCatalogSource(CatalogLocator.FindDirectory()));
+            JsonObject doc = JsonReader.ParseObject(src.Get(CatalogDocuments.Morale));
+            Entry(doc.GetArray("entries"), "mor.high").Set("learning", 1.15);
+            src.Set(CatalogDocuments.Morale, JsonWriter.Write(doc));
+            JsonObject research = JsonReader.ParseObject(src.Get(CatalogDocuments.Research));
+            Entry(research.GetArray("entries"), Night).Remove("cost");
+            src.Set(CatalogDocuments.Research, JsonWriter.Write(research));
+            _game.Dispose();
+            _game = GameComposition.CreateGame(TestGames.Config(), null, GameCatalog.Load(src));
+            _game.Start();
+            _research = _game.Context.Services.Get<ResearchState>();
+            _eco = _game.Context.Services.Get<EconomyState>();
+            _tps = _game.Config.TicksPerSecond;
+            TestGames.NoUpkeep(_game);
+            Started();
+            var model = new ResearchModel();
+            model.Refresh(_game);
+            OldAndNow(model, "de partida");
+            Assert.AreEqual("30 H DE ESTUDIO · SIN MATERIAL", model.Find(Night).CostText);
+            ((IRearMorale)_game.Context.Services.Get<RearPersonnelState>()).SetMorale(MoraleLevel.High);
+            Assert.AreEqual(1.15, _research.Learning, 1e-12);
+            model.Refresh(_game);
+            OldAndNow(model, "moral alta");
+            StringAssert.Contains("MORAL DE LA RETAGUARDIA ×1.15", model.RateText);
+            _game.Context.Services.Get<UpgradeState>().SetLevel(ResearchModel.RoomUpgrade, 2, _game.Context.Modifiers);
+            model.Refresh(_game);
+            OldAndNow(model, "dos salas");
+            StringAssert.Contains("SALA DE ANÁLISIS 2/", model.RateText);
+            Speed(1.237);
+            model.Refresh(_game);
+            OldAndNow(model, "velocidad con decimales");
+            StringAssert.Contains("VELOCIDAD DE ESTUDIO 124 %", model.RateText);
+            Speed(0.996);
+            model.Refresh(_game);
+            OldAndNow(model, "velocidad un pelo por debajo del entero");
+            StringAssert.Contains("VELOCIDAD DE ESTUDIO 100 %", model.RateText);
+
+            // En el medio justo, el texto redondea al par (12,5 → 12), no lejos del cero.
+            Speed(0.125);
+            model.Refresh(_game);
+            OldAndNow(model, "velocidad en el medio justo");
+            StringAssert.Contains("VELOCIDAD DE ESTUDIO 12 %", model.RateText);
+        }
+
+        /// <summary>
+        /// Las versiones compuestas de <see cref="ResearchState.Number"/>, <see cref="ResearchState.Hours"/>, los
+        /// requisitos sin cerrar y el motivo por el que no se abre un expediente dicen lo mismo que con cadena, también
+        /// detrás de otro texto (0.0.90). El título del expediente es siempre la misma cadena.
+        /// </summary>
+        [Test]
+        public void TheComposedResearchTextsSayWhatTheStringsSay()
+        {
+            var into = new TextComposer(16);
+            foreach (double v in new[] { 0, -0.04, 0.04, 0.05, 0.06, 0.95, 0.96, 1, 1.04, 1.05, 1.15, 2.25, 9.95, 9.96, 47.94, 47.95, 48, 112.349, 1e6 + 0.5, -3.5, -12.96 })
+            {
+                Assert.AreEqual(">" + ResearchState.Number(v), ResearchState.AddNumber(into.Begin().Add('>'), v).ToString(), v.ToString("R"));
+                Assert.AreEqual(">" + ResearchState.Hours(v), ResearchState.AddHours(into.Begin().Add('>'), v).ToString(), v.ToString("R"));
+                Assert.AreEqual(">" + ResearchState.Hours(v * 24), ResearchState.AddHours(into.Begin().Add('>'), v * 24).ToString(), v.ToString("R"));
+            }
+
+            Started();
+            foreach (ResearchFile f in _research.Files) Assert.AreSame(f.Title, f.Title, f.Code);
+            Assert.AreEqual("INF-04 " + File("rsc.inf.containment").Definition.Name, File("rsc.inf.containment").Title);
+            var results = new HashSet<ResearchResult>();
+            int compared = 0;
+            void All(string where)
+            {
+                foreach (ResearchFile f in _research.Files)
+                {
+                    string detail;
+                    ResearchResult r = _research.CanOpen(f, out detail);
+                    Assert.AreEqual(r, _research.CanOpen(f, into.Begin().Add('>')), where + " · " + f.Code);
+                    Assert.AreEqual(">" + detail, into.ToString(), where + " · " + f.Code);
+                    Assert.AreEqual(">" + _research.MissingRequirements(f), _research.AddMissingRequirements(into.Begin().Add('>'), f).ToString(), where + " · " + f.Code);
+                    results.Add(r);
+                    compared++;
+                }
+            }
+
+            All("sin pruebas");
+            Material();
+            Evidence(Night, Fuel, Triage, Reload, Impact, Hordes);
+            All("con pruebas");
+            Run(new OpenResearchCommand(Night));
+            Run(new OpenResearchCommand(Fuel));
+            All("abiertos");
+            Speed(100);
+            ToHour();
+            Speed(1);
+            Run(new OpenResearchCommand(Triage));
+            Run(new OpenResearchCommand(Reload));
+            All("cerrados");
+            foreach (string item in new[] { "res.parts", "res.chemicals", "res.scrap" }) _eco.Base.SetAmount(_eco.Catalog.Require(item), 0);
+            All("sin material");
+            Material();
+            Evidence(_research.Files.Select(f => f.Id).ToArray());
+            foreach (ResearchFile f in _research.Files.Where(f => _research.StatusOf(f) == ResearchStatus.Available).ToArray()) Run(new OpenResearchCommand(f.Id));
+            Assert.AreEqual(_research.QueueCapacity, _research.Queue.Count);
+            All("cola llena");
+
+            // Una partida con más expedientes abiertos que plazas en la cola (de un catálogo con más): la negativa dice
+            // cuántos hay abiertos, no cuántas plazas tiene.
+            ResearchFile spare = _research.Files.First(f => f.Definition.Requires.Count == 0);
+            JsonObject state = _research.CaptureState();
+            var files = new JsonArray();
+            var queue = new JsonArray();
+            foreach (ResearchFile f in _research.Files.Where(f => f != spare).Take(_research.QueueCapacity + 2))
+            {
+                files.Add(new JsonObject().Set("id", f.Id).Set("o", true).Set("p", 0.0));
+                queue.Add(f.Id);
+            }
+
+            _research.RestoreState(state.Set("files", files).Set("queue", queue), null);
+            Assert.AreEqual(_research.QueueCapacity + 2, _research.Queue.Count);
+            string full;
+            Assert.AreEqual(ResearchResult.QueueFull, _research.CanOpen(spare, out full));
+            Assert.AreEqual("COLA COMPLETA (" + (_research.QueueCapacity + 2) + " EXPEDIENTES)", full);
+            All("cola de más");
+            CollectionAssert.IsSubsetOf(
+                new[] { ResearchResult.Ok, ResearchResult.Closed, ResearchResult.AlreadyOpen, ResearchResult.RequirementMissing, ResearchResult.EvidenceMissing, ResearchResult.QueueFull, ResearchResult.InsufficientResources },
+                results.ToArray());
+            Assert.AreEqual(ResearchResult.Unknown, _research.CanOpen(null, into.Begin().Add('>')));
+            Assert.AreEqual(">", into.ToString(), "Sin expediente no escribe nada.");
+            Assert.Throws<ArgumentNullException>(() => _research.CanOpen(File(Night), (TextComposer)null));
+            Assert.Greater(compared, 90);
+        }
+
+        /// <summary>
+        /// El panel de investigación (0.0.90) no asigna memoria al recomponer si no cambia nada de lo que dice: con pruebas
+        /// que suben sin cambiar su cifra y minuto a minuto, con expedientes en estudio y en cola.
+        /// </summary>
+        [Test]
+        public void TheResearchPanelAllocatesOnlyWhenWhatItSaysChanges()
+        {
+            Started();
+            Material();
+            Evidence(Night, Fuel);
+            Run(new OpenResearchCommand(Night));
+            Run(new OpenResearchCommand(Fuel));
+            ResearchEvidence e = File(Impact).Definition.Evidence;
+            _game.Context.Counters.Set(e.Counter, e.Amount * 0.5);
+            var model = new ResearchModel();
+            for (int i = 0; i < 5; i++)
+            {
+                Minutes(1);
+                model.Refresh(_game);
+            }
+
+            int quiet = 0, changed = 0;
+            for (int i = 0; i < 300; i++)
+            {
+                List<List<string>> before = TextsOf(model);
+                string report = model.ReportText;
+                int composed = model.Compositions;
+                if (i % 3 == 0) Minutes(1);
+                else _game.Context.Counters.Add(e.Counter, 0.001);
+                long start = GC.GetAllocatedBytesForCurrentThread();
+                model.Refresh(_game);
+                long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+                if (model.Compositions == composed) continue;
+                List<List<string>> after = TextsOf(model);
+                bool same = ReferenceEquals(report, model.ReportText);
+                for (int k = 0; k < after.Count && same; k++)
+                {
+                    same = before[k].Count == after[k].Count;
+                    for (int j = 0; same && j < after[k].Count; j++) same = ReferenceEquals(before[k][j], after[k][j]);
+                }
+
+                if (!same)
+                {
+                    changed++;
+                    continue;
+                }
+
+                Assert.AreEqual(0, bytes, "Paso " + i + ": recompone sin que cambie lo que dice y no asigna.");
+                quiet++;
+            }
+
+            Assert.Greater(quiet, 150);
+            Assert.Greater(changed, 0);
         }
     }
 }

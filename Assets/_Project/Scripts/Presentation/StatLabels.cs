@@ -1,3 +1,4 @@
+using System;
 using System.Globalization;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Text;
@@ -98,41 +99,54 @@ namespace Retaguardia.Presentation
             }
         }
 
+        private static readonly string[] LineFamilies = { "press", "pack", "foundry", "refinery", "diesel", "workshop", "heavy", "explosives", "recycling" };
+
+        private static readonly string[] LineFamilyNames = { "PRENSA", "EMPAQUETADO", "FUNDICIÓN", "REFINERÍA", "DIÉSEL", "TALLER", "CALIBRE PESADO", "EXPLOSIVOS", "RECICLAJE" };
+
+        private static readonly string[] LineKinds = { "speed", "yield", "power", "wear", "machines", "reject", "risk" };
+
+        private static readonly string[] LineKindNames =
+        {
+            "CADENCIA DE ", "RENDIMIENTO DE ", "CONSUMO ELÉCTRICO DE ", "DESGASTE DE ", "PLAZAS DE MÁQUINA DE ", "RECHAZO EN BANCO DE ", "RIESGO DE ACCIDENTE DE ",
+        };
+
+        /// <summary>Los nombres de cada estadística de línea, compuestos una vez (0.0.90).</summary>
+        private static readonly string[] LineNames = BuildLineNames();
+
+        private static string[] BuildLineNames()
+        {
+            var names = new string[LineFamilies.Length * LineKinds.Length];
+            for (int f = 0; f < LineFamilies.Length; f++)
+            {
+                for (int k = 0; k < LineKinds.Length; k++) names[f * LineKinds.Length + k] = LineKindNames[k] + LineFamilyNames[f];
+            }
+
+            return names;
+        }
+
         /// <summary>
         /// Estadísticas propias de un tipo de línea ("ind.press.speed" → "CADENCIA DE PRENSA");
-        /// null si no lo es.
+        /// null si no lo es. Desde la 0.0.90 compara por tramos y da el nombre de la tabla, sin crear cadenas.
         /// </summary>
         private static string LineStatName(string stat)
         {
             if (!stat.StartsWith("ind.", System.StringComparison.Ordinal)) return null;
             int dot = stat.IndexOf('.', 4);
             if (dot < 0) return null;
-            string family;
-            switch (stat.Substring(4, dot - 4))
+            int family = IndexOf(LineFamilies, stat.AsSpan(4, dot - 4));
+            if (family < 0) return null;
+            int kind = IndexOf(LineKinds, stat.AsSpan(dot + 1));
+            return kind < 0 ? null : LineNames[family * LineKinds.Length + kind];
+        }
+
+        private static int IndexOf(string[] names, ReadOnlySpan<char> part)
+        {
+            for (int i = 0; i < names.Length; i++)
             {
-                case "press": family = "PRENSA"; break;
-                case "pack": family = "EMPAQUETADO"; break;
-                case "foundry": family = "FUNDICIÓN"; break;
-                case "refinery": family = "REFINERÍA"; break;
-                case "diesel": family = "DIÉSEL"; break;
-                case "workshop": family = "TALLER"; break;
-                case "heavy": family = "CALIBRE PESADO"; break;
-                case "explosives": family = "EXPLOSIVOS"; break;
-                case "recycling": family = "RECICLAJE"; break;
-                default: return null;
+                if (part.SequenceEqual(names[i].AsSpan())) return i;
             }
 
-            switch (stat.Substring(dot + 1))
-            {
-                case "speed": return "CADENCIA DE " + family;
-                case "yield": return "RENDIMIENTO DE " + family;
-                case "power": return "CONSUMO ELÉCTRICO DE " + family;
-                case "wear": return "DESGASTE DE " + family;
-                case "machines": return "PLAZAS DE MÁQUINA DE " + family;
-                case "reject": return "RECHAZO EN BANCO DE " + family;
-                case "risk": return "RIESGO DE ACCIDENTE DE " + family;
-                default: return null;
-            }
+            return -1;
         }
 
         /// <summary>
