@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
@@ -1507,6 +1508,256 @@ namespace Retaguardia.Tests
             CheckDepots(model, "después");
         }
 
+        // ---------------------------------------------------------------- 0.0.91: composición de convoyes sin asignar
+
+        private static readonly MethodInfo FillPlan = typeof(ConvoyPlanner).GetMethod("Fill", BindingFlags.Static | BindingFlags.NonPublic);
+        private static readonly MethodInfo ReusePlan = typeof(LoadPlan).GetMethod("Reuse", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        private static void SamePlan(LoadPlan expected, LoadPlan actual, string where)
+        {
+            Assert.AreEqual(expected.Units, actual.Units, where);
+            Assert.AreEqual(expected.Lines, actual.Lines, where);
+            Assert.AreEqual(expected.Fits, actual.Fits, where);
+            Assert.AreEqual(expected.Shortfall, actual.Shortfall, where);
+            Assert.AreEqual(expected.ShortLine, actual.ShortLine, where);
+            Assert.AreEqual(expected.ShortAmount, actual.ShortAmount, 0, where);
+            Assert.AreEqual(expected.Pallets, actual.Pallets, 0, where);
+            Assert.AreEqual(expected.Liters, actual.Liters, 0, where);
+            Assert.AreEqual(expected.MassKg, actual.MassKg, 0, where);
+            Assert.AreEqual(expected.TareKg, actual.TareKg, 0, where);
+            Assert.AreEqual(expected.Positions, actual.Positions, where);
+            for (int u = 0; u < expected.Units; u++)
+            {
+                Assert.AreEqual(expected.LoadKg[u], actual.LoadKg[u], 0, where + " · masa " + u);
+                Assert.AreEqual(expected.PositionsOn[u], actual.PositionsOn[u], where + " · posiciones " + u);
+                Assert.AreEqual(expected.LitersOn[u], actual.LitersOn[u], 0, where + " · litros " + u);
+                Assert.AreEqual(expected.HandlingOn[u], actual.HandlingOn[u], 0, where + " · carga " + u);
+                for (int c = 0; c < expected.Lines; c++) Assert.AreEqual(expected.AmountOn(u, c), actual.AmountOn(u, c), 0, where + " · línea " + c + " en " + u);
+            }
+        }
+
+        /// <summary>
+        /// El plan de trabajo con el que la composición mira si la carga cabe (0.0.91), reiniciado una y otra vez para
+        /// repartos de todos los tamaños, dice lo mismo que un plan recién creado, aunque lo que queda de cada línea traiga
+        /// lo de otro reparto.
+        /// </summary>
+        [Test]
+        public void TheReusedPlanSaysWhatAFreshPlanSays()
+        {
+            BuildNorth();
+            // Con el gasóleo propio el parque recibe una cisterna, que lleva el combustible a granel.
+            Grant(FleetState.OwnFuelUnlock);
+            Minutes(1);
+            DockState dock = _game.Context.Services.Get<DockState>();
+            List<FleetUnit> all = _fleet.Units.ToList();
+            Assert.GreaterOrEqual(all.Count, 3);
+            Assert.IsTrue(all.Any(u => u.Definition.Cargo == CargoRestriction.LiquidOnly), "Con gasóleo propio, el parque tiene cisterna.");
+            ItemId[] items = { dock.Rules[0].Pallet, dock.Rules[dock.Rules.Count - 1].Pallet, Item(Box), Item("box.9mm"), Item(ItemKeys.SpareParts), Item(ItemKeys.Fuel), Item(ItemKeys.Scrap) };
+            double[] amounts = { 1, 2, 2.5, 7, 40, 400, 3000 };
+            var plan = (LoadPlan)Activator.CreateInstance(typeof(LoadPlan), BindingFlags.Instance | BindingFlags.NonPublic, null, new object[] { 0, 0 }, null);
+            var left = new double[16];
+            var rng = new Random(91);
+            var reasons = new HashSet<CargoShortfall>();
+            int fits = 0, grown = 0, shrunk = 0, last = 0, liquid = 0;
+            for (int k = 0; k < 800; k++)
+            {
+                var units = all.Where(_ => rng.Next(3) > 0).Take(rng.Next(all.Count + 1)).ToList();
+                var cargo = new List<ConvoyLoad>();
+                int lines = rng.Next(5);
+                for (int c = 0; c < lines; c++) cargo.Add(new ConvoyLoad(items[rng.Next(items.Length)], amounts[rng.Next(amounts.Length)]));
+                bool airborne = rng.Next(10) == 0;
+                for (int i = 0; i < left.Length; i++) left[i] = rng.Next(2) == 0 ? double.NaN : rng.Next(1000);
+                string where = k + ": " + units.Count + " vehículos, " + string.Join(", ", cargo.Select(c => c.Amount + " × " + _catalog.Items[c.Item].Id)) + (airborne ? " por aire" : string.Empty);
+                ReusePlan.Invoke(plan, new object[] { units.Count, cargo.Count });
+                Assert.AreSame(plan, FillPlan.Invoke(null, new object[] { plan, left, _catalog, units, cargo, airborne }), where);
+                LoadPlan fresh = ConvoyPlanner.Allocate(_catalog, units, cargo, airborne);
+                SamePlan(fresh, plan, where);
+                reasons.Add(fresh.Shortfall);
+                if (fresh.Fits) fits++;
+                if (fresh.Liters > 0) liquid++;
+                if (units.Count * Math.Max(1, cargo.Count) > last) grown++;
+                else shrunk++;
+                last = units.Count * Math.Max(1, cargo.Count);
+            }
+
+            CollectionAssert.IsSubsetOf(new[] { CargoShortfall.None, CargoShortfall.NotCargo, CargoShortfall.Fractional, CargoShortfall.NoVehicle, CargoShortfall.Weight, CargoShortfall.Positions },
+                reasons, string.Join(", ", reasons));
+            Assert.Greater(fits, 100);
+            Assert.Greater(liquid, 50, "Repartos con combustible a granel.");
+            Assert.Greater(Math.Min(grown, shrunk), 100);
+        }
+
+        /// <summary>
+        /// La composición de palés y la de cajas sueltas (0.0.91, con sus listas de trabajo) dan los mismos vehículos y la
+        /// misma carga que la de siempre, en cientos de situaciones: existencias, cupos, carga suelta, parque, vehículos en
+        /// misión o en el taller, y cuántos palés o cajas se piden, una tras otra sobre las mismas listas.
+        /// </summary>
+        [Test]
+        public void ComposingPalletsAndLooseBoxesGivesWhatItGaveWhileReusingItsLists()
+        {
+            ForwardDepot din = BuildNorth();
+            Station(Unit("TTE-01"));
+            DockState dock = _game.Context.Services.Get<DockState>();
+            var outposts = _game.Context.Services.Get<Logistics.Outposts.OutpostState>();
+            List<ItemId> supply = ConvoyPlanner.LooseDemand(_eco, outposts, null);
+            Assert.Greater(supply.Count, 1);
+            // Artículos con embalaje de convoy que no pide nadie, para listas más largas que los vectores de trabajo.
+            List<ItemId> more = Enumerable.Range(0, _catalog.Items.Count).Select(i => Item(_catalog.Items[i].Id))
+                .Where(i => _catalog.CargoOf(i) != null && !supply.Contains(i)).ToList();
+            Assert.GreaterOrEqual(more.Count, 8);
+            var statuses = _fleet.Units.ToDictionary(u => u, u => u.Status);
+            PropertyInfo status = typeof(FleetUnit).GetProperty("Status");
+            void Put(Stockpile stock, ItemId item, double amount)
+            {
+                if (stock.Capacity(item) < amount) stock.SetCapacity(item, amount);
+                stock.SetAmount(item, amount);
+            }
+
+            var rng = new Random(52);
+            var serials = new List<int>();
+            var cargo = new List<ConvoyLoad>();
+            var serialsBefore = new List<int>();
+            var cargoBefore = new List<ConvoyLoad>();
+            double[] palletCounts = { 0, 0, 1, 2, 3.5, 6, 11, 30 };
+            double[] boxCounts = { 0, 5, 24, 60, 200 };
+            int pallets = 0, empty = 0, looseOnly = 0, boxes = 0, noBoxes = 0, fromDin = 0, longLists = 0;
+            try
+            {
+                for (int k = 0; k < 500; k++)
+                {
+                    foreach (FleetUnit u in _fleet.Units)
+                    {
+                        int r = rng.Next(6);
+                        status.SetValue(u, r == 0 ? FleetUnitStatus.Assigned : r == 1 ? FleetUnitStatus.Workshop : FleetUnitStatus.InBase);
+                    }
+
+                    bool atDin = rng.Next(3) == 0;
+                    Stockpile stock = atDin ? din.Stock : _eco.Base;
+                    RouteNodeDefinition home = atDin ? (rng.Next(5) == 0 ? null : din.Node) : (rng.Next(5) == 0 ? din.Node : null);
+                    foreach (PalletRule rule in dock.Rules) Put(stock, rule.Pallet, palletCounts[rng.Next(palletCounts.Length)]);
+                    foreach (ItemId item in supply) Put(stock, item, boxCounts[rng.Next(boxCounts.Length)]);
+                    Put(stock, Item(ItemKeys.SpareParts), rng.Next(5));
+                    int wanted = new[] { 0, 1, 2, 4, 6, 9, 12 }[rng.Next(7)];
+                    int[] quota = rng.Next(3) == 0 ? null : Enumerable.Range(0, rng.Next(dock.Rules.Count + 1)).Select(_ => rng.Next(6)).ToArray();
+                    int pick = rng.Next(5);
+                    ConvoyLoad[] extras = pick == 0 ? new[] { new ConvoyLoad(Item(ItemKeys.SpareParts), new[] { 0.5, 1, 3 }[rng.Next(3)]) }
+                        : pick == 1 ? new[] { new ConvoyLoad(supply[0], 30), new ConvoyLoad(Item(ItemKeys.SpareParts), 2) } : null;
+                    string where = k + (atDin ? " en DIN" : " en Base Central") + (home == null ? " · parque de Base Central" : " · parque de DIN") + " · " + wanted + " palés"
+                        + (quota == null ? string.Empty : " · cupo " + string.Join("/", quota)) + (extras == null ? string.Empty : " · con carga suelta");
+
+                    int got = ConvoyPlanner.ComposePallets(_catalog, _fleet, stock, dock, wanted, serials, cargo, home, quota, extras);
+                    int before = ConvoyCompositionBefore.ComposePallets(_catalog, _fleet, stock, dock, wanted, serialsBefore, cargoBefore, home, quota, extras);
+                    Assert.AreEqual(before, got, where);
+                    CollectionAssert.AreEqual(serialsBefore, serials, where);
+                    CollectionAssert.AreEqual(cargoBefore.Select(c => c.Item.Index + ":" + c.Amount), cargo.Select(c => c.Item.Index + ":" + c.Amount), where);
+                    if (got > 0) pallets++;
+                    else if (cargo.Count > 0) looseOnly++;
+                    else empty++;
+                    if (atDin && serials.Count > 0) fromDin++;
+
+                    var items = supply.Where(_ => rng.Next(3) > 0).ToList();
+                    if (rng.Next(6) == 0) items.Add(Item(ItemKeys.SpareParts));
+                    if (rng.Next(6) == 0) items.AddRange(more);
+                    int maxBoxes = new[] { 0, 1, 10, 24, 48, 100 }[rng.Next(6)];
+                    List<int> caps = rng.Next(3) == 0 ? null : Enumerable.Range(0, rng.Next(items.Count + 1)).Select(_ => rng.Next(-1, 40)).ToList();
+                    where += " · " + items.Count + " artículos sueltos, hasta " + maxBoxes + " cajas" + (caps == null ? string.Empty : " · topes " + string.Join("/", caps));
+                    got = ConvoyPlanner.ComposeLoose(_catalog, _fleet, stock, items, maxBoxes, serials, cargo, home, extras, caps);
+                    before = ConvoyCompositionBefore.ComposeLoose(_catalog, _fleet, stock, items, maxBoxes, serialsBefore, cargoBefore, home, extras, caps);
+                    Assert.AreEqual(before, got, where);
+                    CollectionAssert.AreEqual(serialsBefore, serials, where);
+                    CollectionAssert.AreEqual(cargoBefore.Select(c => c.Item.Index + ":" + c.Amount), cargo.Select(c => c.Item.Index + ":" + c.Amount), where);
+                    if (got > 0) boxes++;
+                    else noBoxes++;
+                    if (items.Count > 8 && got > 0) longLists++;
+                }
+            }
+            finally
+            {
+                foreach (KeyValuePair<FleetUnit, FleetUnitStatus> kv in statuses) status.SetValue(kv.Key, kv.Value);
+            }
+
+            string counts = pallets + " con palés, " + looseOnly + " solo con carga suelta, " + empty + " vacíos, " + fromDin + " desde DIN, " + boxes + " con cajas, " + noBoxes + " sin cajas, " + longLists + " con listas largas";
+            Assert.Greater(pallets, 50, counts);
+            Assert.Greater(looseOnly, 5, counts);
+            Assert.Greater(empty, 50, counts);
+            Assert.Greater(fromDin, 20, counts);
+            Assert.Greater(boxes, 50, counts);
+            Assert.Greater(noBoxes, 50, counts);
+            Assert.Greater(longLists, 20, counts);
+        }
+
+        /// <summary>
+        /// Con palés en el muelle de Base Central y de DIN, el panel de depósitos compone sus convoyes en cada recomposición
+        /// (0.0.91): ya no asigna, porque la composición trabaja con sus listas, y componer un convoy de palés o de cajas
+        /// sueltas, una vez caliente, tampoco.
+        /// </summary>
+        [Test]
+        public void ComposingAConvoyAllocatesNothingOnceItHasItsLists()
+        {
+            ForwardDepot din = BuildNorth();
+            Station(Unit("TTE-01"));
+            DockState dock = _game.Context.Services.Get<DockState>();
+            foreach (PalletRule rule in dock.Rules)
+            {
+                SetStock(_eco.Base, _catalog.Items[rule.Pallet].Id, 5);
+                SetStock(din.Stock, _catalog.Items[rule.Pallet].Id, 3);
+            }
+
+            var serials = new List<int>();
+            var cargo = new List<ConvoyLoad>();
+            var extras = new[] { new ConvoyLoad(Item(ItemKeys.SpareParts), 1) };
+            var outposts = _game.Context.Services.Get<Logistics.Outposts.OutpostState>();
+            List<ItemId> supply = ConvoyPlanner.LooseDemand(_eco, outposts, null);
+            foreach (ItemId item in supply) SetStock(_eco.Base, _catalog.Items[item].Id, 50);
+            SetStock(ItemKeys.SpareParts, 10);
+            // Con artículos que no pide nadie, la lista pasa del tamaño de los vectores de trabajo: crecen una vez y se quedan.
+            List<ItemId> longer = supply.Concat(Enumerable.Range(0, _catalog.Items.Count).Select(i => Item(_catalog.Items[i].Id))
+                .Where(i => _catalog.CargoOf(i) != null && !supply.Contains(i))).ToList();
+            Assert.Greater(longer.Count, 8);
+            int pallets = ConvoyPlanner.ComposePallets(_catalog, _fleet, _eco.Base, dock, _convoys.PalletsPerConvoy, serials, cargo, null, null, extras);
+            int local = ConvoyPlanner.ComposePallets(_catalog, _fleet, din.Stock, dock, _convoys.PalletsPerConvoy, serials, cargo, din.Node);
+            int loose = ConvoyPlanner.ComposeLoose(_catalog, _fleet, _eco.Base, supply, 48, serials, cargo, null, extras);
+            int longLoose = ConvoyPlanner.ComposeLoose(_catalog, _fleet, _eco.Base, longer, 48, serials, cargo);
+            Assert.Greater(pallets, 1);
+            Assert.Greater(local, 0);
+            Assert.Greater(loose, 1);
+            Assert.Greater(longLoose, 1);
+            int differ = 0;
+            long start = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 200; i++)
+            {
+                if (ConvoyPlanner.ComposePallets(_catalog, _fleet, _eco.Base, dock, _convoys.PalletsPerConvoy, serials, cargo, null, null, extras) != pallets) differ++;
+                if (ConvoyPlanner.ComposePallets(_catalog, _fleet, din.Stock, dock, _convoys.PalletsPerConvoy, serials, cargo, din.Node) != local) differ++;
+                if (ConvoyPlanner.ComposeLoose(_catalog, _fleet, _eco.Base, supply, 48, serials, cargo, null, extras) != loose) differ++;
+                if (ConvoyPlanner.ComposeLoose(_catalog, _fleet, _eco.Base, longer, 48, serials, cargo) != longLoose) differ++;
+            }
+
+            long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+            Assert.AreEqual(0, differ, "Cada composición da lo mismo.");
+            Assert.Less(bytes, 64, "Sin reservas al componer: " + bytes + " B en 800 composiciones.");
+
+            var model = new DepotModel();
+            CheckDepots(model, "con palés que expedir");
+            Assert.AreEqual(string.Empty, model.Depots.First(r => r.Callsign == din.Callsign).SupplyPalletsBlock, "Base Central tiene palés que enviar a DIN.");
+            RouteNetworkState network = _game.Context.Services.Get<RouteNetworkState>();
+            RouteEdgeState edge = network.Edges[0];
+            Dictionary<string, string> textsBefore = DepotTexts(model);
+            int compositions = model.Compositions;
+            start = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 200; i++)
+            {
+                network.RaiseActivity(edge, 1e-12);
+                model.Refresh(_game);
+            }
+
+            bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+            Assert.AreEqual(compositions + 200, model.Compositions, "Recompone en cada refresco.");
+            Dictionary<string, string> now = DepotTexts(model);
+            foreach (KeyValuePair<string, string> text in textsBefore) Assert.AreSame(text.Value, now[text.Key], text.Key);
+            Assert.Less(bytes, 64, "Sin reservas al recomponer con convoyes que componer: " + bytes + " B en 200 recomposiciones.");
+            CheckDepots(model, "después");
+        }
+
         /// <summary>
         /// El panel del taller (0.0.91) no calcula el plan de un vehículo destacado, que no puede ir al taller: aunque su
         /// chasis cambie un pelo en cada refresco, recompone sin asignar memoria.
@@ -1886,6 +2137,225 @@ namespace Retaguardia.Tests
                 + " L POR CISTERNA · RESERVA DEL PARQUE " + FleetSystem.L(keep) + " L", m.OrderText, where + " abastecimiento");
             Assert.AreEqual("EN CAMPAÑA: " + state.TotalBuilt + (state.TotalBuilt == 1 ? " OBRA TERMINADA · " : " OBRAS TERMINADAS · ") + FleetSystem.Tonnes(received)
                 + " RECIBIDAS · " + FleetSystem.Tonnes(shipped) + " EXPEDIDAS · " + FleetSystem.L(pumped) + " L REPOSTADOS A GUARNICIONES", m.SummaryText, where + " resumen");
+        }
+    }
+
+    /// <summary>La composición de palés y de cajas sueltas de la 0.0.91 antes de sus listas de trabajo, tal cual.</summary>
+    internal static class ConvoyCompositionBefore
+    {
+        public static int ComposePallets(GameCatalog catalog, FleetState fleet, Stockpile stock, DockState dock, int wanted, List<int> serials, List<ConvoyLoad> cargo,
+            RouteNodeDefinition home = null, int[] quota = null, IReadOnlyList<ConvoyLoad> extras = null)
+        {
+            serials.Clear();
+            cargo.Clear();
+            if (catalog == null || fleet == null || stock == null || dock == null || wanted <= 0) return 0;
+            List<ConvoyLoad> loose = null;
+            if (extras != null)
+            {
+                for (int i = 0; i < extras.Count; i++)
+                {
+                    double have = Math.Floor(stock.Get(extras[i].Item) + 1e-9);
+                    double amount = Math.Min(Math.Floor(extras[i].Amount + 1e-9), have);
+                    if (amount < 1) continue;
+                    if (loose == null) loose = new List<ConvoyLoad>();
+                    loose.Add(new ConvoyLoad(extras[i].Item, amount));
+                }
+            }
+
+            // Sin carga suelta hace falta al menos un palé y una posición de carga: si no, no hay convoy y
+            // se sale sin crear listas (las órdenes permanentes reintentan con el muelle vacío; 0.0.91).
+            if (loose == null && (TotalAvailable(stock, dock, quota) < 1 || Lift(fleet, home) < 1)) return 0;
+
+            var candidates = new List<FleetUnit>();
+            for (int i = 0; i < fleet.Units.Count; i++)
+            {
+                FleetUnit u = fleet.Units[i];
+                if (u.Ready && u.StationedAt(home) && ConvoyPlanner.CarriesPacked(u.Definition)) candidates.Add(u);
+            }
+
+            candidates.Sort((a, b) => a.Definition.CargoSlots != b.Definition.CargoSlots ? b.Definition.CargoSlots.CompareTo(a.Definition.CargoSlots) : a.Serial.CompareTo(b.Serial));
+            int lift = 0;
+            for (int i = 0; i < candidates.Count; i++) lift += candidates[i].Definition.CargoSlots;
+            var available = new int[dock.Rules.Count];
+            int total = 0;
+            for (int r = 0; r < dock.Rules.Count; r++)
+            {
+                available[r] = Available(stock, dock, quota, r);
+                total += available[r];
+            }
+
+            int target = Math.Min(wanted, Math.Min(total, lift));
+            var units = new List<FleetUnit>();
+            int floor = loose != null ? 0 : 1;
+            for (; target >= floor; target--)
+            {
+                var take = new int[dock.Rules.Count];
+                int picked = 0;
+                while (picked < target)
+                {
+                    bool any = false;
+                    for (int r = 0; r < dock.Rules.Count && picked < target; r++)
+                    {
+                        if (take[r] >= available[r]) continue;
+                        take[r]++;
+                        picked++;
+                        any = true;
+                    }
+
+                    if (!any) break;
+                }
+
+                // Con carga suelta (repuestos; 0.0.33) se prueba primero con ella y después sin ella.
+                for (int withLoose = loose != null ? 1 : 0; withLoose >= 0; withLoose--)
+                {
+                    if (target == 0 && withLoose == 0) break;
+                    cargo.Clear();
+                    for (int r = 0; r < dock.Rules.Count; r++)
+                    {
+                        if (take[r] > 0) cargo.Add(new ConvoyLoad(dock.Rules[r].Pallet, take[r]));
+                    }
+
+                    if (withLoose == 1) cargo.AddRange(loose);
+                    if (!Fit(catalog, candidates, units, cargo, target == 0)) continue;
+                    for (int i = 0; i < units.Count; i++) serials.Add(units[i].Serial);
+                    return target;
+                }
+            }
+
+            cargo.Clear();
+            return 0;
+        }
+
+        private static int Available(Stockpile stock, DockState dock, int[] quota, int r)
+        {
+            int have = (int)Math.Floor(stock.Get(dock.Rules[r].Pallet) + 1e-9);
+            if (quota == null) return have;
+            return r < quota.Length ? Math.Max(0, Math.Min(have, quota[r])) : 0;
+        }
+
+        private static int TotalAvailable(Stockpile stock, DockState dock, int[] quota)
+        {
+            int total = 0;
+            for (int r = 0; r < dock.Rules.Count; r++) total += Available(stock, dock, quota, r);
+            return total;
+        }
+
+        private static int Lift(FleetState fleet, RouteNodeDefinition home)
+        {
+            int lift = 0;
+            for (int i = 0; i < fleet.Units.Count; i++)
+            {
+                FleetUnit u = fleet.Units[i];
+                if (u.Ready && u.StationedAt(home) && ConvoyPlanner.CarriesPacked(u.Definition)) lift += u.Definition.CargoSlots;
+            }
+
+            return lift;
+        }
+
+        public static int ComposeLoose(GameCatalog catalog, FleetState fleet, Stockpile stock, IReadOnlyList<ItemId> items, int maxBoxes, List<int> serials,
+            List<ConvoyLoad> cargo, RouteNodeDefinition home = null, IReadOnlyList<ConvoyLoad> extras = null, IReadOnlyList<int> caps = null)
+        {
+            serials.Clear();
+            cargo.Clear();
+            if (catalog == null || fleet == null || stock == null || items == null || items.Count == 0 || maxBoxes <= 0) return 0;
+            var candidates = new List<FleetUnit>();
+            for (int i = 0; i < fleet.Units.Count; i++)
+            {
+                FleetUnit u = fleet.Units[i];
+                if (u.Ready && u.StationedAt(home) && ConvoyPlanner.CarriesPacked(u.Definition)) candidates.Add(u);
+            }
+
+            if (candidates.Count == 0) return 0;
+            candidates.Sort((a, b) => a.Definition.CargoSlots != b.Definition.CargoSlots ? b.Definition.CargoSlots.CompareTo(a.Definition.CargoSlots) : a.Serial.CompareTo(b.Serial));
+            var available = new int[items.Count];
+            int total = 0;
+            for (int i = 0; i < items.Count; i++)
+            {
+                available[i] = (int)Math.Max(0, Math.Floor(stock.Get(items[i]) + 1e-9));
+                if (caps != null && i < caps.Count) available[i] = Math.Min(available[i], Math.Max(0, caps[i]));
+                total += available[i];
+            }
+
+            var loose = new List<ConvoyLoad>();
+            if (extras != null)
+            {
+                for (int i = 0; i < extras.Count; i++)
+                {
+                    double amount = Math.Min(Math.Floor(extras[i].Amount + 1e-9), Math.Floor(stock.Get(extras[i].Item) + 1e-9));
+                    if (amount >= 1) loose.Add(new ConvoyLoad(extras[i].Item, amount));
+                }
+            }
+
+            var units = new List<FleetUnit>();
+            for (int target = Math.Min(total, maxBoxes); target >= 1; target--)
+            {
+                var take = new int[items.Count];
+                int picked = 0;
+                while (picked < target)
+                {
+                    bool any = false;
+                    for (int i = 0; i < items.Count && picked < target; i++)
+                    {
+                        if (take[i] >= available[i]) continue;
+                        take[i]++;
+                        picked++;
+                        any = true;
+                    }
+
+                    if (!any) break;
+                }
+
+                for (int withLoose = loose.Count > 0 ? 1 : 0; withLoose >= 0; withLoose--)
+                {
+                    cargo.Clear();
+                    for (int i = 0; i < items.Count; i++)
+                    {
+                        if (take[i] > 0) cargo.Add(new ConvoyLoad(items[i], take[i]));
+                    }
+
+                    if (withLoose == 1) cargo.AddRange(loose);
+                    if (!Fit(catalog, candidates, units, cargo, true)) continue;
+                    for (int i = 0; i < units.Count; i++) serials.Add(units[i].Serial);
+                    return picked;
+                }
+            }
+
+            cargo.Clear();
+            return 0;
+        }
+
+        private static bool Fit(GameCatalog catalog, List<FleetUnit> candidates, List<FleetUnit> units, List<ConvoyLoad> cargo, bool smallest)
+        {
+            units.Clear();
+            if (smallest)
+            {
+                for (int i = candidates.Count - 1; i >= 0; i--)
+                {
+                    units.Clear();
+                    units.Add(candidates[i]);
+                    if (ConvoyPlanner.Allocate(catalog, units, cargo).Fits) return true;
+                }
+
+                units.Clear();
+            }
+
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                units.Add(candidates[i]);
+                if (ConvoyPlanner.Allocate(catalog, units, cargo).Fits) break;
+            }
+
+            if (!ConvoyPlanner.Allocate(catalog, units, cargo).Fits) return false;
+
+            // Sobra un vehículo si sin él también cabe (empezando por el último añadido).
+            for (int i = units.Count - 1; i >= 0 && units.Count > 1; i--)
+            {
+                FleetUnit removed = units[i];
+                units.RemoveAt(i);
+                if (!ConvoyPlanner.Allocate(catalog, units, cargo).Fits) units.Insert(i, removed);
+            }
+
+            return true;
         }
     }
 }

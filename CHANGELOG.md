@@ -633,6 +633,22 @@ anterior, el panel conserva lo que ya mostraba.
   fase 3 la amenaza se recompone una vez y reservaba 1.226 B; ahora, 27. El frente pasa de 7,2 a
   7,1 KB por recomposición (1,2 a 1,1 KB por refresco) y el Puesto de Mando entero, de 5,6 a 5,5 KB;
   en la fase 4 y en la campaña 2 no cambian.
+- **Composición de convoyes de palés y de cajas sueltas** (`ConvoyPlanner`): los depósitos y los
+  convoyes (también el que lleva la ficha de sector del plano) componen en cada recomposición el
+  convoy de palés que saldría de Base Central y de cada depósito avanzado. La composición creaba
+  sus listas de candidatos, de vehículos y de carga suelta y sus vectores de existencias y de lo
+  que toma de cada regla, y un plan de carga entero en cada prueba de si la carga cabe, que son
+  muchas: quita vehículos uno a uno mientras quepa. Ahora trabaja con listas y vectores de trabajo
+  de su hilo, que crecen una vez y se quedan, y mira si cabe sobre un plan de trabajo que reinicia
+  (`LoadPlan.Reuse`) en vez de crear uno; lo que devuelve se copia a las listas de quien llama,
+  como antes, y la carga suelta se añade línea a línea (`List.AddRange` puede pasar por un vector
+  temporal). Los convoyes que despacha la simulación componen igual y salen con la misma carga y
+  los mismos vehículos: las huellas no cambian. Componer 4 palés de Base Central en dos vehículos
+  reservaba 7,6 KB, y 13,3 KB con un repuesto suelto; 12 palés de DIN en uno, 1,1 KB, y 48 cajas
+  sueltas en dos, 3,4 KB; ahora, 0 B. En la partida de la fase 3, los convoyes pasan de 0,31 a 0,09
+  KB por refresco, los depósitos de 0,28 a 0,05 y el plano de 1,12 a 0,90, lo que queda son sus
+  textos nuevos, y el Puesto de Mando entero, de 5,5 a 4,8 KB; en la fase 4 y en la campaña 2 no
+  componen convoyes y no cambian.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1044,11 +1060,11 @@ cambio de al menos 5 B:
 Otras 9 líneas bajan entre 1,8 y 4,7 B; ninguna sube.
 
 En el escenario de estrés de la 0.0.90 (diez horas de juego a x100, sin sondas), la simulación pasa
-de 62–301 B por ciclo según la hora a 48–134, y la consola entera, de 6,2–17,6 KB por cuadro a
+de 62–301 B por ciclo según la hora a 47–133, y la consola entera, de 6,2–17,6 KB por cuadro a
 2,4–8,6; el refresco rápido, que este trabajo no toca, se queda igual (1,2–7,2 KB). El parte de
-rendimiento del juego pasa de 615 a 432 KB/s asignados, y el pico de un cuadro, de 219 a 92 KB. La
+rendimiento del juego pasa de 615 a 430 KB/s asignados, y el pico de un cuadro, de 219 a 92 KB. La
 memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que guardan los
-paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.464 KB, sin deriva
+paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.457 KB, sin deriva
 (vigilancia estable).
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
@@ -1064,7 +1080,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.90 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1351/1351, de ellas 195 nuevas:
+**Pruebas:** 1354/1354, de ellas 198 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1672,6 +1688,22 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   cadena, en cada fase del catálogo y sin fase, con totales negativos, por debajo y por encima de
   20, en la media decena y en los límites del entero, también detrás de otro texto, y rechazan un
   búfer nulo;
+- el plan de trabajo con el que la composición mira si la carga cabe, reiniciado 800 veces para
+  repartos de todos los tamaños (de ninguno a todos los vehículos, con la cisterna, y de ninguna a
+  cuatro líneas de palés, cajas, repuestos, combustible y chatarra, por tierra y por aire), dice lo
+  mismo que un plan recién creado en cada vehículo y cada línea, aunque lo que queda de cada línea
+  traiga lo de otro reparto: cuando cabe y cuando no, por cada motivo (sin embalaje de convoy,
+  cantidad no entera, sin vehículo adecuado, peso y posiciones), y con combustible a granel;
+- la composición de palés y la de cajas sueltas dan el mismo número, los mismos vehículos y la
+  misma carga que la de antes, copiada tal cual en la prueba, en 500 situaciones seguidas sobre las
+  mismas listas: existencias de palés, cajas y repuestos en Base Central y en DIN, el parque de una
+  y del otro, vehículos en misión o en el taller, cupos por regla, carga suelta, topes por
+  artículo, listas de artículos más largas que los vectores de trabajo y de cero a doce palés o de
+  cero a cien cajas pedidos; con convoyes de palés, solo de carga suelta y vacíos;
+- componer 200 veces un convoy de palés de Base Central con un repuesto, otro de DIN y dos de cajas
+  sueltas (uno con más artículos que los vectores de trabajo) no asigna memoria una vez creadas
+  sus listas, y el panel de depósitos con palés que expedir recompone 200 veces sin asignar y
+  conserva sus cadenas;
 - el búfer busca lo último compuesto en un tramo de lo anterior igual que `IndexOf` ordinal sobre la
   cadena de antes, en listas vacías, con una parte, con varias, con mayúsculas y acentos, y con
   trozos que solo encajan a medias; y rechaza cada argumento fuera de rango con su nombre;
