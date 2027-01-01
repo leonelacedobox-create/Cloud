@@ -387,6 +387,13 @@ namespace Retaguardia.Tests
             dashboard.Refresh(_game);
             StringAssert.StartsWith("PLANO: ", dashboard.FactoryText);
             Assert.IsTrue(dashboard.FactoryAlert, "La empaquetadora espera el lote de cartuchos de la prensa.");
+
+            // El cuadro de mando lleva el plano «solo resumen» (0.0.91): los mismos nodos, sin sus textos, cadenas ni ficha.
+            var factory = (FactoryFlowModel)typeof(ProductionDashboardModel).GetField("_factory", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(dashboard);
+            Assert.AreEqual(_model.Nodes.Count, factory.Nodes.Count);
+            Assert.IsTrue(factory.Nodes.All(n => n.MetricText.Length == 0), "Sin los textos de los nodos.");
+            Assert.AreEqual(0, factory.Chains.Count + factory.Inspect.Count, "Sin cadenas ni ficha.");
+            Assert.AreEqual(_model.ShortText, dashboard.FactoryText);
         }
 
         [Test]
@@ -563,6 +570,8 @@ namespace Retaguardia.Tests
             Assert.Greater(check.Checks, 70, counts);
             Assert.Greater(check.Kept, 100, "Lo que dice lo mismo conserva su cadena" + counts);
             Assert.Greater(check.Held, 800, counts);
+            Assert.Greater(check.SummaryKept, 80, "El plano del cuadro de mando conserva su línea" + counts);
+            Assert.Greater(check.SummaryChanged, 15, counts);
         }
 
         /// <summary>Todo el catálogo en existencias: cualquier línea se puede construir o reequipar.</summary>
@@ -800,9 +809,16 @@ namespace Retaguardia.Tests
 
         public FactoryFlowModel Model { get; } = new FactoryFlowModel();
 
+        /// <summary>El plano del cuadro de mando (0.0.91): solo estados, limitantes y resumen.</summary>
+        public FactoryFlowModel Summary { get; } = new FactoryFlowModel(true);
+
+        public int SummaryKept;
+        public int SummaryChanged;
+
         public void Check(GameManager game, string where)
         {
             Model.Refresh(game);
+            AsSummary(game, where);
             var fresh = new FactoryFlowModel();
             if (Model.SelectedId != null) fresh.Select(Model.SelectedId);
             fresh.SelectChain(Model.ChainKey);
@@ -826,6 +842,68 @@ namespace Retaguardia.Tests
                 Assert.AreSame(now[kv.Key], kv.Value, where + " (otra vez) " + kv.Key);
                 Held++;
             }
+        }
+
+        /// <summary>
+        /// El plano «solo resumen» del cuadro de mando dice lo mismo que el plano entero: nodos, flujos y materiales con el mismo
+        /// estado, los mismos limitantes, recuentos, resumen y línea corta; conserva la cadena que dice lo mismo y, refrescado
+        /// otra vez sin que pase nada, no asigna.
+        /// </summary>
+        private void AsSummary(GameManager game, string where)
+        {
+            string shortText = Summary.ShortText;
+            string summaryText = Summary.SummaryText;
+            Summary.Refresh(game);
+            FactoryFlowModel m = Model;
+            FactoryFlowModel s = Summary;
+            Assert.AreEqual(m.Visible, s.Visible, where + " (solo resumen): visible");
+            Assert.AreEqual(m.ShortText, s.ShortText, where + " (solo resumen)");
+            Assert.AreEqual(m.SummaryText, s.SummaryText, where + " (solo resumen)");
+            Assert.AreEqual(m.Running + "/" + m.Warnings + "/" + m.Stopped + "/" + m.Waiting + "/" + m.LimitingCount,
+                s.Running + "/" + s.Warnings + "/" + s.Stopped + "/" + s.Waiting + "/" + s.LimitingCount, where + " (solo resumen): recuentos");
+            Assert.AreEqual(m.Nodes.Count, s.Nodes.Count, where + " (solo resumen): nodos");
+            for (int i = 0; i < m.Nodes.Count; i++)
+            {
+                FlowNode a = m.Nodes[i], b = s.Nodes[i];
+                string node = where + " (solo resumen) " + a.Id;
+                Assert.AreEqual(a.Id, b.Id, node);
+                Assert.AreEqual(a.State, b.State, node + ": estado");
+                Assert.AreEqual(a.Limiting, b.Limiting, node + ": limitante");
+                Assert.AreEqual(a.Load, b.Load, node + ": carga");
+                Assert.AreEqual(string.Empty, b.MetricText, node + ": sin el texto de sus cifras");
+                if (b.Kind == FlowNodeKind.Line) Assert.AreEqual(string.Empty, b.StatusText, node + ": sin el texto de su estado");
+                Assert.IsFalse(b.Bottleneck, node + ": sin el diagnóstico");
+            }
+
+            Assert.AreEqual(m.Edges.Count, s.Edges.Count, where + " (solo resumen): flujos");
+            for (int i = 0; i < m.Edges.Count; i++) Assert.AreEqual(m.Edges[i].State, s.Edges[i].State, where + " (solo resumen): flujo " + i);
+            Assert.AreEqual(m.Materials.Count, s.Materials.Count, where + " (solo resumen): materiales");
+            for (int i = 0; i < m.Materials.Count; i++)
+            {
+                Assert.AreEqual(m.Materials[i].ItemKey, s.Materials[i].ItemKey, where + " (solo resumen): material " + i);
+                Assert.AreEqual(m.Materials[i].State, s.Materials[i].State, where + " (solo resumen): " + m.Materials[i].ItemKey);
+                Assert.IsNull(s.Materials[i].StockText, where + " (solo resumen): sin los textos de " + m.Materials[i].ItemKey);
+                Assert.IsNull(s.Materials[i].ReasonText, where + " (solo resumen): sin el motivo de " + m.Materials[i].ItemKey);
+                Assert.IsFalse(s.Materials[i].Brake, where + " (solo resumen): sin el freno de " + m.Materials[i].ItemKey);
+            }
+
+            Assert.AreEqual(0, s.Chains.Count + s.Inspect.Count, where + " (solo resumen): sin cadenas ni ficha");
+
+            if (s.ShortText == shortText && s.SummaryText == summaryText)
+            {
+                Assert.AreSame(shortText, s.ShortText, where + " (solo resumen): conserva la línea corta");
+                Assert.AreSame(summaryText, s.SummaryText, where + " (solo resumen): conserva el resumen");
+                SummaryKept++;
+            }
+            else
+            {
+                SummaryChanged++;
+            }
+
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 20; i++) Summary.Refresh(game);
+            long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.AreEqual(0, bytes, where + " (solo resumen): otros veinte refrescos sin que pase nada");
         }
 
         private static Dictionary<string, string> Texts(FactoryFlowModel m)

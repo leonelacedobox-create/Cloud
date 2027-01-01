@@ -268,6 +268,23 @@ namespace Retaguardia.Presentation
 
         // 0.0.91: los textos de nodos y materiales se componen aquí y solo se crea la cadena cuando dice otra cosa.
         private readonly TextComposer _text = new TextComposer();
+        private readonly bool _summaryOnly;
+
+        /// <summary>El plano entero: textos de cada nodo y material, diagnóstico, cadenas y ficha.</summary>
+        public FactoryFlowModel()
+            : this(false)
+        {
+        }
+
+        /// <summary>
+        /// Con <paramref name="summaryOnly"/>, solo lo que lee el cuadro de mando (0.0.91): los estados de nodos, materiales y
+        /// flujos, los limitantes y el resumen, sin los textos de cada nodo y material, el diagnóstico, las cadenas ni la ficha.
+        /// El cuadro de mando componía el plano entero para leer su línea corta.
+        /// </summary>
+        public FactoryFlowModel(bool summaryOnly)
+        {
+            _summaryOnly = summaryOnly;
+        }
 
         // 0.0.91: cuentas pequeñas de la firma ya encajonadas, para no encajonar una nueva en cada refresco.
         private static readonly object[] BoxedCounts = BoxCounts(64);
@@ -462,7 +479,8 @@ namespace Retaguardia.Presentation
                 Revision++;
             }
 
-            // 2. Estado de cada nodo.
+            // 2. Estado de cada nodo; solo el resumen no compone sus textos (0.0.91).
+            TextComposer text = _summaryOnly ? null : _text;
             for (int i = 0; i < _nodes.Count; i++)
             {
                 FlowNode n = _nodes[i];
@@ -472,16 +490,16 @@ namespace Retaguardia.Presentation
                 switch (n.Kind)
                 {
                     case FlowNodeKind.Line:
-                        BindLine(_text, n, lines.Lines[n.Slot], telemetry, stock, items);
+                        BindLine(text, n, lines.Lines[n.Slot], telemetry, stock, items);
                         break;
                     case FlowNodeKind.Manual:
-                        BindManual(_text, n, manual, stock, items);
+                        BindManual(text, n, manual, stock, items);
                         break;
                     case FlowNodeKind.Dock:
-                        BindDock(_text, n, dock);
+                        BindDock(text, n, dock);
                         break;
                     default:
-                        BindRemittance(_text, n, recycling);
+                        BindRemittance(text, n, recycling);
                         break;
                 }
             }
@@ -490,6 +508,12 @@ namespace Retaguardia.Presentation
             BindMaterials(stock, items, telemetry, graph);
             BindEdges();
             MarkLimiting(lines, telemetry);
+            if (_summaryOnly)
+            {
+                BindSummary();
+                return;
+            }
+
             MarkDiagnosis(game, lines);
             BindChains(items, graph);
             BindSummary();
@@ -784,6 +808,7 @@ namespace Retaguardia.Presentation
             n.Blocked = line.Status == LineStatus.OutputBlocked;
             n.BlockText = n.Blocked ? line.Detail : null;
             n.State = StateOf(line.Status, worn);
+            if (t == null) return; // Solo el resumen (0.0.91).
 
             // Textos recompuestos solo si cambia lo que muestran.
             // Math.Round redondea como el "F0" de los porcentajes (al par). El precalentamiento cuenta también con la línea
@@ -916,6 +941,7 @@ namespace Retaguardia.Presentation
                     n.Starved = st.Block == BlockReason.MissingInputs;
                     n.Blocked = st.Block == BlockReason.StorageFull;
                     n.BlockText = st.BlockDetail;
+                    if (t == null) break; // Solo el resumen (0.0.91).
                     n.StatusText = (n.Starved ? AddMissingAbbreviations(t.Begin().Add("SIN MATERIAL · "), st.Recipe.Inputs, stock, items)
                         : t.Begin().Add("SIN ESPACIO · ").Add(items[n.Primary].Abbreviation)).Text(n.StatusText);
                     break;
@@ -929,7 +955,7 @@ namespace Retaguardia.Presentation
                     break;
             }
 
-            n.MetricText = t.Begin().Add("PUESTO MANUAL · COLA ").Add(st.Pending).Text(n.MetricText);
+            if (t != null) n.MetricText = t.Begin().Add("PUESTO MANUAL · COLA ").Add(st.Pending).Text(n.MetricText);
         }
 
         private static void BindDock(TextComposer t, FlowNode n, DockState dock)
@@ -950,7 +976,7 @@ namespace Retaguardia.Presentation
             }
 
             n.StatusText = DockModel.StatusOf(dock.Status);
-            n.MetricText = t.Begin().Add(dock.BusyCrews).Add('/').Add(dock.Crews.Count).Add(" EQUIPOS · ").Add(dock.Rules.Count).Add(" CALIBRES").Text(n.MetricText);
+            if (t != null) n.MetricText = t.Begin().Add(dock.BusyCrews).Add('/').Add(dock.Crews.Count).Add(" EQUIPOS · ").Add(dock.Rules.Count).Add(" CALIBRES").Text(n.MetricText);
         }
 
         private static void BindRemittance(TextComposer t, FlowNode n, RecyclingState recycling)
@@ -960,7 +986,7 @@ namespace Retaguardia.Presentation
             for (int i = 0; i < recycling.SpentCount; i++) lost |= recycling.LastLost(i) > 0;
             n.State = !recycling.Accepting ? FlowState.Idle : lost ? FlowState.Warning : FlowState.Normal;
             n.StatusText = !recycling.Accepting ? "RECEPCIÓN SUSPENDIDA" : lost ? "PÉRDIDAS EN PATIO" : "RECEPCIÓN ACTIVA";
-            n.MetricText = SetCasingReturnCommand.AddMinutes(t.Begin().Add("PRÓXIMA EN "), recycling.NextRemesaIn).Add(" · ×").Add(recycling.Intensity, "0.00").Text(n.MetricText);
+            if (t != null) n.MetricText = SetCasingReturnCommand.AddMinutes(t.Begin().Add("PRÓXIMA EN "), recycling.NextRemesaIn).Add(" · ×").Add(recycling.Intensity, "0.00").Text(n.MetricText);
         }
 
         /// <summary>"LAT, FUL" con lo que falta para cargar una máquina; "EN ESPERA DE CARGA" si no falta nada.</summary>
@@ -1040,8 +1066,9 @@ namespace Retaguardia.Presentation
                 double net = inRate - outRate;
                 double hours = net < -1e-9 ? stockNow / -net : double.PositiveInfinity;
 
-                // Los textos solo se recomponen cuando cambian sus cifras (la telemetría avanza por minuto).
-                if (stockNow != row.TextStock || inRate != row.TextIn || outRate != row.TextOut || room != row.TextRoom)
+                // Los textos solo se recomponen cuando cambian sus cifras (la telemetría avanza por minuto); solo el resumen no los
+                // compone (0.0.91).
+                if (!_summaryOnly && (stockNow != row.TextStock || inRate != row.TextIn || outRate != row.TextOut || room != row.TextRoom))
                 {
                     row.TextStock = stockNow;
                     row.TextIn = inRate;
@@ -1076,7 +1103,7 @@ namespace Retaguardia.Presentation
                     : nearFull ? -2
                     : hours < LowCoverageHours ? -3
                     : 0;
-                if (reason != row.TextReason)
+                if (!_summaryOnly && reason != row.TextReason)
                 {
                     row.TextReason = reason;
                     row.ReasonText = row.Starving > 0 ? _text.Begin().Add("FALTA EN ").Add(row.Starving).Add(row.Starving == 1 ? " PUESTO" : " PUESTOS").Text(row.ReasonText)
@@ -1229,7 +1256,7 @@ namespace Retaguardia.Presentation
                 if (!victims) continue;
                 n.Limiting = true;
                 n.State = FlowState.Warning;
-                n.StatusText = "A PLENA CARGA · LIMITANTE";
+                if (!_summaryOnly) n.StatusText = "A PLENA CARGA · LIMITANTE"; // Solo el resumen no tiene textos de nodo (0.0.91).
                 LimitingCount++;
             }
         }

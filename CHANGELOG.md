@@ -753,6 +753,19 @@ anterior, el panel conserva lo que ya mostraba.
   dice lo mismo, y el diario usa `TextLines`; `OpeningModel.AddClock` y `AddElapsed` (nuevos)
   componen lo mismo que `Clock` y `Elapsed`. En dos horas del escenario de estrés, el panel pasa de
   262 KB a 16 en sus 31 recomposiciones: lo que queda es la cuenta atrás, que cambia cada minuto.
+- **Resúmenes del tablero** (`ProductionDashboardModel`): para leer una línea de diagnóstico, de
+  plantas y de dirección, el tablero refrescaba un panel entero de cada uno, con sus fichas de
+  línea, sus tarjetas de planta y su diario, y un plano de fábrica entero para leer su línea corta.
+  Ahora compone esas tres líneas desde el estado con `AddDashboardText` y `DashboardAlert`
+  (nuevos), que cada panel usa también para la suya, y el plano del tablero
+  (`FactoryFlowModel(true)`, nuevo) calcula los estados de nodos, flujos y materiales y los
+  limitantes sin componer los textos de cada nodo y material, el diagnóstico, las cadenas ni la
+  ficha. En dos horas del escenario de estrés, en sus 31 recomposiciones, el diagnóstico pasa de
+  92 KB a 4, el plano de 79 KB a 36 (su disposición, cuando cambian las líneas), las plantas de
+  37 KB a 0,7 y la dirección de 27 KB a 5, y el tablero entero de 261 KB a 72. En la fase 3,
+  M.TABLERO pasa de 0,60 KB por refresco a 0,22, y asignan 19 de 60 refrescos en vez de 22; el
+  Puesto de Mando entero, de 4,5 a 4,1 KB. El avance del acopio se calcula en un solo sitio, sin el
+  tope en 1 de cada artículo, que sobraba.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1166,9 +1179,9 @@ Otras 9 líneas bajan entre 1,8 y 4,7 B; ninguna sube.
 En el escenario de estrés de la 0.0.90 (diez horas de juego a x100, sin sondas), la simulación pasa
 de 62–301 B por ciclo según la hora a 47–133, y la consola entera, de 6,2–17,6 KB por cuadro a
 1,1–1,9; el refresco rápido (el reloj, la radio y las alertas) pasa de 1,2–7,2 KB a 0,3–0,6. El
-parte de rendimiento del juego pasa de 615 a 276 KB/s asignados, y el pico de un cuadro, de 219 a
-75 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
-guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.465 KB, sin
+parte de rendimiento del juego pasa de 615 a 274 KB/s asignados, y el pico de un cuadro, de 219 a
+66 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
+guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.447 KB, sin
 deriva (vigilancia estable).
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
@@ -1184,7 +1197,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.90 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1376/1376, de ellas 220 nuevas:
+**Pruebas:** 1379/1379, de ellas 223 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1881,6 +1894,14 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   traspaso vencido a la espera de sus convoyes, y concluido; con hitos pendientes, en plazo, tarde
   y fuera de plazo, y con el diario. Lo que dice lo mismo conserva su cadena, y cada minuto solo
   asigna la cuenta atrás y lo que asigna la comprobación del requisito de la fase siguiente;
+- las líneas de diagnóstico, plantas y dirección del tablero dicen en cada paso lo que dicen un
+  panel recién creado y el tablero, con su alerta, y conservan su cadena sin asignar cuando dicen lo
+  mismo: el diagnóstico sin observar, despejado y con cuellos de botella; las plantas sin
+  autorizar, con horas, niveles, una reforma en obra, dos concluidas en la misma planta y otra
+  planta; la dirección sin autorizar, sin competencias, con obras, un acopio minuto a minuto hasta
+  su obra, las tres competencias y al retirarlas. El plano del tablero da en cada paso del plano de
+  fábrica los mismos estados, limitantes, recuentos, resumen y línea corta que el plano entero, sin
+  sus textos, y refrescado sin cambios no asigna;
 - el búfer busca lo último compuesto en un tramo de lo anterior igual que `IndexOf` ordinal sobre la
   cadena de antes, en listas vacías, con una parte, con varias, con mayúsculas y acentos, y con
   trozos que solo encajan a medias; y rechaza cada argumento fuera de rango con su nombre;

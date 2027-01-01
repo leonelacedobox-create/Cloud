@@ -139,7 +139,8 @@ namespace Retaguardia.Presentation
         /// <summary>Hay unidades detenidas o limitantes en el plano.</summary>
         public bool FactoryAlert { get; private set; }
 
-        private readonly FactoryFlowModel _factory = new FactoryFlowModel();
+        // Solo el resumen (0.0.91): el cuadro de mando lee la línea corta, los detenidos y los limitantes.
+        private readonly FactoryFlowModel _factory = new FactoryFlowModel(true);
 
         /// <summary>"PLANTAS: NIVEL MEDIO 12 · REFORMAS DISPONIBLES 2 · EN REFORMA 1" (0.0.21); vacío sin plantas visibles.</summary>
         public string PlantsText { get; private set; } = string.Empty;
