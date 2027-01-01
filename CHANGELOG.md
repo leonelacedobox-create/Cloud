@@ -467,6 +467,21 @@ anterior, el panel conserva lo que ya mostraba.
   3,3 KB a 0,0 KB en la campaña 2 (ninguno de los 60 refrescos asigna). El Puesto de Mando entero
   pasa de 21,0 a 18,3 KB en la fase 3, de 12,6 a 9,8 KB en la fase 4 y de 15,0 a 11,7 KB en la
   campaña 2.
+- **Cuadro de mando doctrinal al recomponer** (`DoctrineBoardModel`): concatenaba la cabecera, el
+  índice y su variación, el reparto de la ganancia, el aviso, la serie con un `StringBuilder`, el
+  título y el motivo de la recomendación, el parte, los cierres y los totales; de cada área, su
+  índice y su serie (otro `StringBuilder`); de cada indicador, su ganancia, sus tres partes, su nota
+  y sus orígenes de mayor peso (otro más); y de cada origen, su nombre y sus fuentes. Vaciaba y
+  volvía a llenar los cambios, y concatenaba la forma que leen las vistas. El título de un
+  expediente recomendado se concatenaba además en cada lectura (`DoctrineDocument.Title`). Ahora
+  compone todo en un búfer, conserva la cadena que dice lo mismo y cuenta lo que recompone en
+  `Compositions`. Los puntos, los porcentajes, las ganancias, el título y el motivo de la
+  recomendación, y las cifras y horas de la doctrina tienen versiones compuestas
+  (`DoctrineBoardState.AddPoints`, `AddPercent`, `AddGain`, `AddRecommendationTitle`,
+  `AddRecommendationReason`, `DoctrineState.AddNumber` y `AddHours`). Medido igual, el cuadro pasa
+  de 2,1 KB por refresco a 0,0 KB en la fase 3, de 2,5 KB a 0,0 KB en la fase 4 y de 2,7 KB a 0,0 KB
+  en la campaña 2 (ninguno de los 60 refrescos asigna). El Puesto de Mando entero pasa de 18,3 a
+  16,2 KB en la fase 3, de 9,8 a 7,4 KB en la fase 4 y de 11,7 a 9,1 KB en la campaña 2.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -898,7 +913,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.90 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1313/1313, de ellas 157 nuevas:
+**Pruebas:** 1316/1316, de ellas 160 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1295,6 +1310,23 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - el panel del árbol recompone 200 veces seguidas sin asignar memoria cuando lo que dice no cambia,
   con un pelo más de archivo en cada una, con la oficina sin constituir (normas adoptables que no se
   pueden adoptar) y constituida;
+- el panel del cuadro de mando doctrinal dice en cada comprobación lo mismo que un panel recién
+  creado y que la concatenación de siempre, también en su forma, en 40 comprobaciones a lo largo de
+  tres campañas: oculto;
+  la oficina sin constituir y constituida; cada recomendación (ninguna, sin medida al alcance,
+  redactar, reanudar un expediente suspendido y adoptar una norma); ganancias en porcentaje y en
+  puntos, enteras, con decimales y negativas; indicadores sin modificadores, con un origen y con más
+  de tres; el aviso de dependencia, de una pérdida, de varias y de las dos cosas; la serie vacía, de
+  un día y de varios, con variación positiva, negativa y nula; el parte; y el cierre de una y de dos
+  campañas. Lo que no cambia sigue siendo la misma cadena;
+- las versiones compuestas del cuadro (puntos, porcentajes y ganancias en los límites del redondeo,
+  del signo y del entero, cifras y horas de la doctrina, y el título y el motivo de cada
+  recomendación, también de una norma de segundo rango y de un guardado sin medida que conserva un
+  área) dicen lo mismo que con cadena, también detrás de otro texto, y rechazan un búfer nulo;
+- el panel del cuadro recompone 200 veces seguidas sin asignar memoria cuando lo que dice no cambia,
+  con una revisión más del cuadro en cada una: con la oficina sin constituir, con el primer corte y
+  un expediente al alcance, con serie, parte, cambios, pérdidas y dependencia, y con una norma al
+  alcance;
 - los topes compuestos dicen lo mismo que con cadena (enteros, decimales, millones y más), también
   detrás de otro texto, y las versiones compuestas de la ficha rechazan un búfer nulo;
 - la jefatura de operaciones, la inteligencia y el reconocimiento dicen en cada ciclo lo mismo que un

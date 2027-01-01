@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
 using Retaguardia.Core;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy.Personnel;
 using Retaguardia.Progression.Doctrine;
@@ -102,7 +101,8 @@ namespace Retaguardia.Presentation
         private readonly List<double> _series = new List<double>();
         private readonly int[] _top = new int[3];
         private readonly RefreshGate _gate = new RefreshGate();
-        private string _shape;
+        private readonly TextComposer _text = new TextComposer(256);
+        private string _shape, _shapeLast;
 
         public bool Visible { get; private set; }
 
@@ -173,8 +173,13 @@ namespace Retaguardia.Presentation
             if (_shape != null) return _shape;
             int indicators = 0;
             for (int i = 0; i < _areas.Count; i++) indicators += _areas[i].IndicatorList.Count;
-            return _shape = Visible + ":" + _areas.Count + ":" + indicators + ":" + _origins.Count + ":" + _changes.Count + ":" + _series.Count;
+            _text.Begin().Add(Visible ? "True" : "False").Add(':').Add(_areas.Count).Add(':').Add(indicators).Add(':').Add(_origins.Count).Add(':').Add(_changes.Count)
+                .Add(':').Add(_series.Count);
+            return _shape = _shapeLast = _text.Text(_shapeLast);
         }
+
+        /// <summary>Veces que el panel ha recompuesto sus textos tras pasar la puerta (0.0.91).</summary>
+        public int Compositions { get; private set; }
 
         public void Refresh(GameManager game)
         {
@@ -197,10 +202,16 @@ namespace Retaguardia.Presentation
             DoctrineSignature.Add(_gate, game.Context);
             if (!_gate.End()) return;
             using RefreshGate.Reading reads = _gate.Record();
+            Compositions++;
             _shape = null;
             Open = s.Open;
-            HeaderText = s.Board.Name + " · " + (s.CutMinute >= 0 ? "CORTE " + RearPersonnelState.When(s.CutMinute) : "SIN CORTE") + " · " + s.Indicators.Count + " INDICADORES · "
-                         + s.SourceTotal + " FUENTES";
+
+            // Cada texto se compone en el búfer y conserva su cadena si dice lo mismo (0.0.91).
+            TextComposer t = _text;
+            t.Begin().Add(s.Board.Name).Add(" · ");
+            if (s.CutMinute >= 0) RearPersonnelState.AddWhen(t.Add("CORTE "), s.CutMinute);
+            else t.Add("SIN CORTE");
+            HeaderText = t.Add(" · ").Add(s.Indicators.Count).Add(" INDICADORES · ").Add(s.SourceTotal).Add(" FUENTES").Text(HeaderText);
             if (!s.Started)
             {
                 IndexText = s.Open ? "EL CUADRO HACE SU PRIMER CORTE EN EL MINUTO EN CURSO." : "EL CUADRO ENTRA EN SERVICIO CON LA OFICINA DE DOCTRINA CONSTITUIDA.";
@@ -209,57 +220,71 @@ namespace Retaguardia.Presentation
             else
             {
                 double prev = s.PreviousIndex;
-                IndexText = "ÍNDICE DOCTRINAL " + DoctrineBoardState.Points(s.Index) + " / 100"
-                            + (s.Series.Count >= 2 ? " · " + Signed(s.Series[s.Series.Count - 1].Index - prev) + " EN 24 H" : string.Empty);
+                DoctrineBoardState.AddPoints(t.Begin().Add("ÍNDICE DOCTRINAL "), s.Index).Add(" / 100");
+                if (s.Series.Count >= 2) AddSigned(t.Add(" · "), s.Series[s.Series.Count - 1].Index - prev).Add(" EN 24 H");
+                IndexText = t.Text(IndexText);
                 IndexFill = Math.Max(0, Math.Min(1, s.Index / 100));
             }
 
             PermanentShare = s.PermanentShare;
             CampaignShare = s.CampaignShare;
             TransientShare = s.Dependence;
-            SharesText = "GANANCIA PERMANENTE " + DoctrineBoardState.Percent(s.PermanentShare) + " · DE CAMPAÑA " + DoctrineBoardState.Percent(s.CampaignShare)
-                         + " · TRANSITORIA " + DoctrineBoardState.Percent(s.Dependence);
-            string warning = s.Dependence > 0.5 ? "DEPENDENCIA ALTA DE MEDIDAS TRANSITORIAS: LO GANADO SE PIERDE AL VENCER." : string.Empty;
-            if (s.Burdened > 0) warning += (warning.Length > 0 ? " " : string.Empty) + s.Burdened + (s.Burdened == 1 ? " INDICADOR EN PÉRDIDA." : " INDICADORES EN PÉRDIDA.");
-            WarningText = warning;
-            Warning = warning.Length > 0;
+            DoctrineBoardState.AddPercent(t.Begin().Add("GANANCIA PERMANENTE "), s.PermanentShare).Add(" · DE CAMPAÑA ");
+            DoctrineBoardState.AddPercent(t, s.CampaignShare).Add(" · TRANSITORIA ");
+            SharesText = DoctrineBoardState.AddPercent(t, s.Dependence).Text(SharesText);
+            t.Begin();
+            if (s.Dependence > 0.5) t.Add("DEPENDENCIA ALTA DE MEDIDAS TRANSITORIAS: LO GANADO SE PIERDE AL VENCER.");
+            if (s.Burdened > 0)
+            {
+                if (t.Length > 0) t.Add(' ');
+                t.Add(s.Burdened).Add(s.Burdened == 1 ? " INDICADOR EN PÉRDIDA." : " INDICADORES EN PÉRDIDA.");
+            }
+
+            WarningText = t.Length > 0 ? t.Text(WarningText) : string.Empty;
+            Warning = WarningText.Length > 0;
 
             _series.Clear();
-            var st = new StringBuilder(48);
+            if (s.Series.Count > 0) t.Begin().Add("SERIE ").Add(s.Series.Count).Add(s.Series.Count == 1 ? " DÍA: " : " DÍAS: ");
             for (int i = 0; i < s.Series.Count; i++)
             {
                 _series.Add(Math.Max(0, Math.Min(1, s.Series[i].Index / 100)));
-                st.Append(i == 0 ? string.Empty : " · ").Append(DoctrineBoardState.Points(s.Series[i].Index));
+                DoctrineBoardState.AddPoints(i == 0 ? t : t.Add(" · "), s.Series[i].Index);
             }
 
-            SeriesText = s.Series.Count > 0 ? "SERIE " + s.Series.Count + (s.Series.Count == 1 ? " DÍA: " : " DÍAS: ") + st : "SIN SERIE TODAVÍA: PRIMER ASIENTO CON EL PARTE DE LAS " + RearPersonnelState.Clock(s.Board.ReportHour * 60) + ".";
+            SeriesText = s.Series.Count > 0
+                ? t.Text(SeriesText)
+                : RearPersonnelState.AddClock(t.Begin().Add("SIN SERIE TODAVÍA: PRIMER ASIENTO CON EL PARTE DE LAS "), s.Board.ReportHour * 60).Add('.').Text(SeriesText);
 
             RecommendationId = s.RecommendationId;
-            string title = s.RecommendationTitle();
-            RecommendationTitle = title.Length > 0 ? title : s.Open ? "SIN MEDIDA DOCTRINAL AL ALCANCE QUE MEJORE LOS INDICADORES" : "SIN RECOMENDACIÓN";
-            RecommendationReason = s.RecommendationReason();
-            CanFollow = s.Open && title.Length > 0;
-            FollowLabel = s.RecommendationKind == BoardRecommendationKind.Node ? "ADOPTAR" : title.StartsWith("REANUDAR", StringComparison.Ordinal) ? "REANUDAR" : "REDACTAR";
+            bool recommended = s.AddRecommendationTitle(t.Begin()).Length > 0;
+            RecommendationTitle = recommended ? t.Text(RecommendationTitle) : s.Open ? "SIN MEDIDA DOCTRINAL AL ALCANCE QUE MEJORE LOS INDICADORES" : "SIN RECOMENDACIÓN";
+            RecommendationReason = s.AddRecommendationReason(t.Begin()).Text(RecommendationReason);
+            CanFollow = s.Open && recommended;
+            FollowLabel = s.RecommendationKind == BoardRecommendationKind.Node ? "ADOPTAR"
+                : recommended && RecommendationTitle.StartsWith("REANUDAR", StringComparison.Ordinal) ? "REANUDAR" : "REDACTAR";
 
-            BuildAreas(s);
-            BuildOrigins(s);
+            BuildAreas(s, t);
+            BuildOrigins(s, t);
 
-            _changes.Clear();
-            for (int i = 0; i < s.Changes.Count; i++) _changes.Add(RearPersonnelState.When(s.Changes[i].Minute) + " · " + s.Changes[i].Text);
+            for (int i = 0; i < s.Changes.Count; i++) Set(_changes, i, RearPersonnelState.AddWhen(t.Begin(), s.Changes[i].Minute).Add(" · ").Add(s.Changes[i].Text));
+            Trim(_changes, s.Changes.Count);
 
             ReportTitle = s.Reports > 0 ? "ÚLTIMO PARTE DOCTRINAL" : "SIN PARTE TODAVÍA";
-            ReportText = s.LastReport.Length > 0 ? s.LastReport : "PRIMER PARTE A LAS " + RearPersonnelState.Clock(s.Board.ReportHour * 60) + " TRAS LA ENTRADA EN SERVICIO.";
-            var closes = new StringBuilder(48);
+            ReportText = s.LastReport.Length > 0
+                ? s.LastReport
+                : RearPersonnelState.AddClock(t.Begin().Add("PRIMER PARTE A LAS "), s.Board.ReportHour * 60).Add(" TRAS LA ENTRADA EN SERVICIO.").Text(ReportText);
+            t.Begin();
             for (int i = 0; i < s.Closes.Count; i++)
             {
-                closes.Append(i == 0 ? "CIERRE DE CAMPAÑAS ANTERIORES: " : " · ").Append("CAMPAÑA ").Append(s.Closes[i].Campaign).Append(' ').Append(DoctrineBoardState.Points(s.Closes[i].Index));
+                t.Add(i == 0 ? "CIERRE DE CAMPAÑAS ANTERIORES: " : " · ").Add("CAMPAÑA ").Add(s.Closes[i].Campaign).Add(' ');
+                DoctrineBoardState.AddPoints(t, s.Closes[i].Index);
             }
 
-            ClosesText = closes.ToString();
-            Totals = "PARTES " + s.Reports + " · CAMBIOS ANOTADOS " + s.TotalChanges + " · RECOMENDACIONES ATENDIDAS " + s.Adopted;
+            ClosesText = t.Text(ClosesText);
+            Totals = t.Begin().Add("PARTES ").Add(s.Reports).Add(" · CAMBIOS ANOTADOS ").Add(s.TotalChanges).Add(" · RECOMENDACIONES ATENDIDAS ").Add(s.Adopted).Text(Totals);
         }
 
-        private void BuildAreas(DoctrineBoardState s)
+        private void BuildAreas(DoctrineBoardState s, TextComposer t)
         {
             if (_areas.Count != s.Areas.Count)
             {
@@ -275,53 +300,55 @@ namespace Retaguardia.Presentation
                 row.Id = area.Id;
                 row.Name = area.Name;
                 row.Abbr = area.Definition.Abbr;
-                row.ScoreText = "ÍNDICE " + DoctrineBoardState.Points(area.Score) + " / 100";
+                row.ScoreText = DoctrineBoardState.AddPoints(t.Begin().Add("ÍNDICE "), area.Score).Add(" / 100").Text(row.ScoreText);
                 row.Fill = Math.Max(0, Math.Min(1, area.Score / 100));
                 row.Weakest = weakest == area;
                 row.Recommended = s.RecommendationArea == a;
                 row.SeriesList.Clear();
-                var st = new StringBuilder(32);
+                t.Begin().Add("SERIE: ");
                 for (int i = 0; i < s.Series.Count; i++)
                 {
                     double v = a < s.Series[i].Areas.Length ? s.Series[i].Areas[a] : 0;
                     row.SeriesList.Add(Math.Max(0, Math.Min(1, v / 100)));
-                    st.Append(i == 0 ? string.Empty : " · ").Append(DoctrineBoardState.Points(v));
+                    DoctrineBoardState.AddPoints(i == 0 ? t : t.Add(" · "), v);
                 }
 
-                row.SeriesText = s.Series.Count > 0 ? "SERIE: " + st : "SIN SERIE TODAVÍA";
+                row.SeriesText = s.Series.Count > 0 ? t.Text(row.SeriesText) : "SIN SERIE TODAVÍA";
                 if (row.IndicatorList.Count != area.Indicators.Count)
                 {
                     row.IndicatorList.Clear();
                     for (int i = 0; i < area.Indicators.Count; i++) row.IndicatorList.Add(new BoardIndicatorRow());
                 }
 
-                for (int i = 0; i < area.Indicators.Count; i++) Indicator(s, area.Indicators[i], row.IndicatorList[i]);
+                for (int i = 0; i < area.Indicators.Count; i++) Indicator(s, area.Indicators[i], row.IndicatorList[i], t);
             }
         }
 
-        private void Indicator(DoctrineBoardState s, BoardIndicator ind, BoardIndicatorRow row)
+        private void Indicator(DoctrineBoardState s, BoardIndicator ind, BoardIndicatorRow row, TextComposer t)
         {
             DoctrineBoardDefinition d = ind.Definition;
             row.Id = ind.Id;
             row.Name = ind.Name;
-            row.TotalText = DoctrineBoardState.Gain(d, ind.Total);
-            row.TiersText = "PERMANENTE " + DoctrineBoardState.Gain(d, ind.Permanent) + " · CAMPAÑA " + DoctrineBoardState.Gain(d, ind.Campaign) + " · TRANSITORIO "
-                            + DoctrineBoardState.Gain(d, ind.Transient);
+            row.TotalText = DoctrineBoardState.AddGain(t.Begin(), d, ind.Total).Text(row.TotalText);
+            DoctrineBoardState.AddGain(t.Begin().Add("PERMANENTE "), d, ind.Permanent).Add(" · CAMPAÑA ");
+            DoctrineBoardState.AddGain(t, d, ind.Campaign).Add(" · TRANSITORIO ");
+            row.TiersText = DoctrineBoardState.AddGain(t, d, ind.Transient).Text(row.TiersText);
             row.Fill = ind.Score;
-            row.ScoreText = "NOTA " + DoctrineBoardState.Points(ind.Score * 100) + " · OBJETIVO PERMANENTE " + DoctrineBoardState.Gain(d, d.Target);
+            DoctrineBoardState.AddPoints(t.Begin().Add("NOTA "), ind.Score * 100).Add(" · OBJETIVO PERMANENTE ");
+            row.ScoreText = DoctrineBoardState.AddGain(t, d, d.Target).Text(row.ScoreText);
             row.Negative = ind.Total < -1e-9;
             row.Dependent = ind.Transient > 1e-9 && ind.Transient > Math.Max(0, ind.Permanent) + Math.Max(0, ind.Campaign);
             int found = 0;
-            for (int t = 0; t < _top.Length; t++) _top[t] = -1;
+            for (int k = 0; k < _top.Length; k++) _top[k] = -1;
             for (int o = 0; o < s.Origins.Count; o++)
             {
                 double g = Math.Abs(ind.ByOrigin[o]);
                 if (g <= 1e-9) continue;
-                for (int t = 0; t < _top.Length; t++)
+                for (int k = 0; k < _top.Length; k++)
                 {
-                    if (_top[t] >= 0 && Math.Abs(ind.ByOrigin[_top[t]]) >= g) continue;
-                    for (int u = _top.Length - 1; u > t; u--) _top[u] = _top[u - 1];
-                    _top[t] = o;
+                    if (_top[k] >= 0 && Math.Abs(ind.ByOrigin[_top[k]]) >= g) continue;
+                    for (int u = _top.Length - 1; u > k; u--) _top[u] = _top[u - 1];
+                    _top[k] = o;
                     found++;
                     break;
                 }
@@ -333,18 +360,18 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            var sb = new StringBuilder(64);
-            for (int t = 0; t < _top.Length; t++)
+            t.Begin();
+            for (int k = 0; k < _top.Length; k++)
             {
-                if (_top[t] < 0) continue;
-                if (sb.Length > 0) sb.Append(" · ");
-                sb.Append(s.Origins[_top[t]].Abbr).Append(' ').Append(DoctrineBoardState.Gain(d, ind.ByOrigin[_top[t]]));
+                if (_top[k] < 0) continue;
+                if (t.Length > 0) t.Add(" · ");
+                DoctrineBoardState.AddGain(t.Add(s.Origins[_top[k]].Abbr).Add(' '), d, ind.ByOrigin[_top[k]]);
             }
 
-            row.OriginsText = sb.ToString();
+            row.OriginsText = t.Text(row.OriginsText);
         }
 
-        private void BuildOrigins(DoctrineBoardState s)
+        private void BuildOrigins(DoctrineBoardState s, TextComposer t)
         {
             if (_origins.Count != s.Origins.Count)
             {
@@ -363,10 +390,11 @@ namespace Retaguardia.Presentation
                 }
 
                 row.Id = origin.Id;
-                row.Name = origin.Definition.Name + " (" + origin.Abbr + ")";
+                row.Name = t.Begin().Add(origin.Definition.Name).Add(" (").Add(origin.Abbr).Add(')').Text(row.Name);
                 row.Tier = origin.Tier;
                 row.TierText = TierName(origin.Tier);
-                row.SourcesText = origin.Sources + (origin.Sources == 1 ? " FUENTE · " : " FUENTES · ") + touched + (touched == 1 ? " INDICADOR" : " INDICADORES");
+                row.SourcesText = t.Begin().Add(origin.Sources).Add(origin.Sources == 1 ? " FUENTE · " : " FUENTES · ").Add(touched).Add(touched == 1 ? " INDICADOR" : " INDICADORES")
+                    .Text(row.SourcesText);
                 row.Active = origin.Sources > 0;
             }
         }
@@ -381,7 +409,18 @@ namespace Retaguardia.Presentation
             }
         }
 
-        private static string Signed(double v) => (v < 0 ? "−" : "+") + Math.Abs(v).ToString("0.0", CultureInfo.InvariantCulture);
+        private static TextComposer AddSigned(TextComposer into, double v) => into.Add(v < 0 ? "−" : "+").Add(Math.Abs(v), "0.0");
+
+        private static void Set(List<string> list, int i, TextComposer t)
+        {
+            if (i < list.Count) list[i] = t.Text(list[i]);
+            else list.Add(t.ToString());
+        }
+
+        private static void Trim<T>(List<T> list, int n)
+        {
+            if (list.Count > n) list.RemoveRange(n, list.Count - n);
+        }
 
         /// <summary>Cursa la orden de atender la recomendación que el mando tiene a la vista.</summary>
         public static FollowBoardRecommendationCommand Follow(GameManager game, DoctrineBoardModel model)

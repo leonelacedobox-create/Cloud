@@ -7,6 +7,7 @@ using Retaguardia.Core.Diagnostics;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -713,6 +714,17 @@ namespace Retaguardia.Progression.Doctrine
             return string.Empty;
         }
 
+        /// <summary>El mismo texto que <see cref="RecommendationTitle"/>, compuesto en <paramref name="into"/>; nada sin recomendación (0.0.91).</summary>
+        public TextComposer AddRecommendationTitle(TextComposer into)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            DoctrineDocument d = RecommendedDocument;
+            if (d != null) return into.Add(_doctrine.StatusOf(d) == DoctrineStatus.Suspended ? "REANUDAR " : "REDACTAR ").Add(d.Definition.Code).Add(' ').Add(d.Definition.Name);
+            DoctrineTreeNode n = RecommendedNode;
+            if (n != null) return into.Add("ADOPTAR ").Add(n.Name).Add(" R").Add(n.Rank + 1).Add(" POR ").Add(n.NextCost).Add(' ').Add(_tree.ItemAbbr);
+            return into;
+        }
+
         /// <summary>Motivo: "FRENTE 32 → 41 (+9), ÍNDICE DOCTRINAL +2.3. VIGILANCIA +4 %; CODIFICACIÓN EN 26 H".</summary>
         public string RecommendationReason()
         {
@@ -725,6 +737,22 @@ namespace Retaguardia.Progression.Doctrine
             DoctrineTreeNode n = RecommendedNode;
             if (n != null) return text + ". " + DoctrineTreeState.EffectText(n.Definition, 1) + "; EN VIGOR AL ADOPTARLA";
             return text;
+        }
+
+        /// <summary>El mismo texto que <see cref="RecommendationReason"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        public TextComposer AddRecommendationReason(TextComposer into)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            if (RecommendationKind == BoardRecommendationKind.None || RecommendationArea < 0 || RecommendationArea >= _areas.Count) return into;
+            BoardArea a = _areas[RecommendationArea];
+            AddPoints(into.Add(a.Name).Add(' '), a.Score).Add(" → ");
+            AddPoints(into, a.Score + RecommendationGain).Add(" (+");
+            AddPoints(into, RecommendationGain).Add("), ÍNDICE DOCTRINAL +").Add(RecommendationOverall, "0.0");
+            DoctrineDocument d = RecommendedDocument;
+            if (d != null) return DoctrineState.AddHours(into.Add(". ").Add(d.Definition.Measures).Add("; CODIFICACIÓN EN "), _doctrine.HoursToCodify(d));
+            DoctrineTreeNode n = RecommendedNode;
+            if (n != null) return DoctrineTreeState.AddEffectText(into.Add(". "), n.Definition, 1).Add("; EN VIGOR AL ADOPTARLA");
+            return into;
         }
 
         // ---------------------------------------------------------------- Parte diario y serie
@@ -761,6 +789,30 @@ namespace Retaguardia.Progression.Doctrine
             }
 
             return sign + (v * 100).ToString("0.0", CultureInfo.InvariantCulture) + " %";
+        }
+
+        /// <summary>El mismo texto que <see cref="Points"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        public static TextComposer AddPoints(TextComposer into, double v)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            return into.Add(Math.Round(v), "0");
+        }
+
+        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        public static TextComposer AddPercent(TextComposer into, double share)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            return into.Add(Math.Round(share * 100), "0").Add(" %");
+        }
+
+        /// <summary>El mismo texto que <see cref="Gain"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        public static TextComposer AddGain(TextComposer into, DoctrineBoardDefinition d, double g)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            into.Add(g < -1e-12 ? "−" : "+");
+            double v = Math.Abs(g);
+            if (d.Scale == BoardScale.Additive) return into.Add(v, Math.Abs(v - Math.Round(v)) < 1e-9 ? "0" : "0.0").Add(' ').Add(d.Unit);
+            return into.Add(v * 100, "0.0").Add(" %");
         }
 
         /// <summary>"IND 40 · LOG 22 · FRE 51 · RET 18".</summary>

@@ -7,6 +7,7 @@ using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
 using Retaguardia.Core.Stats;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -416,6 +417,23 @@ namespace Retaguardia.Progression.Doctrine
             if (hours < 0) return "—";
             if (hours < 48) return Number(Math.Ceiling(hours * 10) / 10) + " H";
             return Number(Math.Round(hours / 24, 1)) + " DÍAS";
+        }
+
+        /// <summary>El mismo texto que <see cref="Number"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        public static TextComposer AddNumber(TextComposer into, double value)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            double r = Math.Round(value, 1);
+            return into.Add(r, Math.Abs(r - Math.Round(r)) < 1e-9 ? "0" : "0.0");
+        }
+
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        public static TextComposer AddHours(TextComposer into, double hours)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            if (hours < 0) return into.Add("—");
+            if (hours < 48) return AddNumber(into, Math.Ceiling(hours * 10) / 10).Add(" H");
+            return AddNumber(into, Math.Round(hours / 24, 1)).Add(" DÍAS");
         }
 
         public static string Source(DoctrineDefinition d) => SourcePrefix + d.Id;
