@@ -155,7 +155,7 @@ namespace Retaguardia.Presentation
         /// <summary>Cambia cuando cambia el número de filas (la vista reconstruye sus líneas).</summary>
         public int StructureRevision { get; private set; }
 
-        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.90): la puerta de refresco lo deja en su sitio si nada cambia.</summary>
+        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.91): la puerta de refresco lo deja en su sitio si nada cambia.</summary>
         public int Compositions { get; private set; }
 
         public void Refresh(GameManager game)
@@ -176,14 +176,14 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.90): la firma común de la logística.
+            // Puerta de refresco (0.0.91): la firma común de la logística.
             _gate.Begin(game);
             LogisticsSignature.Add(_gate, game.Context);
             if (!_gate.End()) return;
             using RefreshGate.Reading reads = _gate.Record();
             Compositions++;
             SimulationContext context = game.Context;
-            // Al recomponer, los textos se componen en un búfer y conservan la cadena que dice lo mismo (0.0.90).
+            // Al recomponer, los textos se componen en un búfer y conservan la cadena que dice lo mismo (0.0.91).
             TextComposer t = _text;
             BindUnits(state);
             BindTypes(context, state, economy);
@@ -282,7 +282,7 @@ namespace Retaguardia.Presentation
 
         /// <summary>
         /// "LISTO EN DIN · REPOSTANDO 40 %", "EN SERVICIO: CONVOY 3", "EN BASE · CHASIS FUERA DE SERVICIO"…, compuesto en
-        /// <paramref name="into"/> sin crear cadenas (0.0.90); lo usan el parque y el taller.
+        /// <paramref name="into"/> sin crear cadenas (0.0.91); lo usan el parque y el taller.
         /// </summary>
         internal static TextComposer AddStatusOf(TextComposer into, FleetUnit u)
         {
@@ -365,7 +365,7 @@ namespace Retaguardia.Presentation
             return sb.ToString();
         }
 
-        /// <summary>El mismo texto que <see cref="SpecOf"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
+        /// <summary>El mismo texto que <see cref="SpecOf"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
         public static TextComposer AddSpecOf(TextComposer into, VehicleDefinition v)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -454,7 +454,7 @@ namespace Retaguardia.Presentation
         /// <summary>"FLOTA: 3 VEHÍCULOS (2 LIG, 1 TTE) · 3 LISTOS · 1 ALTA EN PREPARACIÓN".</summary>
         public static string DashboardText(GameManager game) => AddDashboardText(new TextComposer(), game).ToString();
 
-        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
+        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
         public static TextComposer AddDashboardText(TextComposer into, GameManager game)
         {
             FleetState state;

@@ -126,6 +126,7 @@ namespace Retaguardia.Presentation
                 _sb.Append(" · ").Append(w.Collections).Append(w.Collections == 1 ? " RECOLECCIÓN EN " : " RECOLECCIONES EN ").Append(w.Seconds.ToString("0", c)).Append(" S");
             }
 
+            if (m.HeapProbe != null) AppendHeap(m.Heap, c);
             MemoryText = _sb.ToString();
 
             _sb.Clear();
@@ -150,6 +151,37 @@ namespace Retaguardia.Presentation
             }
 
             SystemsText = _sb.ToString();
+        }
+
+        /// <summary>
+        /// 0.0.90: memoria retenida (suelo tras recolección del tramo más reciente) y su tendencia en la ventana de la
+        /// vigilancia: en medición hasta reunir los tramos mínimos, estable, o crece o desciende tantos KB por minuto.
+        /// </summary>
+        private void AppendHeap(HeapWatch heap, CultureInfo c)
+        {
+            if (heap.Count == 0)
+            {
+                _sb.Append(" · RETENIDA SIN LECTURA TRAS RECOLECCIÓN");
+                return;
+            }
+
+            _sb.Append(" · RETENIDA ").Append((heap.Floor / 1048576.0).ToString("0.0", c)).Append(" MB TRAS RECOLECCIÓN · ");
+            string span = heap.SpanMinutes.ToString("0", c);
+            switch (heap.Trend)
+            {
+                case HeapTrend.Stable:
+                    _sb.Append("ESTABLE EN ").Append(span).Append(" MIN");
+                    break;
+                case HeapTrend.Rising:
+                    _sb.Append("CRECE ").Append(Kilobytes(heap.SlopePerMinute)).Append(" KB/MIN EN ").Append(span).Append(" MIN");
+                    break;
+                case HeapTrend.Falling:
+                    _sb.Append("DESCIENDE ").Append(Kilobytes(-heap.SlopePerMinute)).Append(" KB/MIN EN ").Append(span).Append(" MIN");
+                    break;
+                default:
+                    _sb.Append("TENDENCIA EN MEDICIÓN (").Append(heap.Count).Append('/').Append(HeapWatch.MinBuckets).Append(" TRAMOS)");
+                    break;
+            }
         }
 
         private int TopByCost(SystemScheduler systems)

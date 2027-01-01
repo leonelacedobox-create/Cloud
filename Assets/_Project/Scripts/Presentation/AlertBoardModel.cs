@@ -4,6 +4,7 @@ using System.Text;
 using Retaguardia.Combat.Alerts;
 using Retaguardia.Core;
 using Retaguardia.Core.Logging;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 
 namespace Retaguardia.Presentation
@@ -73,6 +74,19 @@ namespace Retaguardia.Presentation
 
         private readonly List<AlertRow> _rows = new List<AlertRow>();
         private readonly Dictionary<string, Precedence> _bySector = new Dictionary<string, Precedence>();
+
+        // 0.0.90: la cola se recompone cada minuto de simulación; orden, textos y prosignos se reutilizan y una cadena solo
+        // se crea cuando su texto cambia.
+        private readonly List<FrontAlert> _order = new List<FrontAlert>();
+        private readonly StringBuilder _sb = new StringBuilder(256);
+        private static readonly Comparison<FrontAlert> ByUrgency = (a, b) =>
+        {
+            if (a.Acknowledged != b.Acknowledged) return a.Acknowledged ? 1 : -1;
+            if (a.Precedence != b.Precedence) return b.Precedence.CompareTo(a.Precedence);
+            return a.Number.CompareTo(b.Number);
+        };
+
+        private static readonly string[] Prosigns = BuildProsigns();
         private long _seenSignals = -1;
         private long _shapeNow = -1;
         private int _shapeCount = -1;
@@ -200,13 +214,10 @@ namespace Retaguardia.Presentation
             while (_rows.Count < state.Alerts.Count) _rows.Add(new AlertRow());
             while (_rows.Count > state.Alerts.Count) _rows.RemoveAt(_rows.Count - 1);
             _bySector.Clear();
-            var order = new List<FrontAlert>(state.Alerts);
-            order.Sort((a, b) =>
-            {
-                if (a.Acknowledged != b.Acknowledged) return a.Acknowledged ? 1 : -1;
-                if (a.Precedence != b.Precedence) return b.Precedence.CompareTo(a.Precedence);
-                return a.Number.CompareTo(b.Number);
-            });
+            List<FrontAlert> order = _order;
+            order.Clear();
+            for (int i = 0; i < state.Alerts.Count; i++) order.Add(state.Alerts[i]);
+            order.Sort(ByUrgency);
             Open = order.Count;
             Pending = 0;
             FlashPending = false;
@@ -223,13 +234,22 @@ namespace Retaguardia.Presentation
                 r.Title = a.Title;
                 r.Detail = a.Detail;
                 r.Precedence = a.Precedence;
-                r.Prosign = FrontAlertState.Prosign(a.Precedence);
+                r.Prosign = ProsignOf(a.Precedence);
                 r.Acknowledged = a.Acknowledged;
-                r.AgeText = a.Acknowledged
-                    ? "ACUSADA A LOS " + FrontAlertState.Minutes(a.AcknowledgedAt - a.LastCall)
-                    : "HACE " + FrontAlertState.Minutes(now - a.LastCall);
-                r.NextText = NextText(a, now);
-                r.Text = r.Prosign + " " + a.Number + " · " + a.Title + " · " + a.Detail + " · " + r.AgeText + (r.NextText.Length > 0 ? " · " + r.NextText : string.Empty);
+                if (a.Acknowledged) TextCompose.AppendMinutes(_sb.Append("ACUSADA A LOS "), a.AcknowledgedAt - a.LastCall);
+                else TextCompose.AppendMinutes(_sb.Append("HACE "), now - a.LastCall);
+                string age = r.AgeText;
+                TextCompose.Commit(_sb, ref age);
+                r.AgeText = age;
+                AppendNext(_sb, a, now);
+                string next = r.NextText;
+                TextCompose.Commit(_sb, ref next);
+                r.NextText = next;
+                TextCompose.AppendInt(_sb.Append(r.Prosign).Append(' '), a.Number).Append(" · ").Append(a.Title).Append(" · ").Append(a.Detail).Append(" · ").Append(r.AgeText);
+                if (r.NextText.Length > 0) _sb.Append(" · ").Append(r.NextText);
+                string text = r.Text;
+                TextCompose.Commit(_sb, ref text);
+                r.Text = text;
                 if (a.Acknowledged) continue;
                 Pending++;
                 if (top == null) top = a;
@@ -242,55 +262,72 @@ namespace Retaguardia.Presentation
             BannerVisible = top != null;
             BannerNumber = top != null ? top.Number : 0;
             BannerPrecedence = top != null ? top.Precedence : Precedence.Routine;
-            BannerText = top != null
-                ? "ALERTA " + top.Precedence.ToLabel() + " " + top.Number + " · " + top.Title + " · " + top.Detail + (Pending > 1 ? " · " + (Pending - 1) + " MÁS SIN ACUSE" : string.Empty)
-                : string.Empty;
+            StringBuilder sb = _sb;
+            if (top != null)
+            {
+                TextCompose.AppendInt(sb.Append("ALERTA ").Append(top.Precedence.ToLabel()).Append(' '), top.Number).Append(" · ").Append(top.Title).Append(" · ").Append(top.Detail);
+                if (Pending > 1) TextCompose.AppendInt(sb.Append(" · "), Pending - 1).Append(" MÁS SIN ACUSE");
+            }
 
-            var sb = new StringBuilder();
+            string banner = BannerText;
+            TextCompose.Commit(sb, ref banner);
+            BannerText = banner;
             if (Open == 0) sb.Append("SIN ALERTAS ABIERTAS");
             else
             {
-                sb.Append(Open).Append(Open == 1 ? " ALERTA ABIERTA" : " ALERTAS ABIERTAS");
-                if (Pending > 0) sb.Append(" · ").Append(Pending).Append(" SIN ACUSE");
+                TextCompose.AppendInt(sb, Open).Append(Open == 1 ? " ALERTA ABIERTA" : " ALERTAS ABIERTAS");
+                if (Pending > 0) TextCompose.AppendInt(sb.Append(" · "), Pending).Append(" SIN ACUSE");
                 for (int p = (int)Precedence.Flash; p >= (int)Precedence.Priority; p--)
                 {
                     int n = state.CountAt((Precedence)p);
-                    if (n > 0) sb.Append(" · ").Append(FrontAlertState.Prosign((Precedence)p)).Append(' ').Append(n);
+                    if (n > 0) TextCompose.AppendInt(sb.Append(" · ").Append(ProsignOf((Precedence)p)).Append(' '), n);
                 }
             }
 
-            HeaderText = sb.ToString();
-            sb.Clear();
-            sb.Append("DESDE EL ENLACE: ").Append(state.TotalRaised).Append(state.TotalRaised == 1 ? " ALERTA" : " ALERTAS");
-            if (state.TotalEscalated > 0) sb.Append(" · ").Append(state.TotalEscalated).Append(state.TotalEscalated == 1 ? " ELEVADA" : " ELEVADAS").Append(" SIN ACUSE");
+            string header = HeaderText;
+            TextCompose.Commit(sb, ref header);
+            HeaderText = header;
+            TextCompose.AppendInt(sb.Append("DESDE EL ENLACE: "), state.TotalRaised).Append(state.TotalRaised == 1 ? " ALERTA" : " ALERTAS");
+            if (state.TotalEscalated > 0) TextCompose.AppendInt(sb.Append(" · "), state.TotalEscalated).Append(state.TotalEscalated == 1 ? " ELEVADA" : " ELEVADAS").Append(" SIN ACUSE");
             if (state.TotalAcknowledged > 0)
             {
-                sb.Append(" · ACUSE MEDIO ").Append(FrontAlertState.Minutes((long)Math.Round(state.MeanAck))).Append(" · PEOR ").Append(FrontAlertState.Minutes(state.WorstAck));
+                TextCompose.AppendMinutes(sb.Append(" · ACUSE MEDIO "), (long)Math.Round(state.MeanAck));
+                TextCompose.AppendMinutes(sb.Append(" · PEOR "), state.WorstAck);
             }
 
-            if (state.TotalClosed > 0) sb.Append(" · ").Append(state.TotalClosed).Append(state.TotalClosed == 1 ? " CERRADA" : " CERRADAS");
-            StatsText = sb.ToString();
+            if (state.TotalClosed > 0) TextCompose.AppendInt(sb.Append(" · "), state.TotalClosed).Append(state.TotalClosed == 1 ? " CERRADA" : " CERRADAS");
+            string stats = StatsText;
+            TextCompose.Commit(sb, ref stats);
+            StatsText = stats;
         }
 
-        private static string NextText(FrontAlert a, long now)
+        private static string[] BuildProsigns()
+        {
+            var all = new string[(int)Precedence.Flash + 1];
+            for (int i = 0; i < all.Length; i++) all[i] = FrontAlertState.Prosign((Precedence)i);
+            return all;
+        }
+
+        private static string ProsignOf(Precedence p) => (int)p >= 0 && (int)p < Prosigns.Length ? Prosigns[(int)p] : FrontAlertState.Prosign(p);
+
+        /// <summary>Lo que sigue en la alerta ("ELEVA A Z EN 18 MIN", "REPITE EN 6 MIN", "REMITE EN 9 MIN" o nada).</summary>
+        private static void AppendNext(StringBuilder sb, FrontAlert a, long now)
         {
             if (a.EaseSince >= 0)
             {
-                long left = Math.Max(0, a.Rule.HoldMinutes - (now - a.EaseSince));
-                return "REMITE EN " + FrontAlertState.Minutes(left);
+                TextCompose.AppendMinutes(sb.Append("REMITE EN "), Math.Max(0, a.Rule.HoldMinutes - (now - a.EaseSince)));
+                return;
             }
 
-            if (a.Acknowledged) return string.Empty;
+            if (a.Acknowledged) return;
             if (a.Rule.EscalateMinutes > 0 && a.Precedence < Precedence.Flash)
             {
-                long left = Math.Max(0, a.Rule.EscalateMinutes - (now - a.PrecedenceSince));
-                return "ELEVA A " + FrontAlertState.Prosign(a.Precedence + 1) + " EN " + FrontAlertState.Minutes(left);
+                TextCompose.AppendMinutes(sb.Append("ELEVA A ").Append(ProsignOf(a.Precedence + 1)).Append(" EN "), Math.Max(0, a.Rule.EscalateMinutes - (now - a.PrecedenceSince)));
+                return;
             }
 
             long due = FrontAlertState.RepeatDue(a);
-            if (due >= 0) return "REPITE EN " + FrontAlertState.Minutes(Math.Max(0, due - now));
-
-            return string.Empty;
+            if (due >= 0) TextCompose.AppendMinutes(sb.Append("REPITE EN "), Math.Max(0, due - now));
         }
 
         /// <summary>Acuse de recibo de una alerta.</summary>

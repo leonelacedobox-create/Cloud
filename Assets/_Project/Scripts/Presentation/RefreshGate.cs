@@ -7,7 +7,7 @@ using Retaguardia.Economy;
 namespace Retaguardia.Presentation
 {
     /// <summary>
-    /// Puerta de refresco (0.0.90): firma de todo lo que un panel lee. Si la firma coincide con la del
+    /// Puerta de refresco (0.0.91): firma de todo lo que un panel lee. Si la firma coincide con la del
     /// refresco anterior, el panel no recompone nada y conserva lo que ya mostraba, sin asignar memoria.
     /// </summary>
     /// <remarks>
@@ -52,7 +52,7 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>
-        /// Empieza la firma de una parte de un panel (0.0.90): partida, estado de la partida y órdenes ejecutadas, sin el
+        /// Empieza la firma de una parte de un panel (0.0.91): partida, estado de la partida y órdenes ejecutadas, sin el
         /// minuto ni los modificadores. La parte añade del tiempo y de los modificadores solo lo que muestra: una cuenta
         /// atrás mientras la hay, la hora, un factor por su valor.
         /// </summary>

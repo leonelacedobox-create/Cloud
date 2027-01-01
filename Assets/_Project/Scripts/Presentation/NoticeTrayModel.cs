@@ -93,6 +93,9 @@ namespace Retaguardia.Presentation
         /// <summary>Avisos que se conservan: al pasar, salen primero los leídos y resueltos más antiguos.</summary>
         public const int MaxRows = 80;
 
+        /// <summary>Claves de serie en caché como mucho (0.0.90).</summary>
+        public const int MaxSerialKeys = 256;
+
         /// <summary>Minutos tras resolverse en que una condición que vuelve reabre su mismo aviso en lugar de abrir otro.</summary>
         public const long ReopenWindow = 60;
 
@@ -870,6 +873,8 @@ namespace Retaguardia.Presentation
         {
             if (!_serialKeys.TryGetValue(serial, out string key))
             {
+                // 0.0.90: la caché sobrevive a repliegues y cargas; se vacía al llenarse para no crecer en sesiones largas.
+                if (_serialKeys.Count >= MaxSerialKeys) _serialKeys.Clear();
                 key = serial.ToString(CultureInfo.InvariantCulture);
                 _serialKeys[serial] = key;
             }

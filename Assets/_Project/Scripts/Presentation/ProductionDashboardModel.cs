@@ -64,7 +64,7 @@ namespace Retaguardia.Presentation
 
         private readonly List<SupplyRow> _supply = new List<SupplyRow>();
         private readonly List<Bottleneck> _bottlenecks = new List<Bottleneck>();
-        // 0.0.90: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa.
+        // 0.0.91: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa.
         private readonly TextComposer _text = new TextComposer();
         private readonly RefreshGate _gate = new RefreshGate();
 
@@ -224,7 +224,7 @@ namespace Retaguardia.Presentation
             ItemCatalog items = economy.Catalog;
             Stockpile stock = economy.Base;
 
-            // Puerta de refresco (0.0.90): el tablero resume la industria, que cambia en cada ciclo; sin un ciclo de
+            // Puerta de refresco (0.0.91): el tablero resume la industria, que cambia en cada ciclo; sin un ciclo de
             // por medio (en pausa, o con la pestaña refrescando más deprisa que la simulación) no recompone. Entran
             // también las existencias de Base y los contadores, por si cambian fuera de un ciclo.
             _gate.Begin(game);

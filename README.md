@@ -4,7 +4,7 @@ Juego incremental táctico de logística militar y suministros en una guerra con
 apocalipsis zombie. El jugador dirige la retaguardia: fabrica munición, la paletiza,
 la mueve en convoyes y sostiene los sectores del frente.
 
-**Versión actual:** `0.0.91`. Qué incluye cada versión: [CHANGELOG.md](CHANGELOG.md);
+**Versión actual:** `0.0.92`. Qué incluye cada versión: [CHANGELOG.md](CHANGELOG.md);
 diseño técnico: [Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md).
 
 ## Requisitos
@@ -38,6 +38,7 @@ diseño técnico: [Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md).
 Tools/verify.sh                  # metas, compilación, pruebas y simulación sin cabeza
 dotnet run --project Tools/Dotnet/Headless -c Release -- --hours 72
 dotnet run --project Tools/Dotnet/Headless -c Release -- --transcript radio.log
+dotnet run --project Tools/Dotnet/Headless -c Release -- --only Stress --stress-hours 20
 ```
 
 ## Estructura

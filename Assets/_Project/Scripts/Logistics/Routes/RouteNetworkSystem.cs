@@ -338,10 +338,10 @@ namespace Retaguardia.Logistics.Routes
 
         public static string Km(double km) => km.ToString("0.#", CultureInfo.InvariantCulture) + " KM";
 
-        /// <summary>El mismo texto que <see cref="Label(RouteDefinition)"/>, compuesto sin crear cadenas (0.0.90).</summary>
+        /// <summary>El mismo texto que <see cref="Label(RouteDefinition)"/>, compuesto sin crear cadenas (0.0.91).</summary>
         public static TextComposer AddLabel(TextComposer into, RouteDefinition d) => into.Add(d.Name).Add(" (").Add(d.From.Callsign).Add('–').Add(d.To.Callsign).Add(')');
 
-        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto sin crear cadenas (0.0.90).</summary>
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto sin crear cadenas (0.0.91).</summary>
         public static TextComposer AddHours(TextComposer into, double minutes)
         {
             long total = (long)Math.Round(Math.Max(0, minutes));
@@ -351,10 +351,10 @@ namespace Retaguardia.Logistics.Routes
             return m == 0 ? into.Add(h).Add(" H") : into.Add(h).Add(" H ").Add(m).Add(" MIN");
         }
 
-        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto sin crear cadenas (0.0.90).</summary>
+        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto sin crear cadenas (0.0.91).</summary>
         public static TextComposer AddPercent(TextComposer into, double fraction) => into.Add(fraction * 100, "0.#").Add(" %");
 
-        /// <summary>El mismo texto que <see cref="Km"/>, compuesto sin crear cadenas (0.0.90).</summary>
+        /// <summary>El mismo texto que <see cref="Km"/>, compuesto sin crear cadenas (0.0.91).</summary>
         public static TextComposer AddKm(TextComposer into, double km) => into.Add(km, "0.#").Add(" KM");
     }
 }

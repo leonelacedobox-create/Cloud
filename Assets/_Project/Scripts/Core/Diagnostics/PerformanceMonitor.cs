@@ -73,6 +73,10 @@ namespace Retaguardia.Core.Diagnostics
         private int _collectStart;
         private Func<long> _allocationProbe;
         private Func<int> _collectionProbe;
+        private Func<long> _heapProbe;
+        private Func<int> _fullCollectionProbe;
+        private int _lastFull = -1;
+        private HeapWatch _heap = new HeapWatch();
 
         /// <summary>
         /// Sonda de memoria asignada en el hilo principal (bytes acumulados), p. ej.
@@ -89,6 +93,43 @@ namespace Retaguardia.Core.Diagnostics
         {
             get => _collectionProbe;
             set => _collectionProbe = value;
+        }
+
+        /// <summary>
+        /// 0.0.90: sonda de memoria ocupada (bytes, sin forzar recolección), p. ej. <c>() =&gt; GC.GetTotalMemory(false)</c>.
+        /// Se lee solo al cerrar un cuadro en que hubo recolección, y la lectura alimenta <see cref="Heap"/>. Si falla, se
+        /// desactiva sola.
+        /// </summary>
+        public Func<long> HeapProbe
+        {
+            get => _heapProbe;
+            set => _heapProbe = value;
+        }
+
+        /// <summary>
+        /// 0.0.90: sonda de recolecciones completas (contador acumulado), p. ej. <c>() =&gt; GC.CollectionCount(GC.MaxGeneration)</c>.
+        /// Con ella la memoria ocupada solo se lee tras una recolección completa, la única que deja la memoria retenida (en
+        /// un recolector por generaciones, tras una parcial queda la basura de las generaciones viejas); en un recolector
+        /// sin generaciones toda recolección es completa. Sin ella, se lee tras cualquier recolección del cuadro.
+        /// </summary>
+        public Func<int> FullCollectionProbe
+        {
+            get => _fullCollectionProbe;
+            set
+            {
+                _fullCollectionProbe = value;
+                _lastFull = -1;
+            }
+        }
+
+        /// <summary>
+        /// 0.0.90: vigilancia de la memoria retenida. El anfitrión puede dar la misma a cada núcleo que abre (repliegue,
+        /// carga), para que la tendencia abarque toda la sesión y no solo la campaña en curso.
+        /// </summary>
+        public HeapWatch Heap
+        {
+            get => _heap;
+            set => _heap = value ?? new HeapWatch();
         }
 
         /// <summary>Presupuesto de simulación por cuadro (ms) con que se cuentan los cuadros que lo exceden.</summary>
@@ -176,6 +217,13 @@ namespace Retaguardia.Core.Diagnostics
             TotalAllocatedBytes += _current.AllocatedBytes;
             TotalCollections += _current.Collections;
             TotalSeconds += _currentDelta;
+            _heap.Advance(_currentDelta);
+            if (_heapProbe != null && CollectedFully())
+            {
+                long heap = ReadHeap();
+                if (heap > 0) _heap.Observe(heap);
+            }
+
             if (_current.SimulationMs > PeakSimulationMs) PeakSimulationMs = _current.SimulationMs;
             if (_current.InterfaceMs > PeakInterfaceMs) PeakInterfaceMs = _current.InterfaceMs;
             if (_current.AllocatedBytes > PeakAllocatedBytes) PeakAllocatedBytes = _current.AllocatedBytes;
@@ -237,6 +285,42 @@ namespace Retaguardia.Core.Diagnostics
             catch (Exception)
             {
                 _allocationProbe = null;
+                return 0;
+            }
+        }
+
+        /// <summary>Hubo una recolección completa desde el cierre anterior (o, sin sonda de completas, una en el cuadro).</summary>
+        private bool CollectedFully()
+        {
+            Func<int> probe = _fullCollectionProbe;
+            if (probe == null) return _current.Collections > 0;
+            int full;
+            try
+            {
+                full = probe();
+            }
+            catch (Exception)
+            {
+                _fullCollectionProbe = null;
+                return false;
+            }
+
+            bool fresh = _lastFull >= 0 && full > _lastFull;
+            _lastFull = full;
+            return fresh;
+        }
+
+        private long ReadHeap()
+        {
+            Func<long> probe = _heapProbe;
+            if (probe == null) return 0;
+            try
+            {
+                return probe();
+            }
+            catch (Exception)
+            {
+                _heapProbe = null;
                 return 0;
             }
         }

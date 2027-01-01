@@ -260,6 +260,44 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void TheHoldTextIsOnlyRebuiltWhenThePlaceOrTheShortageChanges()
+        {
+            // 0.0.90: el motivo de la espera no se recompone cada minuto mientras dice lo mismo.
+            Form();
+            FleetUnit a = Unit("LIG-01"), b = Unit("LIG-02");
+            Wear(a, 0.5);
+            Wear(b, 0.6);
+            SetBase("res.parts", 0);
+            foreach (FleetUnit u in new[] { a, b }) Assert.AreEqual(RepairResult.Done, Run(new SendToWorkshopCommand(u.Serial)).Result);
+            Minutes(1);
+            RepairJob job = _repair.Of(a.Serial);
+            string shortage = job.Hold;
+            StringAssert.StartsWith("SIN MATERIAL: FALTAN ", shortage);
+            Minutes(5);
+            Assert.AreSame(shortage, job.Hold, "la misma falta: la misma cadena");
+
+            // Llega parte del material: el texto dice lo que falta ahora.
+            int first = job.Cost[0].Item.Index;
+            double need = job.Cost[0].Amount;
+            Assert.Greater(need, 1, "la reparación pide más de una unidad del primer material");
+            SetBase(_eco.Catalog.KeyOf(job.Cost[0].Item), need - 1);
+            Minutes(1);
+            Assert.AreNotSame(shortage, job.Hold);
+            Assert.AreEqual("SIN MATERIAL: FALTAN " + RepairOps.Missing(_eco, job.Cost), job.Hold);
+            Assert.AreEqual(first, job.Cost[0].Item.Index);
+
+            Stock();
+            Minutes(1);
+            Assert.IsTrue(job.Started);
+            Assert.AreEqual(string.Empty, job.Hold);
+            RepairJob queued = _repair.Of(b.Serial);
+            string place = queued.Hold;
+            Assert.AreEqual("EN COLA, 1.º PARA FOSO", place);
+            Minutes(3);
+            Assert.AreSame(place, queued.Hold, "el mismo puesto: la misma cadena");
+        }
+
+        [Test]
         public void BaysQueueMaterialShortageAndPriorityDecideWhoWorks()
         {
             Form();
@@ -799,7 +837,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// Los textos compuestos del taller (0.0.90) dicen lo mismo que los de cadena, también detrás de otro texto: el
+        /// Los textos compuestos del taller (0.0.91) dicen lo mismo que los de cadena, también detrás de otro texto: el
         /// trabajo en todas sus combinaciones (sin trabajo, sin vehículo, revisión vencida o anticipada), la revisión, los
         /// kilómetros y el material (sin material, nulo o con artículos); y rechazan un búfer nulo.
         /// </summary>
@@ -856,7 +894,7 @@ namespace Retaguardia.Tests
 
         /// <summary>
         /// Un tipo sin revisión periódica (un catálogo con el camión sin ella) y trabajos restaurados sin material (el suyo
-        /// salió del catálogo) se escriben como antes (0.0.90): «SIN REVISIÓN OBLIGATORIA», la reparación sola en la
+        /// salió del catálogo) se escriben como antes (0.0.91): «SIN REVISIÓN OBLIGATORIA», la reparación sola en la
         /// estimación y en el trabajo, y «MATERIAL: SIN MATERIAL».
         /// </summary>
         [Test]
@@ -912,7 +950,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// El plan que guarda el panel (0.0.90) es el del tipo del vehículo: en otra partida con el mismo indicativo para un
+        /// El plan que guarda el panel (0.0.91) es el del tipo del vehículo: en otra partida con el mismo indicativo para un
         /// vehículo de otro tipo, con el mismo chasis y sin la revisión vencida, el panel escribe la estimación del nuevo.
         /// </summary>
         [Test]
@@ -943,7 +981,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// 0.0.90: refresca un panel del taller y lo compara con uno recién creado y con lo que escribía antes de componer en
+    /// 0.0.91: refresca un panel del taller y lo compara con uno recién creado y con lo que escribía antes de componer en
     /// el búfer; lo que dice lo mismo que en el refresco anterior tiene que ser la misma cadena.
     /// </summary>
     internal sealed class RepairPanelCheck
@@ -995,7 +1033,7 @@ namespace Retaguardia.Tests
             return text;
         }
 
-        /// <summary>Los textos del taller como los concatenaba la 0.0.90 antes de componerlos en el búfer.</summary>
+        /// <summary>Los textos del taller como los concatenaba la 0.0.91 antes de componerlos en el búfer.</summary>
         private void AsBefore(GameManager game, string where)
         {
             RepairState state = game.Context.Services.Get<RepairState>();

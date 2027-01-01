@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 namespace Retaguardia.UI
 {
     /// <summary>
-    /// Fondo cuadriculado de plano de mando, azul marino en el tema Core (0.0.91): líneas finas cada celda y líneas
+    /// Fondo cuadriculado de plano de mando, azul marino en el tema Core (0.0.92): líneas finas cada celda y líneas
     /// mayores cada cinco. Se compone con elementos de 1 px (sin texturas ni sombreadores),
     /// reconstruidos solo cuando cambia el tamaño del panel.
     /// </summary>

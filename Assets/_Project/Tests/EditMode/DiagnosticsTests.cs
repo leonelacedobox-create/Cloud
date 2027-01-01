@@ -83,7 +83,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>Repone lo que no se estudia cada 2 minutos de campaña: el freno lo deciden las banderas.</summary>
-        /// <summary>Avanza el juego y comprueba que la causa raíz y la recomendación compuestas dicen lo mismo que sus cadenas (0.0.90).</summary>
+        /// <summary>Avanza el juego y comprueba que la causa raíz y la recomendación compuestas dicen lo mismo que sus cadenas (0.0.91).</summary>
         private void Step(long ticks)
         {
             _game.Step(ticks);
@@ -734,7 +734,7 @@ namespace Retaguardia.Tests
             Assert.AreNotSame(rootText, model.Find(press.Key).RootText);
         }
 
-        /// <summary>Los textos del diagnóstico con las concatenaciones de antes de la 0.0.90, leídos del análisis.</summary>
+        /// <summary>Los textos del diagnóstico con las concatenaciones de antes de la 0.0.91, leídos del análisis.</summary>
         private Dictionary<string, string> DiagnosisAsBefore()
         {
             var x = new Dictionary<string, string>();
@@ -802,7 +802,7 @@ namespace Retaguardia.Tests
             return x;
         }
 
-        /// <summary>Los textos de los materiales y las líneas del plano con las concatenaciones de antes de la 0.0.90.</summary>
+        /// <summary>Los textos de los materiales y las líneas del plano con las concatenaciones de antes de la 0.0.91.</summary>
         private Dictionary<string, string> FactoryAsBefore(FactoryFlowModel fresh)
         {
             var x = new Dictionary<string, string>();
@@ -879,7 +879,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// 0.0.90: el diagnóstico, el plano de fábrica y el tablero componen sus textos y solo crean la cadena del que dice
+        /// 0.0.91: el diagnóstico, el plano de fábrica y el tablero componen sus textos y solo crean la cadena del que dice
         /// otra cosa. En cada minuto dicen lo mismo que unos recién creados y lo que no cambia es la misma cadena; los frenos,
         /// recursos, porcentajes, cuentas y ritmos compuestos dicen lo mismo que sus funciones de cadena.
         /// </summary>
@@ -973,7 +973,7 @@ namespace Retaguardia.Tests
                 for (int i = 0; i < _diag.Lines.Count; i++)
                 {
                     // Los tramos de la barra, más hondos que lo que recorre PanelTexts. El panel que conserva sus textos firma
-                    // los tramos que muestra y en qué orden (0.0.90): un tramo que baja del 2 % deja de verse en el mismo
+                    // los tramos que muestra y en qué orden (0.0.91): un tramo que baja del 2 % deja de verse en el mismo
                     // minuto, sin esperar a que cambie otra cifra, y sus etiquetas son las del panel recién creado.
                     LineDiagnosis d = _diag.Lines[i];
                     IReadOnlyList<BrakeSegment> segments = freshDiagnosis.Rows[i].SegmentList;

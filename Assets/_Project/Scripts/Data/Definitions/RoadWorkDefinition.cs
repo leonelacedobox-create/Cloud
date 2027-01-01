@@ -100,7 +100,7 @@ namespace Retaguardia.Data.Definitions
         }
 
         /// <summary>
-        /// El mismo texto que <see cref="EffectText"/>, compuesto sin crear cadenas (0.0.90): el panel de obras de vías y el
+        /// El mismo texto que <see cref="EffectText"/>, compuesto sin crear cadenas (0.0.91): el panel de obras de vías y el
         /// plano lo muestran al recomponer.
         /// </summary>
         public TextComposer AddEffect(TextComposer into)

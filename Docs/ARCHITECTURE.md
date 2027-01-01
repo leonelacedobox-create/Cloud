@@ -996,7 +996,7 @@ Reglas:
 - **Estilo**: una hoja `Resources/Retaguardia/UI/CommandCenter.uss` (variables en `.cc-root`)
   importada por el tema `CommandCenterTheme.tss` junto al tema por defecto de Unity. La
   fábrica `Ui` quita las clases `unity-label`/`unity-button`/`unity-text-element` para que la
-  hoja propia no compita en especificidad. Tema Core (0.0.91): azul marino sobre cuadrícula,
+  hoja propia no compita en especificidad. Tema Core (0.0.92): azul marino sobre cuadrícula,
   tarjetas redondeadas, acento cian (`--c-accent`) para títulos, selección y progreso, lima
   (`--c-lime`) para la orden principal; ámbar, rojo y verde solo para avisos y estados. Fuentes
   en `Resources/Retaguardia/UI/Fonts` (OFL 1.1): IBM Plex Mono para el texto y Rajdhani para
@@ -1031,6 +1031,32 @@ Reglas:
   hace aparecer y desvanecerse en 0,6 s y cambia los tonos de ruta y la trama del tiempo en 0,8 s; la vista
   da un paso por cuadro solo mientras algo se mueve. Trama fija del tiempo sobre el plano (velo, lluvia,
   niebla, temporal, escarcha, rachas). Ajuste TRANSICIONES SUAVES (`set.display.motion`).
+- PRUEBAS DE ESTRÉS DE SIMULACIÓN LARGA (0.0.90, `Core.Diagnostics.HeapWatch`, `HeapTrend`,
+  `PerformanceMonitor.HeapProbe`, `FullCollectionProbe`, `Heap`; `Core.Text.TextCompose`; escenario `Stress`): diez
+  horas de juego aceleradas x100 en una sola sesión, con repliegues, consola y guardados, miden la estabilidad de
+  memoria, guardado y coste y la curva de dificultad; el juego vigila su memoria retenida y dos fuentes de asignación
+  que crecían con la edad de la campaña quedan corregidas.
+  - Prueba: 36 000 s de simulación (360 000 ciclos, 25 jornadas) a 60 cuadros virtuales por segundo, con incidentes y
+    tiempo dinámico. Un mando automático (industria y logística de fase media, adopción del nodo más barato del árbol,
+    repliegue tras el punto culminante o forzoso a las 12 jornadas) juega la sesión; refresco rápido de la consola en
+    cada cuadro y lento cada 15 con rotación de pestañas; guardado por hora y carga con huella a las horas 5 y 10. Por
+    hora: memoria retenida tras recolección completa, guardado y sus secciones, µs por ciclo, cuadro p99 y máximo, bytes
+    por ciclo de la simulación y por subsistema, bytes por cuadro de la consola, diario, bandeja y dificultad
+    (infectados, bajas, caídas, hordas, emboscadas, valoración). Verifica campañas cerradas liberadas (referencias
+    débiles), memoria sin deriva, guardado acotado, coste estable con p99 bajo 16,7 ms y diente de sierra de la presión
+    con al menos tres campañas. `IntegrityWatch.Release` inspecciona y suelta la partida que se retira.
+  - Vigilancia: `HeapWatch` guarda el suelo (menor lectura) de cada tramo de `BucketSeconds` (60) en un anillo de 30,
+    ajusta mínimos cuadrados y da `Measuring` hasta 5 tramos, `Stable` si la variación de la ventana no pasa de 512 KB
+    ni del 5 % del suelo medio, o `Rising`/`Falling`; reloj propio (`Advance`) para compartirla entre núcleos.
+    `PerformanceMonitor` lee `HeapProbe` solo al cerrar un cuadro tras una recolección completa (`FullCollectionProbe`,
+    o cualquiera sin ella). El anfitrión pone `GC.GetTotalMemory(false)` y `GC.CollectionCount(GC.MaxGeneration)` y la
+    misma vigilancia en cada núcleo. `PerformanceModel` añade a MEMORIA la retenida en MB y ESTABLE / CRECE / DESCIENDE
+    N KB/MIN EN M MIN.
+  - Asignaciones: el taller del parque (`RepairJob.HoldKey`, transitorio) recompone el motivo de espera y reintenta el
+    aplazamiento de la revisión solo si cambia el puesto o la firma de lo que falta de cada material en unidades
+    enteras. `AlertBoardModel` reutiliza orden, comparador, prosignos y `StringBuilder`, y con `TextCompose` (enteros,
+    ceros y minutos cifra a cifra; `Commit` conserva la cadena si el texto es igual) solo crea cadenas que cambian. La
+    caché de claves de serie de la bandeja se vacía a las 256.
 - AUDITORÍA DE ECONOMÍAS Y EXPLOITS (0.0.89, `Core.Diagnostics.IntegrityInspection`, `IIntegrityParticipant`,
   `IntegrityLabel`; `Simulation.Integrity.IntegrityState`, `IntegritySystem`, `IntegrityModule`;
   `Logistics.Convoys.CargoCustody`, `ICargoCarrier`; `notices.json` `ntc.integrity`; escenario `Exploits` y vigilancia
@@ -1435,7 +1461,7 @@ duración de cada subsistema y, si la herramienta fija `SystemScheduler.Allocati
 (la simulación sin cabeza usa `GC.GetAllocatedBytesForCurrentThread`), la memoria asignada.
 Norma: un subsistema no asigna memoria en un ciclo sin cambios (claves de alerta
 precalculadas, recorridos por índice en lugar de `foreach` sobre interfaces, textos solo al
-cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.90, los
+cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.91, los
 textos de estado que se recalculan cada pocos minutos (motivos de espera de las órdenes, estado
 logístico) se componen con `Core.Text.TextComposer`. Este escribe en un búfer reutilizado los números
 igual que `ToString` y devuelve la cadena que ya se tenía si el texto no cambia. Las revisiones

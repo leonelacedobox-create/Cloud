@@ -532,7 +532,7 @@ namespace Retaguardia.Tests
             Assert.AreSame(status, front.StatusText, "El frente no lee el latón.");
             Assert.AreEqual(composed, front.Compositions);
 
-            // Cuando deja de alcanzar, sí (y la línea de estado, que dice lo mismo, conserva su cadena: 0.0.90).
+            // Cuando deja de alcanzar, sí (y la línea de estado, que dice lo mismo, conserva su cadena: 0.0.91).
             _eco.Base.Remove(fuel, _eco.Base.Get(fuel) - 10);
             front.Refresh(_game);
             Assert.AreEqual(composed + 1, front.Compositions, "Una comprobación del gasóleo cambia de resultado.");

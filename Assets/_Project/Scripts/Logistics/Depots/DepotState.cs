@@ -266,7 +266,7 @@ namespace Retaguardia.Logistics.Depots
 
         /// <summary>
         /// El mismo texto que <see cref="ServedText"/>, compuesto en <paramref name="into"/> sin crear la lista de puestos
-        /// ni cadenas (0.0.90): cada puesto, en la primera ruta que lo une al nudo.
+        /// ni cadenas (0.0.91): cada puesto, en la primera ruta que lo une al nudo.
         /// </summary>
         public static TextComposer AddServedText(TextComposer into, GameCatalog catalog, RouteNodeDefinition node)
         {

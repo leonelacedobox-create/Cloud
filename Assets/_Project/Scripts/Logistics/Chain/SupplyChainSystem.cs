@@ -38,7 +38,7 @@ namespace Retaguardia.Logistics.Chain
         private AirliftState _air;
         private RouteNetworkState _network;
 
-        // Motivo del estado logístico, recalculado cada 10 minutos: solo se crea la cadena si cambia (0.0.90).
+        // Motivo del estado logístico, recalculado cada 10 minutos: solo se crea la cadena si cambia (0.0.91).
         private readonly TextComposer _why = new TextComposer();
         private PalletRule[] _rules = Array.Empty<PalletRule>();
 

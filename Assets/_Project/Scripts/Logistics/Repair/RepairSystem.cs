@@ -5,6 +5,7 @@ using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
 using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
+using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Logistics.Fleet;
 
@@ -168,13 +169,25 @@ namespace Retaguardia.Logistics.Repair
 
                 if (working >= _state.Bays)
                 {
+                    // 0.0.90: el texto solo se recompone si cambia el puesto.
+                    long queued = -1L - position;
+                    if (job.HoldKey == queued) continue;
+                    job.HoldKey = queued;
                     SetHold(job, _hold.Begin().Add("EN COLA, ").Add(position).Add(".º PARA FOSO"));
                     continue;
                 }
 
-                if (!job.Cost.IsEmpty && !_economy.Base.CanAfford(job.Cost) && job.Repair && job.Service) Defer(job, unit);
+                if (!job.Cost.IsEmpty && !_economy.Base.CanAfford(job.Cost))
+                {
+                    // 0.0.90: si lo que falta de cada material no ha cambiado desde el minuto anterior, tampoco cambia el
+                    // aplazamiento de la revisión ni el motivo de la espera (los costes son enteros).
+                    if (job.HoldKey == ShortKey(job.Cost)) continue;
+                    if (job.Repair && job.Service) Defer(job, unit);
+                }
+
                 if (!job.Cost.IsEmpty && !_economy.Base.TrySpend(job.Cost))
                 {
+                    job.HoldKey = ShortKey(job.Cost);
                     SetHold(job, RepairOps.AddMissing(_hold.Begin().Add("SIN MATERIAL: FALTAN "), _economy, job.Cost));
                     if (!job.ShortReported)
                     {
@@ -205,7 +218,7 @@ namespace Retaguardia.Logistics.Repair
         /// </summary>
         private void Defer(RepairJob job, FleetUnit unit)
         {
-            // Sin reparación de chasis o sin material para ella no hay aplazamiento: se ve sin componer el plan (0.0.90).
+            // Sin reparación de chasis o sin material para ella no hay aplazamiento: se ve sin componer el plan (0.0.91).
             RepairOps.Needs(unit, true, false, out double deficit, out bool repair, out _);
             if (!repair || !RepairOps.Covers(_economy.Base, unit.Definition.RepairCost, true, deficit)) return;
             RepairPlan chassis = RepairOps.Plan(unit, true, false);
@@ -220,7 +233,28 @@ namespace Retaguardia.Logistics.Repair
             Report(LogChannel.Logistics, Precedence.Routine, unit.Callsign + ": REVISIÓN APLAZADA POR FALTA DE MATERIAL (FALTAN " + missing + "). EL FOSO HACE SOLO LA REPARACIÓN DE CHASIS");
         }
 
-        /// <summary>Motivo de espera: compuesto en un búfer, solo crea la cadena si cambia (0.0.90).</summary>
+        /// <summary>
+        /// 0.0.90: firma no negativa de lo que falta de cada material del coste, en unidades enteras como lo dice el parte;
+        /// sin asignar memoria. Las firmas de puesto en cola son negativas y no se confunden con estas.
+        /// </summary>
+        private long ShortKey(ItemBundle cost)
+        {
+            unchecked
+            {
+                long key = (long)14695981039346656037UL;
+                for (int i = 0; i < cost.Count; i++)
+                {
+                    double gap = cost[i].Amount - _economy.Base.Get(cost[i].Item);
+                    long units = gap <= 1e-9 ? 0 : (long)Math.Ceiling(gap - 1e-9);
+                    key = (key ^ (cost[i].Item.Index + 1)) * 1099511628211L;
+                    key = (key ^ units) * 1099511628211L;
+                }
+
+                return key & long.MaxValue;
+            }
+        }
+
+        /// <summary>Motivo de espera: compuesto en un búfer, solo crea la cadena si cambia (0.0.91).</summary>
         private void SetHold(RepairJob job, TextComposer hold)
         {
             if (hold.Matches(job.Hold)) return;
@@ -252,7 +286,7 @@ namespace Retaguardia.Logistics.Repair
                 FleetUnit u = _candidates[i];
                 if (!u.Unserviceable && u.Ready && LastReady(u)) continue;
                 // Sin trabajo (daño bajo el mínimo y revisión al día) o solo revisión sin material: se descarta
-                // sin componer el plan, como lo descartarían las comprobaciones de abajo (0.0.90).
+                // sin componer el plan, como lo descartarían las comprobaciones de abajo (0.0.91).
                 RepairOps.Needs(u, true, true, out _, out bool repair, out bool service);
                 if (!repair && !service) continue;
                 if (!repair && !Worn(u, threshold) && !RepairOps.Covers(_economy.Base, u.Definition.ServiceCost, false, 1)) continue;
@@ -286,7 +320,7 @@ namespace Retaguardia.Logistics.Repair
         {
             int overdue = 0, down = 0, units = 0;
             double sum = 0;
-            // Solo con alguna unidad fuera de servicio (0.0.90): sin parte que dar no se crea nada.
+            // Solo con alguna unidad fuera de servicio (0.0.91): sin parte que dar no se crea nada.
             StringBuilder downList = null;
             for (int i = 0; i < _fleet.Units.Count; i++)
             {

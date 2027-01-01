@@ -319,7 +319,7 @@ namespace Retaguardia.Tests
         [Test]
         public void AReformShortOfMaterialNamesEachMissingItem()
         {
-            // Antes de la 0.0.90 la clave de lo que falta contaba como una unidad una falta de hasta 1e-9, que el texto no
+            // Antes de la 0.0.91 la clave de lo que falta contaba como una unidad una falta de hasta 1e-9, que el texto no
             // escribe: cuando después faltaba un kilo de verdad la clave no cambiaba y el texto seguía sin nombrar el latón.
             var model = new PlantsModel();
             BuildPress();
@@ -427,7 +427,7 @@ namespace Retaguardia.Tests
         [Test]
         public void ACardThatGoesOverToAnotherPlantNamesItsMilestones()
         {
-            // Antes de la 0.0.90, cada hito guardaba su nombre mientras no cambiara el nivel: si al autorizar una línea
+            // Antes de la 0.0.91, cada hito guardaba su nombre mientras no cambiara el nivel: si al autorizar una línea
             // anterior la tarjeta pasaba a otra planta con los mismos niveles de hito, seguía con los nombres de la otra.
             UnlockState unlocks = _game.Context.Services.Get<UnlockState>();
             PlantRecord first = _plants.Plants[0];
@@ -456,7 +456,7 @@ namespace Retaguardia.Tests
         [Test]
         public void TheProgressReadsTheHoursAsTheyAreWritten()
         {
-            // Antes de la 0.0.90 el progreso se recomponía al cambiar las décimas enteras de horas, pero el texto las redondea:
+            // Antes de la 0.0.91 el progreso se recomponía al cambiar las décimas enteras de horas, pero el texto las redondea:
             // de 0,75 a 0,8 la tarjeta seguía diciendo 0.7 mientras una recién creada decía 0.8.
             BuildPress();
             var model = new PlantsModel();
@@ -474,7 +474,7 @@ namespace Retaguardia.Tests
         [Test]
         public void AReformInProgressReadsItsPercentEveryTenth()
         {
-            // Antes de la 0.0.90 el estado de la reforma en curso solo se recomponía al cambiar el minuto que falta, y el
+            // Antes de la 0.0.91 el estado de la reforma en curso solo se recomponía al cambiar el minuto que falta, y el
             // porcentaje avanza varias veces por minuto: la tarjeta decía «EN CURSO 0 %» mientras una nueva decía 3 %.
             BuildPress();
             SetLevel(10);
@@ -508,7 +508,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// Los nombres de las estadísticas de línea (0.0.90: de una tabla compuesta una vez) dicen lo mismo que la
+        /// Los nombres de las estadísticas de línea (0.0.91: de una tabla compuesta una vez) dicen lo mismo que la
         /// concatenación de siempre para cada familia y cada clase, son siempre la misma cadena y no asignan memoria; lo que
         /// no es una estadística de línea sigue cayendo en su nombre en mayúsculas.
         /// </summary>

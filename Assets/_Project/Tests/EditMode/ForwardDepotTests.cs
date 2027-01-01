@@ -488,7 +488,7 @@ namespace Retaguardia.Tests
             SetStock(ItemKeys.Fuel, keep + tanker - 0.5);
             model.Refresh(_game);
             Assert.AreEqual(++compositions, model.Compositions, "Una cisterna saldría con un litro menos.");
-            Assert.AreSame(block, model.Depots[0].BuildBlock, "Lo que dice lo mismo conserva su cadena (0.0.90).");
+            Assert.AreSame(block, model.Depots[0].BuildBlock, "Lo que dice lo mismo conserva su cadena (0.0.91).");
             SetStock(ItemKeys.Fuel, keep + tanker - 0.75);
             model.Refresh(_game);
             Assert.AreEqual(compositions, model.Compositions, "El mismo litro entero de carga.");
@@ -500,7 +500,7 @@ namespace Retaguardia.Tests
         [Test]
         public void TheDashboardWritesTheLogisticsLinesAsTheirPanelsAndKeepsWhatSaysTheSame()
         {
-            // 0.0.90: el tablero compone sus líneas sin crear cadenas y solo crea la que dice otra cosa.
+            // 0.0.91: el tablero compone sus líneas sin crear cadenas y solo crea la que dice otra cosa.
             var d = new ProductionDashboardModel();
             Dictionary<string, string> before = null;
             int kept = 0, changed = 0, cycles = 0;
@@ -724,7 +724,7 @@ namespace Retaguardia.Tests
         }
     
 
-        // ---------------------------------------------------------------- 0.0.90: el panel de convoyes compuesto en un búfer
+        // ---------------------------------------------------------------- 0.0.91: el panel de convoyes compuesto en un búfer
 
         private int _checks;
         private int _kept;
@@ -803,7 +803,7 @@ namespace Retaguardia.Tests
         private static string Callsigns(FleetState fleet, List<int> serials) =>
             string.Join(", ", serials.Select(s => fleet.Unit(s) != null ? fleet.Unit(s).Callsign : "#" + s));
 
-        /// <summary>Los textos del panel como los concatenaba la 0.0.90 antes de componerlos en el búfer.</summary>
+        /// <summary>Los textos del panel como los concatenaba la 0.0.91 antes de componerlos en el búfer.</summary>
         private void AsBefore(ConvoyModel m, string where)
         {
             RouteNetworkState network = _game.Context.Services.Get<RouteNetworkState>();
@@ -1508,7 +1508,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// El panel del taller (0.0.90) no calcula el plan de un vehículo destacado, que no puede ir al taller: aunque su
+        /// El panel del taller (0.0.91) no calcula el plan de un vehículo destacado, que no puede ir al taller: aunque su
         /// chasis cambie un pelo en cada refresco, recompone sin asignar memoria.
         /// </summary>
         [Test]
@@ -1544,7 +1544,7 @@ namespace Retaguardia.Tests
             check.Check(_game, "después");
         }
 
-        // ---------------------------------------------------------------- 0.0.90: el panel de depósitos compuesto en un búfer
+        // ---------------------------------------------------------------- 0.0.91: el panel de depósitos compuesto en un búfer
 
         private int _depotChecks;
         private int _depotKept;
@@ -1593,7 +1593,7 @@ namespace Retaguardia.Tests
                 _fleetCheck = new FleetPanelCheck();
             }
 
-            // El parque, con las unidades destacadas en los depósitos (0.0.90).
+            // El parque, con las unidades destacadas en los depósitos (0.0.91).
             _fleetCheck.Check(_game, where + " (parque)");
             model.Refresh(_game);
             var fresh = new DepotModel();
@@ -1650,7 +1650,7 @@ namespace Retaguardia.Tests
             return text;
         }
 
-        /// <summary>Los textos del panel de depósitos como los concatenaba la 0.0.90 antes de componerlos en el búfer.</summary>
+        /// <summary>Los textos del panel de depósitos como los concatenaba la 0.0.91 antes de componerlos en el búfer.</summary>
         private void DepotsAsBefore(DepotModel m, string where)
         {
             SimulationContext context = _game.Context;

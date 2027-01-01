@@ -106,7 +106,7 @@ namespace Retaguardia.Tests
         [Test]
         public void ComposedClockAndKilometresSayWhatTheirStringsSay()
         {
-            // 0.0.90: el plano compone la hora de la última señal y el alcance de cada estación. Dicen lo mismo
+            // 0.0.91: el plano compone la hora de la última señal y el alcance de cada estación. Dicen lo mismo
             // que las cadenas de siempre, también detrás de lo que ya haya en el compositor.
             var into = new Core.Text.TextComposer();
             for (long minute = -90; minute <= 4 * 1440; minute++)

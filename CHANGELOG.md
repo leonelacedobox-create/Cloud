@@ -1,11 +1,11 @@
 # Registro de cambios
 
-## 0.0.91: Tema Core
+## 0.0.92: Tema Core
 
 El Puesto de Mando cambia de aspecto. Pasa del panel de radio oliva y ámbar a un tablero azul
 marino oscuro, con tarjetas redondeadas de borde fino, acento cian y una orden principal en lima,
 como en la referencia de diseño. No cambia nada de lo que muestra ni de la simulación: las huellas
-de la suite sin cabeza son las de la 0.0.90.
+de la suite sin cabeza son las de la 0.0.91.
 
 - **Paleta** (`CommandCenter.uss`, variables de `.cc-root`): fondo, paneles, líneas y texto en
   azules fríos. El ámbar que hacía de acento (títulos, botones elegidos, barras de progreso,
@@ -46,7 +46,7 @@ hoja real a CSS y pinta la barra superior, las pestañas, un panel de líneas, a
 consola de radio. Al abrir el proyecto conviene mirar la consola por si Unity avisa de alguna
 propiedad.
 
-## 0.0.90: Simulación y paneles sin asignaciones de rutina
+## 0.0.91: Simulación y paneles sin asignaciones de rutina
 
 Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 368
 partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.89,
@@ -115,7 +115,9 @@ memoria por ciclo de más abajo compara ya con la 0.0.89.
     minuto.
   - Los motivos de espera ("EN COLA, 2.º PARA FOSO", "SIN MATERIAL: FALTAN …") se componen en un
     búfer y solo crean la cadena si cambian. Lo que falta se compone con
-    `BuildDepotCommand.AddMissing`, versión compuesta de `Missing`.
+    `BuildDepotCommand.AddMissing`, versión compuesta de `Missing`. Con la firma de la 0.0.90, que
+    solo los rehace cuando cambian el puesto o lo que falta, el búfer compone esa recomposición sin
+    concatenar el puesto ni crear aparte el texto de lo que falta.
   - En toda la suite, `log.repair` pasa de 14,4 a 1,1 MB.
 - **Red de rutas** (`log.routes`): el aislamiento de los puestos se comprueba en cada cambio de la
   red, y las órdenes permanentes recalculan entonces su itinerario. Cada comprobación
@@ -811,7 +813,7 @@ de la jefatura de operaciones. Con el desgaste son 19 de 60. Fuera de los sistem
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
 
-| Línea de coste | 0.0.89 | 0.0.90 |
+| Línea de coste | 0.0.89 | 0.0.91 |
 |---|---|---|
 | DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 126,8 | 48,0 |
 | CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 110,8 | 48,8 |
@@ -874,7 +876,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.89 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1301/1301, de ellas 154 nuevas:
+**Pruebas:** 1310/1310, de ellas 154 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1387,6 +1389,89 @@ los efectos de una fuente que vuelve a aplicarse sin cambios; los contadores lle
 claves en orden de alta de la base junto a su revisión y sus lecturas.
 
 Suite sin cabeza: 812/812 conformes.
+
+## 0.0.90: Pruebas de estrés de simulación larga
+
+- **Prueba de estrés de diez horas de juego** (escenario sin cabeza `Stress`, 9 verificaciones; opción `--stress-hours N` para otra duración):
+  - Diez horas de juego a x1, es decir 36 000 s de simulación, 360 000 ciclos y 25 jornadas de campaña, en una sola sesión acelerada x100 a 60 cuadros virtuales por segundo (21 600 cuadros).
+  - Usa la configuración real del juego, con incidentes tácticos aleatorios y tiempo dinámico.
+  - Mando automático:
+    - industria y logística del mando de fase media;
+    - invierte el archivo en el nodo más barato disponible del Árbol Permanente;
+    - solicita y confirma el repliegue al pasar el punto culminante (forzoso a las 12 jornadas si no llega).
+  - La consola entera se refresca como en el juego: refresco rápido en cada cuadro, lento cada 15 cuadros, con rotación de pestañas.
+  - Guardado automático cada hora de juego; a las horas 5 y 10 se carga y se compara la huella.
+  - Cada hora de juego mide:
+    - la memoria retenida tras una recolección completa;
+    - el guardado y sus cuatro secciones más grandes;
+    - el coste por ciclo y los cuadros p99 y máximo;
+    - lo que asignan la simulación (por ciclo y por subsistema) y la consola (por cuadro, con la parte del refresco rápido);
+    - el diario y la bandeja;
+    - la dificultad de la hora: infectados, caídos, heridos, caídas de sector, hordas, emboscadas, sectores caídos y valoración.
+- **Resultados con la semilla por defecto** (escenario solo; entre paréntesis, dentro de la batería completa, con el compilador ya caliente):
+  - 4 campañas y 3 repliegues, todos tras el punto culminante:
+    - campaña 1: repliegue a las D+7 05:01 (hora de juego 2,8), 10 EXD;
+    - campaña 2: repliegue a las D+5 00:01 (hora 4,7), 8 EXD;
+    - campaña 3: repliegue a las D+11 03:01 (hora 9,0), 17 EXD;
+    - el mando adopta 4, 3 y 3 nodos del árbol en las campañas 2, 3 y 4.
+  - Las tres campañas cerradas se liberan: ninguna sigue retenida por la consola, el guardado ni el núcleo.
+  - Memoria retenida entre 4,7 y 5,7 MB (5,1 y 6,2 MB) durante las diez horas: sube con la edad de la campaña y vuelve a bajar en cada repliegue. La recta de las diez lecturas da +9 KB por hora de juego (estable).
+  - Guardado:
+    - entre 143 y 382 KB, según la edad de la campaña;
+    - al abrir cada campaña, 88, 90 y 93 KB (el legado crece unos 2,5 KB por campaña y tiene tope);
+    - sin repliegue, la campaña de 25 jornadas se estabiliza en 410–424 KB.
+  - Coste: 44 µs por ciclo de media en la primera mitad y 21 en la segunda (16 y 19); el cuadro p99 no pasa de 3,6 ms (1,1 ms) tras la primera hora, frente a 16,7 ms de presupuesto a 60 Hz.
+    - El cuadro más largo, 93 ms, es el primero, por la compilación (10,6 ms).
+    - Los cuadros del repliegue duran 34, 21 y 5 ms (4,1 ms cada uno).
+  - El diario se mantiene en su capacidad (1024) y la bandeja en su tope (80).
+  - Curva de dificultad en diente de sierra:
+    - dentro de cada campaña los infectados por hora crecen: 368 → 1589; 0 → 726; 0 → 766 → 1364 → 1493 → 1607;
+    - cada repliegue la reinicia;
+    - sin repliegue, los seis sectores caen antes de la jornada 18 y el frente se queda quieto.
+  - Guardado y carga a las horas 5 y 10 con la misma huella; inspecciones de integridad sin faltas.
+- **Vigilancia de la memoria retenida en el juego** (`Core.Diagnostics.HeapWatch`, `PerformanceMonitor.HeapProbe`, `FullCollectionProbe` y `Heap`):
+  - La memoria ocupada leída justo después de una recolección completa se acerca a la que la partida retiene.
+    - El monitor solo la lee al cerrar un cuadro en que hubo una recolección completa; sin esa sonda, tras cualquier recolección.
+    - En un recolector por generaciones, tras una parcial queda la basura de las generaciones viejas; en un recolector sin generaciones toda recolección es completa.
+  - `HeapWatch` (C# puro, sin asignaciones):
+    - guarda el suelo de cada tramo de un minuto (la menor lectura) en un anillo de 30 tramos;
+    - ajusta una recta de mínimos cuadrados;
+    - da veredicto desde 5 tramos: estable si la variación en la ventana no supera 512 KB ni el 5 % del suelo medio; si no, crece o desciende.
+    - Un diente de sierra de campañas que se liberan no se lee como deriva.
+  - El anfitrión da a cada núcleo que abre (repliegue, carga, importación) la misma vigilancia, y su reloj sigue a lo largo de toda la sesión.
+    - Sondas: `GC.GetTotalMemory(false)` y `GC.CollectionCount(GC.MaxGeneration)`.
+  - AJUSTES DE MANDO · RENDIMIENTO, línea MEMORIA:
+    - añade · RETENIDA 5.7 MB TRAS RECOLECCIÓN · ESTABLE EN 4 MIN, o CRECE / DESCIENDE N KB/MIN EN M MIN;
+    - mientras tanto, TENDENCIA EN MEDICIÓN (n/5 TRAMOS), o RETENIDA SIN LECTURA TRAS RECOLECCIÓN.
+  - En la prueba de estrés el parte del juego coincide con la medición forzada: 5,7 MB, estable.
+- **Asignaciones que crecían con la edad de la campaña, corregidas**:
+  - Taller del parque móvil (`log.repair`):
+    - antes, cada minuto de simulación recomponía el motivo de espera de cada trabajo en cola (EN COLA, n.º PARA FOSO; SIN MATERIAL: FALTAN …) y volvía a planificar el aplazamiento de la revisión;
+    - su asignación subía de 90 a 320 B por ciclo según se alargaba la cola;
+    - ahora cada trabajo lleva una firma, sin guardar, del puesto o de lo que falta de cada material en unidades enteras (como dice el parte); el texto y el aplazamiento solo se recalculan si la firma cambia;
+    - 79 B por ciclo en la misma hora, con la campaña idéntica (mismos infectados, memoria y huella).
+  - Tablero de alertas de la consola (`AlertBoardModel`):
+    - se recompone cada minuto de simulación;
+    - ahora reutiliza la lista de orden, el comparador, los prosignos y un único `StringBuilder`, y cada texto (edad, siguiente paso, línea, banda, cabecera y estadística) solo crea cadena si cambió;
+    - el refresco rápido de la consola baja de 9,7 a 5,7 KB por cuadro a x100 en la hora más cargada.
+  - `Core.Text.TextCompose`: enteros, ceros a la izquierda y minutos ("1 H 05 MIN") cifra a cifra sin asignar en .NET ni en Mono; `Commit` deja la cadena anterior si el texto es el mismo.
+  - La caché de claves de serie de la bandeja de avisos sobrevive a repliegues y cargas, y ahora se vacía al llegar a 256 entradas.
+- **Lo que queda medido y sin cambio**:
+  - La simulación asigna 60–300 B por ciclo según la carga de la campaña: radio, convoyes, órdenes permanentes y taller, en partes y eventos.
+  - Con la consola entera refrescándose a x100, entre 6,6 y 17,6 KB por cuadro, casi todo en el refresco lento de los paneles.
+  - A x1–x4 el tablero de alertas y los paneles se recomponen entre 15 y 100 veces menos.
+- **Pruebas**:
+  - `MemoryWatchTests` (8):
+    - veredicto solo desde 5 tramos;
+    - suelo por tramo y anillo de 30;
+    - crecimiento, descenso y diente de sierra;
+    - nuevo tramo al cambiar su duración;
+    - el monitor lee solo tras una recolección completa, y la vigilancia compartida sigue su reloj;
+    - sonda que falla, retirada;
+    - parte de rendimiento con la retenida y su tendencia;
+    - números y minutos iguales a los partes, sin asignar.
+  - `RepairTests`: el motivo de espera conserva la misma cadena mientras no cambian el puesto ni la falta, y la recompone cuando llega material.
+  - Escenario sin cabeza `Stress` registrado al final de la batería. `IntegrityWatch.Release` hace la inspección final de una partida que se retira antes de cerrar y deja de retenerla.
 
 ## 0.0.89: Auditoría de economías y exploits
 
