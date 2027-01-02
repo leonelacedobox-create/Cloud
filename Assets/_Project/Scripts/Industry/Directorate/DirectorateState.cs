@@ -139,6 +139,8 @@ namespace Retaguardia.Industry.Directorate
         private readonly List<string> _paused = new List<string>();
         private double[] _coverage = Array.Empty<double>();
         private long[] _coverageAt = Array.Empty<long>();
+        private int _crewKeyItem = -1;
+        private string _crewKey = string.Empty;
 
         public DirectorateState()
         {
@@ -349,6 +351,26 @@ namespace Retaguardia.Industry.Directorate
         }
 
         internal void MarkOrder(string key) => _lastOrders[key] = Minute;
+
+        /// <summary>
+        /// Puestos a los que la reserva de repuestos manda cuadrillas y nota que los anota (0.0.96): se reutilizan en cada
+        /// evaluación y no se guardan.
+        /// </summary>
+        internal readonly TextComposer CrewNames = new TextComposer();
+
+        internal readonly TextComposer CrewText = new TextComposer();
+
+        /// <summary>Clave del plazo de anotación de las cuadrillas de un artículo («crew|índice»), compuesta una vez (0.0.96).</summary>
+        internal string CrewKey(ItemId item)
+        {
+            if (item.Index != _crewKeyItem)
+            {
+                _crewKeyItem = item.Index;
+                _crewKey = "crew|" + item.Index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+
+            return _crewKey;
+        }
 
         internal void Note(DirectorateEntryKind kind, string text)
         {

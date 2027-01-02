@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using Retaguardia.Core.Logging;
+using Retaguardia.Core.Numerics;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
@@ -174,21 +176,30 @@ namespace Retaguardia.Industry.Directorate
             double target = Math.Max(need, largest);
             double have = economy.Base.Get(parts);
             if (target - have <= 1e-9) return;
-            string crews = Supply(context, manual, economy.Base, parts, target - have, ManualProductionState.QueueLimit(context.Modifiers));
-            if (crews.Length == 0) return;
-            CrewNote(context, state, parts, "RESERVA DE REPUESTOS: " + Whole(have) + " DE " + Whole(target)
-                + (broken > 0 ? " CON " + broken.ToString(CultureInfo.InvariantCulture) + (broken == 1 ? " LÍNEA AVERIADA" : " LÍNEAS AVERIADAS") : string.Empty)
-                + ". CUADRILLAS A " + crews);
+            TextComposer crews = state.CrewNames.Begin();
+            if (!Supply(context, manual, economy.Base, parts, target - have, ManualProductionState.QueueLimit(context.Modifiers), crews)) return;
+
+            // Anota las cuadrillas como mucho una vez por plazo y artículo; la nota se compone solo si se anota (0.0.96).
+            state.OrdersApplied++;
+            context.Counters.Increment(ProductionCounters.DirectorateCrews);
+            string key = state.CrewKey(parts);
+            if (state.OrderCooling(key, CrewNoteMinutes)) return;
+            state.MarkOrder(key);
+            TextComposer t = AddWhole(state.CrewText.Begin().Add("ORDEN: RESERVA DE REPUESTOS: "), have).Add(" DE ");
+            AddWhole(t, target);
+            if (broken > 0) t.Add(" CON ").Add(broken).Add(broken == 1 ? " LÍNEA AVERIADA" : " LÍNEAS AVERIADAS");
+            state.Note(DirectorateEntryKind.Order, t.Add(". CUADRILLAS A ").Add(crews).ToString());
         }
 
         /// <summary>
         /// Carga en los puestos manuales que fabrican el artículo los ciclos que cubren la falta (hasta
         /// el límite de la cola) y, si al puesto le faltan insumos, la recolección que los da.
-        /// Devuelve los puestos a los que se han mandado cuadrillas nuevas (vacío si ninguno).
+        /// Compone en <paramref name="crews"/> los puestos a los que se han mandado cuadrillas nuevas, y dice si hay alguno.
         /// </summary>
-        private static string Supply(SimulationContext context, ManualProductionState manual, Stockpile stock, ItemId item, double shortfall, int limit)
+        private static bool Supply(SimulationContext context, ManualProductionState manual, Stockpile stock, ItemId item, double shortfall, int limit,
+            TextComposer crews)
         {
-            StringBuilder text = null;
+            bool started = false;
             for (int i = 0; i < manual.Stations.Count && shortfall > 1e-9; i++)
             {
                 ManualStation s = manual.Stations[i];
@@ -202,43 +213,33 @@ namespace Retaguardia.Industry.Directorate
                 int accepted;
                 ManualOperations.Order(s, cycles - pending, context, out accepted);
                 if (accepted <= 0) continue;
-                Append(ref text, s.Recipe.Name);
+                Append(crews, ref started, s.Recipe.Name);
                 if (s.Recipe.Inputs.Count == 0) continue;
 
-                // Lo que gastará el puesto con toda su cola: si no está en almacén, a recolección.
-                ItemBundle inputs = s.Recipe.Inputs.Scale(s.Pending);
+                // Lo que gastará el puesto con toda su cola: si no está en almacén, a recolección (sin escalar la receta).
+                double queue = s.Pending;
                 for (int j = 0; j < manual.Stations.Count; j++)
                 {
                     ManualStation feeder = manual.Stations[j];
-                    if (j == i || !CrewFor(feeder, inputs, stock) || feeder.Pending >= DirectorateState.CrewCycles) continue;
+                    if (j == i || !CrewFor(feeder, s.Recipe.Inputs, queue, stock) || feeder.Pending >= DirectorateState.CrewCycles) continue;
                     ManualOperations.Order(feeder, DirectorateState.CrewCycles - feeder.Pending, context, out accepted);
-                    if (accepted > 0) Append(ref text, feeder.Recipe.Name);
+                    if (accepted > 0) Append(crews, ref started, feeder.Recipe.Name);
                 }
             }
 
-            return text != null ? text.ToString() : string.Empty;
+            return crews.Length > 0;
         }
 
-        private static void Append(ref StringBuilder text, string name)
+        /// <summary>Añade un puesto a la lista, salvo que su nombre ya esté en ella (como parte de la lista).</summary>
+        private static void Append(TextComposer crews, ref bool started, string name)
         {
-            if (text == null) text = new StringBuilder();
-            else if (text.ToString().IndexOf(name, StringComparison.Ordinal) >= 0) return;
-            else text.Append(", ");
-            text.Append(name);
+            if (!started) started = true;
+            else if (crews.AsSpan().IndexOf(name.AsSpan(), StringComparison.Ordinal) >= 0) return;
+            else crews.Add(", ");
+            crews.Add(name);
         }
 
-        /// <summary>Anota las cuadrillas en el diario, como mucho una vez por plazo y artículo.</summary>
-        private static void CrewNote(SimulationContext context, DirectorateState state, ItemId item, string note)
-        {
-            state.OrdersApplied++;
-            context.Counters.Increment(ProductionCounters.DirectorateCrews);
-            string key = "crew|" + item.Index.ToString(CultureInfo.InvariantCulture);
-            if (state.OrderCooling(key, CrewNoteMinutes)) return;
-            state.MarkOrder(key);
-            state.Note(DirectorateEntryKind.Order, "ORDEN: " + note);
-        }
-
-        private static string Whole(double value) => Math.Floor(value + 1e-9).ToString("0", CultureInfo.InvariantCulture);
+        private static TextComposer AddWhole(TextComposer into, double value) => into.Add(Math.Floor(value + 1e-9), "0");
 
         // ---------------------------------------------------------------- OBRAS
 
@@ -666,6 +667,25 @@ namespace Retaguardia.Industry.Directorate
             }
 
             return consumes;
+        }
+
+        /// <summary>
+        /// <see cref="CrewFor(ManualStation, ItemBundle, Stockpile)"/> con el coste multiplicado por <paramref name="scale"/>, como
+        /// <see cref="ItemBundle.Scale"/>, pero sin crear el lote (0.0.96): lo que gasta un puesto con toda su cola.
+        /// </summary>
+        private static bool CrewFor(ManualStation station, ItemBundle cost, double scale, Stockpile stock)
+        {
+            if (!station.Unlocked) return false;
+            bool useful = false;
+            for (int c = 0; c < cost.Count; c++)
+            {
+                double amount = SafeNumber.SanitizeNonNegative(cost[c].Amount * scale);
+                if (amount <= 0 || stock.Get(cost[c].Item) + 1e-9 >= amount) continue;
+                if (station.Recipe.Inputs.AmountOf(cost[c].Item) > 0) return false;
+                if (station.Recipe.Outputs.AmountOf(cost[c].Item) > 0) useful = true;
+            }
+
+            return useful;
         }
 
         /// <summary>Puesto manual que la dirección pone a acopiar: fabrica algo que falta y no gasta nada que falte.</summary>

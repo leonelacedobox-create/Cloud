@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
@@ -9,6 +11,7 @@ using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Industry;
+using Retaguardia.Industry.Directorate;
 using Retaguardia.Industry.Lines;
 using Retaguardia.Industry.Manual;
 using Retaguardia.Presentation;
@@ -410,6 +413,96 @@ namespace Retaguardia.Tests
             dashboard.Refresh(_game);
             StringAssert.Contains("1 AVERIADA", dashboard.LinesText);
             StringAssert.Contains("DESGASTE MEDIO", dashboard.LinesText);
+        }
+
+        /// <summary>Avanza ciclo a ciclo hasta que la dirección de producción cuente ese minuto.</summary>
+        private void UntilDirectorateMinute(DirectorateState dir, long minute)
+        {
+            for (int i = 0; i < 1000 * _tps && dir.Minute < minute; i++) _game.Step(1);
+            Assert.AreEqual(minute, dir.Minute);
+        }
+
+        private static string[] CrewNotes(DirectorateState dir)
+            => dir.Journal.Where(e => e.Text.StartsWith("ORDEN: RESERVA DE REPUESTOS", StringComparison.Ordinal)).Select(e => e.Minute + " " + e.Text).ToArray();
+
+        /// <summary>
+        /// La reserva de repuestos de la dirección (base 0.0.95) anota sus cuadrillas palabra por palabra como antes de componer la nota en
+        /// un búfer (0.0.96), con la línea averiada y con la recolección que da los insumos de toda la cola. Cuando vuelve a mandar
+        /// cuadrillas dentro del plazo de anotación las cuenta sin anotarlas, y pasado el plazo anota otra vez.
+        /// </summary>
+        [Test]
+        public void TheSparePartsReserveNotesItsCrewsWordForWordOncePerInterval()
+        {
+            ProductionLine line = Foundry();
+            Assert.AreEqual(LineOrderStatus.Done, Run(new SetMaintenancePolicyCommand(line.Key, 0)).Status);
+            SetAmount(ItemKeys.SpareParts, 0);
+            Factors(20, 25);
+            Until(() => line.Broken);
+            Factors(0, 0);
+            UnlockState unlocks = _game.Context.Services.Get<UnlockState>();
+            unlocks.GrantSilently("unl.lines.press");
+            unlocks.GrantSilently(DirectorateState.Unlock);
+            DirectorateState dir = _game.Context.Services.Get<DirectorateState>();
+
+            // 10 kg de chatarra dan para un ciclo de repuestos (5 kg) pero no para los 4 de la cola: la recolección sale por la cola entera.
+            SetAmount(ItemKeys.Scrap, 10);
+            SetAmount(ItemKeys.Brass, 200);
+            Assert.AreEqual(LineOrderStatus.Done, Run(new SetDelegationCommand(Delegation.Orders, true)).Status);
+            UntilDirectorateMinute(dir, DirectorateState.EvaluationMinutes);
+            Assert.AreEqual(new[] { "10 ORDEN: RESERVA DE REPUESTOS: 0 DE 4 CON 1 LÍNEA AVERIADA. CUADRILLAS A FABRICACIÓN DE REPUESTOS, RECOLECCIÓN DE CHATARRA" },
+                CrewNotes(dir));
+            Assert.AreEqual(1, _game.Context.Counters.Get(ProductionCounters.DirectorateCrews), 1e-9);
+            JsonArray orders = dir.CaptureState().GetArray("lastOrders");
+            Assert.AreEqual(1, orders.Count, orders.ToString());
+            Assert.AreEqual("crew|" + _eco.Catalog.Require(ItemKeys.SpareParts).Index, orders[0].AsObject().GetString("key"), "El plazo se guarda con la misma clave.");
+            Assert.AreEqual(10, orders[0].AsObject().GetLong("at", -1));
+
+            // Con la cola anulada antes de cada evaluación, la dirección vuelve a mandar cuadrillas: las cuenta, pero dentro del
+            // plazo no las anota. En el minuto 80 hay 3 repuestos y uno en curso, que cubren la falta: esa vez no manda a nadie.
+            int applied = dir.OrdersApplied;
+            for (long m = 2 * DirectorateState.EvaluationMinutes; m <= 120; m += DirectorateState.EvaluationMinutes)
+            {
+                UntilDirectorateMinute(dir, m - 1);
+                Run(new ManualCancelCommand("rec.manual.parts"));
+                UntilDirectorateMinute(dir, m);
+            }
+
+            Assert.AreEqual(11, _game.Context.Counters.Get(ProductionCounters.DirectorateCrews), 1e-9);
+            Assert.AreEqual(applied + 10, dir.OrdersApplied);
+            Assert.AreEqual(1, CrewNotes(dir).Length, string.Join(" | ", CrewNotes(dir)));
+
+            UntilDirectorateMinute(dir, 129);
+            Run(new ManualCancelCommand("rec.manual.parts"));
+            UntilDirectorateMinute(dir, 130);
+            string[] notes = CrewNotes(dir);
+            Assert.AreEqual(2, notes.Length, string.Join(" | ", notes));
+            StringAssert.StartsWith("130 ORDEN: RESERVA DE REPUESTOS: ", notes[1], "Pasado el plazo de 120 minutos, otra nota con lo que hay entonces.");
+        }
+
+        /// <summary>Con dos líneas averiadas, la nota lo dice en plural y la reserva cubre las dos reparaciones (0.0.96).</summary>
+        [Test]
+        public void TheSparePartsReserveCountsEveryBrokenLineInItsNote()
+        {
+            ProductionLine first = Foundry();
+            ProductionLine second = Foundry();
+            Assert.AreEqual(LineOrderStatus.Done, Run(new SetMaintenancePolicyCommand(first.Key, 0)).Status);
+            Assert.AreEqual(LineOrderStatus.Done, Run(new SetMaintenancePolicyCommand(second.Key, 0)).Status);
+            SetAmount(ItemKeys.SpareParts, 0);
+            Factors(20, 25);
+            Until(() => first.Broken && second.Broken);
+            Factors(0, 0);
+            UnlockState unlocks = _game.Context.Services.Get<UnlockState>();
+            unlocks.GrantSilently("unl.lines.press");
+            unlocks.GrantSilently(DirectorateState.Unlock);
+            DirectorateState dir = _game.Context.Services.Get<DirectorateState>();
+
+            // Sin chatarra ni latón: la recolección da los dos; la fundición manual gasta la chatarra que falta y no sale.
+            SetAmount(ItemKeys.Scrap, 0);
+            SetAmount(ItemKeys.Brass, 0);
+            Assert.AreEqual(LineOrderStatus.Done, Run(new SetDelegationCommand(Delegation.Orders, true)).Status);
+            UntilDirectorateMinute(dir, DirectorateState.EvaluationMinutes);
+            Assert.AreEqual(new[] { "10 ORDEN: RESERVA DE REPUESTOS: 0 DE 8 CON 2 LÍNEAS AVERIADAS. CUADRILLAS A FABRICACIÓN DE REPUESTOS, RECOLECCIÓN DE CHATARRA" },
+                CrewNotes(dir));
         }
     }
 }

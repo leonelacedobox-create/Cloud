@@ -838,6 +838,16 @@ anterior, el panel conserva lo que ya mostraba.
   los mismos 963 partes, y lo de todos los sistemas, de 6,25 MB a 5,49. En la suite, las líneas de
   coste con convoyes bajan de 1 a 4 B por ciclo: con obras en curso y 12 órdenes permanentes, de 30,2
   a 26,4; con riesgo en ruta, de 22,9 a 20,6.
+- **Dirección de producción: la reserva de repuestos de la 0.0.95 compone su nota solo cuando la
+  anota** (`DirectorateOperations.SpareParts`): cada evaluación que mandaba cuadrillas componía la
+  lista de puestos en un `StringBuilder` (con una cadena entera para buscar cada nombre), el lote de
+  insumos de toda la cola, la clave de su plazo y la nota entera, aunque el plazo de 120 minutos la
+  descartara. Ahora la lista y la nota se componen en dos búferes de la dirección, la clave se
+  compone una vez, la falta de insumos de la cola se mira sin crear el lote y la nota solo se compone
+  si se anota. En los 600 minutos medidos de la partida completa de la suite, con las mismas 20
+  evaluaciones con cuadrillas y las mismas 4 notas, la reserva pasa de 25,3 KB a 2,2, y la dirección
+  entera, de 35,9 KB a 12,7; la línea de coste de la partida completa pasa de 60,6 a 56,7 B
+  por ciclo.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1200,19 +1210,19 @@ cambio de al menos 5 B:
 
 | Línea de coste | 0.0.95 | 0.0.96 |
 |---|---|---|
-| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 182,9 | 60,6 |
+| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 182,9 | 56,7 |
 | CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,7 | 28,2 |
 | CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 92,9 | 26,4 |
 | CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,4 | 27,4 |
 | CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 56,4 | 14,6 |
 | CON LA SECCIÓN TÉCNICA | 50,6 | 15,1 |
 | EN OFENSIVA GENERAL | 56,8 | 24,0 |
-| CON CONVOYES MIXTOS EN MARCHA | 62,6 | 31,9 |
+| CON CONVOYES MIXTOS EN MARCHA | 62,6 | 31,7 |
 | CON MUNICIONAMIENTO | 53,5 | 22,9 |
 | CON RIESGO EN RUTA | 50,4 | 20,6 |
 | CON LA SECCIÓN DE RECONOCIMIENTO | 51,5 | 22,1 |
 | CON EL ESTADO DE LOS SECTORES | 53,6 | 25,5 |
-| CON CONVOYES EN MARCHA | 45,7 | 18,4 |
+| CON CONVOYES EN MARCHA | 45,7 | 18,0 |
 | CON MORAL Y RANCHO | 41,3 | 14,1 |
 | CON ESCOLTAS | 46,4 | 19,8 |
 | CON EL CUADRO DE MANDO | 39,8 | 14,5 |
@@ -1274,7 +1284,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.95 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1472/1472, de ellas 236 nuevas:
+**Pruebas:** 1474/1474, de ellas 238 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -2107,7 +2117,12 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   la partida;
 - un código de campaña alterado se rechaza o da la partida intacta, carácter a carácter: 3000
   alteraciones de una partida jugada y el barrido completo de un código corto y repetitivo, donde
-  el caso aparece.
+  el caso aparece;
+- la reserva de repuestos anota sus cuadrillas palabra por palabra como antes de componer la nota en
+  un búfer, con una y con dos líneas averiadas y con la recolección que da los insumos de la cola
+  entera aunque haya para un ciclo; dentro del plazo cuenta las cuadrillas sin anotarlas, el plazo
+  se guarda con la misma clave y, pasados 120 minutos, vuelve a anotar. Las dos pruebas pasan también
+  con el código anterior.
 
 En las cuatro de investigación y doctrina, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
 
@@ -2222,7 +2237,9 @@ la fase siguiente con el adelanto del escenario; y el plan de apertura, la leyen
 por el escenario, con el mismo texto que la ayuda `Legend` de la base. Las puertas del repliegue y de
 la amenaza vigilan también el escenario y su adelanto. Las 16 pruebas nuevas de la base pasan sin
 cambios. La base sube la línea de la partida completa: de 123,4 a 182,9 B por ciclo en la base, y de
-37,9 a 60,6 con este trabajo; las demás líneas se mueven como mucho 2,1 B.
+37,9 a 60,6 con este trabajo, y la reserva de repuestos sin asignar de más (arriba) la deja en 56,7; el
+resto de la subida sigue a la trayectoria nueva de la partida, con más salidas de convoy y órdenes en
+el tramo medido. Las demás líneas se mueven como mucho 2,1 B.
 
 Suite sin cabeza: 875/875 conformes.
 
