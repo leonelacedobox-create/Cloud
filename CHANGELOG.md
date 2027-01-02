@@ -48,8 +48,8 @@ propiedad.
 
 ## 0.0.92: Simulación y paneles sin asignaciones de rutina
 
-Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 374
-partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.90,
+Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 433
+partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.91,
 y la salida solo cambia en los tiempos y bytes medidos. Los paneles del puesto de mando muestran lo
 mismo que antes, pero ya no recomponen lo que no ha cambiado.
 
@@ -57,8 +57,8 @@ Se midió cada subsistema en toda la suite: cuánta memoria asigna, en qué part
 qué tamaños y si en ese ciclo publicó algún parte. Lo que asigna sin publicar nada es el primer
 sospechoso. Así se separa el trabajo de rutina que asigna sin necesidad de los hechos reales (partes,
 despachos, cambios de estado). Se corrigió el trabajo de rutina. Las cifras en MB de cada punto se
-midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.90; la tabla de
-memoria por ciclo de más abajo compara ya con la 0.0.90.
+midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.91; la tabla de
+memoria por ciclo de más abajo compara ya con la 0.0.91.
 
 - **Mesa de movimientos** (`log.orders`): una orden en espera o con el despacho rechazado ya no
   asigna memoria cada minuto ni en sus reintentos.
@@ -1142,62 +1142,57 @@ de la jefatura de operaciones. Con el desgaste son 19 de 60. Fuera de los sistem
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
 
-| Línea de coste | 0.0.90 | 0.0.92 |
+| Línea de coste | 0.0.91 | 0.0.92 |
 |---|---|---|
-| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 126,8 | 48,0 |
-| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 110,8 | 48,8 |
-| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 85,2 | 31,5 |
-| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 90,4 | 38,3 |
-| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 66,9 | 26,5 |
-| CON LA SECCIÓN TÉCNICA | 71,0 | 32,0 |
-| CON LA SECCIÓN DE RECONOCIMIENTO | 51,8 | 20,7 |
-| EN OFENSIVA GENERAL | 61,4 | 32,7 |
-| CON MUNICIONAMIENTO | 57,5 | 31,8 |
-| CON EL ESTADO DE LOS SECTORES | 58,7 | 33,9 |
-| CON RIESGO EN RUTA | 51,3 | 27,1 |
-| CON MORAL Y RANCHO | 40,3 | 16,3 |
-| CON SECTORES CAÍDOS Y RECAPTURAS | 57,4 | 33,8 |
-| CON CONVOYES EN MARCHA | 52,3 | 29,2 |
-| CON EL CUADRO DE MANDO | 42,4 | 19,3 |
-| CON CONVOYES MIXTOS EN MARCHA | 60,5 | 39,1 |
-| CON ESCOLTAS | 38,7 | 17,6 |
-| CON EL ENLACE DEL ALTO MANDO | 44,2 | 23,1 |
-| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,6 | 33,7 |
-| DURANTE LA EVACUACIÓN TOTAL | 81,3 | 63,7 |
-| CON EL MONITOR | 36,0 | 18,5 |
-| CON LA JUNTA DE RECOMPENSAS | 33,1 | 16,2 |
-| CON DEPÓSITO AVANZADO | 43,5 | 26,7 |
-| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 40,1 | 23,7 |
-| CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 27,6 | 11,6 |
-| CON 17 LÍNEAS | 42,3 | 27,3 |
-| CON 17 LÍNEAS CON DESGASTE | 56,3 | 41,7 |
-| CON LA JEFATURA DE ESTADO MAYOR | 36,3 | 22,9 |
-| CON RED DE RUTAS | 18,9 | 6,8 |
-| CON 7 LÍNEAS | 33,2 | 21,7 |
-| CON EL GABINETE DEL MANDO | 31,6 | 20,1 |
-| CON LA FILIACIÓN Y AMENAZA ×2 | 42,8 | 31,6 |
-| CON FATIGA Y ROTACIÓN AUTOMÁTICA | 25,0 | 14,2 |
-| CON EL CENTRO DE OPERACIONES TÁCTICAS | 36,5 | 26,8 |
-| DE LA CAMPAÑA (JEFATURA) | 42,6 | 33,6 |
-| CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 27,5 | 18,8 |
-| CON 17 LÍNEAS Y 3 COLAS | 47,4 | 39,5 |
-| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 22,1 | 14,4 |
-| `RearVeterancy` (ESTABLE) | 10,4 | 2,7 |
-| CON PARQUE MÓVIL | 36,9 | 29,3 |
-| CON LÍNEAS | 38,8 | 31,5 |
-| CON SECTORES SOSTENIDOS | 22,5 | 15,5 |
-| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,6 | 25,7 |
-| CON MUELLE DE EXPEDICIÓN | 63,4 | 57,7 |
-| CON EL CUADRO DE VETERANOS | 19,8 | 14,7 |
+| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 123,3 | 46,6 |
+| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,6 | 36,3 |
+| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,4 | 35,4 |
+| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 92,8 | 37,3 |
+| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 56,4 | 19,1 |
+| CON LA SECCIÓN TÉCNICA | 50,6 | 18,7 |
+| EN OFENSIVA GENERAL | 56,8 | 30,2 |
+| CON MUNICIONAMIENTO | 53,5 | 28,3 |
+| CON LA SECCIÓN DE RECONOCIMIENTO | 51,5 | 27,4 |
+| CON MORAL Y RANCHO | 41,3 | 18,2 |
+| CON RIESGO EN RUTA | 50,6 | 27,7 |
+| CON CONVOYES EN MARCHA | 44,6 | 22,6 |
+| CON EL CUADRO DE MANDO | 40,5 | 18,9 |
+| CON EL ESTADO DE LOS SECTORES | 53,6 | 32,2 |
+| CON CONVOYES MIXTOS EN MARCHA | 60,5 | 39,2 |
+| CON ESCOLTAS | 46,3 | 26,6 |
+| CON EL ENLACE DEL ALTO MANDO | 42,4 | 24,0 |
+| CON LA JUNTA DE RECOMPENSAS | 35,0 | 16,9 |
+| CON SECTORES CAÍDOS Y RECAPTURAS | 45,7 | 28,1 |
+| CON EL MONITOR | 35,6 | 18,3 |
+| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 39,4 | 23,1 |
+| CON DEPÓSITO AVANZADO | 48,8 | 32,8 |
+| CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 27,1 | 11,3 |
+| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,9 | 36,3 |
+| CON 17 LÍNEAS Y 3 COLAS | 51,1 | 38,7 |
+| CON LA JEFATURA DE ESTADO MAYOR | 34,4 | 22,4 |
+| CON RED DE RUTAS | 18,8 | 7,0 |
+| CON FATIGA Y ROTACIÓN AUTOMÁTICA | 24,0 | 12,5 |
+| CON 17 LÍNEAS CON DESGASTE | 55,3 | 44,0 |
+| CON EL GABINETE DEL MANDO | 30,7 | 20,5 |
+| CON LA FILIACIÓN Y AMENAZA ×2 | 40,1 | 30,2 |
+| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 20,9 | 11,4 |
+| CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 26,6 | 17,9 |
+| `RearVeterancy` (ESTABLE) | 10,1 | 2,7 |
+| CON SECTORES SOSTENIDOS | 24,5 | 17,3 |
+| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,8 | 25,7 |
+| CON EL CENTRO DE OPERACIONES TÁCTICAS | 23,5 | 17,0 |
+| CON 17 LÍNEAS | 54,4 | 48,8 |
+| DE LA CAMPAÑA (JEFATURA) | 39,0 | 33,6 |
+| CON EL CUADRO DE VETERANOS | 18,5 | 13,2 |
 
-Otras 9 líneas bajan entre 1,8 y 4,7 B; ninguna sube.
+Otras 14 líneas bajan entre 1,4 y 4,8 B; ninguna sube.
 
-En el escenario de estrés de la 0.0.90 (diez horas de juego a x100, sin sondas), la simulación pasa
-de 62–301 B por ciclo según la hora a 47–133, y la consola entera, de 6,2–17,6 KB por cuadro a
-1,0–1,8; el refresco rápido (el reloj, la radio y las alertas) pasa de 1,2–7,2 KB a 0,3–0,6. El
-parte de rendimiento del juego pasa de 615 a 268 KB/s asignados, y el pico de un cuadro, de 219 a
-66 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
-guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.451 KB, sin
+En el escenario de estrés de la 0.0.91 (diez horas de juego a x100, sin sondas), la simulación pasa
+de 59–264 B por ciclo según la hora a 46–139, y la consola entera, de 6,0–17,8 KB por cuadro a
+1,1–1,8; el refresco rápido (el reloj, la radio y las alertas) pasa de 1,0–7,6 KB a 0,3–0,6. El
+parte de rendimiento del juego pasa de 1.034 a 320 KB/s asignados, y el pico de un cuadro, de 301 a
+48 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
+guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.171 a 6.424 KB, sin
 deriva (vigilancia estable).
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
@@ -1210,10 +1205,10 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   corre dentro del ciclo medido. Para buscar la línea de la refinería usaba una lambda sobre la
   receta, y C# creaba el cierre al entrar en el suscriptor, en cada entrega de cualquier línea
   (24 B). Ahora busca con un bucle (`LineWith`), que encuentra la misma línea. La línea de coste
-  del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.90 a 29,8. No
+  del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.91 a 29,4. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1383/1383, de ellas 227 nuevas:
+**Pruebas:** 1394/1394, de ellas 227 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -2081,7 +2076,15 @@ fuentes con sus efectos, que recorren las sumas y ahora también la inspección,
 los efectos de una fuente que vuelve a aplicarse sin cambios; los contadores llevan la lista de
 claves en orden de alta de la base junto a su revisión y sus lecturas.
 
-Suite sin cabeza: 821/821 conformes.
+Con la 0.0.91 de la base, que también deja de copiar los efectos de una fuente que vuelve a
+aplicarse sin cambios y precalcula las claves de capacidad de cada familia de almacenamiento: se
+conserva lo de este trabajo, que ya hace las dos cosas. El panel de munición compone sus textos
+como aquí y suma la tabla de rendimiento por calibre de la base; su forma cuenta también las
+escuadras pesadas, como la de la base. La prueba de la base que mira el gasto del sector después
+de un disparo fuera de un ciclo lo mira al pasar el minuto, porque el frente recompone en el minuto
+o por una orden. Las 11 pruebas nuevas de la base pasan; solo esa cambia.
+
+Suite sin cabeza: 831/831 conformes.
 
 ## 0.0.91: Balance de escuadras pesadas y calibres
 
