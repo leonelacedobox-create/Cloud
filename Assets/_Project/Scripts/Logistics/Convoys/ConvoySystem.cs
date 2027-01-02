@@ -162,15 +162,17 @@ namespace Retaguardia.Logistics.Convoys
             if (!plan.Reachable)
             {
                 c.Halt = ConvoyHalt.NoRoute;
-                Report(LogChannel.Logistics, Precedence.Priority, c.Label + " RETENIDO EN " + c.At.Name + ": SIN RUTA TRANSITABLE HASTA " + to.Name
-                    + ". ESPERA A LA APERTURA DE UNA VÍA");
+                Report(LogChannel.Logistics, Precedence.Priority, c.AddLabel(Draft()).Add(" RETENIDO EN ").Add(c.At.Name).Add(": SIN RUTA TRANSITABLE HASTA ")
+                    .Add(to.Name).Add(". ESPERA A LA APERTURA DE UNA VÍA"));
                 return;
             }
 
             c.Halt = ConvoyHalt.None;
             for (int i = 0; i < plan.Legs.Count; i++) c.Path.Add(plan.Legs[i]);
-            Report(LogChannel.Logistics, Precedence.Routine, c.Label + (phase == ConvoyPhase.Return ? " INICIA EL REGRESO DESDE " : " SALE DE ") + c.At.Name
-                + " HACIA " + to.Name + " POR " + plan.Path + ": " + Km(plan.DistanceKm) + " KM, LLEGADA ESTIMADA EN " + FleetSystem.Hours(EtaMinutes(_network, c)));
+            TextComposer t = c.AddLabel(Draft()).Add(phase == ConvoyPhase.Return ? " INICIA EL REGRESO DESDE " : " SALE DE ").Add(c.At.Name).Add(" HACIA ").Add(to.Name)
+                .Add(" POR ");
+            AddKm(plan.AddPath(t).Add(": "), plan.DistanceKm).Add(" KM, LLEGADA ESTIMADA EN ");
+            Report(LogChannel.Logistics, Precedence.Routine, FleetSystem.AddHours(t, EtaMinutes(_network, c)));
         }
 
         private void Move(Convoy c, bool networkChanged, double fuelFactor)
@@ -199,8 +201,8 @@ namespace Retaguardia.Logistics.Convoys
                     {
                         c.Halt = ConvoyHalt.LegBlocked;
                         _state.Touch();
-                        Report(LogChannel.Logistics, Precedence.Priority, c.Label + " DETENIDO EN " + leg.Definition.Name + " A " + Km(c.LegKm) + " KM DE "
-                            + c.At.Callsign + ": VÍA CORTADA. ESPERA AL DESPEJE DE LOS ZAPADORES");
+                        Report(LogChannel.Logistics, Precedence.Priority, AddKm(c.AddLabel(Draft()).Add(" DETENIDO EN ").Add(leg.Definition.Name).Add(" A "), c.LegKm)
+                            .Add(" KM DE ").Add(c.At.Callsign).Add(": VÍA CORTADA. ESPERA AL DESPEJE DE LOS ZAPADORES"));
                     }
 
                     return;
@@ -210,7 +212,7 @@ namespace Retaguardia.Logistics.Convoys
                 {
                     c.Halt = ConvoyHalt.None;
                     _state.Touch();
-                    Report(LogChannel.Logistics, Precedence.Routine, c.Label + " REANUDA LA MARCHA POR " + leg.Definition.Name + " TRAS EL DESPEJE");
+                    Report(LogChannel.Logistics, Precedence.Routine, c.AddLabel(Draft()).Add(" REANUDA LA MARCHA POR ").Add(leg.Definition.Name).Add(" TRAS EL DESPEJE"));
                 }
 
                 double kmh = _network.SpeedOn(leg, c.SpeedKmh) * (c.Towing ? ConvoyState.TowSpeed : 1);
@@ -248,8 +250,8 @@ namespace Retaguardia.Logistics.Convoys
                     {
                         c.Halt = ConvoyHalt.NoRoute;
                         _state.Touch();
-                        Report(LogChannel.Logistics, Precedence.Priority, c.Label + " RETENIDO EN " + c.At.Name + ": SIN RUTA TRANSITABLE HASTA "
-                            + destination.Name + ". ESPERA A LA APERTURA DE UNA VÍA");
+                        Report(LogChannel.Logistics, Precedence.Priority, c.AddLabel(Draft()).Add(" RETENIDO EN ").Add(c.At.Name).Add(": SIN RUTA TRANSITABLE HASTA ")
+                            .Add(destination.Name).Add(". ESPERA A LA APERTURA DE UNA VÍA"));
                     }
 
                     return false;
@@ -259,8 +261,8 @@ namespace Retaguardia.Logistics.Convoys
                 bool resumed = c.Halt == ConvoyHalt.NoRoute;
                 c.Halt = ConvoyHalt.None;
                 _state.Touch();
-                Report(LogChannel.Logistics, resumed ? Precedence.Routine : Precedence.Priority, c.Label + (resumed ? " REANUDA LA MARCHA" : " CAMBIA DE ITINERARIO")
-                    + " EN " + c.At.Callsign + " POR " + plan.Path + ": " + Km(plan.DistanceKm) + " KM HASTA " + destination.Callsign);
+                TextComposer t = plan.AddPath(c.AddLabel(Draft()).Add(resumed ? " REANUDA LA MARCHA" : " CAMBIA DE ITINERARIO").Add(" EN ").Add(c.At.Callsign).Add(" POR "));
+                Report(LogChannel.Logistics, resumed ? Precedence.Routine : Precedence.Priority, AddKm(t.Add(": "), plan.DistanceKm).Add(" KM HASTA ").Add(destination.Callsign));
                 next = c.Path[0];
             }
 
@@ -290,8 +292,8 @@ namespace Retaguardia.Logistics.Convoys
                 {
                     c.Towing = true;
                     _state.Touch();
-                    Report(LogChannel.Logistics, Precedence.Priority, c.Label + ": " + unit.Callsign + " SIN COMBUSTIBLE EN " + leg.Definition.Name
-                        + ". CONTINÚA A REMOLQUE, MARCHA DEL CONVOY REDUCIDA A LA MITAD");
+                    Report(LogChannel.Logistics, Precedence.Priority, c.AddLabel(Draft()).Add(": ").Add(unit.Callsign).Add(" SIN COMBUSTIBLE EN ").Add(leg.Definition.Name)
+                        .Add(". CONTINÚA A REMOLQUE, MARCHA DEL CONVOY REDUCIDA A LA MITAD"));
                 }
             }
 
@@ -318,9 +320,10 @@ namespace Retaguardia.Logistics.Convoys
             c.Arrived = _state.Minute;
             c.OutboundKm = c.Km;
             c.PhaseMinutes = c.HandlingMinutes;
-            Report(LogChannel.Logistics, Precedence.Routine, c.Label + " EN " + PlaceName(c.Target) + " (" + c.Target.Callsign + ") TRAS "
-                + FleetSystem.Hours(_state.Minute - c.Dispatched) + " Y " + Km(c.Km) + " KM. " + (c.Relocate ? "RELEVO DE UNIDADES EN " : "DESCARGA EN ")
-                + FleetSystem.Hours(c.PhaseMinutes));
+            TextComposer t = FleetSystem.AddHours(c.AddLabel(Draft()).Add(" EN ").Add(PlaceName(c.Target)).Add(" (").Add(c.Target.Callsign).Add(") TRAS "),
+                _state.Minute - c.Dispatched).Add(" Y ");
+            AddKm(t, c.Km).Add(" KM. ").Add(c.Relocate ? "RELEVO DE UNIDADES EN " : "DESCARGA EN ");
+            Report(LogChannel.Logistics, Precedence.Routine, FleetSystem.AddHours(t, c.PhaseMinutes));
         }
 
         /// <summary>Descarga en el puesto: cajas despaletizadas y combustible al depósito; vuelven los palés vacíos y lo que no cupo.</summary>
@@ -339,8 +342,8 @@ namespace Retaguardia.Logistics.Convoys
             double pallets = 0;
             double liters = 0;
             double parts = 0;
-            var returned = new StringBuilder();
-            var other = new StringBuilder();
+            TextComposer returned = _listA.Begin();
+            TextComposer other = _listB.Begin();
             for (int i = 0; i < c.Cargo.Count; i++)
             {
                 ConvoyLoad line = c.Cargo[i];
@@ -367,7 +370,7 @@ namespace Retaguardia.Logistics.Convoys
                     if (back > 1e-9)
                     {
                         AddLoad(c.Backload, line.Item, back);
-                        Append(returned, ConvoyPlanner.AmountText(catalog, line.Item, back));
+                        ConvoyPlanner.AddAmountText(Next(returned), catalog, line.Item, back);
                     }
 
                     continue;
@@ -390,13 +393,13 @@ namespace Retaguardia.Logistics.Convoys
                     if (packing != null && packing.Liquid) liters += put;
                     else if (def.Category == ItemCategory.Supply) boxes += put;
                     else if (def.Category == ItemCategory.Parts) parts += put;
-                    if (packing == null || !packing.Liquid) Append(other, ConvoyPlanner.AmountText(catalog, line.Item, put));
+                    if (packing == null || !packing.Liquid) ConvoyPlanner.AddAmountText(Next(other), catalog, line.Item, put);
                 }
 
                 if (line.Amount - put > 1e-6)
                 {
                     AddLoad(c.Backload, line.Item, line.Amount - put);
-                    Append(returned, ConvoyPlanner.AmountText(catalog, line.Item, line.Amount - put));
+                    ConvoyPlanner.AddAmountText(Next(returned), catalog, line.Item, line.Amount - put);
                 }
             }
 
@@ -420,41 +423,42 @@ namespace Retaguardia.Logistics.Convoys
             double ratio = c.MassKg > 1e-9 ? Math.Max(0, Math.Min(1, (backMass + c.TareKg) / c.MassKg)) : 0;
             for (int k = 0; k < c.UnitLoadKg.Length; k++) c.UnitLoadKg[k] *= ratio;
             _state.Touch();
-            var sb = new StringBuilder(c.Label).Append(" DESCARGA EN ").Append(c.Target.Name).Append(": ");
+            // 0.0.95: el parte se redacta en el búfer del sistema, con las listas en los suyos.
+            TextComposer sb = c.AddLabel(Draft()).Add(" DESCARGA EN ").Add(c.Target.Name).Add(": ");
             bool any = false;
             if (palletBoxes > 0)
             {
-                sb.Append(Count(palletBoxes)).Append(" CAJAS (").Append(Count(pallets)).Append(pallets == 1 ? " PALÉ)" : " PALÉS)");
+                AddCount(AddCount(sb, palletBoxes).Add(" CAJAS ("), pallets).Add(pallets == 1 ? " PALÉ)" : " PALÉS)");
                 any = true;
             }
 
             if (other.Length > 0)
             {
-                if (any) sb.Append(", ");
-                sb.Append(other);
+                if (any) sb.Add(", ");
+                sb.Add(other);
                 any = true;
             }
 
             if (liters > 0)
             {
-                if (any) sb.Append(", ");
-                sb.Append(FleetSystem.L(liters)).Append(" L DE COMBUSTIBLE");
+                if (any) sb.Add(", ");
+                FleetSystem.AddL(sb, liters).Add(" L DE COMBUSTIBLE");
                 any = true;
             }
 
-            if (!any) sb.Append(lost ? "SECTOR CAÍDO, PUESTO ABANDONADO. NADA ENTREGADO" : "NADA ENTREGADO");
+            if (!any) sb.Add(lost ? "SECTOR CAÍDO, PUESTO ABANDONADO. NADA ENTREGADO" : "NADA ENTREGADO");
             double frames = _dock != null && _dock.HasFrames ? Amount(c.Backload, _dock.EmptyPallet) : 0;
             bool cans = c.TareKg > 1e-9;
             if (frames > 0 || cans)
             {
-                sb.Append(". CARGA DE VUELTA: ");
-                if (frames > 0) sb.Append(Count(frames)).Append(frames == 1 ? " PALÉ VACÍO" : " PALÉS VACÍOS");
-                if (cans) sb.Append(frames > 0 ? ", " : string.Empty).Append("BIDONES VACÍOS");
+                sb.Add(". CARGA DE VUELTA: ");
+                if (frames > 0) AddCount(sb, frames).Add(frames == 1 ? " PALÉ VACÍO" : " PALÉS VACÍOS");
+                if (cans) sb.Add(frames > 0 ? ", " : string.Empty).Add("BIDONES VACÍOS");
             }
 
             bool full = returned.Length > 0;
-            if (full) sb.Append(". DEPÓSITO DEL PUESTO LLENO, REGRESA SIN DESCARGAR: ").Append(returned);
-            Report(LogChannel.Logistics, full ? Precedence.Priority : Precedence.Routine, sb.ToString());
+            if (full) sb.Add(". DEPÓSITO DEL PUESTO LLENO, REGRESA SIN DESCARGAR: ").Add(returned);
+            Report(LogChannel.Logistics, full ? Precedence.Priority : Precedence.Routine, sb);
         }
 
         /// <summary>
@@ -473,8 +477,8 @@ namespace Retaguardia.Logistics.Convoys
             double boxes = 0;
             double liters = 0;
             double parts = 0;
-            var stored = new StringBuilder();
-            var returned = new StringBuilder();
+            TextComposer stored = _listA.Begin();
+            TextComposer returned = _listB.Begin();
             for (int i = 0; i < c.Cargo.Count; i++)
             {
                 ConvoyLoad line = c.Cargo[i];
@@ -495,13 +499,13 @@ namespace Retaguardia.Logistics.Convoys
                     else if (packing != null && packing.Liquid) liters += put;
                     else if (def.Category == ItemCategory.Supply) boxes += put;
                     else if (def.Category == ItemCategory.Parts) parts += put;
-                    Append(stored, ConvoyPlanner.AmountText(catalog, line.Item, put));
+                    ConvoyPlanner.AddAmountText(Next(stored), catalog, line.Item, put);
                 }
 
                 if (line.Amount - put > 1e-6)
                 {
                     AddLoad(c.Backload, line.Item, line.Amount - put);
-                    Append(returned, ConvoyPlanner.AmountText(catalog, line.Item, line.Amount - put));
+                    ConvoyPlanner.AddAmountText(Next(returned), catalog, line.Item, line.Amount - put);
                 }
             }
 
@@ -541,19 +545,20 @@ namespace Retaguardia.Logistics.Convoys
             double ratio = c.MassKg > 1e-9 ? Math.Max(0, Math.Min(1, (MassOf(items, c.Backload) + c.TareKg) / c.MassKg)) : 0;
             for (int k = 0; k < c.UnitLoadKg.Length; k++) c.UnitLoadKg[k] *= ratio;
             _state.Touch();
-            var sb = new StringBuilder(c.Label).Append(" TRANSBORDA EN ").Append(PlaceName(c.Target)).Append(": ");
-            sb.Append(stored.Length > 0 ? stored.ToString() : "NADA ALMACENADO");
+            TextComposer sb = c.AddLabel(Draft()).Add(" TRANSBORDA EN ").Add(PlaceName(c.Target)).Add(": ");
+            if (stored.Length > 0) sb.Add(stored);
+            else sb.Add("NADA ALMACENADO");
             bool cans = c.TareKg > 1e-9;
             if (frames > 0 || cans)
             {
-                sb.Append(". CARGA DE VUELTA: ");
-                if (frames > 0) sb.Append(Count(frames)).Append(frames == 1 ? " PALÉ VACÍO" : " PALÉS VACÍOS");
-                if (cans) sb.Append(frames > 0 ? ", " : string.Empty).Append("BIDONES VACÍOS");
+                sb.Add(". CARGA DE VUELTA: ");
+                if (frames > 0) AddCount(sb, frames).Add(frames == 1 ? " PALÉ VACÍO" : " PALÉS VACÍOS");
+                if (cans) sb.Add(frames > 0 ? ", " : string.Empty).Add("BIDONES VACÍOS");
             }
 
             bool full = returned.Length > 0;
-            if (full) sb.Append(". DEPÓSITO LLENO, REGRESA SIN DESCARGAR: ").Append(returned);
-            Report(LogChannel.Logistics, full ? Precedence.Priority : Precedence.Routine, sb.ToString());
+            if (full) sb.Add(". DEPÓSITO LLENO, REGRESA SIN DESCARGAR: ").Add(returned);
+            Report(LogChannel.Logistics, full ? Precedence.Priority : Precedence.Routine, sb);
         }
 
         /// <summary>
@@ -563,7 +568,7 @@ namespace Retaguardia.Logistics.Convoys
         private void Settle(Convoy c)
         {
             bool withdraw = c.Target.Kind == RouteNodeKind.Base;
-            var units = new StringBuilder();
+            TextComposer units = _listA.Begin();
             int moved = 0;
             for (int k = 0; k < c.Serials.Length; k++)
             {
@@ -571,30 +576,30 @@ namespace Retaguardia.Logistics.Convoys
                 if (unit == null) continue;
                 _fleet.Station(unit, c.Target);
                 _fleet.Release(unit, true);
-                Append(units, unit.Callsign);
+                Next(units).Add(unit.Callsign);
                 moved++;
             }
 
             _state.Close(c);
             Context.Counters.Increment(LogisticsCounters.ConvoysCompleted);
             if (moved > 0) Context.Counters.Add(withdraw ? LogisticsCounters.UnitsWithdrawn : LogisticsCounters.UnitsStationed, moved);
-            var sb = new StringBuilder(c.Label).Append(" CUMPLE EL TRASLADO TRAS ").Append(FleetSystem.Hours(_state.Minute - c.Dispatched)).Append(" Y ")
-                .Append(Km(c.Km)).Append(" KM: ").Append(units.Length > 0 ? units.ToString() : "SIN UNIDADES");
+            TextComposer sb = AddKm(FleetSystem.AddHours(c.AddLabel(Draft()).Add(" CUMPLE EL TRASLADO TRAS "), _state.Minute - c.Dispatched).Add(" Y "), c.Km).Add(" KM: ");
+            if (units.Length > 0) sb.Add(units);
+            else sb.Add("SIN UNIDADES");
             if (withdraw)
             {
-                sb.Append(moved == 1 ? " REPLEGADO EN BASE CENTRAL" : " REPLEGADOS EN BASE CENTRAL");
+                sb.Add(moved == 1 ? " REPLEGADO EN BASE CENTRAL" : " REPLEGADOS EN BASE CENTRAL");
             }
             else
             {
                 ForwardDepot depot = _depots != null ? _depots.At(c.Target) : null;
-                sb.Append(moved == 1 ? " DESTACADO EN " : " DESTACADOS EN ").Append(PlaceName(c.Target)).Append(" (").Append(c.Target.Callsign).Append(')');
-                if (depot != null) sb.Append(". GUARNICIÓN ").Append(_fleet.StationedCount(c.Target)).Append('/').Append(depot.Definition.Garrison);
+                sb.Add(moved == 1 ? " DESTACADO EN " : " DESTACADOS EN ").Add(PlaceName(c.Target)).Add(" (").Add(c.Target.Callsign).Add(')');
+                if (depot != null) sb.Add(". GUARNICIÓN ").Add(_fleet.StationedCount(c.Target)).Add('/').Add(depot.Definition.Garrison);
             }
 
-            sb.Append(". REPOSTAN EN SU NUEVO PARQUE");
-            string incidents = IncidentsText(c);
-            if (incidents.Length > 0) sb.Append(". INCIDENCIAS EN RUTA: ").Append(incidents);
-            Report(LogChannel.Logistics, c.Ambushes > 0 || c.Breakdowns > 0 ? Precedence.Priority : Precedence.Routine, sb.ToString());
+            sb.Add(". REPOSTAN EN SU NUEVO PARQUE");
+            AddIncidents(sb, c);
+            Report(LogChannel.Logistics, c.Ambushes > 0 || c.Breakdowns > 0 ? Precedence.Priority : Precedence.Routine, sb);
         }
 
         /// <summary>Existencias del nudo: Base Central o un depósito avanzado operativo (null otro).</summary>
@@ -611,14 +616,14 @@ namespace Retaguardia.Logistics.Convoys
         {
             Stockpile stock = StockAt(c.Origin) ?? _economy.Base;
             ItemCatalog items = _economy.Catalog;
-            var lost = new StringBuilder();
+            TextComposer lost = _listA.Begin();
             for (int i = 0; i < c.Backload.Count; i++)
             {
                 ConvoyLoad line = c.Backload[i];
                 double accepted = stock.Add(line.Item, line.Amount);
                 _state.Custody.Return(line.Item, accepted);
                 _state.Custody.Discard(line.Item, line.Amount - accepted);
-                if (line.Amount - accepted > 1e-6) Append(lost, Count(line.Amount - accepted) + " " + items[line.Item].Unit + " DE " + items[line.Item].Name);
+                if (line.Amount - accepted > 1e-6) AddCount(Next(lost), line.Amount - accepted).Add(' ').Add(items[line.Item].Unit).Add(" DE ").Add(items[line.Item].Name);
             }
 
             c.Backload.Clear();
@@ -634,21 +639,19 @@ namespace Retaguardia.Logistics.Convoys
             _state.Close(c);
             Context.Counters.Increment(LogisticsCounters.ConvoysCompleted);
             bool home = c.Origin.Kind == RouteNodeKind.Base;
-            var sb = new StringBuilder(c.Label).Append(" DE REGRESO EN ").Append(PlaceName(c.Origin)).Append(" TRAS ").Append(FleetSystem.Hours(_state.Minute - c.Dispatched))
-                .Append(": ").Append(Km(c.Km)).Append(" KM, ").Append(FleetSystem.L(c.Fuel)).Append(" L CONSUMIDOS. ").Append(c.Transfer ? "TRANSBORDADO EN " : "ENTREGADO EN ")
-                .Append(c.Target.Callsign).Append(": ");
+            TextComposer sb = FleetSystem.AddHours(c.AddLabel(Draft()).Add(" DE REGRESO EN ").Add(PlaceName(c.Origin)).Add(" TRAS "), _state.Minute - c.Dispatched).Add(": ");
+            FleetSystem.AddL(AddKm(sb, c.Km).Add(" KM, "), c.Fuel).Add(" L CONSUMIDOS. ").Add(c.Transfer ? "TRANSBORDADO EN " : "ENTREGADO EN ").Add(c.Target.Callsign).Add(": ");
             int parts0 = sb.Length;
-            if (c.DeliveredPallets > 0) sb.Append(Count(c.DeliveredPallets)).Append(c.DeliveredPallets == 1 ? " PALÉ" : " PALÉS");
-            if (c.DeliveredBoxes > 0) sb.Append(sb.Length > parts0 ? ", " : string.Empty).Append(Count(c.DeliveredBoxes)).Append(" CAJAS");
-            if (c.DeliveredParts > 0) sb.Append(sb.Length > parts0 ? ", " : string.Empty).Append(Count(c.DeliveredParts)).Append(" LOTES DE REPUESTOS");
-            if (c.DeliveredFuel > 0) sb.Append(sb.Length > parts0 ? ", " : string.Empty).Append(FleetSystem.L(c.DeliveredFuel)).Append(" L");
-            if (sb.Length == parts0) sb.Append("NADA");
-            sb.Append(home ? ". UNIDADES AL PARQUE PARA REPOSTAJE" : ". UNIDADES AL DEPÓSITO AVANZADO PARA REPOSTAJE");
-            if (towed > 0) sb.Append(" (").Append(towed).Append(" A REMOLQUE)");
-            string incidents = IncidentsText(c);
-            if (incidents.Length > 0) sb.Append(". INCIDENCIAS EN RUTA: ").Append(incidents);
-            if (lost.Length > 0) sb.Append(". SIN ESPACIO EN ").Append(home ? "BASE CENTRAL" : PlaceName(c.Origin)).Append(", PERDIDO: ").Append(lost);
-            Report(LogChannel.Logistics, lost.Length > 0 || towed > 0 || c.LostKg > 1e-6 ? Precedence.Priority : Precedence.Routine, sb.ToString());
+            if (c.DeliveredPallets > 0) AddCount(sb, c.DeliveredPallets).Add(c.DeliveredPallets == 1 ? " PALÉ" : " PALÉS");
+            if (c.DeliveredBoxes > 0) AddCount(sb.Add(sb.Length > parts0 ? ", " : string.Empty), c.DeliveredBoxes).Add(" CAJAS");
+            if (c.DeliveredParts > 0) AddCount(sb.Add(sb.Length > parts0 ? ", " : string.Empty), c.DeliveredParts).Add(" LOTES DE REPUESTOS");
+            if (c.DeliveredFuel > 0) FleetSystem.AddL(sb.Add(sb.Length > parts0 ? ", " : string.Empty), c.DeliveredFuel).Add(" L");
+            if (sb.Length == parts0) sb.Add("NADA");
+            sb.Add(home ? ". UNIDADES AL PARQUE PARA REPOSTAJE" : ". UNIDADES AL DEPÓSITO AVANZADO PARA REPOSTAJE");
+            if (towed > 0) sb.Add(" (").Add(towed).Add(" A REMOLQUE)");
+            AddIncidents(sb, c);
+            if (lost.Length > 0) sb.Add(". SIN ESPACIO EN ").Add(home ? "BASE CENTRAL" : PlaceName(c.Origin)).Add(", PERDIDO: ").Add(lost);
+            Report(LogChannel.Logistics, lost.Length > 0 || towed > 0 || c.LostKg > 1e-6 ? Precedence.Priority : Precedence.Routine, sb);
         }
 
         /// <summary>Minutos estimados hasta el destino de la fase en curso (incluye carga o descarga pendiente).</summary>
@@ -847,7 +850,23 @@ namespace Retaguardia.Logistics.Convoys
             sb.Append(text);
         }
 
+        /// <summary>Búferes de las listas de un parte de descarga, transbordo, traslado o regreso (0.0.95).</summary>
+        private readonly TextComposer _listA = new TextComposer(256), _listB = new TextComposer(256);
+
+        /// <summary>La lista lista para otro elemento: con ", " si ya tiene alguno, como <see cref="Append"/> (0.0.95).</summary>
+        private static TextComposer Next(TextComposer list) => list.Length > 0 ? list.Add(", ") : list;
+
+        /// <summary>". INCIDENCIAS EN RUTA: …" si el convoy las tuvo, como con <see cref="IncidentsText"/> (0.0.95).</summary>
+        private static void AddIncidents(TextComposer into, Convoy c)
+        {
+            int start = into.Add(". INCIDENCIAS EN RUTA: ").Length;
+            if (AddIncidentsText(into, c).Length == start) into.Truncate(start - ". INCIDENCIAS EN RUTA: ".Length);
+        }
+
         public static string Km(double km) => Math.Max(0, km).ToString("0", CultureInfo.InvariantCulture);
+
+        /// <summary>El mismo texto que <see cref="Km"/>, compuesto sin crear cadenas (0.0.95).</summary>
+        public static TextComposer AddKm(TextComposer into, double km) => into.Add(Math.Max(0, km), "0");
 
         public static string Count(double n) => Math.Max(0, n).ToString("0", CultureInfo.InvariantCulture);
 

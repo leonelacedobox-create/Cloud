@@ -823,6 +823,21 @@ anterior, el panel conserva lo que ya mostraba.
   6,25 con los mismos partes: los convoyes, de 1,60 MB a 1,29; las órdenes, de 1,06 a 0,89; las
   líneas, de 602 KB a 458. La simulación del estrés baja un 19 % en cada hora, y la partida completa
   de la suite, de 46,6 a 37,7 B por ciclo.
+- **Convoyes: cada parte se redacta en un búfer y se publica con una sola cadena** (`MilitaryLog`,
+  `SimulationSystemBase` y `ConvoySystem`): los partes de los convoyes se escribían concatenando el
+  indicativo, los nombres, las horas, los kilómetros y los litros, cada uno en su cadena; los de
+  descarga, transbordo, traslado y regreso usaban además de uno a tres `StringBuilder` y una cadena
+  por artículo de sus listas. Después, el registro copiaba el parte para ponerle el punto final.
+  Ahora cada sistema tiene un búfer donde redactar sus partes (`Draft`), y el registro recibe el parte
+  redactado (`Post` con un `TextComposer`): si ya está en estilo de radio, le pone ahí el punto y crea
+  la única cadena del parte; si no, lo normaliza como siempre. Las listas de los partes de los
+  convoyes se componen en dos búferes del sistema. Los partes de emboscada y de avería siguen como
+  estaban. Los partes son los mismos, letra a letra: los 22.118 de diez horas del escenario de estrés,
+  y, por origen, los de toda la suite sin cabeza y los de las pruebas. En tres horas del escenario de
+  estrés, lo que asignan los convoyes en los minutos en que dan parte baja de 1,29 MB a 534 KB, con
+  los mismos 963 partes, y lo de todos los sistemas, de 6,25 MB a 5,49. En la suite, las líneas de
+  coste con convoyes bajan de 1 a 4 B por ciclo: con obras en curso y 12 órdenes permanentes, de 30,2
+  a 26,4; con riesgo en ruta, de 22,9 a 20,6.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1186,30 +1201,30 @@ cambio de al menos 5 B:
 | Línea de coste | 0.0.94 | 0.0.95 |
 |---|---|---|
 | DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 123,4 | 37,9 |
-| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,7 | 30,1 |
-| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,4 | 29,2 |
-| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 92,9 | 30,2 |
-| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 56,4 | 15,4 |
+| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,7 | 28,2 |
+| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 92,9 | 26,4 |
+| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,4 | 27,4 |
+| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 56,4 | 14,6 |
 | CON LA SECCIÓN TÉCNICA | 50,6 | 15,1 |
 | EN OFENSIVA GENERAL | 56,8 | 24,0 |
 | CON MUNICIONAMIENTO | 53,5 | 22,9 |
+| CON CONVOYES MIXTOS EN MARCHA | 60,5 | 30,4 |
+| CON RIESGO EN RUTA | 50,4 | 20,6 |
 | CON LA SECCIÓN DE RECONOCIMIENTO | 51,5 | 22,1 |
-| CON CONVOYES MIXTOS EN MARCHA | 60,5 | 31,6 |
 | CON EL ESTADO DE LOS SECTORES | 53,6 | 25,5 |
-| CON RIESGO EN RUTA | 50,4 | 22,9 |
 | CON MORAL Y RANCHO | 41,3 | 14,1 |
-| CON CONVOYES EN MARCHA | 44,6 | 18,5 |
+| CON CONVOYES EN MARCHA | 44,6 | 17,5 |
+| CON ESCOLTAS | 46,4 | 19,8 |
 | CON EL CUADRO DE MANDO | 40,5 | 15,0 |
-| CON ESCOLTAS | 46,4 | 21,7 |
+| CON DEPÓSITO AVANZADO | 48,8 | 23,9 |
 | CON SECTORES CAÍDOS Y RECAPTURAS | 45,7 | 22,6 |
-| CON DEPÓSITO AVANZADO | 48,8 | 25,7 |
 | CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,9 | 28,9 |
 | CON EL ENLACE DEL ALTO MANDO | 42,3 | 19,4 |
 | CON LA JUNTA DE RECOMPENSAS | 35,0 | 13,2 |
 | CON EL MONITOR | 35,6 | 14,6 |
-| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 39,4 | 19,2 |
+| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 39,4 | 18,8 |
+| CON 17 LÍNEAS CON DESGASTE | 55,4 | 35,2 |
 | CON 17 LÍNEAS Y 3 COLAS | 50,8 | 30,7 |
-| CON 17 LÍNEAS CON DESGASTE | 55,4 | 35,7 |
 | DURANTE LA EVACUACIÓN TOTAL | 81,1 | 62,8 |
 | CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 27,1 | 9,2 |
 | CON LA FILIACIÓN Y AMENAZA ×2 | 40,1 | 23,6 |
@@ -1239,11 +1254,11 @@ cambio de al menos 5 B:
 Otras 4 líneas bajan entre 2,1 y 3,5 B; ninguna sube.
 
 En el escenario de estrés de la 0.0.94 (diez horas de juego a x100, sin sondas), la simulación pasa
-de 59–264 B por ciclo según la hora a 37–112, y la consola entera, de 6,1–17,8 KB por cuadro a
+de 59–264 B por ciclo según la hora a 35–102, y la consola entera, de 6,1–17,8 KB por cuadro a
 1,1–1,8; el refresco rápido (el reloj, la radio y las alertas) pasa de 1,0–7,6 KB a 0,3–0,6. El
-parte de rendimiento del juego pasa de 1.033 a 296 KB/s asignados, y el pico de un cuadro, de 302 a
+parte de rendimiento del juego pasa de 1.033 a 288 KB/s asignados, y el pico de un cuadro, de 302 a
 43 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
-guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.596 a 6.764 KB, sin
+guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.596 a 6.768 KB, sin
 deriva (vigilancia estable).
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
@@ -1259,7 +1274,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.94 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1453/1453, de ellas 233 nuevas:
+**Pruebas:** 1456/1456, de ellas 236 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -2005,6 +2020,14 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   saltos y controles, `!` y `¡`, minúsculas con y sin tilde, pares sustitutos y textos que quedan
   vacíos; el ya redactado es la misma cadena (o esa cadena con el punto final), y emitirlo, también
   repetido, no asigna;
+- un parte redactado en un búfer es el mismo que con su texto como cadena en 20.000 textos al azar
+  de la misma clase, con su signo final (`?` o `:`) y sin él, y se publica con una sola cadena, la
+  suya, sin la copia que le ponía el punto final;
+- los partes de los convoyes dicen letra a letra, con su precedencia, lo que decían concatenados: la
+  salida, la llegada, la descarga con el puesto lleno, el regreso con lo que no cabe en Base Central,
+  la vía cortada y el despeje, la unidad sin gasóleo que sigue a remolque, el cambio de itinerario, el
+  transbordo que no almacena nada, el traslado y el repliegue de dos unidades juntas, y el convoy
+  reparado al llegar a un nudo, que reanuda la marcha desde su indicativo;
 - el búfer busca lo último compuesto en un tramo de lo anterior igual que `IndexOf` ordinal sobre la
   cadena de antes, en listas vacías, con una parte, con varias, con mayúsculas y acentos, y con
   trozos que solo encajan a medias; y rechaza cada argumento fuera de rango con su nombre;

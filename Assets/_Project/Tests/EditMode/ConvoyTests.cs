@@ -409,6 +409,63 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void EveryConvoyReportSaysWordForWordWhatItSaidWhenItWasConcatenated()
+        {
+            // 0.0.95: cada parte se redacta en el búfer del sistema y se publica con una sola cadena.
+            TestGames.NoUpkeep(_game);
+            Form();
+            var sink = new ListLogSink();
+            _game.Log.AddSink(sink);
+            Stockpile depot = Depot("sec.north_bridge");
+            ItemId box = Item("box.762");
+            depot.SetAmount(box, depot.Capacity(box) - 2 * 24 - 5);
+            ItemId frame = Item(ItemKeys.EmptyPallet);
+            _eco.Base.SetAmount(frame, _eco.Base.Capacity(frame) - 1);
+            SetStock("plt.762", 5);
+
+            // El puesto, casi lleno, devuelve dos palés; en Base Central solo cabe uno de los vacíos.
+            Assert.AreEqual(ConvoyOrderResult.Done, Run(new DispatchConvoyCommand("sec.north_bridge", new[] { Unit("TTE-01").Serial }, Cargo(("plt.762", 4)))).Result);
+            Until(() => _convoys.Convoys.Count == 0, 400, "Primer convoy.");
+
+            // Vía cortada a la ida, sin gasóleo y a remolque, y al regreso el tramo siguiente cerrado.
+            FleetUnit pickup = Unit("LIG-01");
+            Assert.AreEqual(ConvoyOrderResult.Done, Run(new DispatchConvoyCommand("sec.north_bridge", new[] { pickup.Serial }, Cargo(("plt.762", 1)))).Result);
+            Convoy c = _convoys.Find(2);
+            Until(() => c.Leg != null && c.LegKm > 1, 60, "En marcha.");
+            Assert.IsTrue(RouteIncidents.Block(_game.Context, _routes, c.Leg, 20, 1));
+            Until(() => c.Halt == ConvoyHalt.LegBlocked, 5, "Detenido.");
+            Until(() => c.Halt == ConvoyHalt.None, 120, "Reanuda.");
+            _fleet.Burn(pickup, pickup.Fuel);
+            Until(() => c.Towing, 5, "A remolque.");
+            Until(() => c.Phase == ConvoyPhase.Return && c.Leg != null, 400, "Regresa.");
+            string ahead = c.Path[0].Definition.Id;
+            Assert.AreEqual(RouteOrderResult.Done, Run(new SetRouteClosedCommand(ahead, true)).Result);
+            Until(() => _convoys.Convoys.Count == 0, 600, "Segundo convoy.");
+
+            string[] said = sink.Entries.Where(e => e.Origin == "CENTRO DE CONVOYES").Select(e => e.Precedence + " · " + e.Message).ToArray();
+            string[] expected =
+            {
+                "Routine · CONVOY 1 EN FORMACIÓN PARA PUENTE NORTE (PN): TTE-01 · 4 PALÉS (1.2 T) · SALIDA EN 18 MIN POR BC › DIN › PN, 18 KM.",
+                "Routine · CONVOY 1 SALE DE BASE CENTRAL HACIA PUESTO AVANZADO PUENTE NORTE POR BC › DIN › PN: 18 KM, LLEGADA ESTIMADA EN 21 MIN.",
+                "Routine · CONVOY 1 EN PUESTO AVANZADO PUENTE NORTE (PN) TRAS 39 MIN Y 18 KM. DESCARGA EN 8 MIN.",
+                "Priority · CONVOY 1 DESCARGA EN PUESTO AVANZADO PUENTE NORTE: 48 CAJAS (2 PALÉS). CARGA DE VUELTA: 2 PALÉS VACÍOS. DEPÓSITO DEL PUESTO LLENO, REGRESA SIN DESCARGAR: 2 PALÉS 7.62MM.",
+                "Routine · CONVOY 1 INICIA EL REGRESO DESDE PUESTO AVANZADO PUENTE NORTE HACIA BASE CENTRAL POR PN › DIN › BC: 18 KM, LLEGADA ESTIMADA EN 21 MIN.",
+                "Priority · CONVOY 1 DE REGRESO EN BASE CENTRAL TRAS 1 H 8 MIN: 36 KM, 9 L CONSUMIDOS. ENTREGADO EN PN: 48 CAJAS. UNIDADES AL PARQUE PARA REPOSTAJE. SIN ESPACIO EN BASE CENTRAL, PERDIDO: 1 U DE PALÉS VACÍOS.",
+                "Routine · CONVOY 2 EN FORMACIÓN PARA PUENTE NORTE (PN): LIG-01 · 1 PALÉ (288 KG) · SALIDA EN 15 MIN POR BC › DIN › PN, 18 KM.",
+                "Routine · CONVOY 2 SALE DE BASE CENTRAL HACIA PUESTO AVANZADO PUENTE NORTE POR BC › DIN › PN: 18 KM, LLEGADA ESTIMADA EN 16 MIN.",
+                "Priority · CONVOY 2 DETENIDO EN NACIONAL NORTE A 1 KM DE BC: VÍA CORTADA. ESPERA AL DESPEJE DE LOS ZAPADORES.",
+                "Routine · CONVOY 2 REANUDA LA MARCHA POR NACIONAL NORTE TRAS EL DESPEJE.",
+                "Priority · CONVOY 2: LIG-01 SIN COMBUSTIBLE EN NACIONAL NORTE. CONTINÚA A REMOLQUE, MARCHA DEL CONVOY REDUCIDA A LA MITAD.",
+                "Routine · CONVOY 2 EN PUESTO AVANZADO PUENTE NORTE (PN) TRAS 1 H 3 MIN Y 18 KM. DESCARGA EN 5 MIN.",
+                "Priority · CONVOY 2 DESCARGA EN PUESTO AVANZADO PUENTE NORTE: NADA ENTREGADO. DEPÓSITO DEL PUESTO LLENO, REGRESA SIN DESCARGAR: 1 PALÉ 7.62MM.",
+                "Routine · CONVOY 2 INICIA EL REGRESO DESDE PUESTO AVANZADO PUENTE NORTE HACIA BASE CENTRAL POR PN › DIN › BC: 18 KM, LLEGADA ESTIMADA EN 32 MIN.",
+                "Priority · CONVOY 2 CAMBIA DE ITINERARIO EN DIN POR DIN › PN › BC: 29 KM HASTA BC.",
+                "Priority · CONVOY 2 DE REGRESO EN BASE CENTRAL TRAS 2 H 40 MIN: 55 KM, 0 L CONSUMIDOS. ENTREGADO EN PN: NADA. UNIDADES AL PARQUE PARA REPOSTAJE (1 A REMOLQUE)."
+            };
+            Assert.AreEqual(expected, said, string.Join("\n", said));
+        }
+
+        [Test]
         public void IsolatedOutpostRefusesDispatch()
         {
             Form();

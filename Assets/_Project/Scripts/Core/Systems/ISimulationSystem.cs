@@ -1,5 +1,6 @@
 using Retaguardia.Core.Diagnostics;
 using Retaguardia.Core.Logging;
+using Retaguardia.Core.Text;
 
 namespace Retaguardia.Core.Systems
 {
@@ -73,6 +74,20 @@ namespace Retaguardia.Core.Systems
         }
 
         protected LogEntry Report(LogChannel channel, Precedence precedence, string message)
+        {
+            return Context.Log.Post(channel, precedence, Callsign, message);
+        }
+
+        private TextComposer _draft;
+
+        /// <summary>
+        /// Búfer del subsistema para redactar un parte sin cadenas intermedias (0.0.95), vacío al pedirlo. Se redacta y se da
+        /// con <see cref="Report(LogChannel, Precedence, TextComposer)"/> antes de pedirlo otra vez.
+        /// </summary>
+        protected TextComposer Draft() => (_draft ??= new TextComposer(256)).Begin();
+
+        /// <summary>Da el parte redactado en <paramref name="message"/>: el mismo que con su texto como cadena (0.0.95).</summary>
+        protected LogEntry Report(LogChannel channel, Precedence precedence, TextComposer message)
         {
             return Context.Log.Post(channel, precedence, Callsign, message);
         }

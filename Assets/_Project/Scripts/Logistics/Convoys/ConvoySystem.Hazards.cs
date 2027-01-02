@@ -338,8 +338,10 @@ namespace Retaguardia.Logistics.Convoys
             c.HaltMinutes = 0;
             c.HaltTotal = 0;
             _state.Touch();
-            Report(LogChannel.Logistics, Precedence.Routine, c.Label + (contact ? " REAGRUPADO TRAS EL CONTACTO" : " REPARADO EN RUTA") + ": REANUDA LA MARCHA"
-                + (c.Leg != null ? " POR " + c.Leg.Definition.Name : " DESDE " + c.At.Callsign) + (c.Towing ? " CON UNIDADES A REMOLQUE" : string.Empty));
+            TextComposer t = c.AddLabel(Draft()).Add(contact ? " REAGRUPADO TRAS EL CONTACTO" : " REPARADO EN RUTA").Add(": REANUDA LA MARCHA");
+            if (c.Leg != null) t.Add(" POR ").Add(c.Leg.Definition.Name);
+            else t.Add(" DESDE ").Add(c.At.Callsign);
+            Report(LogChannel.Logistics, Precedence.Routine, t.Add(c.Towing ? " CON UNIDADES A REMOLQUE" : string.Empty));
             return false;
         }
 

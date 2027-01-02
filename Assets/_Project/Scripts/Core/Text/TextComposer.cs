@@ -35,6 +35,9 @@ namespace Retaguardia.Core.Text
             }
         }
 
+        /// <summary>Lo compuesto desde <see cref="Begin"/>, sin copiarlo (0.0.95). Deja de valer al seguir componiendo.</summary>
+        public ReadOnlySpan<char> AsSpan() => new ReadOnlySpan<char>(_chars, 0, _length);
+
         /// <summary>Empieza un texto nuevo sobre el mismo búfer.</summary>
         public TextComposer Begin()
         {
@@ -62,6 +65,13 @@ namespace Retaguardia.Core.Text
         }
 
         /// <summary>Deja lo compuesto en sus primeros <paramref name="length"/> caracteres (0.0.95).</summary>
+        /// <summary>Añade lo compuesto en <paramref name="other"/>, que debe ser otro búfer (0.0.95).</summary>
+        public TextComposer Add(TextComposer other)
+        {
+            if (ReferenceEquals(other, this)) throw new ArgumentException("Un búfer no se añade a sí mismo.", nameof(other));
+            return other != null ? Add(other.AsSpan()) : this;
+        }
+
         public TextComposer Truncate(int length)
         {
             if ((uint)length > (uint)_length) throw new ArgumentOutOfRangeException(nameof(length));

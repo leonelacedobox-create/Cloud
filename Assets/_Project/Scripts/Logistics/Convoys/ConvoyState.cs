@@ -231,6 +231,9 @@ namespace Retaguardia.Logistics.Convoys
         public double HandlingMinutes { get; internal set; }
 
         public string Label => ConvoyState.ConvoyPrefix + Number;
+
+        /// <summary>El mismo texto que <see cref="Label"/>, compuesto sin crear cadenas (0.0.95).</summary>
+        public Core.Text.TextComposer AddLabel(Core.Text.TextComposer into) => into.Add(ConvoyState.ConvoyPrefix).Add(Number);
     }
 
     /// <summary>

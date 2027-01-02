@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using Retaguardia.Core.Diagnostics;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 
 namespace Retaguardia.Core.Logging
@@ -165,6 +166,23 @@ namespace Retaguardia.Core.Logging
 
             Dispatch(entry);
             return entry;
+        }
+
+        /// <summary>
+        /// Da el parte compuesto en <paramref name="message"/> (0.0.95). Si ya está en estilo de radio, se le pone aquí el
+        /// punto final que le pondría la normalización, y el parte se publica con una sola cadena, la suya; si no, sigue el
+        /// camino de siempre. El parte es el mismo que con el texto como cadena. El búfer se queda con el punto.
+        /// </summary>
+        public LogEntry Post(LogChannel channel, Precedence precedence, string origin, TextComposer message)
+        {
+            Guard.NotNull(message, nameof(message));
+            if (message.Length > 0 && IsNormalized(message.AsSpan()))
+            {
+                char last = message[message.Length - 1];
+                if (last != '.' && last != '?' && last != ':') message.Add('.');
+            }
+
+            return Post(channel, precedence, origin, message.ToString());
         }
 
         public LogEntry Routine(LogChannel channel, string origin, string message)
@@ -429,7 +447,7 @@ namespace Retaguardia.Core.Logging
         /// sin espacios en los extremos ni seguidos, cuyos blancos son espacios, sin '!' ni '¡' y en mayúsculas. Ante un par
         /// sustituto responde que no: esos caracteres siguen el camino completo.
         /// </summary>
-        private static bool IsNormalized(string text)
+        private static bool IsNormalized(ReadOnlySpan<char> text)
         {
             bool space = true;
             for (int i = 0; i < text.Length; i++)

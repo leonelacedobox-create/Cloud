@@ -388,6 +388,86 @@ namespace Retaguardia.Tests
             Assert.Greater(copied, 0);
         }
 
+        /// <summary>
+        /// Un parte redactado en un búfer (0.0.95) es el mismo parte que con su texto como cadena, para cualquier texto, y se
+        /// publica con una sola cadena: la del parte con su punto final, sin la copia que lo añadía.
+        /// </summary>
+        [Test]
+        public void AReportComposedInABufferIsTheSameReportWithItsOnlyString()
+        {
+            string[] pieces =
+            {
+                "A", "B", "Z", "0", "9", "a", "z", "é", "É", "ñ", "Ñ", "ı", "ß", "ü", "·", "›", "→", "-", ".", "?", ":", ",", " ", " ", " ", "  ",
+                "\t", "\n", "\r", "\u00A0", "\u2003", "\u200B", "\u0001", "!", "¡", "\U00010428", "\U0001D400", "\uD800",
+            };
+            var rng = new Random(950);
+            var plain = new MilitaryLog(64, coalesceWindowTicks: 0);
+            var composed = new MilitaryLog(64, coalesceWindowTicks: 0);
+            var sb = new System.Text.StringBuilder();
+            var t = new Core.Text.TextComposer(16);
+            int compared = 0, closed = 0, rejected = 0;
+            for (int n = 0; n < 20000; n++)
+            {
+                string origin = Random(rng, sb, pieces, n % 7 == 0 ? 0 : 1 + rng.Next(4), n % 3 == 0);
+                string message = Random(rng, sb, pieces, 1 + rng.Next(n % 5 == 0 ? 3 : 9), n % 2 == 0);
+                Precedence p = (Precedence)(n % 4);
+                t.Begin().Add(message);
+                if (MessageBefore(message) == null)
+                {
+                    Assert.Throws<ArgumentException>(() => composed.Post(LogChannel.Command, p, origin, t), "Vacío: " + message);
+                    rejected++;
+                    continue;
+                }
+
+                LogEntry a = plain.Post(LogChannel.Command, p, origin, message);
+                LogEntry b = composed.Post(LogChannel.Command, p, origin, t);
+                Assert.AreEqual(a.Message, b.Message, "Parte: " + message);
+                Assert.AreEqual(a.Origin, b.Origin, "Origen: " + origin);
+                Assert.AreEqual(a.Precedence, b.Precedence);
+                if (a.Message == message + "." && !HasSurrogate(message)) closed++;
+                compared++;
+            }
+
+            Assert.Greater(compared, 10000);
+            Assert.Greater(closed, 1000);
+            Assert.Greater(rejected, 100);
+
+            // Lo que asigna: el parte como cadena ya terminada asigna la entrada; redactado sin su punto, la entrada y una cadena.
+            string ready = "CONVOY 3 SALE DE BC HACIA DIN › PN POR LA N-IV: 42 KM, LLEGADA ESTIMADA EN 1 H 5 MIN.";
+            var one = new MilitaryLog(64, coalesceWindowTicks: 0);
+            var other = new MilitaryLog(64, coalesceWindowTicks: 0);
+            for (int i = 0; i < 80; i++)
+            {
+                one.Routine(LogChannel.Logistics, "LOG-CONV", "CALENTAMIENTO " + i + ".");
+                other.Routine(LogChannel.Logistics, "LOG-CONV", "CALENTAMIENTO " + i + ".");
+            }
+
+            var draft = new Core.Text.TextComposer(128);
+            draft.Begin().Add(ready.AsSpan(0, ready.Length - 1));
+            long s0 = GC.GetAllocatedBytesForCurrentThread();
+            one.Post(LogChannel.Logistics, Precedence.Routine, "LOG-CONV", ready);
+            long s1 = GC.GetAllocatedBytesForCurrentThread();
+            LogEntry made = other.Post(LogChannel.Logistics, Precedence.Routine, "LOG-CONV", draft);
+            long s2 = GC.GetAllocatedBytesForCurrentThread();
+            string copy = new string('X', ready.Length);
+            long s3 = GC.GetAllocatedBytesForCurrentThread();
+            Assert.AreEqual(ready, made.Message);
+            Assert.AreEqual(ready, draft.ToString(), "El búfer se queda con el punto final.");
+            Assert.AreEqual(s3 - s2, (s2 - s1) - (s1 - s0), "Redactado en el búfer, el parte crea una sola cadena: la suya.");
+            Assert.AreEqual(ready.Length, copy.Length);
+
+            // Con su signo final ('?' o ':') no se le añade nada; uno que no está en estilo de radio se normaliza como siempre.
+            draft.Begin().Add("¿ESTADO DEL SECTOR 3?");
+            Assert.AreEqual("¿ESTADO DEL SECTOR 3?", other.Post(LogChannel.Command, Precedence.Routine, "MANDO", draft).Message);
+            draft.Begin().Add("INVENTARIO:");
+            Assert.AreEqual("INVENTARIO:", other.Post(LogChannel.Command, Precedence.Routine, "MANDO", draft).Message);
+            draft.Begin().Add("  paso   por din ! ");
+            Assert.AreEqual("PASO POR DIN.", other.Post(LogChannel.Command, Precedence.Routine, "mando", draft).Message);
+            Assert.AreEqual("MANDO", other.Latest.Origin);
+            Assert.Throws<ArgumentNullException>(() => other.Post(LogChannel.Command, Precedence.Routine, "MANDO", (Core.Text.TextComposer)null));
+            TestContext.WriteLine("BÚFER: " + compared + " partes comparados · " + closed + " con el punto final · " + rejected + " vacíos");
+        }
+
         private static bool HasSurrogate(string text)
         {
             foreach (char c in text)

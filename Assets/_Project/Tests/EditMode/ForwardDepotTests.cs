@@ -261,6 +261,56 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void EveryDepotConvoyReportSaysWordForWordWhatItSaidWhenItWasConcatenated()
+        {
+            // 0.0.95: los partes de traslado y transbordo se redactan en el búfer del centro de convoyes.
+            TestGames.NoUpkeep(_game);
+            ForwardDepot din = BuildNorth();
+            var sink = new ListLogSink();
+            _game.Log.AddSink(sink);
+            int[] pair = { Unit("TTE-01").Serial, Unit("LIG-01").Serial };
+
+            // Dos unidades destacadas en un mismo traslado.
+            DispatchConvoyCommand move = Run(new DispatchConvoyCommand(null, Din, pair, new (string, double)[0], false, true));
+            Assert.AreEqual(ConvoyOrderResult.Done, move.Result, move.Detail);
+            Until(() => _convoys.Convoys.Count == 0, 120, "Traslado cumplido.");
+
+            // Tronco a un depósito sin sitio para un palé más: no almacena nada y regresa con la carga.
+            ItemId plt = Item(Plt);
+            din.Stock.SetAmount(plt, din.Stock.Capacity(plt) - 0.5);
+            SetStock(Plt, 2);
+            DispatchConvoyCommand trunk = Run(new DispatchConvoyCommand(null, Din, new[] { Unit("LIG-02").Serial }, new[] { (Plt, 2.0) }, false, false));
+            Assert.AreEqual(ConvoyOrderResult.Done, trunk.Result, trunk.Detail);
+            Until(() => _convoys.Convoys.Count == 0, 240, "Tronco de regreso.");
+
+            // Las dos, replegadas juntas en Base Central.
+            Until(() => Unit("TTE-01").Ready && Unit("LIG-01").Ready, 120, "Repuestas en DIN.");
+            DispatchConvoyCommand back = Run(new DispatchConvoyCommand(Din, "BC", pair, new (string, double)[0], false, true));
+            Assert.AreEqual(ConvoyOrderResult.Done, back.Result, back.Detail);
+            Until(() => _convoys.Convoys.Count == 0, 120, "Repliegue cumplido.");
+
+            string[] said = sink.Entries.Where(e => e.Origin == "CENTRO DE CONVOYES").Select(e => e.Precedence + " · " + e.Message).ToArray();
+            string[] expected =
+            {
+                "Routine · CONVOY 1 EN FORMACIÓN PARA DESTACAR EN DEPÓSITO AVANZADO NORTE (DIN): TTE-01, LIG-01 · SIN CARGA · SALIDA EN 15 MIN POR BC › DIN, 10 KM.",
+                "Routine · CONVOY 1 SALE DE BASE CENTRAL HACIA DEPÓSITO INTERMEDIO NORTE POR BC › DIN: 10 KM, LLEGADA ESTIMADA EN 11 MIN.",
+                "Routine · CONVOY 1 EN DEPÓSITO AVANZADO NORTE (DIN) TRAS 26 MIN Y 10 KM. RELEVO DE UNIDADES EN 5 MIN.",
+                "Routine · CONVOY 1 CUMPLE EL TRASLADO TRAS 31 MIN Y 10 KM: TTE-01, LIG-01 DESTACADOS EN DEPÓSITO AVANZADO NORTE (DIN). GUARNICIÓN 2/4. REPOSTAN EN SU NUEVO PARQUE.",
+                "Routine · CONVOY 2 EN FORMACIÓN PARA DEPÓSITO AVANZADO NORTE (DIN): LIG-02 · 2 PALÉS (576 KG) · SALIDA EN 15 MIN POR BC › DIN, 10 KM.",
+                "Routine · CONVOY 2 SALE DE BASE CENTRAL HACIA DEPÓSITO INTERMEDIO NORTE POR BC › DIN: 10 KM, LLEGADA ESTIMADA EN 8 MIN.",
+                "Routine · CONVOY 2 EN DEPÓSITO AVANZADO NORTE (DIN) TRAS 23 MIN Y 10 KM. DESCARGA EN 5 MIN.",
+                "Priority · CONVOY 2 TRANSBORDA EN DEPÓSITO AVANZADO NORTE: NADA ALMACENADO. DEPÓSITO LLENO, REGRESA SIN DESCARGAR: 2 PALÉS 7.62MM.",
+                "Routine · CONVOY 2 INICIA EL REGRESO DESDE DEPÓSITO INTERMEDIO NORTE HACIA BASE CENTRAL POR DIN › BC: 10 KM, LLEGADA ESTIMADA EN 8 MIN.",
+                "Routine · CONVOY 2 DE REGRESO EN BASE CENTRAL TRAS 36 MIN: 20 KM, 3 L CONSUMIDOS. TRANSBORDADO EN DIN: NADA. UNIDADES AL PARQUE PARA REPOSTAJE.",
+                "Routine · CONVOY 3 EN FORMACIÓN EN DIN PARA REPLEGAR EN BASE CENTRAL (BC): TTE-01, LIG-01 · SIN CARGA · SALIDA EN 15 MIN POR DIN › BC, 10 KM.",
+                "Routine · CONVOY 3 SALE DE DEPÓSITO INTERMEDIO NORTE HACIA BASE CENTRAL POR DIN › BC: 10 KM, LLEGADA ESTIMADA EN 11 MIN.",
+                "Routine · CONVOY 3 EN BASE CENTRAL (BC) TRAS 26 MIN Y 10 KM. RELEVO DE UNIDADES EN 5 MIN.",
+                "Routine · CONVOY 3 CUMPLE EL TRASLADO TRAS 31 MIN Y 10 KM: TTE-01, LIG-01 REPLEGADOS EN BASE CENTRAL. REPOSTAN EN SU NUEVO PARQUE."
+            };
+            Assert.AreEqual(expected, said, string.Join("\n", said));
+        }
+
+        [Test]
         public void Station_MovesUnitToDepot_AndDepotConvoysUseOnlyItsGarrisonAndStock()
         {
             TestGames.NoUpkeep(_game);
@@ -1214,6 +1264,8 @@ namespace Retaguardia.Tests
             Assert.IsTrue(RouteIncidents.Block(_game.Context, _game.Context.Services.Get<RouteNetworkState>(), cut.Leg, 20, 1));
             Watch(model, 5, "vía cortada");
             Watch(model, 600, "despejada", () => cut.Halt != ConvoyHalt.LegBlocked);
+            Assert.AreEqual(r.Label + " REPARADO EN RUTA: REANUDA LA MARCHA DESDE DIN CON UNIDADES A REMOLQUE.",
+                Latest(" REPARADO EN RUTA: REANUDA LA MARCHA DESDE ").Message, "Reparado al llegar a un nudo, reanuda desde su indicativo.");
 
             int pn = pallets.Number, fn = fuel.Number, rn = parts.Number;
             Watch(model, 3000, "de regreso", () => _convoys.Find(pn) == null && _convoys.Find(fn) == null && _convoys.Find(rn) == null);
