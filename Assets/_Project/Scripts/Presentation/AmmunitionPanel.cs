@@ -215,8 +215,12 @@ namespace Retaguardia.Presentation
                 line.SpendFired = fired;
                 line.SpendSquads = squads;
                 line.InSector = squads > 0;
-                line.SpendText = "EN EL SECTOR: " + (squads == 0 ? "NINGUNA" : squads + (squads == 1 ? " ESCUADRA" : " ESCUADRAS")) + " · DESDE EL ENLACE "
-                    + AmmunitionState.Num(fired) + " DISPAROS DE " + d.Caliber.ShortName + ", " + AmmunitionState.Num(fired * line.Source.MinutesPerRound) + " MIN DE MÁQUINA";
+                // Compuesto en el búfer del panel (0.0.92), con el texto de la concatenación; conserva su cadena si dice lo mismo.
+                TextComposer t = _text.Begin().Add("EN EL SECTOR: ");
+                if (squads == 0) t.Add("NINGUNA");
+                else t.Add(squads).Add(squads == 1 ? " ESCUADRA" : " ESCUADRAS");
+                AmmunitionState.AddNum(t.Add(" · DESDE EL ENLACE "), fired).Add(" DISPAROS DE ").Add(d.Caliber.ShortName).Add(", ");
+                line.SpendText = AmmunitionState.AddNum(t, fired * line.Source.MinutesPerRound).Add(" MIN DE MÁQUINA").Text(line.SpendText);
             }
         }
 
