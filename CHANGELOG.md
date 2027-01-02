@@ -1239,7 +1239,7 @@ de 59–264 B por ciclo según la hora a 37–112, y la consola entera, de 6,0�
 1,1–1,8; el refresco rápido (el reloj, la radio y las alertas) pasa de 1,0–7,6 KB a 0,3–0,6. El
 parte de rendimiento del juego pasa de 1.034 a 296 KB/s asignados, y el pico de un cuadro, de 301 a
 43 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
-guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.212 a 6.339 KB, sin
+guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.212 a 6.380 KB, sin
 deriva (vigilancia estable).
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
@@ -2128,6 +2128,14 @@ bytes, y la partida sale intacta, con su CRC. Con el número de versión de esta
 partida, uno de los 240 cae en ese caso y la comprobación fallaba sin que la partida cambiara. Ahora
 un carácter alterado pasa solo si el código se rechaza o si da el documento original carácter a
 carácter, y la línea del escenario cuenta aparte los que dan la misma partida.
+
+La comprobación del coste de la recuperación de la 0.0.92 (escenario `Absence`) pide que ningún
+cuadro de la recuperación pase de 60 ms, y deja fuera los cuadros con una recolección completa del
+montón. Tras la suite entera, el montón guarda la basura de los escenarios anteriores (unos 160-210 MB,
+con 2,3 MB vivos en la base y en esta versión), y la pausa de una recolección parcial llevaba un
+cuadro a 61-69 ms, también en la base sola: 68,6 ms, con una recolección de la generación 1 en ese
+cuadro. Ejecutado solo, el escenario no pasa de 27 ms en la base ni en esta versión. Ahora descuenta
+también la pausa de las recolecciones parciales, y su línea dice la mayor.
 
 Dos pruebas de esta versión siguen los cambios de la 0.0.86: sin muelle, la orden de palés espera
 «SIN CAJAS DE LOS CALIBRES…» con el polvorín vacío, y el mapa de rutas se abre con la autorización
