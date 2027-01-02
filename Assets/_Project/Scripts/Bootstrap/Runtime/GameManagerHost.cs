@@ -9,6 +9,7 @@ using Retaguardia.Core.Numerics;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
+using Retaguardia.Data.Definitions;
 using Retaguardia.SaveSystem;
 using Retaguardia.SaveSystem.Instruction;
 using Retaguardia.SaveSystem.Settings;
@@ -81,6 +82,9 @@ namespace Retaguardia.Bootstrap
         [SerializeField] private string lastSave;
 
         private SimSpeed _appliedSpeed;
+
+        /// <summary>Cadencia que la campaña toma al fijar su escenario (0.0.95).</summary>
+        private SimSpeed _speedBeforeScenario = SimSpeed.X1;
         private TextWriterLogSink _transcript;
         private UnityConsoleLogSink _consoleSink;
         private bool _faultReported;
@@ -247,6 +251,9 @@ namespace Retaguardia.Bootstrap
             if (_catchUp == null)
             {
                 ApplyOpenSpeed();
+
+                // 0.0.95: una campaña sin ningún ciclo espera en pausa a que el mando elija su escenario.
+                HoldForScenario();
             }
             else
             {
@@ -412,12 +419,15 @@ namespace Retaguardia.Bootstrap
         /// abre la siguiente con su legado (hoja de servicios y expedientes de doctrina) y la archiva en el mismo
         /// archivo de campaña. Devuelve si se ejecutó; si no, el motivo en texto de parte y la campaña en curso sigue.
         /// </summary>
-        public bool Regroup(out string detail)
+        public bool Regroup(out string detail) => Regroup(null, out detail);
+
+        /// <summary>Como <see cref="Regroup(out string)"/>, con el escenario de la campaña siguiente (0.0.95; nulo: el mismo).</summary>
+        public bool Regroup(string nextScenario, out string detail)
         {
             detail = "REPLIEGUE NO DISPONIBLE";
             if (Game == null || _saves == null || Game.State != GameState.Running) return false;
             GameManager closed = Game;
-            RegroupOutcome outcome = RegroupService.Execute(closed, CreateUnstartedGame);
+            RegroupOutcome outcome = RegroupService.Execute(closed, CreateUnstartedGame, nextScenario);
             detail = outcome.Detail;
             LastRegroup = outcome;
             if (!outcome.Executed) return false;
@@ -470,6 +480,74 @@ namespace Retaguardia.Bootstrap
             _faultReported = false;
             _appliedSpeed = Game.Speed;
             speed = _appliedSpeed;
+            RefreshTelemetry();
+            return true;
+        }
+
+        /// <summary>La campaña recién abierta espera en pausa la elección de su escenario (0.0.95).</summary>
+        public bool AwaitingScenario { get; private set; }
+
+        private void HoldForScenario()
+        {
+            AwaitingScenario = ScenarioService.Awaiting(Game);
+            if (!AwaitingScenario) return;
+            _speedBeforeScenario = Game.Speed == SimSpeed.Paused ? SimSpeed.X1 : Game.Speed;
+            if (Settings.GetText(SettingIds.OpenSpeed) == "pause") _speedBeforeScenario = SimSpeed.Paused;
+            Game.SetSpeed(SimSpeed.Paused);
+            _appliedSpeed = speed = Game.Speed;
+        }
+
+        /// <summary>
+        /// Fija el escenario de la campaña que espera la elección (0.0.95), corre su primer ciclo, aplica la velocidad al abrir
+        /// y la archiva. Devuelve si quedó fijado; si no, el motivo en texto de parte.
+        /// </summary>
+        public bool ConfirmScenario(string scenarioId, out string detail)
+        {
+            detail = "SIN ELECCIÓN DE ESCENARIO PENDIENTE";
+            if (!AwaitingScenario || Game == null || _saves == null) return false;
+            if (!ScenarioService.Confirm(Game, scenarioId, out detail)) return false;
+            AwaitingScenario = false;
+            Game.SetSpeed(_speedBeforeScenario);
+            _appliedSpeed = speed = Game.Speed;
+            _saves.Save(Game, SaveReason.Autosave);
+            RefreshTelemetry();
+            return true;
+        }
+
+        /// <summary>
+        /// Campaña nueva por orden del mando (0.0.95): aparta la campaña en curso en la ranura previa (si no puede, no sigue),
+        /// abre una campaña 1 sin legado con el escenario elegido y una semilla nueva, y la archiva en la ranura principal.
+        /// </summary>
+        public bool NewCampaign(string scenarioId, out string detail)
+        {
+            detail = "CAMPAÑA NUEVA NO DISPONIBLE";
+            if (Game == null || _saves == null || Game.State != GameState.Running || _catchUp != null) return false;
+            ScenarioDefinition scenario;
+            if (!CampaignService.Check(Game, scenarioId, out scenario, out detail)) return false;
+            GameManager closed = Game;
+            string stash;
+            if (!_saves.StashPrevious(closed, out stash))
+            {
+                detail = "CAMPAÑA NUEVA CANCELADA: " + stash + ". NADA HA CAMBIADO";
+                return false;
+            }
+
+            NewCampaignOutcome outcome = CampaignService.Execute(closed, CreateUnstartedGame, scenarioId);
+            detail = outcome.Detail;
+            if (!outcome.Executed) return false;
+            closed.Shutdown();
+            if (_transcript != null) closed.Log.RemoveSink(_transcript);
+            closed.Log.RemoveSink(_consoleSink);
+            Game = outcome.Game;
+            Game.Log.Priority(LogChannel.System, SaveGameService.Callsign, "CAMPAÑA NUEVA CON EL ESCENARIO " + scenario.Name
+                + ". LA CAMPAÑA ANTERIOR QUEDA APARTADA EN LA RANURA PREVIA (" + stash + ")");
+            LastLoad = null;
+            LastRegroup = null;
+            AwaitingScenario = false;
+            _faultReported = false;
+            _appliedSpeed = speed = Game.Speed;
+            _saves.Save(Game, SaveReason.NewCampaign);
+            detail = "CAMPAÑA NUEVA CON EL ESCENARIO " + scenario.Name + ". ANTERIOR APARTADA (" + stash + ")";
             RefreshTelemetry();
             return true;
         }
@@ -554,6 +632,20 @@ namespace Retaguardia.Bootstrap
             if (speed != _appliedSpeed)
             {
                 Game.SetSpeed(speed);
+            }
+
+            // 0.0.95: mientras se elige el escenario la campaña no corre; la cadencia pedida se aplica al confirmar.
+            if (AwaitingScenario)
+            {
+                if (!ScenarioService.Awaiting(Game))
+                {
+                    AwaitingScenario = false;
+                }
+                else if (Game.Speed != SimSpeed.Paused)
+                {
+                    _speedBeforeScenario = Game.Speed;
+                    Game.SetSpeed(SimSpeed.Paused);
+                }
             }
 
             UpdateSettings();

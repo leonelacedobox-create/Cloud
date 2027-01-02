@@ -60,7 +60,7 @@ namespace Retaguardia.Combat.Threat
         {
             _state.Active = true;
             _state.LinkDay = (int)(now / 1440);
-            ThreatStageDefinition stage = _perimeter.Catalog.StageForDay(_state.Day);
+            ThreatStageDefinition stage = _perimeter.Catalog.StageForDay(_state.StageDay);
             _state.Stage = stage;
             if (stage != null && stage.HordeEvery > 0) _state.NextHordeDay = _state.Day + 1;
             Tell(now, Precedence.Routine, "SECCIÓN DE INTELIGENCIA EN SERVICIO CON EL ENLACE DEL PERÍMETRO. " + StageText(stage), false);
@@ -68,7 +68,7 @@ namespace Retaguardia.Combat.Threat
 
         private void UpdateStage(long now)
         {
-            ThreatStageDefinition stage = _perimeter.Catalog.StageForDay(_state.Day);
+            ThreatStageDefinition stage = _perimeter.Catalog.StageForDay(_state.StageDay);
             if (stage == null || stage == _state.Stage) return;
             _state.Stage = stage;
             _state.TotalStageChanges++;

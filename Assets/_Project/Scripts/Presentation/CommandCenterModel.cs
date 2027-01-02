@@ -230,6 +230,9 @@ namespace Retaguardia.Presentation
         /// <summary>Repliegue estratégico y hoja de servicios, en la pestaña ARCHIVO (0.0.60).</summary>
         public PrestigeModel Prestige { get; } = new PrestigeModel();
 
+        /// <summary>Escenario de campaña y su orden de operaciones (0.0.95): panel de ARCHIVO y elección sobre la consola.</summary>
+        public ScenarioModel Scenario { get; } = new ScenarioModel();
+
         /// <summary>Contratos del Alto Mando en la pestaña ARCHIVO (0.0.69).</summary>
         public ContractModel Contracts { get; } = new ContractModel();
 
@@ -331,6 +334,7 @@ namespace Retaguardia.Presentation
                 case CommandTab.Archive:
                     Archive.Refresh(game, saves, lastLoad);
                     Prestige.Refresh(game);
+                    Scenario.Refresh(game);
                     Contracts.Refresh(game);
                     Records.Refresh(game);
                     break;

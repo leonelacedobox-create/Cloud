@@ -4,7 +4,9 @@ using System.Globalization;
 using System.Text;
 using Retaguardia.Core;
 using Retaguardia.Core.Modifiers;
+using Retaguardia.Data.Definitions;
 using Retaguardia.Progression.Prestige;
+using Retaguardia.Progression.Scenario;
 
 namespace Retaguardia.Presentation
 {
@@ -100,6 +102,15 @@ namespace Retaguardia.Presentation
         /// <summary>Resultado de la última confirmación no ejecutada (lo fija la capa de UI).</summary>
         public string Feedback { get; set; } = string.Empty;
 
+        /// <summary>Escenario de la campaña siguiente (0.0.95): lo fija la capa de UI; vacío conserva el de la campaña en curso.</summary>
+        public string NextScenarioId { get; set; } = string.Empty;
+
+        /// <summary>"CAMPAÑA 2: ESCENARIO CRISIS TOTAL (CRT, GRADO 3), CAMBIADO POR EL MANDO"; vacío sin escenarios.</summary>
+        public string NextScenarioText { get; private set; } = string.Empty;
+
+        /// <summary>La campaña siguiente se abrirá con otro escenario que la campaña en curso.</summary>
+        public bool NextScenarioChanged { get; private set; }
+
         private readonly List<string> _dividends = new List<string>();
 
         public void Refresh(GameManager game)
@@ -114,6 +125,20 @@ namespace Retaguardia.Presentation
 
             s = game.Context.Services.Get<PrestigeState>();
             long now = game.CurrentTime.TotalSeconds / 60;
+            ScenarioState scenario;
+            if (game.Context.Services.TryGet(out scenario) && scenario.Configured && scenario.Current != null)
+            {
+                ScenarioDefinition upcoming = scenario.Catalog.Find(NextScenarioId) ?? scenario.Current;
+                NextScenarioChanged = upcoming != scenario.Current;
+                NextScenarioText = "CAMPAÑA " + (s.Campaign + 1) + ": ESCENARIO " + upcoming.Name + " (" + upcoming.Abbreviation + ", GRADO " + upcoming.Grade + ")"
+                    + (NextScenarioChanged ? ", CAMBIADO POR EL MANDO" : ", EL DE LA CAMPAÑA EN CURSO");
+            }
+            else
+            {
+                NextScenarioChanged = false;
+                NextScenarioText = string.Empty;
+            }
+
             int earned = s.Earned;
             double valuation = s.Valuation;
             CampaignText = "CAMPAÑA " + s.Campaign + " · " + s.Days + " JORNADA" + (s.Days == 1 ? string.Empty : "S") + " CERRADA" + (s.Days == 1 ? string.Empty : "S")
@@ -212,13 +237,21 @@ namespace Retaguardia.Presentation
                 _records.Add(new ServiceRecordRow
                 {
                     Title = "CAMPAÑA " + r.Campaign,
-                    Text = r.Days + " JORNADAS · " + r.Earned + " EXPEDIENTES · " + Principal(s, r),
+                    Text = ScenarioLabel(s, r) + r.Days + " JORNADAS · " + r.Earned + " EXPEDIENTES · " + Principal(s, r),
                     Best = r.Earned == s.Best && s.Best > 0,
                 });
             }
 
             _journal.Clear();
             for (int i = 0; i < s.Journal.Count && i < 6; i++) _journal.Add(PrestigeState.Clock(s.Journal[i].Key) + " · " + s.Journal[i].Value);
+        }
+
+        /// <summary>"DESGASTE SEVERO · " para las campañas cerradas con escenario (0.0.95); vacío en las anteriores.</summary>
+        private static string ScenarioLabel(PrestigeState s, PrestigeRecord r)
+        {
+            if (string.IsNullOrEmpty(r.Scenario) || s.Catalog == null) return string.Empty;
+            ScenarioDefinition d = s.Catalog.Scenarios.Find(r.Scenario);
+            return d != null ? d.Name + " · " : string.Empty;
         }
 
         private void Clear()

@@ -1366,6 +1366,24 @@
       ]
     },
     {
+      "id": "sty.fam.scenarios",
+      "kind": "Family",
+      "section": "sty.sec.abbr",
+      "name": "ESCENARIOS DE CAMPAÑA",
+      "order": 160,
+      "class": "Code",
+      "sources": [
+        "scenarios.abbr"
+      ],
+      "maxLength": 3,
+      "mnemonic": true,
+      "glossary": true,
+      "description": "Escenarios de campaña y su grado de dificultad, en la orden de operaciones, el archivo y la hoja de servicios.",
+      "kinds": [
+        "Escenario de campaña."
+      ]
+    },
+    {
       "id": "sty.fam.records",
       "kind": "Family",
       "section": "sty.sec.abbr",

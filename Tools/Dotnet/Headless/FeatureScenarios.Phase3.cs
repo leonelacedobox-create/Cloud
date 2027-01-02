@@ -210,8 +210,9 @@ namespace Retaguardia.Headless
                         l.FuelFault = true;
                     }
 
-                    // Conservación en los puestos: lo entregado es lo consumido más lo que queda.
-                    double inLife = 0, outLife = 0, stockNow = 0, consumedNow = 0, unmetNow = 0;
+                    // Conservación en los puestos: lo entregado es lo consumido más lo que queda; desde 0.0.95 también lo perdido
+                    // con el depósito de un puesto caído y lo evacuado.
+                    double inLife = 0, outLife = 0, stockNow = 0, consumedNow = 0, unmetNow = 0, goneNow = 0;
                     foreach (Outpost o in outposts.Outposts)
                     {
                         OutpostUpkeepLine line = o.LineOf(c.Item);
@@ -221,9 +222,10 @@ namespace Retaguardia.Headless
                         stockNow += o.Stock.Get(c.Item);
                         consumedNow += line.Consumed;
                         unmetNow += line.Unmet;
+                        goneNow += line.Lost + line.Evacuated;
                     }
 
-                    if (Math.Abs(inLife - outLife - stockNow) > 1e-6 || Math.Abs(outLife - consumedNow) > 1e-6 || Math.Abs(c.Reading((ChainProbe)2) - inLife) > 1e-6
+                    if (Math.Abs(inLife - outLife - stockNow) > 1e-6 || Math.Abs(outLife - consumedNow - goneNow) > 1e-6 || Math.Abs(c.Reading((ChainProbe)2) - inLife) > 1e-6
                         || Math.Abs(c.Reading((ChainProbe)3) - consumedNow) > 1e-6 || Math.Abs(c.Reading((ChainProbe)4) - unmetNow) > 1e-6) conservation = false;
                     Line("  " + c.Label + ": DEMANDA " + F(c.Demand) + "/DÍA · ENTRADAS " + F(made) + (c.Palletized ? " · PALETIZADO " + F(pal) : " · SIN PALETIZAR") + " · ENTREGADO "
                         + F(del) + " · CONSUMO " + F(con) + " · DESATENDIDO " + F(un) + " · EN CADENA " + F(c.Inventory) + " (" + F(c.PipelineDays) + " DÍAS: BASE " + F(c.AtBase)
@@ -294,7 +296,7 @@ namespace Retaguardia.Headless
                 cycle && ledgers[staffed].CycleItems >= 6 && ledgers[manual].CycleItems >= 6);
             report.Check("COMBUSTIBLE: a cargo del Alto Mando hasta el gasóleo propio; después, primera cisterna entregada por el Alto Mando y la cadena señala el eslabón que no llega",
                 !ledgers[staffed].FuelFault && !ledgers[manual].FuelFault);
-            report.Check("CADENA: lo entregado en los puestos es lo consumido más lo que queda, por artículo; consumo y desatendido iguales a los de los puestos", conservation);
+            report.Check("CADENA: lo entregado en los puestos es lo consumido, lo perdido con los puestos caídos, lo evacuado y lo que queda, por artículo; consumo y desatendido iguales a los de los puestos", conservation);
             report.Check("PARTE DIARIO: uno por cada 24 h de cadena con su balance; el inmediato del mando no cierra el día; contadores iguales", dailies && ledgers[staffed].ImmediateDay > 0);
             report.Check("ESTADO LOGÍSTICO: minutos por estado iguales a los de cadena; ROJO en cada auditoría con un puesto desabastecido", readiness);
             report.Check("JEFATURA: da servicio permanente a los " + outpostCount + " puestos (palés y gasóleo) sin una sola orden de ruta del mando",

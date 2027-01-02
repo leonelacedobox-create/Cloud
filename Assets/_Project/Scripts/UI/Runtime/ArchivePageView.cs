@@ -25,6 +25,7 @@ namespace Retaguardia.UI
         private readonly Button _showAbsence;
         private readonly Button _save;
         private readonly PrestigePanelView _prestige;
+        private readonly ScenarioPanelView _scenario;
         private readonly ContractPanelView _contracts;
         private readonly CampaignRecordModel _recordModel;
         private readonly CampaignRecordView _records;
@@ -35,7 +36,8 @@ namespace Retaguardia.UI
         private int _mode;
 
         public ArchivePageView(ArchiveModel model, PrestigeModel prestige, ContractModel contracts, CampaignRecordModel records, HintLine hints, Action save,
-            PrestigeActions actions, ContractActions contractActions, TransferModel transfer, TransferActions transferActions, Action showAbsence = null)
+            PrestigeActions actions, ContractActions contractActions, TransferModel transfer, TransferActions transferActions, Action showAbsence = null,
+            ScenarioModel scenario = null, Action reviewScenario = null, Action newCampaign = null)
         {
             _model = model;
             _recordModel = records;
@@ -67,6 +69,13 @@ namespace Retaguardia.UI
             _table.parent.Add(buttons);
             _transfer = new TransferPanelView(transfer, hints, transferActions);
             side.Add(_transfer.Root);
+
+            // 0.0.95: escenario de la campaña en curso, a la cabeza de la columna de mando.
+            if (scenario != null)
+            {
+                _scenario = new ScenarioPanelView(scenario, hints, reviewScenario, newCampaign);
+                left.contentContainer.Add(_scenario.Root);
+            }
 
             _prestige = new PrestigePanelView(prestige, hints, actions, left.contentContainer, side);
             _contracts = new ContractPanelView(contracts, hints, contractActions);
@@ -120,6 +129,8 @@ namespace Retaguardia.UI
                 _records.Refresh();
                 return;
             }
+
+            _scenario?.Refresh();
 
             IReadOnlyList<KeyValuePair<string, string>> rows = _model.Rows;
             while (_rows.Count < rows.Count)

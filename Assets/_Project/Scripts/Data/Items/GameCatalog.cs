@@ -86,7 +86,8 @@ namespace Retaguardia.Data
             DefinitionTable<OpeningDefinition> opening = null,
             DefinitionTable<AbsenceDefinition> absence = null,
             DefinitionTable<PersistenceDefinition> persistence = null,
-            StyleCatalog style = null)
+            StyleCatalog style = null,
+            DefinitionTable<ScenarioDefinition> scenarios = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -309,6 +310,8 @@ namespace Retaguardia.Data
             PersistenceDefinitions = persistence ?? DefinitionTable<PersistenceDefinition>.Empty("Registro de partida");
             Persistence = new PersistenceCatalog(PersistenceDefinitions);
             Style = style ?? StyleCatalog.Empty;
+            ScenarioDefinitions = scenarios ?? DefinitionTable<ScenarioDefinition>.Empty("Escenario de campaña");
+            Scenarios = new ScenarioCatalog(ScenarioDefinitions);
             foreach (CadreDefinition d in Cadres)
             {
                 if (d.Kind == CadreKind.Front) CadreFront = d;
@@ -835,6 +838,14 @@ namespace Retaguardia.Data
 
         /// <summary>Norma de redacción (0.0.94): reglas de texto, homógrafos, familias de abreviaturas y cuadro de abreviaturas.</summary>
         public StyleCatalog Style { get; }
+
+        /// <summary>Escenarios de campaña y dificultad (0.0.95), tal cual en scenarios.json.</summary>
+        public DefinitionTable<ScenarioDefinition> ScenarioDefinitions { get; }
+
+        /// <summary>Reglas admitidas y escenarios por grado (0.0.95).</summary>
+        public ScenarioCatalog Scenarios { get; }
+
+        public bool HasScenarios => !Scenarios.IsEmpty;
 
         public bool HasStyle => !Style.IsEmpty;
 

@@ -1027,6 +1027,56 @@ Reglas:
   hace aparecer y desvanecerse en 0,6 s y cambia los tonos de ruta y la trama del tiempo en 0,8 s; la vista
   da un paso por cuadro solo mientras algo se mueve. Trama fija del tiempo sobre el plano (velo, lluvia,
   niebla, temporal, escarcha, rachas). Ajuste TRANSICIONES SUAVES (`set.display.motion`).
+- ESCENARIO Y DIFICULTAD SELECCIONABLE (0.0.95, `Data.ScenarioCatalog` desde `scenarios.json`; `ScenarioValidator`;
+  `Progression.Scenario.ScenarioState` y `ScenarioSystem`, Reporting, orden -10; `SelectScenarioCommand`;
+  `Composition.ScenarioService` y `CampaignService`; `Presentation.ScenarioModel`; `UI.ScenarioOverlayView`; escenario
+  `Scenarios`): cada campaña se libra con un escenario del catálogo, fijado antes de su primer ciclo e inmutable
+  después.
+  - Tres escenarios de grado creciente: ESTÁNDAR (ESD, grado 1, por defecto, sin ajustes), DESGASTE SEVERO (DSV, grado
+    2, existencias al 70 %) y CRISIS TOTAL (CRT, grado 3, existencias al 50 %). Cada uno ajusta 13 reglas del catálogo,
+    agrupadas en los párrafos de la orden de operaciones (EJECUCIÓN, LOGÍSTICA, MANDO): presión enemiga, adelanto de las
+    fases de la amenaza (1 y 2 jornadas), apoyo de la reserva del Alto Mando en el plan de apertura, bajas, relevos,
+    consumo de los puestos, riesgo en ruta, gasóleo de convoy, desgaste de flota y maquinaria, averías de línea,
+    salvamento y valoración de los méritos (+30 % y +45 %).
+  - El validador exige un solo escenario de referencia, de menor grado, sin ajustes y con todas las existencias; grados
+    y códigos únicos, con la lista ordenada por grado; existencias iniciales entre el 30 % y el 100 %; una regla por
+    estadística conocida; ajustes porcentuales o aditivos enteros en el sentido que endurece su regla; y que todo
+    escenario más duro que el de referencia lleve la compensación del Alto Mando.
+  - `ScenarioState` guarda el escenario de la campaña y su estado (pendiente o fijado). `SelectScenarioCommand` solo se
+    admite con el escenario pendiente y antes del primer ciclo: rehace las existencias iniciales de la Base Central con
+    la fracción del escenario y aplica sus ajustes como fuente `sce:` de modificadores. Al primer ciclo el escenario
+    queda fijado (el de referencia si el mando no eligió otro) y el Alto Mando transmite la ORDEN DE OPERACIONES una
+    sola vez. Un archivo anterior a 0.0.95 se restaura con ESTÁNDAR fijado, sin ajustes y sin orden nueva.
+  - `ThreatSystem` adelanta cada fase con `combat.threat.lead` y `OpeningState` escala el apoyo del plan de apertura con
+    `command.opening.support`. `PrestigeState` anota el escenario en la hoja de servicios (clave `sc`) y la valoración
+    lo compensa con `prestige.valuation`.
+  - Elección en la consola: `GameManagerHost` mantiene la campaña en pausa mientras el escenario se puede elegir
+    (`AwaitingScenario`) y `ScenarioService.Confirm` fija la elección en un ciclo propio. La capa de elección
+    (`ScenarioOverlayView`) tiene cuatro modos: APERTURA (obligatoria, sin cierre), REPLIEGUE (el escenario de la
+    campaña siguiente, que `RegroupService.Execute` recibe), CAMPAÑA NUEVA (`CampaignService`: semilla derivada, sin
+    legado, con guardado de respaldo `BeforeNewCampaign`) y CONSULTA de la orden en vigor desde la pestaña ARCHIVO.
+- RESERVA DE REPUESTOS DE LA DIRECCIÓN (0.0.95, `DirectorateOperations.SpareParts`; contador `ind.dir.crews`): con las
+  órdenes delegadas, la dirección de producción mantiene en Base Central los repuestos que piden las revisiones en curso
+  o vencidas y las líneas averiadas, y como mínimo los de la mayor reparación de la planta. Si faltan, manda cuadrillas
+  al taller manual a fabricarlos (y a sus estaciones de insumos), hasta el cupo de la cola, y lo anota en el diario una
+  vez cada 120 minutos.
+  - Corrige el diagnóstico de 0.0.92: la planta desatendida no se atascaba por el techo del polvorín. Las líneas
+    averiadas esperaban repuestos que nadie fabricaba, porque la línea de taller necesita una autorización que la
+    campaña no concede. Con la reserva, una ausencia de 8 h fabrica 272 000 cartuchos frente a 119 200 en 1 h (antes, 59
+    200 en ambos casos). El escenario `Absence` lo comprueba en su nueva verificación PLANTA DESATENDIDA.
+- BALANCE DE LOS DEPÓSITOS DE LOS PUESTOS (0.0.95, `OutpostUpkeepLine.Lost` y `Evacuated`): cada línea de sostenimiento
+  anota lo que su artículo perdió con el depósito al caer el sector y lo que sacaron las evacuaciones; se guardan con la
+  línea (`lost`, `evacuated`) y entran en la huella. El escenario `Phase3Campaign` cuadra así, por artículo, lo
+  entregado con lo consumido, lo perdido, lo evacuado y lo que queda, también cuando cae un sector.
+- PRIMER PRESTIGIO REAJUSTADO (0.0.95, `prestige.json`, `tree.json`, escenario `LatePhase`): con la reserva de repuestos
+  la campaña 1 sostiene la planta y culmina más tarde (jornada 8 con la semilla por defecto). Para que la campaña 2 siga
+  alcanzando ese máximo media jornada antes:
+  - cada expediente en archivo da +1.5 % de cadencia de las líneas y del taller manual (antes +1 %), +2 % de estudio y
+    +0.25 % de eficacia de fuego (nuevo), hasta 50 expedientes; la norma CADENCIA DE LAS LÍNEAS del árbol da +15 % por
+    grado (antes +10 %), así que cinco expedientes siguen rindiendo el doble en el árbol que en archivo;
+  - la medición de cada campaña 2 y de su control se extiende hasta la jornada 9 (los cortes siguen en la jornada 7), y
+    la campaña 1 se mide hasta la jornada 9 o hasta culminar. La semilla por defecto queda 28/28; las semillas 11 y 22
+    quedan con 4 y 2 verificaciones de la campaña 2 sin cumplir, documentadas en el registro de cambios.
 - NORMA DE REDACCIÓN Y CUADRO DE ABREVIATURAS (0.0.94, `Data.StyleCatalog` desde `style.json`; `StyleValidator`;
   `AbbreviationRules`; `Presentation.StyleGuide`, `TextCensus`; `GlossaryTable.Abbreviations` y sección general
   ABREVIATURAS Y CÓDIGOS; escenario `Wording`): la norma fija tono, ortografía, vocabulario, cifras y abreviaturas de la

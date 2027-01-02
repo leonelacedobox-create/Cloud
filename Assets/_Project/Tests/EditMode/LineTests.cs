@@ -117,7 +117,8 @@ namespace Retaguardia.Tests
             Stock(brass: 200, scrap: 500);
             BuildLineCommand denied = Run(new BuildLineCommand(PressType));
             Assert.AreEqual(LineOrderStatus.Locked, denied.Status);
-            StringAssert.Contains("PENDIENTE DE AUTORIZACIÓN", _game.Log.Latest.Message);
+            Assert.IsTrue(_game.Log.FindLatestContaining("OBRA DENEGADA: LÍNEA DE PRENSA AUTOMÁTICA").IsValid);
+            StringAssert.Contains("PENDIENTE DE AUTORIZACIÓN", _game.Log.FindLatestContaining("OBRA DENEGADA: LÍNEA DE PRENSA AUTOMÁTICA").Message);
 
             Grant("unl.lines.press");
             SetAmount(ItemKeys.Scrap, 100);

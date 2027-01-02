@@ -343,7 +343,12 @@ namespace Retaguardia.Tests
             Assert.AreEqual(1, _tree.Find("tre.fre.watch").Rank);
             Assert.AreEqual(changes + 1, _board.TotalChanges, "La norma rige en el acto y el cuadro corta en el acto.");
             StringAssert.EndsWith(": ÁRBOL PERMANENTE +3.0 %", _board.Changes[0].Text);
-            Assert.AreEqual(100 * 1.5 * 0.25 / 6, _board.FindArea("dbd.area.fre").Score, 1e-9);
+            // El archivo afina el fuego (0.0.95): +0.25 % de daño por expediente, sobre un objetivo del 12 %.
+            double archiveGain = _board.FindIndicator("combat.damage").ByOrigin[OriginAt("AAM")];
+            Assert.AreEqual(0, archiveGain / 0.0025 - Math.Round(archiveGain / 0.0025), 1e-6, "Un cuarto de punto por expediente en archivo.");
+            Assert.Greater(archiveGain, 0);
+            double archiveFire = 100 * 1.5 * (archiveGain / 0.12) / 6;
+            Assert.AreEqual(100 * 1.5 * 0.25 / 6 + archiveFire, _board.FindArea("dbd.area.fre").Score, 1e-9);
             BoardArea fre = _board.FindArea("dbd.area.fre"), ret = _board.FindArea("dbd.area.ret");
             Assert.Greater(_board.FindIndicator("research.speed").ByOrigin[OriginAt("AAM")], 0, "El archivo bonifica la investigación del Alto Mando.");
             Assert.Greater(ret.Score, fre.Score, "Con esa bonificación permanente, Mando y Retaguardia puntúa por encima del Frente.");
@@ -473,7 +478,12 @@ namespace Retaguardia.Tests
             }
 
             Assert.IsTrue(_board.Started);
-            Assert.AreEqual(100 * 1.5 * 0.25 / 6, _board.FindArea("dbd.area.fre").Score, 1e-9, "La norma heredada puntúa desde el primer corte.");
+            double archiveGain = _board.FindIndicator("combat.damage").ByOrigin[OriginAt("AAM")];
+            Assert.Greater(archiveGain, 0, "El archivo afina el fuego desde el primer corte de la campaña nueva.");
+            Assert.LessOrEqual(archiveGain, 0.0025 * _game.Context.Services.Get<PrestigeState>().Counted + 1e-9, "Un cuarto de punto por expediente, como mucho.");
+            double archiveFire = 100 * 1.5 * (archiveGain / 0.12) / 6;
+            Assert.AreEqual(100 * 1.5 * 0.25 / 6 + archiveFire, _board.FindArea("dbd.area.fre").Score, 1e-9,
+                "La norma heredada puntúa desde el primer corte, con el fuego que afina el archivo.");
             var m = new DoctrineBoardModel();
             m.Refresh(_game);
             Assert.AreEqual("CIERRE DE CAMPAÑAS ANTERIORES: CAMPAÑA 1 " + DoctrineBoardState.Points(index), m.ClosesText);

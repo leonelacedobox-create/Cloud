@@ -56,6 +56,7 @@ namespace Retaguardia.UI
         private CommandPaletteView _paletteView;
         private InspectionOverlayView _inspectionView;
         private AbsenceOverlayView _absenceView;
+        private ScenarioOverlayView _scenarioView;
         private readonly ShortcutMap _shortcuts = new ShortcutMap();
         private VisualElement _root;
         private GridBackground _grid;
@@ -275,6 +276,7 @@ namespace Retaguardia.UI
                 Request = () => { PrestigeModel.Request(Game); _model.Prestige.Feedback = string.Empty; _model.Cadence.Force(); },
                 Withdraw = () => { PrestigeModel.Withdraw(Game); _model.Prestige.Feedback = string.Empty; _model.Cadence.Force(); },
                 Confirm = ConfirmRegroup,
+                ChooseScenario = () => { _model.Scenario.Show(ScenarioChoice.Regroup, _model.Prestige.NextScenarioId); _model.Cadence.Force(); },
             }, new ContractActions
             {
                 Accept = id => { _model.Contracts.Accept(Game, id); _model.Cadence.Force(); },
@@ -291,7 +293,9 @@ namespace Retaguardia.UI
                 Recover = RecoverPreviousCampaign,
                 Import = ConfirmImport,
                 Cancel = () => _model.Transfer.Cancel(),
-            }, () => _model.Absence.Reopen());
+            }, () => _model.Absence.Reopen(), _model.Scenario,
+                () => { _model.Scenario.Show(ScenarioChoice.Review, string.Empty); _model.Cadence.Force(); },
+                () => { _model.Scenario.Show(ScenarioChoice.NewCampaign, string.Empty); _model.Cadence.Force(); });
             var planner = new PlannerView(_model.Planner, SelectPlanTarget, SetPlanMultiplier, OrderPlan, CancelChain);
             var lineActions = new LineActions
             {
@@ -668,6 +672,10 @@ namespace Retaguardia.UI
             _paletteView = new CommandPaletteView(_model.Palette, _hints, ExecutePaletteRow);
             root.Add(_paletteView.Root);
 
+            // 0.0.95: escenario de campaña y orden de operaciones, sobre la consola y bajo el parte de ausencia.
+            _scenarioView = new ScenarioOverlayView(_model.Scenario, _hints, id => _model.Scenario.Select(id), ConfirmScenario, CloseScenario);
+            root.Add(_scenarioView.Root);
+
             // 0.0.92: parte de ausencia y avance de su cómputo, por encima de todo salvo el aviso de enlace.
             _absenceView = new AbsenceOverlayView(_model.Absence, _hints, AssumeCommand);
             root.Add(_absenceView.Root);
@@ -749,6 +757,19 @@ namespace Retaguardia.UI
                 if (_audio != null) _audio.Director.Skip(game.Log);
                 return game;
             }
+
+            // 0.0.95: una campaña sin ningún ciclo espera la elección del escenario; el panel no se cierra hasta fijarlo.
+            if (host.AwaitingScenario && !(_model.Scenario.Open && _model.Scenario.Mode == ScenarioChoice.Opening))
+            {
+                _model.Scenario.Show(ScenarioChoice.Opening, string.Empty);
+            }
+            else if (!host.AwaitingScenario && _model.Scenario.Open && _model.Scenario.Mode == ScenarioChoice.Opening)
+            {
+                _model.Scenario.Hide();
+            }
+
+            if (_model.Scenario.Open) _model.Scenario.Refresh(game);
+            _scenarioView.Refresh();
 
             _model.RefreshFast(game);
             _topBar.RefreshFast(_model.Clock);
@@ -1014,11 +1035,54 @@ namespace Retaguardia.UI
         }
 
         /// <summary>Segundo paso del repliegue: lo ejecuta el anfitrión del núcleo; la consola se rehace en el siguiente fotograma.</summary>
+        /// <summary>Orden del panel de escenario según su modo (0.0.95).</summary>
+        private void ConfirmScenario()
+        {
+            GameManagerHost host = GameManagerHost.Instance;
+            ScenarioModel m = _model.Scenario;
+            if (host == null || !m.Open) return;
+            string detail;
+            switch (m.Mode)
+            {
+                case ScenarioChoice.Opening:
+                    if (host.ConfirmScenario(m.SelectedId, out detail)) m.Hide();
+                    else m.SetFeedback("ELECCIÓN NO EJECUTADA: " + detail);
+                    break;
+                case ScenarioChoice.Regroup:
+                    _model.Prestige.NextScenarioId = m.SelectedId;
+                    m.Hide();
+                    break;
+                case ScenarioChoice.NewCampaign:
+                    if (!m.Armed)
+                    {
+                        m.Arm(true);
+                        break;
+                    }
+
+                    // Con éxito el núcleo es otro y la consola se rehace sobre la campaña nueva.
+                    if (!host.NewCampaign(m.SelectedId, out detail)) m.SetFeedback("CAMPAÑA NUEVA NO EJECUTADA: " + detail);
+                    m.Arm(false);
+                    break;
+                default:
+                    m.Hide();
+                    break;
+            }
+
+            _model.Cadence.Force();
+        }
+
+        private void CloseScenario()
+        {
+            if (_model.Scenario.Mode == ScenarioChoice.Opening) return;
+            _model.Scenario.Hide();
+            _model.Cadence.Force();
+        }
+
         private void ConfirmRegroup()
         {
             GameManagerHost host = GameManagerHost.Instance;
             string detail = "REPLIEGUE NO DISPONIBLE";
-            bool executed = host != null && host.Regroup(out detail);
+            bool executed = host != null && host.Regroup(string.IsNullOrEmpty(_model.Prestige.NextScenarioId) ? null : _model.Prestige.NextScenarioId, out detail);
             _model.Prestige.Feedback = executed ? string.Empty : "REPLIEGUE NO EJECUTADO: " + detail;
             _model.Cadence.Force();
         }
@@ -1482,6 +1546,15 @@ namespace Retaguardia.UI
             if (_model.Absence.Open)
             {
                 if (evt.keyCode == KeyCode.Return || evt.keyCode == KeyCode.KeypadEnter) AssumeCommand();
+                evt.StopPropagation();
+                return;
+            }
+
+            // 0.0.95: con la elección de escenario a la vista, ENTER da su orden y ESC la cierra (salvo al abrir la campaña).
+            if (_model.Scenario.Open)
+            {
+                if (evt.keyCode == KeyCode.Return || evt.keyCode == KeyCode.KeypadEnter) ConfirmScenario();
+                else if (evt.keyCode == KeyCode.Escape) CloseScenario();
                 evt.StopPropagation();
                 return;
             }

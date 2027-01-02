@@ -1,5 +1,81 @@
 # Registro de cambios
 
+## 0.0.95: Escenario y dificultad seleccionable
+
+- **Escenarios de campaña** (`scenarios.json`, `Data.ScenarioCatalog`, `ScenarioValidator`):
+  - Tres escenarios de grado creciente:
+    - ESTÁNDAR (ESD, grado 1): la campaña de referencia, sin ajustes.
+    - DESGASTE SEVERO (DSV, grado 2): existencias iniciales al 70 %; la amenaza se adelanta una jornada.
+    - CRISIS TOTAL (CRT, grado 3): la mitad de las existencias y del apoyo del Alto Mando; la amenaza se adelanta dos jornadas.
+  - 13 reglas, repartidas en los párrafos EJECUCIÓN, LOGÍSTICA y MANDO de la orden de operaciones:
+    - presión enemiga, adelanto de las fases, apoyo de la reserva del Alto Mando y bajas;
+    - relevos, consumo de los puestos, riesgo en ruta y gasóleo de convoy;
+    - desgaste de flota y de maquinaria, averías de línea y rendimiento del salvamento;
+    - valoración de los méritos: +30 % en DSV y +45 % en CRT, como compensación del Alto Mando.
+  - El validador exige:
+    - un solo escenario de referencia, sin ajustes y con todas las existencias;
+    - grados y códigos únicos;
+    - existencias entre el 30 % y el 100 %;
+    - ajustes en el sentido que endurece su regla;
+    - la compensación en todo escenario más duro que el de referencia.
+- **Elección y orden de operaciones** (`ScenarioState`, `ScenarioSystem`, `SelectScenarioCommand`, `ScenarioService`):
+  - La consola abre cada campaña en pausa, con la capa de elección del escenario. El escenario solo se elige antes del primer ciclo.
+  - Al confirmar:
+    - se rehacen las existencias iniciales de la Base Central;
+    - rigen los ajustes desde el primer ciclo;
+    - el Alto Mando transmite una sola vez la ORDEN DE OPERACIONES: situación, misión y cada regla con su valor.
+  - Sin elección, el primer ciclo fija ESTÁNDAR. Después el escenario ya no cambia, y una segunda orden se deniega con su motivo.
+  - La amenaza adelanta sus fases y el plan de apertura escala su apoyo según el escenario.
+- **Repliegue y campaña nueva** (`RegroupService`, `CampaignService`):
+  - Al replegarse, el mando elige el escenario de la campaña siguiente. La hoja de servicios anota el de la campaña cerrada (DSV, CRT).
+  - La orden CAMPAÑA NUEVA abre una campaña con el escenario elegido, semilla nueva y sin legado. Antes deja un guardado de respaldo.
+  - La pestaña ARCHIVO consulta la orden de operaciones en vigor.
+- **Persistencia**:
+  - El escenario se guarda con la campaña y se restaura con sus ajustes, sin reescalar las existencias.
+  - Un archivo anterior a 0.0.95 sigue con ESTÁNDAR fijado y sin orden nueva.
+- **Reserva de repuestos de la dirección** (`DirectorateOperations.SpareParts`, contador `ind.dir.crews`):
+  - Con las órdenes delegadas, la dirección mantiene en Base Central los repuestos que piden:
+    - las revisiones en curso o vencidas;
+    - las líneas averiadas;
+    - como mínimo, la mayor reparación de la planta.
+  - Si faltan, manda cuadrillas al taller manual a fabricarlos y lo anota en el diario: «ORDEN: RESERVA DE REPUESTOS: 3 DE 4. CUADRILLAS A FABRICACIÓN DE REPUESTOS, RECOLECCIÓN DE CHATARRA».
+  - Corrige el diagnóstico de 0.0.92: la planta desatendida no se atascaba por el techo del polvorín.
+    - Las líneas averiadas esperaban repuestos que nadie fabricaba.
+    - La línea de taller necesita una autorización que la campaña no concede.
+  - Ahora una ausencia de 8 h fabrica 272 000 cartuchos, frente a 119 200 en 1 h. Antes fabricaba 59 200 en los dos casos.
+- **Balance de los depósitos de los puestos** (`OutpostUpkeepLine`):
+  - Cada línea de sostenimiento anota lo perdido con el depósito al caer el sector y lo sacado por las evacuaciones. Se guarda con la línea y entra en la huella.
+  - La campaña de fase 3 cuadra, por artículo, lo entregado con lo consumido, lo perdido, lo evacuado y lo que queda. Con la reserva de repuestos cae un sector en esa campaña, y antes la comprobación no descontaba lo perdido.
+- **Primer prestigio reajustado** (`prestige.json`, `tree.json`):
+  - Con la reserva, la campaña 1 sostiene la planta y culmina en la jornada 8 con la semilla por defecto.
+  - Cada expediente en archivo da ahora, hasta 50:
+    - +1.5 % de cadencia de las líneas y del taller manual (antes +1 %);
+    - +2 % de estudio;
+    - +0.25 % de eficacia de fuego (nuevo).
+  - La norma CADENCIA DE LAS LÍNEAS da +15 % por grado (antes +10 %). Cinco expedientes rinden el doble en el árbol que en archivo.
+  - A la jornada 7, con las semillas 11 y 22, el árbol fabrica el 90 % y el 86 % de lo que fabrica el archivo. En 0.0.91 fabricaba el 66 % y el 94 %.
+- **Verificación**:
+  - Escenario sin cabeza `Scenarios` (31 verificaciones), con tres semillas a la jornada 7:
+    - contactos y bajas crecen con el grado (573 / 727 / 873 y 107 / 152 / 195);
+    - sectores caídos: 0 / 3 / 6;
+    - DSV y CRT fabrican el 81 % y el 87 % de ESD;
+    - CRT sigue en marcha con sectores en pie;
+    - sostener DSV vale más expedientes que ESD (49.15 frente a 45.53);
+    - guardado, archivo anterior, repliegue y campaña nueva.
+  - `Absence`: nueva verificación PLANTA DESATENDIDA, 26/26.
+    - La medición del coste compacta el montón antes de cada recuperación.
+    - En la batería completa, lo que dejaban los escenarios anteriores alargaba una recolección menor hasta 80-100 ms.
+    - Ahora el cuadro más largo es de 18 ms.
+  - `LatePhase`: la medición de cada campaña 2 llega a la jornada 9.
+    - Semilla por defecto: 28/28.
+    - Semilla 11: 4 verificaciones de la campaña 2 sin cumplir.
+      - Archiva 13 expedientes en vez de 15.
+      - No alcanza el máximo media jornada antes.
+      - No gana 2 expedientes de valoración.
+      - Sin repliegue, la campaña 1 recupera su máximo.
+    - Semilla 22: 2 sin cumplir. No alcanza el máximo media jornada antes y no gana 2 expedientes de valoración, aunque el archivo vale 1.65 expedientes más que el control y el árbol 2.05.
+  - 1236 pruebas unitarias: nuevas `ScenarioTests`, la prueba de la reserva de repuestos en `DirectorateTests` y la del balance del depósito de un puesto evacuado y caído en `EvacuationTests`.
+
 ## 0.0.94: Pulido final de textos militares
 
 - **Norma de redacción** (`style.json`, `Data.StyleCatalog`, `StyleValidator`):

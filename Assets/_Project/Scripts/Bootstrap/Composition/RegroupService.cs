@@ -3,7 +3,9 @@ using Retaguardia.Core;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Data.Definitions;
 using Retaguardia.Progression.Prestige;
+using Retaguardia.Progression.Scenario;
 
 namespace Retaguardia.Composition
 {
@@ -61,7 +63,13 @@ namespace Retaguardia.Composition
         /// siguiente con <paramref name="factory"/>, la arranca y le aplica el legado. Llamar fuera del ciclo de
         /// simulación.
         /// </summary>
-        public static RegroupOutcome Execute(GameManager game, Func<GameConfig, GameManager> factory)
+        public static RegroupOutcome Execute(GameManager game, Func<GameConfig, GameManager> factory) => Execute(game, factory, null);
+
+        /// <summary>
+        /// Como <see cref="Execute(GameManager, Func{GameConfig, GameManager})"/>, con el escenario de la campaña siguiente
+        /// (0.0.95): nulo o vacío conserva el de la campaña que se cierra; un escenario que el catálogo no tiene también.
+        /// </summary>
+        public static RegroupOutcome Execute(GameManager game, Func<GameConfig, GameManager> factory, string nextScenario)
         {
             if (factory == null) throw new ArgumentNullException(nameof(factory));
             var outcome = new RegroupOutcome();
@@ -81,6 +89,12 @@ namespace Retaguardia.Composition
             PrestigeState state = game.Context.Services.Get<PrestigeState>();
             long now = MinuteOf(game);
             PrestigeLegacy legacy = state.BuildLegacy(now);
+            ScenarioState scenario;
+            string closing = game.Context.Services.TryGet(out scenario) && scenario.Current != null ? scenario.Current.Id : string.Empty;
+            legacy.NoteScenario(closing);
+            string opening = closing;
+            if (scenario != null && !string.IsNullOrEmpty(nextScenario) && scenario.Catalog.Find(nextScenario) != null) opening = nextScenario;
+            legacy.NextScenario = opening;
             var services = game.Context.Services.All;
             for (int i = 0; i < services.Count; i++)
             {
@@ -92,10 +106,17 @@ namespace Retaguardia.Composition
             game.Log.Flash(LogChannel.Command, PrestigeState.Callsign, "REPLIEGUE ESTRATÉGICO EJECUTADO A LAS " + PrestigeState.Clock(now)
                 + ". CAMPAÑA " + state.Campaign + " CERRADA TRAS " + state.Days + " JORNADAS CON " + legacy.Earned
                 + " EXPEDIENTES DE DOCTRINA. LA RETAGUARDIA SE REPLIEGA A LA LÍNEA DE PARTIDA");
+            ScenarioDefinition upcoming = scenario != null ? scenario.Catalog.Find(opening) : null;
+            if (upcoming != null)
+            {
+                game.Log.Routine(LogChannel.Command, PrestigeState.Callsign, "LA CAMPAÑA " + legacy.NextCampaign + " SE ABRE CON EL ESCENARIO " + upcoming.Name
+                    + " (GRADO " + upcoming.Grade + (opening == closing ? ", EL MISMO DE LA CAMPAÑA CERRADA)" : ")"));
+            }
 
             GameConfig config = game.Config.Clone();
             config.Seed = SeedFor(game.Config.Seed, legacy.NextCampaign);
             config.InitialSpeed = game.Speed;
+            config.Scenario = opening;
             GameManager next = factory(config);
             if (next == null) throw new InvalidOperationException("La fábrica no devolvió un núcleo.");
             next.Start();

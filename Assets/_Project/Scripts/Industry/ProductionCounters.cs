@@ -117,5 +117,8 @@ namespace Retaguardia.Industry
 
         /// <summary>Topes de equilibrio fijados o reajustados por la dirección de producción.</summary>
         public const string DirectorateTargets = "ind.dir.targets";
+
+        /// <summary>Cuadrillas mandadas por la dirección a fabricar repuestos para la reserva (0.0.95).</summary>
+        public const string DirectorateCrews = "ind.dir.crews";
     }
 }

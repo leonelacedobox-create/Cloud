@@ -215,6 +215,12 @@ namespace Retaguardia.Data.Definitions
         /// <summary>Equipos de reconocimiento sobre la plantilla de la Sección de Reconocimiento (aditivo, 0.0.67).</summary>
         public const string ReconTeams = "combat.recon.teams";
 
+        /// <summary>Jornadas de adelanto de las fases de la amenaza sobre su calendario (aditivo, entero; 0.0.95: escenario).</summary>
+        public const string ThreatLead = "combat.threat.lead";
+
+        /// <summary>Factor del apoyo de la reserva del Alto Mando en el plan de apertura (porcentaje; −0,25 = un cuarto menos; 0.0.95).</summary>
+        public const string OpeningSupport = "command.opening.support";
+
         private static readonly string[] Families =
         {
             "storage.", "manual.", "ind.", "power.", "log.", "fleet.", "combat.", "sector.", "personnel.",

@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Retaguardia.Core;
+using Retaguardia.Core.Modifiers;
+using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy.Personnel;
 using Retaguardia.Progression.Opening;
@@ -116,7 +118,7 @@ namespace Retaguardia.Presentation
             {
                 HeaderText = plan.Plan.Name + " · PENDIENTE DEL ENLACE CON LOS SECTORES";
                 OpeningDefinition first = plan.Stages[0];
-                SupportText = "AL ENLAZAR, LA RESERVA DEL ALTO MANDO CUBRE: " + first.Legend + ".";
+                SupportText = "AL ENLAZAR, LA RESERVA DEL ALTO MANDO CUBRE: " + Legend(game, s, first) + ".";
                 NextText = "EL PLAN ENTRA EN VIGOR CON EL CENTRO DE CONTROL DE RUTAS Y EL ENLACE CON LAS GUARNICIONES DEL PERÍMETRO.";
             }
             else
@@ -125,7 +127,7 @@ namespace Retaguardia.Presentation
                 HeaderText = plan.Plan.Name + " · FASE " + (s.Stage + 1).ToString(CultureInfo.InvariantCulture) + "/" + total.ToString(CultureInfo.InvariantCulture)
                     + " " + (current != null ? current.Name : string.Empty);
                 SupportText = s.InForce && current != null && current.Effects.Count > 0
-                    ? "APOYO DE LA RESERVA: " + current.Legend + "."
+                    ? "APOYO DE LA RESERVA: " + Legend(game, s, current) + "."
                     : "SIN APOYO DE LA RESERVA: CONSUMO DE LOS PUESTOS Y PRESIÓN SOBRE LOS ACCESOS DE PLENA CAMPAÑA.";
                 OpeningDefinition next = s.Next;
                 if (next == null)
@@ -144,7 +146,7 @@ namespace Retaguardia.Presentation
                     string text = "SIGUIENTE: " + next.Name + " DESDE " + RearPersonnelState.When(at);
                     text += now < at ? " (EN " + Elapsed(at - now) + ")" : " (VENCIDA)";
                     if (next.Conditions.Count > 0) text += " CON " + next.Requirement + " (" + Percent(requirement) + ")";
-                    text += ". " + (next.Effects.Count > 0 ? "EL APOYO QUEDA EN " + next.Legend : "LA RESERVA SE RETIRA DEL PERÍMETRO") + ".";
+                    text += ". " + (next.Effects.Count > 0 ? "EL APOYO QUEDA EN " + Legend(game, s, next) : "LA RESERVA SE RETIRA DEL PERÍMETRO") + ".";
                     NextText = text;
                 }
             }
@@ -155,7 +157,7 @@ namespace Retaguardia.Presentation
                 OpeningDefinition d = plan.Stages[i];
                 string mark = !s.Linked ? "·" : i < s.Stage ? "■" : i == s.Stage ? "▶" : "·";
                 string when = s.Linked ? "DESDE " + RearPersonnelState.When(s.DueAt(d)) : "ENLACE + " + Elapsed(d.After);
-                _stages.Add(mark + " " + d.Name + " · " + when + " · " + (d.Effects.Count > 0 ? d.Legend : "SIN APOYO") + (d.Conditions.Count > 0 ? " · CON " + d.Requirement : string.Empty));
+                _stages.Add(mark + " " + d.Name + " · " + when + " · " + (d.Effects.Count > 0 ? Legend(game, s, d) : "SIN APOYO") + (d.Conditions.Count > 0 ? " · CON " + d.Requirement : string.Empty));
             }
 
             while (_milestones.Count < plan.Milestones.Count) _milestones.Add(new OpeningMilestoneRow());
@@ -203,6 +205,27 @@ namespace Retaguardia.Presentation
         }
 
         private static string Percent(double v) => (Math.Max(0, Math.Min(1, v)) * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
+
+        /// <summary>
+        /// Leyenda del apoyo de una fase (0.0.95): la del catálogo con el escenario de referencia; recortada por el escenario
+        /// en curso, calculada de sus efectos con los nombres de las reglas del escenario ("CONSUMO DE LOS PUESTOS −45 %").
+        /// </summary>
+        public static string Legend(GameManager game, OpeningState s, OpeningDefinition stage)
+        {
+            if (stage == null) return string.Empty;
+            double scale = s.SupportScale;
+            if (Math.Abs(scale - 1) < 1e-9) return stage.Legend;
+            var parts = new List<string>(stage.Effects.Count);
+            for (int i = 0; i < stage.Effects.Count; i++)
+            {
+                StatModifier e = stage.Effects[i].Scaled(scale);
+                ScenarioDefinition rule = game.Context.Services.Get<GameCatalog>().Scenarios.RuleFor(e.Stat);
+                string name = rule != null ? rule.Name : e.Stat.ToUpperInvariant();
+                parts.Add(name + " " + ScenarioCatalog.Signed(e, rule != null ? rule.Unit : string.Empty));
+            }
+
+            return string.Join(", ", parts) + " (" + Math.Round(scale * 100).ToString("0", CultureInfo.InvariantCulture) + " % DEL PLAN)";
+        }
 
         /// <summary>Apoyo vigente de la reserva sobre una estadística (fracción negativa; 0 sin apoyo).</summary>
         public static double Support(GameManager game, string stat)

@@ -165,7 +165,7 @@
         {
           "stat": "ind.speed",
           "kind": "Percent",
-          "value": 0.1
+          "value": 0.15
         }
       ],
       "order": 22,

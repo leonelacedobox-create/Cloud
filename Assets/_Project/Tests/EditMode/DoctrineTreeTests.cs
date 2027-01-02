@@ -299,9 +299,9 @@ namespace Retaguardia.Tests
                 PrestigeState prestige = next.Context.Services.Get<PrestigeState>();
                 Assert.AreEqual((int)held - 8, prestige.Counted);
                 Core.Modifiers.ModifierRegistry mods = next.Context.Modifiers;
-                Assert.AreEqual(0.10, mods.GetSource(DoctrineTreeState.SourcePrefix + "tre.ind.lines").Single(x => x.Stat == StatKeys.IndustrySpeed).Value, 1e-12,
-                    "Cinco expedientes de cadencia normalizada rinden el doble que en archivo (+10 % frente a +5 %).");
-                Assert.AreEqual(0.01 * prestige.Counted, mods.GetSource(PrestigeState.BonusSource).Single(x => x.Stat == StatKeys.IndustrySpeed).Value, 1e-12);
+                Assert.AreEqual(0.15, mods.GetSource(DoctrineTreeState.SourcePrefix + "tre.ind.lines").Single(x => x.Stat == StatKeys.IndustrySpeed).Value, 1e-12,
+                    "Cinco expedientes de cadencia normalizada rinden el doble que en archivo (+15 % frente a +7.5 %).");
+                Assert.AreEqual(0.015 * prestige.Counted, mods.GetSource(PrestigeState.BonusSource).Single(x => x.Stat == StatKeys.IndustrySpeed).Value, 1e-12);
                 Assert.AreEqual(1, CountLog(next, "ENTREGA INMEDIATA EN BASE CENTRAL: 150 CHATARRA"));
             }
             finally

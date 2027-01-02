@@ -258,6 +258,15 @@ namespace Retaguardia.Combat.Threat
         /// <summary>Días naturales desde el enlace (cambian a las 0000).</summary>
         public int Day => Active ? Math.Max(0, (int)(Now / 1440) - LinkDay) : 0;
 
+        /// <summary>
+        /// Jornadas de adelanto de las fases sobre su calendario (0.0.95: escenario de campaña, <see cref="StatKeys.ThreatLead"/>;
+        /// entero entre 0 y 7).
+        /// </summary>
+        public int Lead => _modifiers != null ? Math.Max(0, Math.Min(7, (int)Math.Floor(_modifiers.AdditiveOf(StatKeys.ThreatLead) + 1e-9))) : 0;
+
+        /// <summary>Jornada con la que se busca la fase de la amenaza: la del calendario más el adelanto del escenario.</summary>
+        public int StageDay => Active ? Day + Lead : 0;
+
         /// <summary>Horas de preaviso añadidas por los puestos de escucha.</summary>
         public double ExtraWarning => _modifiers != null ? Math.Max(0, _modifiers.Apply(StatKeys.ThreatWarning, 0)) : 0;
 
@@ -723,7 +732,7 @@ namespace Retaguardia.Combat.Threat
 
         public void OnRestoreCompleted(RestoreContext context)
         {
-            if (Active && Stage == null) Stage = _catalog.StageForDay(Day);
+            if (Active && Stage == null) Stage = _catalog.StageForDay(StageDay);
         }
 
         public void WriteStateHash(StateHasher hasher)

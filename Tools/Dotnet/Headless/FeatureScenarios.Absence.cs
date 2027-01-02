@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
+using System.Runtime;
 using Retaguardia.Core;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Persistence;
@@ -70,8 +71,14 @@ namespace Retaguardia.Headless
             int collections = 0;
             int frames = 0;
             OfflineReport last = null;
+            var made = new Dictionary<int, double>();
+            var fallen = new Dictionary<int, double>();
             foreach (int hours in new[] { 1, 8, 24 })
             {
+                // El montón que dejan los escenarios anteriores de la batería no es de la recuperación: se compacta antes de medirla.
+                GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+                GC.Collect(2, GCCollectionMode.Forced, true, true);
+                GC.WaitForPendingFinalizers();
                 now = t0.AddHours(hours);
                 var watch = Stopwatch.StartNew();
                 LoadOutcome outcome = service.Load(factory, new GameConfig());
@@ -128,6 +135,8 @@ namespace Retaguardia.Headless
                     }
                 }
 
+                made[hours] = r.Row("abs.prod.rounds").Delta;
+                fallen[hours] = twin.Context.Counters.Get("cmb.sector.falls");
                 double firedTotal = r.Row("abs.cons.fired.total").Delta;
                 double perCaliber = 0;
                 foreach (CaliberDefinition c in catalog.Calibers)
@@ -160,6 +169,11 @@ namespace Retaguardia.Headless
             }
 
             report.Check("AUSENCIA · 1 H, 8 H Y 24 H: 36 000, 288 000 Y 864 000 CICLOS POR TRAMOS, CON LA MISMA HUELLA QUE EL GEMELO EN LÍNEA", allHashes);
+            // 0.0.95: la dirección mantiene la reserva de repuestos; sin ella las fundiciones averiadas dejaban la planta
+            // parada y 8 h fabricaban lo mismo que 1 h.
+            report.Check("AUSENCIA · PLANTA DESATENDIDA: CON LA DIRECCIÓN DELEGADA LA FABRICACIÓN CRECE CON LA AUSENCIA MIENTRAS EL FRENTE AGUANTA (1 H "
+                         + AbsNum(made[1]) + ", 8 H " + AbsNum(made[8]) + ", 24 H " + AbsNum(made[24]) + ")",
+                made[1] > 0 && made[8] >= 1.5 * made[1] && (made[24] > made[8] || fallen[24] > fallen[8] || fallen[8] >= catalog.Sectors.Count));
             report.Check("AUSENCIA · RENGLONES: cada renglón del parte lee antes y después lo mismo que el gemelo, y cada mínimo es el del gemelo minuto a minuto"
                          + (rowFaults.Count > 0 ? " (" + string.Join("; ", rowFaults.Take(4)) + ")" : string.Empty), allRows && allLows);
             report.Check("AUSENCIA · CONSUMO: los disparos por calibre suman el total disparado; carga entregada, alertas, alertas FLASH y caídas son las del gemelo",
@@ -270,6 +284,8 @@ namespace Retaguardia.Headless
         }
 
         private static bool AbsSame(double a, double b) => (double.IsNaN(a) && double.IsNaN(b)) || Math.Abs(a - b) <= 1e-9 * Math.Max(1, Math.Abs(a));
+
+        private static string AbsNum(double v) => v.ToString("#,0", CultureInfo.InvariantCulture).Replace(',', ' ');
 
         private static string AbsPct(double v) => double.IsNaN(v) ? "---" : Math.Round(v * 100).ToString(CultureInfo.InvariantCulture) + " %";
 

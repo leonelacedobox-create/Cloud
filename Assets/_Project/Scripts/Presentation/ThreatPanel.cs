@@ -115,8 +115,11 @@ namespace Retaguardia.Presentation
             if (next == null) NextStageText = "FASE FINAL DE LA AMENAZA";
             else
             {
-                int left = next.FromDay - day;
-                NextStageText = "SIGUIENTE FASE: " + next.Name + " A PARTIR DEL DÍA " + (next.FromDay + 1) + (left <= 1 ? " (MAÑANA)" : " (DENTRO DE " + left + " DÍAS)");
+                // 0.0.95: con el adelanto del escenario la fase llega antes en el calendario de la campaña.
+                int lead = state.Lead;
+                int left = next.FromDay - lead - day;
+                NextStageText = "SIGUIENTE FASE: " + next.Name + " A PARTIR DEL DÍA " + (Math.Max(0, next.FromDay - lead) + 1) + (left <= 1 ? " (MAÑANA)" : " (DENTRO DE " + left + " DÍAS)")
+                    + (lead > 0 ? " · ADELANTO DEL ESCENARIO: " + lead + (lead == 1 ? " JORNADA" : " JORNADAS") : string.Empty);
             }
         }
 

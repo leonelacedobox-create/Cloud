@@ -11,7 +11,8 @@ namespace Retaguardia.Industry.Directorate
     /// Dirección de producción (0.0.25), en la fase de informes tras el diagnóstico: con la
     /// dirección constituida y alguna competencia delegada, cada minuto de campaña atiende el
     /// acopio en curso y cada 10 minutos fija los topes de equilibrio, da las órdenes del
-    /// diagnóstico y ordena la obra del cuello de botella principal.
+    /// diagnóstico, mantiene la reserva de repuestos con cuadrillas (0.0.95) y
+    /// ordena la obra del cuello de botella principal.
     /// </summary>
     public sealed class DirectorateSystem : SimulationSystemBase, IRestoreFinalizer
     {
@@ -65,7 +66,12 @@ namespace Retaguardia.Industry.Directorate
             if (_state.Minute % DirectorateState.EvaluationMinutes != 0) return;
             if (_diag.Lines.Count == 0) return;
             if (_state.IsDelegated(Delegation.Balance) && !_state.AcopioActive) DirectorateOperations.Balance(Context, _state, _diag, _economy, _lines);
-            if (_state.IsDelegated(Delegation.Orders)) DirectorateOperations.Orders(Context, tick, _state, _diag, _economy.Catalog);
+            if (_state.IsDelegated(Delegation.Orders))
+            {
+                DirectorateOperations.Orders(Context, tick, _state, _diag, _economy.Catalog);
+                DirectorateOperations.SpareParts(Context, _state, _economy, _lines);
+            }
+
             if (_state.IsDelegated(Delegation.Works) && !_state.AcopioActive) DirectorateOperations.Works(Context, tick, _state, _diag, _economy, _lines);
             _state.DecayCoverage();
         }

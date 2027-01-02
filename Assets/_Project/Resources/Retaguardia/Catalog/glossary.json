@@ -334,6 +334,35 @@
       ]
     },
     {
+      "id": "glo.scenario",
+      "kind": "Term",
+      "section": "glo.sec.command",
+      "name": "ESCENARIO DE CAMPAÑA",
+      "aliases": [
+        "ESCENARIO"
+      ],
+      "order": 180,
+      "description": "Grado de dificultad de la campaña, fijado al abrirla y vigente hasta su cierre: ESTÁNDAR (ESD), DESGASTE SEVERO (DSV) o CRISIS TOTAL (CRT). Cada grado recorta las existencias iniciales y el apoyo de la reserva, adelanta las fases de la amenaza y agrava la presión enemiga, las bajas, el consumo, el riesgo en ruta y el desgaste de flota y maquinaria; a cambio, el Alto Mando valora más los méritos. Se elige al abrir la campaña, al confirmar el repliegue para la campaña siguiente o con una campaña nueva sin legado desde ARCHIVO.",
+      "seeAlso": [
+        "glo.opord",
+        "glo.retreat",
+        "glo.merits"
+      ]
+    },
+    {
+      "id": "glo.opord",
+      "kind": "Term",
+      "section": "glo.sec.command",
+      "name": "ORDEN DE OPERACIONES",
+      "order": 190,
+      "description": "Orden del Alto Mando que abre la campaña con su escenario, en cinco párrafos: situación, misión, ejecución, apoyo logístico y mando y transmisiones. Recoge cada ajuste del escenario con su cifra y se transmite una sola vez, como parte INMEDIATO, en el primer ciclo de la campaña. Queda a consulta en ARCHIVO.",
+      "seeAlso": [
+        "glo.scenario",
+        "glo.opening",
+        "glo.highcommand"
+      ]
+    },
+    {
       "id": "glo.line",
       "kind": "Term",
       "section": "glo.sec.industry",
@@ -1403,7 +1432,7 @@
         "EXPEDIENTES"
       ],
       "order": 20,
-      "description": "Trabajo de estudio de la Sección Técnica o de redacción de la Oficina de Doctrina. Los expedientes de doctrina archivados aceleran las líneas, el taller manual y el estudio, y la Junta de Doctrina los invierte en normas permanentes.",
+      "description": "Trabajo de estudio de la Sección Técnica o de redacción de la Oficina de Doctrina. Los expedientes de doctrina archivados aceleran las líneas, el taller manual y el estudio y afinan el fuego de las escuadras, y la Junta de Doctrina los invierte en normas permanentes.",
       "seeAlso": [
         "glo.doctrine",
         "glo.sti",
