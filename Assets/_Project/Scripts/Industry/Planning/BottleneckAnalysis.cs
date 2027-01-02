@@ -83,7 +83,7 @@ namespace Retaguardia.Industry.Planning
             if (results.Count > 1) Sort(results, graph);
         }
 
-        // 0.0.92: la comparación es siempre la misma y lee el grafo de este hilo; así ordenar no crea una clausura en
+        // 0.0.93: la comparación es siempre la misma y lee el grafo de este hilo; así ordenar no crea una clausura en
         // cada llamada (el tablero analiza en cada refresco), y con uno o ningún artículo ni siquiera se ordena.
         [ThreadStatic] private static RecipeGraph _sortGraph;
 

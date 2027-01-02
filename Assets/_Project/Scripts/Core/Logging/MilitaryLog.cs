@@ -396,7 +396,7 @@ namespace Retaguardia.Core.Logging
                 throw new ArgumentException("Un parte de radio no puede estar vacío.", nameof(message));
             }
 
-            // 0.0.92: el parte ya redactado en estilo de radio queda igual al normalizarlo; se usa sin copiarlo.
+            // 0.0.93: el parte ya redactado en estilo de radio queda igual al normalizarlo; se usa sin copiarlo.
             string text = IsNormalized(message) ? message : Collapse(message, stripExclamations: true).ToUpperInvariant();
             if (text.Length == 0)
             {
@@ -425,7 +425,7 @@ namespace Retaguardia.Core.Logging
         }
 
         /// <summary>
-        /// Texto que <see cref="Collapse"/> (sin '!' ni '¡') y <c>ToUpperInvariant</c> dejarían igual (0.0.92): una línea
+        /// Texto que <see cref="Collapse"/> (sin '!' ni '¡') y <c>ToUpperInvariant</c> dejarían igual (0.0.93): una línea
         /// sin espacios en los extremos ni seguidos, cuyos blancos son espacios, sin '!' ni '¡' y en mayúsculas. Ante un par
         /// sustituto responde que no: esos caracteres siguen el camino completo.
         /// </summary>

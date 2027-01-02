@@ -83,7 +83,8 @@ namespace Retaguardia.Data
             DefinitionTable<WeatherDefinition> weather = null,
             DefinitionTable<DisplayDefinition> display = null,
             DefinitionTable<InspectionDefinition> inspection = null,
-            DefinitionTable<OpeningDefinition> opening = null)
+            DefinitionTable<OpeningDefinition> opening = null,
+            DefinitionTable<AbsenceDefinition> absence = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -301,6 +302,8 @@ namespace Retaguardia.Data
             Inspection = new InspectionCatalog(InspectionDefinitions);
             OpeningDefinitions = opening ?? DefinitionTable<OpeningDefinition>.Empty("Plan de apertura");
             Opening = new OpeningCatalog(OpeningDefinitions);
+            AbsenceDefinitions = absence ?? DefinitionTable<AbsenceDefinition>.Empty("Parte de ausencia");
+            Absence = new AbsenceCatalog(AbsenceDefinitions);
             foreach (CadreDefinition d in Cadres)
             {
                 if (d.Kind == CadreKind.Front) CadreFront = d;
@@ -808,6 +811,14 @@ namespace Retaguardia.Data
         public OpeningCatalog Opening { get; }
 
         public bool HasOpening => !Opening.IsEmpty;
+
+        /// <summary>Parte de ausencia (0.0.92): secciones y renglones del parte al volver y reglas de alto del cómputo.</summary>
+        public DefinitionTable<AbsenceDefinition> AbsenceDefinitions { get; }
+
+        /// <summary>Lectura de absence.json.</summary>
+        public AbsenceCatalog Absence { get; }
+
+        public bool HasAbsence => !Absence.IsEmpty;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience

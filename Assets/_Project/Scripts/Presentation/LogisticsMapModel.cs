@@ -425,12 +425,12 @@ namespace Retaguardia.Presentation
         private int _localRevision;
         private int _lines;
 
-        // Lo último que compuso la acción de obra (0.0.92): la ficha los vacía al empezar y así conservan su cadena.
+        // Lo último que compuso la acción de obra (0.0.93): la ficha los vacía al empezar y así conservan su cadena.
         private string _workAction, _workBlock;
 
         public bool Visible { get; private set; }
 
-        /// <summary>Veces que ha recompuesto (0.0.92): la puerta decide cuándo; los textos que no cambian conservan su cadena.</summary>
+        /// <summary>Veces que ha recompuesto (0.0.93): la puerta decide cuándo; los textos que no cambian conservan su cadena.</summary>
         public int Compositions { get; private set; }
 
         public bool Alert { get; private set; }
@@ -751,7 +751,7 @@ namespace Retaguardia.Presentation
             WeatherState weather;
             if (!context.Services.TryGet(out weather) || !weather.Started) weather = null;
             BindWeather(weather, network.Minute);
-            // Textos compuestos (0.0.92): los mismos que antes, y la misma cadena si no cambian.
+            // Textos compuestos (0.0.93): los mismos que antes, y la misma cadena si no cambian.
             context.Calendar.TimeAtTick(tick).AddTo(_text.Begin()).Add(" · ").Add(network.Phase.ToLabel()).Add(" · RIESGO ×")
                 .Add(RouteNetworkState.PhaseRisk(network.Phase), "0.0#");
             if (HasWeather) _text.Add(" · ").Add(WeatherName);
@@ -784,7 +784,7 @@ namespace Retaguardia.Presentation
             }
         }
 
-        // Puerta de refresco (0.0.92): la firma común de la logística (los estados de la pestaña, que cambian en el
+        // Puerta de refresco (0.0.93): la firma común de la logística (los estados de la pestaña, que cambian en el
         // minuto o por una orden, y entre minutos las existencias de Base Central), las capas y la selección. De cada
         // incidencia firma lo que el plano escribe de su edad: si sigue a la vista y sus minutos enteros («HACE …»,
         // «SE RETIRA … EN …»). La edad continua de las marcas corre con cada ciclo y se pone al día sin recomponer.
@@ -815,7 +815,7 @@ namespace Retaguardia.Presentation
         }
 
         // Con el plano sin cambios, la edad continua de las marcas y las filas de incidencias, con la cuenta de Fill
-        // (0.0.92). Son las de la última composición y en el mismo orden: las incidencias a la vista no han cambiado.
+        // (0.0.93). Son las de la última composición y en el mismo orden: las incidencias a la vista no han cambiado.
         private void AgeIncidents(SimulationContext context)
         {
             MapIncidentLog log;
@@ -1165,7 +1165,7 @@ namespace Retaguardia.Presentation
             m.Contact = false;
         }
 
-        /// <summary>"C12 · SIN ENLACE DESDE LAS 1420 · ÚLTIMO PARTE: …" de un convoy o un equipo sin enlace (0.0.92: compuesto).</summary>
+        /// <summary>"C12 · SIN ENLACE DESDE LAS 1420 · ÚLTIMO PARTE: …" de un convoy o un equipo sin enlace (0.0.93: compuesto).</summary>
         private TextComposer AddLost(TextComposer into, string callsign, TransitTrack t)
         {
             into.Add(callsign).Add(" · SIN ENLACE DESDE LAS ");
@@ -1513,7 +1513,7 @@ namespace Retaguardia.Presentation
             Line("SELECCIONE UN NODO, UNA RUTA, UN CONVOY, UN VUELO, UNOS RESTOS, UN EQUIPO DE RECUPERACIÓN O UNA INCIDENCIA EN EL PLANO.");
         }
 
-        /// <summary>La siguiente línea de la ficha, tal cual (0.0.92: las filas se reutilizan al recomponer).</summary>
+        /// <summary>La siguiente línea de la ficha, tal cual (0.0.93: las filas se reutilizan al recomponer).</summary>
         private void Line(string text)
         {
             if (_lines < _selection.Count) _selection[_lines] = text;

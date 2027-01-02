@@ -137,7 +137,7 @@ namespace Retaguardia.Tests
         [Test]
         public void AnAlteredCodeIsRefusedOrGivesTheSameDocumentCharacterForCharacter()
         {
-            // 0.0.92: DEFLATE admite a veces otro código para el mismo documento (una referencia hacia atrás que apunta a otra
+            // 0.0.93: DEFLATE admite a veces otro código para el mismo documento (una referencia hacia atrás que apunta a otra
             // copia de los mismos bytes). El CRC protege la partida, no el código: lo que se admite ha de ser la partida intacta.
             string save = _service.Serialize(Played(43, 1200), SaveReason.Manual);
             string code = CampaignCode.Encode(save);

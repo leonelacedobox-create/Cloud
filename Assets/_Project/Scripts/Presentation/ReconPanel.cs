@@ -75,7 +75,7 @@ namespace Retaguardia.Presentation
 
         public string Description { get; internal set; } = string.Empty;
 
-        /// <summary>La misión de la fila: su rótulo y sus condiciones no cambian con ella (0.0.92).</summary>
+        /// <summary>La misión de la fila: su rótulo y sus condiciones no cambian con ella (0.0.93).</summary>
         internal ReconDefinition Definition;
     }
 
@@ -116,7 +116,7 @@ namespace Retaguardia.Presentation
         private readonly List<string> _teams = new List<string>();
         private readonly List<string> _journal = new List<string>();
 
-        // 0.0.92: los textos se componen aquí y conservan su cadena mientras dicen lo mismo.
+        // 0.0.93: los textos se componen aquí y conservan su cadena mientras dicen lo mismo.
         private readonly TextComposer _text = new TextComposer(256);
         private readonly TextLines _journalLines = new TextLines();
 
@@ -151,12 +151,12 @@ namespace Retaguardia.Presentation
 
         internal string Shape() => Visible ? "R" + _sectors.Count + "." + _choices.Count + "." + _missions.Count + "." + _teams.Count + "." + _journal.Count : "-";
 
-        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
         internal TextComposer AddShape(TextComposer into)
             => Visible ? into.Add('R').Add(_sectors.Count).Add('.').Add(_choices.Count).Add('.').Add(_missions.Count).Add('.').Add(_teams.Count).Add('.').Add(_journal.Count) : into.Add('-');
 
         /// <summary>
-        /// Puerta de la parte (0.0.92): la sección cambia con su revisión. Sin ella cambian el valor de la información, que
+        /// Puerta de la parte (0.0.93): la sección cambia con su revisión. Sin ella cambian el valor de la información, que
         /// cae con el minuto, el que está en vigor, que se pone cada hora, la ventana de las misiones con la hora, las esperas,
         /// las autorizaciones y las caídas de sectores: entran por su valor, y el minuto solo mientras haya información con
         /// valor o una misión en curso. De Base Central, lo que se leyó al componer.
@@ -248,7 +248,7 @@ namespace Retaguardia.Presentation
             else lines.Add(t.ToString());
         }
 
-        /// <summary>El mismo texto que <see cref="ReconState.Span"/>, compuesto sin crear cadenas (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="ReconState.Span"/>, compuesto sin crear cadenas (0.0.93).</summary>
         internal static TextComposer AddSpan(TextComposer t, long minutes)
         {
             if (minutes < 0) minutes = 0;
@@ -258,11 +258,11 @@ namespace Retaguardia.Presentation
             return m > 0 ? t.Add(' ').Add(m, "0").Add(" MIN") : t;
         }
 
-        /// <summary>El mismo texto que <see cref="ReconState.Number"/>, compuesto sin crear cadenas (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="ReconState.Number"/>, compuesto sin crear cadenas (0.0.93).</summary>
         internal static TextComposer AddNumber(TextComposer t, double v)
             => Math.Abs(v - Math.Round(v)) < 1e-9 ? t.Add(Math.Round(v), "0") : t.Add(v, "0.#");
 
-        /// <summary>El mismo texto que <see cref="ReconState.Percent"/>, compuesto sin crear cadenas (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="ReconState.Percent"/>, compuesto sin crear cadenas (0.0.93).</summary>
         internal static TextComposer AddPercent(TextComposer t, double v) => t.Add(Math.Round(v * 100), "0").Add(" %");
 
         private void BindTeams(ReconState state)

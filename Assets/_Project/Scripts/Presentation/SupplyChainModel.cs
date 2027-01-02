@@ -104,7 +104,7 @@ namespace Retaguardia.Presentation
 
         public bool Visible { get; private set; }
 
-        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.92): la cadena que dice lo mismo ya no lo delata.</summary>
+        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.93): la cadena que dice lo mismo ya no lo delata.</summary>
         public int Compositions { get; private set; }
 
         public LogisticsReadiness Readiness { get; private set; }
@@ -167,14 +167,14 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.92): la firma común de la logística.
+            // Puerta de refresco (0.0.93): la firma común de la logística.
             _gate.Begin(game);
             LogisticsSignature.Add(_gate, game.Context);
             if (!_gate.End()) return;
             using RefreshGate.Reading reads = _gate.Record();
             Compositions++;
 
-            // Cada texto se compone en el búfer y conserva su cadena si dice lo mismo (0.0.92).
+            // Cada texto se compone en el búfer y conserva su cadena si dice lo mismo (0.0.93).
             TextComposer t = _text;
             Readiness = chain.Readiness;
             t.Begin().Add("ESTADO LOGÍSTICO ").Add(SupplyChainState.Label(chain.Readiness));
@@ -366,7 +366,7 @@ namespace Retaguardia.Presentation
             }
         }
 
-        /// <summary>"CE · PALÉS" de una clave vetada, compuesto la primera vez que se ve (0.0.92).</summary>
+        /// <summary>"CE · PALÉS" de una clave vetada, compuesto la primera vez que se ve (0.0.93).</summary>
         private string VetoLabel(LogisticsStaffState staff, string key)
         {
             if (!ReferenceEquals(_vetoCatalog, staff.Catalog))
@@ -410,7 +410,7 @@ namespace Retaguardia.Presentation
             return "HACE " + (minutes / 60) + " H";
         }
 
-        /// <summary>El mismo texto que <see cref="Age"/>, compuesto en <paramref name="into"/> (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="Age"/>, compuesto en <paramref name="into"/> (0.0.93).</summary>
         public static TextComposer AddAge(TextComposer into, long minutes)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -419,7 +419,7 @@ namespace Retaguardia.Presentation
             return into.Add("HACE ").Add(minutes / 60).Add(" H");
         }
 
-        /// <summary>"9.6 DÍAS", "1 DÍA", "12 DÍAS": la cadena en días de demanda, compuesta en <paramref name="into"/> (0.0.92).</summary>
+        /// <summary>"9.6 DÍAS", "1 DÍA", "12 DÍAS": la cadena en días de demanda, compuesta en <paramref name="into"/> (0.0.93).</summary>
         public static TextComposer AddDays(TextComposer into, double days)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));

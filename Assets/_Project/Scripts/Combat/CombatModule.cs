@@ -105,6 +105,7 @@ namespace Retaguardia.Combat
 
             // Indicadores del frente para el registrador de tendencias (0.0.74).
             CombatGauges.Register(game.Context.Gauges, integrity, endurance, garrison, morale);
+            CombatGauges.RegisterSupply(game.Context.Gauges, ammo, alerts);
         }
     }
 }

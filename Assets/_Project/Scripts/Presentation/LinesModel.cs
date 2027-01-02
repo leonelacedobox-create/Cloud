@@ -188,7 +188,7 @@ namespace Retaguardia.Presentation
         internal double SpeedFactor;
         internal bool Advancing;
 
-        // Firmas de los textos (0.0.92): cada uno se compone solo cuando cambian los datos de los que sale.
+        // Firmas de los textos (0.0.93): cada uno se compone solo cuando cambian los datos de los que sale.
         internal readonly TextKey MachinesKey = new TextKey();
         internal readonly TextKey InputKey = new TextKey();
         internal readonly TextKey OutputKey = new TextKey();
@@ -248,7 +248,7 @@ namespace Retaguardia.Presentation
         private readonly RefreshGate _gate = new RefreshGate();
         private readonly TextKey _summaryKey = new TextKey();
 
-        // Textos compuestos (0.0.92): el panel recompone en cada ciclo, y lo que cambia con cada ciclo (el desgaste, el calor,
+        // Textos compuestos (0.0.93): el panel recompone en cada ciclo, y lo que cambia con cada ciclo (el desgaste, el calor,
         // lo entregado, el diagnóstico de cada minuto) se escribe aquí; solo se crea la cadena del texto que dice otra cosa.
         private readonly TextComposer _text = new TextComposer(256);
 
@@ -261,7 +261,7 @@ namespace Retaguardia.Presentation
 
         public string SummaryText { get; private set; } = string.Empty;
 
-        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.92): en cada ciclo, o cuando cambia lo que lee.</summary>
+        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.93): en cada ciclo, o cuando cambia lo que lee.</summary>
         public int Compositions { get; private set; }
 
         /// <summary>Revisión estructural de las líneas (construcción, ampliación, utillaje).</summary>
@@ -295,7 +295,7 @@ namespace Retaguardia.Presentation
             DirectorateState directorate;
             game.Context.Services.TryGet(out directorate);
 
-            // Puerta de refresco (0.0.92): las líneas cambian en cada ciclo, así que el panel firma el ciclo. Sin un
+            // Puerta de refresco (0.0.93): las líneas cambian en cada ciclo, así que el panel firma el ciclo. Sin un
             // ciclo de por medio (en pausa, o si la interfaz refresca más deprisa que la simulación) no recompone; el
             // avance visual de las barras sigue. Entran también las revisiones de lo que lee, por si cambia fuera de
             // un ciclo: líneas, existencias de Base, contadores, autorizaciones, plantas, diagnóstico y dirección.
@@ -787,7 +787,7 @@ namespace Retaguardia.Presentation
             }
         }
 
-        /// <summary>El mismo texto que <see cref="StatusText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="StatusText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
         public static TextComposer AddStatusText(TextComposer into, ProductionLine line)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -838,7 +838,7 @@ namespace Retaguardia.Presentation
                 + line.Rejected.ToString("0", CultureInfo.InvariantCulture) + " RECHAZADOS";
         }
 
-        /// <summary>El mismo texto que <see cref="QualityText"/> (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="QualityText"/> (0.0.93).</summary>
         public static TextComposer AddQualityText(TextComposer into, ProductionLine line, ModifierRegistry modifiers)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -856,7 +856,7 @@ namespace Retaguardia.Presentation
                       + " · PERDIDO " + NumberFormatter.Format(line.Lost));
         }
 
-        /// <summary>El mismo texto que <see cref="SafetyText"/> (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="SafetyText"/> (0.0.93).</summary>
         public static TextComposer AddSafetyText(TextComposer into, ProductionLine line)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -874,7 +874,7 @@ namespace Retaguardia.Presentation
                 + " INSTALADOS · PRIORIDAD " + SetLinePriorityCommand.Label(line.Priority);
         }
 
-        /// <summary>El mismo texto que <see cref="PowerText"/> (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="PowerText"/> (0.0.93).</summary>
         public static TextComposer AddPowerText(TextComposer into, ProductionLine line)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -895,7 +895,7 @@ namespace Retaguardia.Presentation
                 + (line.Breakdowns > 0 ? " · " + line.Breakdowns.ToString(CultureInfo.InvariantCulture) + (line.Breakdowns == 1 ? " AVERÍA" : " AVERÍAS") : string.Empty);
         }
 
-        /// <summary>El mismo texto que <see cref="WearText"/> (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="WearText"/> (0.0.93).</summary>
         public static TextComposer AddWearText(TextComposer into, ProductionLine line)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -935,7 +935,7 @@ namespace Retaguardia.Presentation
                 + " · CADENCIA " + NumberFormatter.FormatPercent(line.HeatFactor);
         }
 
-        /// <summary>El mismo texto que <see cref="HeatText"/> (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="HeatText"/> (0.0.93).</summary>
         public static TextComposer AddHeatText(TextComposer into, ProductionLine line)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -945,7 +945,7 @@ namespace Retaguardia.Presentation
 
         /// <summary>
         /// Lo que falta en almacén para cargar una máquina (cantidades actuales), como lo describía el lote de lo que falta
-        /// (0.0.92: sin crear el lote). Las entradas de una receta ya van ordenadas y sin repetir, como las deja el lote.
+        /// (0.0.93: sin crear el lote). Las entradas de una receta ya van ordenadas y sin repetir, como las deja el lote.
         /// </summary>
         private static TextComposer AddShortfall(TextComposer into, Stockpile stock, ItemBundle inputs, ItemCatalog items)
         {
@@ -970,7 +970,7 @@ namespace Retaguardia.Presentation
             return name.StartsWith("CARTUCHOS ", StringComparison.Ordinal) ? name.Substring(10) : name;
         }
 
-        /// <summary>El mismo texto que <see cref="ShortLabel"/>, sin recortar el nombre en una cadena nueva (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="ShortLabel"/>, sin recortar el nombre en una cadena nueva (0.0.93).</summary>
         private static TextComposer AddShortLabel(TextComposer into, RecipeDefinition r, ItemCatalog items)
         {
             if (r.ShortLabel != null) return into.Add(r.ShortLabel);
@@ -1120,7 +1120,7 @@ namespace Retaguardia.Presentation
             return value < 1e6 ? value.ToString("0", CultureInfo.InvariantCulture) : NumberFormatter.Format(value);
         }
 
-        /// <summary>El mismo texto que <see cref="Format"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="Format"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
         public static TextComposer AddFormat(TextComposer into, double value)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));

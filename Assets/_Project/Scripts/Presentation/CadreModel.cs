@@ -85,7 +85,7 @@ namespace Retaguardia.Presentation
         private readonly List<string> _journal = new List<string>();
         private readonly List<CadreCandidate> _scratch = new List<CadreCandidate>();
 
-        // Candidatos que la propuesta reutiliza, uno por sección, y búfer de los textos (0.0.92): el panel compone al
+        // Candidatos que la propuesta reutiliza, uno por sección, y búfer de los textos (0.0.93): el panel compone al
         // recomponer sin crear candidatos, filas ni cadenas que digan lo mismo que las que ya tiene.
         private readonly List<CadreCandidate> _frontPool = new List<CadreCandidate>();
         private readonly List<CadreCandidate> _rearPool = new List<CadreCandidate>();
@@ -130,7 +130,7 @@ namespace Retaguardia.Presentation
 
         public IReadOnlyList<string> Journal => _journal;
 
-        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.92); no cuenta los refrescos que la puerta ahorra.</summary>
+        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.93); no cuenta los refrescos que la puerta ahorra.</summary>
         public int Compositions { get; private set; }
 
         public void Refresh(GameManager game)
@@ -149,7 +149,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.92): el cuadro cambia en el minuto o por una orden. Entran las revisiones de
+            // Puerta de refresco (0.0.93): el cuadro cambia en el minuto o por una orden. Entran las revisiones de
             // la guarnición y del personal de retaguardia, de donde salen candidatos y destinos.
             _gate.Begin(game);
             _gate.Add(s.Revision);
@@ -327,7 +327,7 @@ namespace Retaguardia.Presentation
             if (list.Count > n) list.RemoveRange(n, list.Count - n);
         }
 
-        /// <summary>Forma del panel para la vista; se guarda hasta que el panel recompone o cambia el aviso (0.0.92).</summary>
+        /// <summary>Forma del panel para la vista; se guarda hasta que el panel recompone o cambia el aviso (0.0.93).</summary>
         public string Shape()
         {
             if (_shapeText != null && ReferenceEquals(Feedback, _shapeFeedback)) return _shapeText;

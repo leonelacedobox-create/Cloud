@@ -117,7 +117,7 @@ namespace Retaguardia.Presentation
             Waiting = false;
             NextProgress = 0;
 
-            // 0.0.92: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            // 0.0.93: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
             TextComposer t = _text;
             if (!s.Linked)
             {
@@ -221,14 +221,14 @@ namespace Retaguardia.Presentation
             return h.ToString(CultureInfo.InvariantCulture) + " H" + (r > 0 ? " " + r.ToString(CultureInfo.InvariantCulture) + " MIN" : string.Empty);
         }
 
-        /// <summary>El mismo texto que <see cref="Clock"/>, compuesto en <paramref name="into"/> (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="Clock"/>, compuesto en <paramref name="into"/> (0.0.93).</summary>
         public static TextComposer AddClock(TextComposer into, long minutes)
         {
             long m = Math.Max(0, minutes);
             return into.Add(m / 60, "00").Add(':').Add(m % 60, "00");
         }
 
-        /// <summary>El mismo texto que <see cref="Elapsed"/>, compuesto en <paramref name="into"/> (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="Elapsed"/>, compuesto en <paramref name="into"/> (0.0.93).</summary>
         public static TextComposer AddElapsed(TextComposer into, long minutes)
         {
             long m = Math.Max(0, minutes);

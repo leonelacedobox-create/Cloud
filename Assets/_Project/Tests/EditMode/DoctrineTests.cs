@@ -658,7 +658,7 @@ namespace Retaguardia.Tests
             Assert.Greater(compared, 150);
         }
 
-        // ---------------------------------------------------------------- Textos compuestos (0.0.92)
+        // ---------------------------------------------------------------- Textos compuestos (0.0.93)
 
         /// <summary>El catálogo con un expediente que pide dos (DOC-IND-3 pide también DOC-IND-1).</summary>
         private static GameCatalog DoctrineCatalog()
@@ -704,7 +704,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// El panel de doctrina (0.0.92) dice en cada paso lo mismo que un panel recién creado y que las concatenaciones de
+        /// El panel de doctrina (0.0.93) dice en cada paso lo mismo que un panel recién creado y que las concatenaciones de
         /// siempre, también en su forma, y lo que no cambia sigue siendo la misma cadena: oculto; con la oficina sin
         /// constituir y constituida; con uno y con varios oficiales, y un ritmo y una velocidad con decimales; la mesa libre
         /// con uno y con varios expedientes con pruebas o sin ninguno, y un expediente en redacción con un avance con
@@ -813,7 +813,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// Las versiones compuestas de la doctrina (0.0.92) dicen lo mismo que las de cadena, también detrás de otro texto: el
+        /// Las versiones compuestas de la doctrina (0.0.93) dicen lo mismo que las de cadena, también detrás de otro texto: el
         /// título de cada expediente, los requisitos que faltan (ninguno, uno y dos) y cada motivo para no redactar, también
         /// con un expediente suspendido cuyo contador vuelve a quedar por debajo de lo pedido; y rechazan un búfer nulo.
         /// </summary>
@@ -881,7 +881,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// 0.0.92: con la puerta abierta y lo que dice sin cambiar (una revisión más del cuadro de mando, que la firma común
+        /// 0.0.93: con la puerta abierta y lo que dice sin cambiar (una revisión más del cuadro de mando, que la firma común
         /// también lee, en cada refresco), el
         /// panel de doctrina recompone sin asignar memoria y cada texto sigue siendo la misma cadena: con la oficina sin
         /// constituir, constituida con pruebas a medias, con un expediente en redacción, suspendido y codificado, con parte y
@@ -936,7 +936,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// 0.0.92: refresca un panel de doctrina y lo compara con uno recién creado y con lo que escribía antes de componer en
+    /// 0.0.93: refresca un panel de doctrina y lo compara con uno recién creado y con lo que escribía antes de componer en
     /// el búfer; lo que dice lo mismo que en el refresco anterior tiene que ser la misma cadena.
     /// </summary>
     internal sealed class DoctrinePanelCheck
@@ -979,7 +979,7 @@ namespace Retaguardia.Tests
 
         private static string Percent(double factor) => Math.Round(factor * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " %";
 
-        /// <summary>Los textos de doctrina como los concatenaba la 0.0.92 antes de componerlos en el búfer.</summary>
+        /// <summary>Los textos de doctrina como los concatenaba la 0.0.93 antes de componerlos en el búfer.</summary>
         private void AsBefore(GameManager game, string where)
         {
             DoctrineState s = game.Context.Services.Get<DoctrineState>();

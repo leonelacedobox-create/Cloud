@@ -574,7 +574,7 @@ namespace Retaguardia.Tests
             Assert.AreNotEqual(value, model.Milestones[0].ValueText);
         }
 
-        // ---------------------------------------------------------------- Textos compuestos (0.0.92)
+        // ---------------------------------------------------------------- Textos compuestos (0.0.93)
 
         /// <summary>Lo que la pestaña HONORES decía con sus concatenaciones de la 0.0.88, frente a lo que dice ahora.</summary>
         private int OldAndNow(HonoursModel m, string where)

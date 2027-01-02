@@ -409,7 +409,7 @@ namespace Retaguardia.Progression.Staff
             return sb.Length > 0 ? sb.ToString() : "NINGUNA";
         }
 
-        /// <summary>El mismo texto que <see cref="DelegatedText"/>, compuesto en <paramref name="into"/> (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="DelegatedText"/>, compuesto en <paramref name="into"/> (0.0.93).</summary>
         public TextComposer AddDelegatedText(TextComposer into)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -582,7 +582,7 @@ namespace Retaguardia.Progression.Staff
                    + " POR JORNADA; REPLIEGUE AUTORIZADO CON " + Prestige.Earned + " EXPEDIENTES";
         }
 
-        /// <summary>El mismo texto que <see cref="RegroupReason"/>, compuesto en <paramref name="into"/> (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="RegroupReason"/>, compuesto en <paramref name="into"/> (0.0.93).</summary>
         public TextComposer AddRegroupReason(TextComposer into)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -802,7 +802,7 @@ namespace Retaguardia.Progression.Staff
 
         public static string Fixed(double v) => v.ToString("0.0", CultureInfo.InvariantCulture);
 
-        /// <summary>La misma cifra que <see cref="Fixed"/>, compuesta en <paramref name="into"/> (0.0.92).</summary>
+        /// <summary>La misma cifra que <see cref="Fixed"/>, compuesta en <paramref name="into"/> (0.0.93).</summary>
         public static TextComposer AddFixed(TextComposer into, double v)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));

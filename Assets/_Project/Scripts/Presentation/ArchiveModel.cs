@@ -4,6 +4,8 @@ using System.Globalization;
 using Retaguardia.Core;
 using Retaguardia.Core.Numerics;
 using Retaguardia.Core.Text;
+using Retaguardia.Data;
+using Retaguardia.Data.Definitions;
 using Retaguardia.SaveSystem;
 
 namespace Retaguardia.Presentation
@@ -29,7 +31,7 @@ namespace Retaguardia.Presentation
 
         public void Refresh(GameManager game, SaveGameService saves, LoadOutcome lastLoad)
         {
-            // Filas compuestas (0.0.92): cada valor se escribe en el búfer del panel y conserva su cadena si dice lo
+            // Filas compuestas (0.0.93): cada valor se escribe en el búfer del panel y conserva su cadena si dice lo
             // mismo que en el refresco anterior; la ruta del archivo y la fecha del último solo se rehacen si cambian.
             _row = 0;
             Put("VERSIÓN", GameVersion.Label);
@@ -57,18 +59,35 @@ namespace Retaguardia.Presentation
                 if (saves.Options.AutosaveIntervalSeconds <= 0) Put("AUTOGUARDADO", "DESACTIVADO");
                 else Put("AUTOGUARDADO", NumberFormatter.AddDuration(_text.Begin().Add("EN "), saves.SecondsUntilAutosave));
                 Put("LÍMITE DE AUSENCIA", _text.Begin().Add(saves.Options.OfflineCapHours, "0.#").Add(" H"));
+                Put("RÉGIMEN DE AUSENCIA", RegimeName(game, saves.Options.OfflineRegime));
                 if (!string.IsNullOrEmpty(saves.LastError)) Put("ÚLTIMO FALLO", _text.Begin().AddUpperInvariant(saves.LastError));
             }
 
             if (_rows.Count > _row) _rows.RemoveRange(_row, _rows.Count - _row);
             CanSave = saves != null && game.State == GameState.Running;
             LastLoadText = AddDescription(_text.Begin(), lastLoad).Text(LastLoadText);
-            OfflineText = lastLoad != null && lastLoad.Offline != null && lastLoad.Offline.Applied ? lastLoad.Offline.Summary : "SIN AUSENCIA COMPUTADA EN ESTA SESIÓN";
+            OfflineText = lastLoad != null && lastLoad.PendingOffline != null
+                ? "CÓMPUTO DE AUSENCIA EN CURSO"
+                : lastLoad != null && lastLoad.Offline != null && lastLoad.Offline.Reported ? lastLoad.Offline.Summary : "SIN AUSENCIA COMPUTADA EN ESTA SESIÓN";
+            HasAbsenceReport = lastLoad != null && lastLoad.Offline != null && lastLoad.Offline.Reported;
+        }
+
+        /// <summary>Hay parte de ausencia de la sesión que volver a abrir (0.0.92).</summary>
+        public bool HasAbsenceReport { get; private set; }
+
+        /// <summary>Nombre del régimen de ausencia: el del catálogo para una regla de alto (0.0.92).</summary>
+        public static string RegimeName(GameManager game, string regime)
+        {
+            if (string.IsNullOrEmpty(regime) || regime == OfflineProgress.Full) return OfflineProgress.FullName;
+            if (regime == OfflineProgress.None) return OfflineProgress.NoneName;
+            GameCatalog catalog;
+            AbsenceDefinition halt = game.Context.Services.TryGet(out catalog) && catalog.Absence != null ? catalog.Absence.Halt(regime) : null;
+            return halt != null ? halt.Name : OfflineProgress.FullName;
         }
 
         public static string Describe(LoadOutcome load) => AddDescription(new TextComposer(), load).ToString();
 
-        /// <summary>El texto de <see cref="Describe"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
+        /// <summary>El texto de <see cref="Describe"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
         private static TextComposer AddDescription(TextComposer into, LoadOutcome load)
         {
             if (load == null) return into.Add("CAMPAÑA NUEVA");

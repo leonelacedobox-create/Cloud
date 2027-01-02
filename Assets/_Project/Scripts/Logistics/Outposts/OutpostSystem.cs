@@ -316,7 +316,7 @@ namespace Retaguardia.Logistics.Outposts
         public static string Amount(GameCatalog catalog, OutpostUpkeepLine line, double amount)
             => ConvoyPlanner.AmountText(catalog, line.Item, line.Discrete ? Math.Floor(amount + 1e-9) : amount);
 
-        /// <summary>El mismo texto que <see cref="DailyText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="DailyText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
         public static TextComposer AddDailyText(TextComposer into, GameCatalog catalog, Outpost o, double factor)
         {
             bool first = true;
@@ -332,7 +332,7 @@ namespace Retaguardia.Logistics.Outposts
             return into;
         }
 
-        /// <summary>El mismo texto que <see cref="Amount"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="Amount"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
         public static TextComposer AddAmount(TextComposer into, GameCatalog catalog, OutpostUpkeepLine line, double amount)
             => ConvoyPlanner.AddAmountText(into, catalog, line.Item, line.Discrete ? Math.Floor(amount + 1e-9) : amount);
 
@@ -345,7 +345,7 @@ namespace Retaguardia.Logistics.Outposts
             return text + (text == "1" ? " DÍA" : " DÍAS");
         }
 
-        /// <summary>El mismo texto que <see cref="Days"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="Days"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
         public static TextComposer AddDays(TextComposer into, double days)
         {
             if (double.IsInfinity(days) || days > 99) return into.Add("MÁS DE 99 DÍAS");

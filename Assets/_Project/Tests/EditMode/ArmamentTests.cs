@@ -322,7 +322,7 @@ namespace Retaguardia.Tests
                 model.Refresh(game);
                 Assert.AreSame(spend, line.SpendText, "Sin disparos nuevos el texto no se recompone.");
                 ammo.Engage(ec, hmg.Post, mass, 17, false, new StringBuilder());
-                // El frente recompone en el minuto o por una orden (0.0.92): lo disparado fuera de un ciclo se ve al pasar el minuto.
+                // El frente recompone en el minuto o por una orden (0.0.93): lo disparado fuera de un ciclo se ve al pasar el minuto.
                 game.Step(game.Config.TicksPerSecond);
                 model.Refresh(game);
                 Assert.AreNotSame(spend, line.SpendText);
@@ -339,7 +339,7 @@ namespace Retaguardia.Tests
         [Test]
         public void TheSpendOfEachHeavySquadWritesAsTheConcatenationAndKeepsItsString()
         {
-            // 0.0.92: el gasto de campaña de cada escuadra pesada se compone en el búfer del panel. En cada sector, mientras
+            // 0.0.93: el gasto de campaña de cada escuadra pesada se compone en el búfer del panel. En cada sector, mientras
             // se dispara contra masas de distintos tamaños, dice lo mismo que la concatenación de la base, y lo que dice lo
             // mismo (otro sector sin escuadras ni disparos, o un refresco sin cambios) es la misma cadena.
             GameManager game = GameComposition.CreateGame(TestGames.Config());

@@ -573,7 +573,7 @@ namespace Retaguardia.Tests
             model.Refresh(_game);
             Assert.AreEqual("ALERTA REFORZADA", model.Selected.PostureText);
 
-            // El minuto recompone; desde la 0.0.92, lo que dice lo mismo conserva su cadena.
+            // El minuto recompone; desde la 0.0.93, lo que dice lo mismo conserva su cadena.
             status = model.StatusText;
             title = model.Selected.Title;
             composed = model.Compositions;

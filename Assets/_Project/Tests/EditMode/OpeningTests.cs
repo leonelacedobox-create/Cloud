@@ -289,7 +289,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// 0.0.92: el panel del plan de apertura, que se recompone cada minuto, dice lo que decía la concatenación de antes y lo
+        /// 0.0.93: el panel del plan de apertura, que se recompone cada minuto, dice lo que decía la concatenación de antes y lo
         /// que dice uno recién creado: pendiente del enlace, en cada fase con su cuenta atrás en horas y minutos, con el traspaso
         /// vencido a la espera de sus convoyes, y concluido; hitos pendientes, en plazo, tarde y fuera de plazo, y el diario. Lo
         /// que dice lo mismo conserva su cadena, también recompuesto sin que pase nada.
@@ -379,7 +379,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// 0.0.92: recompuesto cada minuto, el panel del plan de apertura solo asigna las cadenas de los textos que cambian (la
+        /// 0.0.93: recompuesto cada minuto, el panel del plan de apertura solo asigna las cadenas de los textos que cambian (la
         /// cuenta atrás de la fase siguiente) y lo que asigna la comprobación del requisito de esa fase.
         /// </summary>
         [Test]
@@ -432,7 +432,7 @@ namespace Retaguardia.Tests
 
         private static long SizeOf(string s) => Math.Max(24, (22 + 2 * s.Length + 7) / 8 * 8);
 
-        /// <summary>Los textos del panel como los componía antes de la 0.0.92, concatenando, con las rutas de <see cref="PanelTexts"/>.</summary>
+        /// <summary>Los textos del panel como los componía antes de la 0.0.93, concatenando, con las rutas de <see cref="PanelTexts"/>.</summary>
         private Dictionary<string, string> AsBefore()
         {
             var x = new Dictionary<string, string>();

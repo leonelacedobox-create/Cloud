@@ -45,7 +45,7 @@ namespace Retaguardia.Tests
         [Test]
         public void CheckGivesTheStatusAndLevelOfEvaluateWithoutTheCost()
         {
-            // Check (0.0.92) da el estado y el nivel de Evaluate sin crear el coste ni lo que falta, y el detalle de una obra
+            // Check (0.0.93) da el estado y el nivel de Evaluate sin crear el coste ni lo que falta, y el detalle de una obra
             // previa que falta se compone igual. Barrido: sin y con autorizaciones, cada obra en varios niveles, sus obras
             // previas por debajo y a su nivel, y cada entrada del coste por debajo, justo en el margen y por encima.
             var unlocks = _game.Context.Services.Get<UnlockState>();

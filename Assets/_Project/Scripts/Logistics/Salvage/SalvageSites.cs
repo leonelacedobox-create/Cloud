@@ -142,7 +142,7 @@ namespace Retaguardia.Logistics.Salvage
             return RouteNetworkSystem.Label(d) + " A " + RouteNetworkSystem.Km(nearFrom ? km : d.DistanceKm - km) + " DE " + (nearFrom ? d.From.Callsign : d.To.Callsign);
         }
 
-        /// <summary>El mismo texto que <see cref="Where"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="Where"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
         public static TextComposer AddWhere(TextComposer into, SalvageSite site)
         {
             RouteDefinition d = site.Edge.Definition;
@@ -214,7 +214,7 @@ namespace Retaguardia.Logistics.Salvage
 
         /// <summary>
         /// Horas de ida y mayor riesgo del itinerario que daría <see cref="Plan"/>, sin componerlo
-        /// (0.0.92). La salida automática puntúa así todos los restos y compone solo el elegido.
+        /// (0.0.93). La salida automática puntúa así todos los restos y compone solo el elegido.
         /// Son las mismas sumas, en el mismo orden, y el mismo desempate entre los dos accesos.
         /// </summary>
         public static bool Estimate(RouteNetworkState network, SalvageSite site, out double hours, out double maxRisk) =>
@@ -222,7 +222,7 @@ namespace Retaguardia.Logistics.Salvage
 
         /// <summary>
         /// Como <see cref="Estimate(RouteNetworkState, SalvageSite, out double, out double)"/>, con los km y el acceso del
-        /// itinerario, sumados en el mismo orden que <see cref="Plan"/> (0.0.92): el panel los escribe sin componerlo.
+        /// itinerario, sumados en el mismo orden que <see cref="Plan"/> (0.0.93): el panel los escribe sin componerlo.
         /// </summary>
         public static bool Estimate(RouteNetworkState network, SalvageSite site, out double hours, out double maxRisk, out double km, out RouteNodeDefinition approach)
         {

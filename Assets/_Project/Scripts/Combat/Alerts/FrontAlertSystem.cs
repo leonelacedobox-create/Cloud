@@ -86,6 +86,8 @@ namespace Retaguardia.Combat.Alerts
             {
                 if (rule == null) return;
                 a = _state.Open(s, kind, rule, now);
+                Context.Counters.Increment(CombatCounters.AlertsRaised);
+                if (a.Precedence == Precedence.Flash) Context.Counters.Increment(CombatCounters.AlertsFlash);
                 a.Value = value;
                 a.Detail = Detail(s, kind, phase);
                 Call(a, a.Precedence, "ALERTA " + a.Number + " · " + a.Title + ": " + a.Detail + Ack(a, s, now));
@@ -102,7 +104,9 @@ namespace Retaguardia.Combat.Alerts
 
             if (rule != null && rule.Threshold > a.Rule.Threshold)
             {
+                bool belowFlash = a.Precedence < Precedence.Flash;
                 _state.Worsen(a, rule, now);
+                if (belowFlash && a.Precedence == Precedence.Flash) Context.Counters.Increment(CombatCounters.AlertsFlash);
                 a.Detail = Detail(s, kind, phase);
                 Call(a, a.Precedence, "ALERTA " + a.Number + " AGRAVADA · " + a.Title + ": " + a.Detail + Ack(a, s, now));
                 return;
@@ -138,6 +142,7 @@ namespace Retaguardia.Combat.Alerts
             {
                 long waited = now - a.LastCall;
                 _state.Escalate(a, now);
+                if (a.Precedence == Precedence.Flash) Context.Counters.Increment(CombatCounters.AlertsFlash);
                 a.Detail = Detail(s, kind, phase);
                 Call(a, a.Precedence, "ALERTA " + a.Number + " SIN ACUSE DE RECIBO EN " + FrontAlertState.Minutes(waited) + " · " + a.Title + ": " + a.Detail
                     + ". ELEVADA A " + a.Precedence.ToLabel() + ".");

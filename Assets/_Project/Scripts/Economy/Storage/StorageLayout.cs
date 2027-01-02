@@ -127,7 +127,7 @@ namespace Retaguardia.Economy.Storage
         }
 
         /// <summary>
-        /// El mismo texto que <see cref="FacilityBlockText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).
+        /// El mismo texto que <see cref="FacilityBlockText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).
         /// </summary>
         public TextComposer AddFacilityBlockText(TextComposer into, ItemId item)
         {

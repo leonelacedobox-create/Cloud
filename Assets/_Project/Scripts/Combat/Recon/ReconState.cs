@@ -683,7 +683,7 @@ namespace Retaguardia.Combat.Recon
         /// <summary>Hasta cuándo sigue la información del sector en su escalón actual ("AL DÍA HASTA D+2 02:00").</summary>
         public string UntilText(SectorIntel i) => Until(i, out double v, out long until) ? LevelText(v) + " HASTA " + When(until) : string.Empty;
 
-        /// <summary>El mismo texto que <see cref="UntilText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="UntilText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
         public TextComposer AddUntilText(TextComposer into, SectorIntel i)
             => Until(i, out double v, out long until) ? ThreatState.AddWhen(into.Add(LevelText(v)).Add(" HASTA "), until) : into;
 

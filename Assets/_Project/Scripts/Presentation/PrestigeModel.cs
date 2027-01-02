@@ -257,7 +257,7 @@ namespace Retaguardia.Presentation
             Trim(_journal, journal);
         }
 
-        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.92): la cadena que dice lo mismo ya no cambia.</summary>
+        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.93): la cadena que dice lo mismo ya no cambia.</summary>
         public int Compositions { get; private set; }
 
         private static void Trim<T>(List<T> list, int n)
@@ -266,7 +266,7 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>
-        /// Puerta de refresco (0.0.92). El estado del repliegue no lleva revisión: entran los contadores de los
+        /// Puerta de refresco (0.0.93). El estado del repliegue no lleva revisión: entran los contadores de los
         /// méritos y las jornadas, los expedientes en archivo, el cuadro, los datos de la solicitud y la hoja, el máximo
         /// de la campaña con su punto culminante, y los ingresos pendientes de otros servicios.
         /// </summary>

@@ -525,12 +525,12 @@ namespace Retaguardia.Combat.Morale
             return d != null ? d.Name : level.ToString().ToUpperInvariant();
         }
 
-        // 0.0.92: el factor de fatiga de cada nivel se compone una vez, no en cada objetivo que pide sus partes.
+        // 0.0.93: el factor de fatiga de cada nivel se compone una vez, no en cada objetivo que pide sus partes.
         private readonly string[] _fatigueTerms = new string[(int)FatigueLevel.Spent + 1];
 
         /// <summary>
         /// "FATIGA CANSADA": el factor de fatiga del nivel, <c>"FATIGA " + FatigueName(level)</c>, compuesto una vez por
-        /// nivel (0.0.92); un valor fuera de los niveles se compone cada vez.
+        /// nivel (0.0.93); un valor fuera de los niveles se compone cada vez.
         /// </summary>
         public string FatigueTerm(FatigueLevel level)
         {
@@ -541,7 +541,7 @@ namespace Retaguardia.Combat.Morale
 
         public static string Points(double value) => Math.Round(value).ToString("0", CultureInfo.InvariantCulture);
 
-        /// <summary>El mismo texto que <see cref="Points"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="Points"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
         public static TextComposer AddPoints(TextComposer into, double value) => into.Add(Math.Round(value), "0");
 
         /// <summary>Puntos con signo: "+12", "−8".</summary>
@@ -552,7 +552,7 @@ namespace Retaguardia.Combat.Morale
             return (r > 0 ? "+" : "−") + Math.Abs(r).ToString("0", CultureInfo.InvariantCulture);
         }
 
-        /// <summary>El mismo texto que <see cref="Signed"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="Signed"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
         public static TextComposer AddSigned(TextComposer into, double value)
         {
             double r = Math.Round(value);
@@ -564,7 +564,7 @@ namespace Retaguardia.Combat.Morale
         private static readonly Comparison<MoraleFactor> ByWeight = (a, b) => Math.Abs(b.Points).CompareTo(Math.Abs(a.Points));
 
         /// <summary>
-        /// El mismo texto que <see cref="FactorsText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92); ordena
+        /// El mismo texto que <see cref="FactorsText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93); ordena
         /// las partes igual que él.
         /// </summary>
         public static TextComposer AddFactorsText(TextComposer into, List<MoraleFactor> parts, int max = 4)

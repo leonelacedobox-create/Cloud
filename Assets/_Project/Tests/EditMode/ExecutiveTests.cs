@@ -454,7 +454,7 @@ namespace Retaguardia.Tests
             StringAssert.Contains("REVOCADA · DISPONIBLE D+", m.Find("exo.mess").StatusText);
         }
 
-        // ---------------------------------------------------------------- Textos compuestos (0.0.92)
+        // ---------------------------------------------------------------- Textos compuestos (0.0.93)
 
         [Test]
         public void TheComposedCabinetTextsSayWhatTheStringsSaid()
@@ -685,7 +685,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// Comprobación del gabinete del mando al recomponer (0.0.92): dice lo mismo que un panel recién creado y que las cadenas de
+    /// Comprobación del gabinete del mando al recomponer (0.0.93): dice lo mismo que un panel recién creado y que las cadenas de
     /// antes, conserva la cadena de lo que dice lo mismo, reutiliza las filas, y la línea del diario que baja de fila sigue siendo
     /// la misma cadena. De paso, cursar con el motivo compuesto responde como con la cadena.
     /// </summary>

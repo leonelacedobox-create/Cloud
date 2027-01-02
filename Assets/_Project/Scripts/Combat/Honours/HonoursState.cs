@@ -639,7 +639,7 @@ namespace Retaguardia.Combat.Honours
         /// <summary>
         /// Si una propuesta de <paramref name="medal"/> para <paramref name="serial"/> entraría en la relación:
         /// medalla a propuesta con cupo de relación, y el hombre sin ella, sin propuesta y sin desestimar.
-        /// La revisión horaria la consulta antes de componer el texto (0.0.92): los ya propuestos no asignan memoria.
+        /// La revisión horaria la consulta antes de componer el texto (0.0.93): los ya propuestos no asignan memoria.
         /// </summary>
         private bool CanPropose(HonourDefinition medal, int serial)
             => medal != null && !medal.Automatic && _proposals.Count < MaxProposals
@@ -827,7 +827,7 @@ namespace Retaguardia.Combat.Honours
             return a.Id.CompareTo(b.Id);
         }
 
-        /// <summary>La misma comparación, creada una vez (0.0.92): <c>Sort(Precedence)</c> creaba un delegado en cada llamada.</summary>
+        /// <summary>La misma comparación, creada una vez (0.0.93): <c>Sort(Precedence)</c> creaba un delegado en cada llamada.</summary>
         private static readonly Comparison<HonourProposal> PrecedenceOrder = Precedence;
 
         /// <summary>Propuestas en el orden en que las resolvería la junta.</summary>
@@ -1404,17 +1404,17 @@ namespace Retaguardia.Combat.Honours
             }
         }
 
-        /// <summary>El mismo texto que <see cref="When"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="When"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
         public static TextComposer AddWhen(TextComposer into, long minute) => RearPersonnelState.AddWhen(into, minute);
 
-        /// <summary>El mismo texto que <see cref="Number"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="Number"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
         public static TextComposer AddNumber(TextComposer into, double v)
         {
             int start = into.Length;
             return into.Add(v, "#,0").Replace(start, ',', '.');
         }
 
-        /// <summary>El mismo texto que <see cref="Roman"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="Roman"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
         public static TextComposer AddRoman(TextComposer into, int n) => n >= 1 && n <= 5 ? into.Add(Roman(n)) : into.Add((double)n, "0");
 
         public static string FateText(HonourFate f)

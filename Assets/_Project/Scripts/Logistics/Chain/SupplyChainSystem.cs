@@ -38,7 +38,7 @@ namespace Retaguardia.Logistics.Chain
         private AirliftState _air;
         private RouteNetworkState _network;
 
-        // Motivo del estado logístico, recalculado cada 10 minutos: solo se crea la cadena si cambia (0.0.92).
+        // Motivo del estado logístico, recalculado cada 10 minutos: solo se crea la cadena si cambia (0.0.93).
         private readonly TextComposer _why = new TextComposer();
         private PalletRule[] _rules = Array.Empty<PalletRule>();
 
@@ -518,7 +518,7 @@ namespace Retaguardia.Logistics.Chain
 
         private string Amount(ChainItem c, double amount) => Amount(_state.Catalog, c, amount);
 
-        /// <summary>La misma cantidad que <see cref="Amount"/>, compuesta en <paramref name="into"/> (0.0.92).</summary>
+        /// <summary>La misma cantidad que <see cref="Amount"/>, compuesta en <paramref name="into"/> (0.0.93).</summary>
         public static TextComposer AddAmount(TextComposer into, ChainItem c, double amount)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -528,7 +528,7 @@ namespace Retaguardia.Logistics.Chain
 
         public static string Percent(double v) => Pct(v).ToString("0", CultureInfo.InvariantCulture) + " %";
 
-        /// <summary>El mismo porcentaje que <see cref="Percent"/>, compuesto en <paramref name="into"/> (0.0.92).</summary>
+        /// <summary>El mismo porcentaje que <see cref="Percent"/>, compuesto en <paramref name="into"/> (0.0.93).</summary>
         public static TextComposer AddPercent(TextComposer into, double v)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));

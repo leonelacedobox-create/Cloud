@@ -215,7 +215,7 @@ namespace Retaguardia.Tests
                 RadioFormatter.Format(repeated));
         }
 
-        /// <summary>La línea de teletipo como la escribía el formato hasta la 0.0.92: la hora con <c>string.Format</c>.</summary>
+        /// <summary>La línea de teletipo como la escribía el formato hasta la 0.0.93: la hora con <c>string.Format</c>.</summary>
         private static string FormatBefore(in LogEntry e)
         {
             var sb = new System.Text.StringBuilder();
@@ -228,7 +228,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// La radio (0.0.92) escribe la hora y las repeticiones sin crear cadenas: la línea es la de siempre a cualquier
+        /// La radio (0.0.93) escribe la hora y las repeticiones sin crear cadenas: la línea es la de siempre a cualquier
         /// hora, día y número de repeticiones, en cualquier cultura, y escribirla en un constructor con sitio no asigna;
         /// <see cref="RadioFormatter.Format"/> solo asigna la línea.
         /// </summary>
@@ -285,7 +285,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// La normalización (0.0.92) usa tal cual el texto ya redactado en estilo de radio: el parte y el origen son los de
+        /// La normalización (0.0.93) usa tal cual el texto ya redactado en estilo de radio: el parte y el origen son los de
         /// siempre para cualquier texto (blancos, controles, '!' y '¡', minúsculas con y sin tilde, pares sustitutos,
         /// vacíos), el ya normalizado es la misma cadena (o esa cadena con el punto final) y emitirlo no asigna memoria.
         /// </summary>

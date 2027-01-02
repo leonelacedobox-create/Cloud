@@ -227,7 +227,7 @@ namespace Retaguardia.Tests
         [Test]
         public void TheDashboardComposesItsDirectorateLineFromTheStateAsThePanelSaysIt()
         {
-            // El cuadro de mando compone su línea desde el estado (0.0.92), sin refrescar un panel de dirección entero con su diario:
+            // El cuadro de mando compone su línea desde el estado (0.0.93), sin refrescar un panel de dirección entero con su diario:
             // dice lo que diría un panel recién creado, conserva la cadena que dice lo mismo y solo asigna la nueva.
             var t = new Core.Text.TextComposer();
             var dashboard = new ProductionDashboardModel();
@@ -1041,7 +1041,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// La dirección de producción frente a un panel recién creado y a la concatenación de siempre (0.0.92): solo recompone
+    /// La dirección de producción frente a un panel recién creado y a la concatenación de siempre (0.0.93): solo recompone
     /// cuando cambia su firma, y entonces dice lo mismo; lo que no cambia es la misma cadena y las filas se reutilizan.
     /// </summary>
     internal sealed class DirectoratePanelCheck

@@ -500,7 +500,7 @@ namespace Retaguardia.Progression.Contracts
             return ContractResult.Ok;
         }
 
-        /// <summary>Como <see cref="CanAccept(string, out string)"/>, con el motivo compuesto en <paramref name="detail"/> (0.0.92).</summary>
+        /// <summary>Como <see cref="CanAccept(string, out string)"/>, con el motivo compuesto en <paramref name="detail"/> (0.0.93).</summary>
         public ContractResult CanAccept(string id, TextComposer detail)
         {
             if (detail == null) throw new ArgumentNullException(nameof(detail));
@@ -597,7 +597,7 @@ namespace Retaguardia.Progression.Contracts
             return ContractResult.Ok;
         }
 
-        /// <summary>Como <see cref="CanDeliver(string, out string)"/>, con el motivo compuesto en <paramref name="detail"/> (0.0.92).</summary>
+        /// <summary>Como <see cref="CanDeliver(string, out string)"/>, con el motivo compuesto en <paramref name="detail"/> (0.0.93).</summary>
         public ContractResult CanDeliver(string id, TextComposer detail)
         {
             if (detail == null) throw new ArgumentNullException(nameof(detail));
@@ -801,7 +801,7 @@ namespace Retaguardia.Progression.Contracts
             return Number(Math.Min(run.Progress, run.Amount)) + " DE " + Number(run.Amount) + " " + d.Label;
         }
 
-        /// <summary>La misma cifra que <see cref="Number"/>, compuesta en <paramref name="into"/> (0.0.92).</summary>
+        /// <summary>La misma cifra que <see cref="Number"/>, compuesta en <paramref name="into"/> (0.0.93).</summary>
         public static TextComposer AddNumber(TextComposer into, double v)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -823,7 +823,7 @@ namespace Retaguardia.Progression.Contracts
             return AddThousands(into, n / 1000).Add('.').Add(n % 1000, "000");
         }
 
-        /// <summary>El mismo texto que <see cref="GoalText"/>, compuesto en <paramref name="into"/> (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="GoalText"/>, compuesto en <paramref name="into"/> (0.0.93).</summary>
         public static TextComposer AddGoalText(TextComposer into, ContractDefinition d, double amount)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -841,7 +841,7 @@ namespace Retaguardia.Progression.Contracts
         }
 
         /// <summary>
-        /// El mismo texto que <see cref="RewardText"/>, compuesto en <paramref name="into"/> (0.0.92) sin crear el lote de
+        /// El mismo texto que <see cref="RewardText"/>, compuesto en <paramref name="into"/> (0.0.93) sin crear el lote de
         /// <see cref="RewardOf"/>: la recompensa del catálogo ya va ordenada por artículo y sin repetidos, y el lote solo
         /// descarta lo que no es positivo.
         /// </summary>
@@ -870,7 +870,7 @@ namespace Retaguardia.Progression.Contracts
             return into;
         }
 
-        /// <summary>El mismo texto que <see cref="PenaltyText"/>, compuesto en <paramref name="into"/> (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="PenaltyText"/>, compuesto en <paramref name="into"/> (0.0.93).</summary>
         public static TextComposer AddPenaltyText(TextComposer into, ContractDefinition d)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -879,7 +879,7 @@ namespace Retaguardia.Progression.Contracts
             return into;
         }
 
-        /// <summary>El mismo texto que <see cref="ProgressText"/>, compuesto en <paramref name="into"/> (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="ProgressText"/>, compuesto en <paramref name="into"/> (0.0.93).</summary>
         public static TextComposer AddProgressText(TextComposer into, ContractRun run)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));

@@ -225,7 +225,7 @@ namespace Retaguardia.Industry.Directorate
             return "CONSTRUIR " + type.Name + (recipe != null ? " CON UTILLAJE " + recipe.Name : string.Empty);
         }
 
-        /// <summary>El mismo texto que <see cref="CommissionText"/>, compuesto en <paramref name="into"/> (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="CommissionText"/>, compuesto en <paramref name="into"/> (0.0.93).</summary>
         public static TextComposer AddCommissionText(TextComposer into, LineDefinition type, RecipeDefinition recipe)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));

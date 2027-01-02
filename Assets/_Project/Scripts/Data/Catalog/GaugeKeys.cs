@@ -21,9 +21,13 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Tiempo restante de combate de un sector, en horas (0.0.75).</summary>
         public const string Endurance = "endurance:";
 
-        public static readonly string[] Families = { Counter, Stock, Integrity, Endurance };
+        /// <summary>Cartuchos disparados de un calibre en la campaña (0.0.92): acumulado.</summary>
+        public const string Fired = "fired:";
 
-        public static void Check(CatalogReader r, string at, string gauge, ItemCatalog items, IReadOnlyList<SectorDefinition> sectors)
+        public static readonly string[] Families = { Counter, Stock, Integrity, Endurance, Fired };
+
+        public static void Check(CatalogReader r, string at, string gauge, ItemCatalog items, IReadOnlyList<SectorDefinition> sectors,
+            IReadOnlyList<CaliberDefinition> calibers = null)
         {
             string g = gauge ?? string.Empty;
             if (g.Length == 0)
@@ -45,6 +49,7 @@ namespace Retaguardia.Data.Catalog
                 if (argument.Length == 0) r.Error(at + "el indicador '" + g + "' no lleva argumento.");
                 else if (prefix == Stock && (items == null || !items.Contains(argument))) r.Error(at + "artículo desconocido '" + argument + "'.");
                 else if ((prefix == Integrity || prefix == Endurance) && !HasSector(sectors, argument)) r.Error(at + "sector desconocido '" + argument + "'.");
+                else if (prefix == Fired && calibers != null && !HasCaliber(calibers, argument)) r.Error(at + "calibre desconocido '" + argument + "'.");
                 return;
             }
 
@@ -55,6 +60,13 @@ namespace Retaguardia.Data.Catalog
         {
             for (int i = 0; sectors != null && i < sectors.Count; i++)
                 if (sectors[i].Id == id) return true;
+            return false;
+        }
+
+        private static bool HasCaliber(IReadOnlyList<CaliberDefinition> calibers, string id)
+        {
+            for (int i = 0; i < calibers.Count; i++)
+                if (calibers[i].Id == id) return true;
             return false;
         }
 

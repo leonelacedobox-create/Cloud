@@ -126,7 +126,7 @@ namespace Retaguardia.Tests.EditMode
             Assert.AreEqual("3", NoticeTrayModel.Number(3));
         }
 
-        /// <summary>El titular como lo componía la bandeja hasta la 0.0.92: cada marca recortada en una cadena.</summary>
+        /// <summary>El titular como lo componía la bandeja hasta la 0.0.93: cada marca recortada en una cadena.</summary>
         private static string FormatBefore(string template, string name = null, string detail = null, string n = null, string amount = null,
             string unit = null, string when = null, string left = null)
         {
@@ -166,7 +166,7 @@ namespace Retaguardia.Tests.EditMode
             return sb.ToString();
         }
 
-        /// <summary>La hora como la concatenaba la bandeja hasta la 0.0.92.</summary>
+        /// <summary>La hora como la concatenaba la bandeja hasta la 0.0.93.</summary>
         private static string WhenBefore(long minute)
         {
             long day = Math.Max(0, minute) / 1440;
@@ -186,7 +186,7 @@ namespace Retaguardia.Tests.EditMode
         }
 
         /// <summary>
-        /// Los titulares (0.0.92: las marcas se comparan en el propio titular, en un búfer reutilizado) y la hora dicen lo que
+        /// Los titulares (0.0.93: las marcas se comparan en el propio titular, en un búfer reutilizado) y la hora dicen lo que
         /// decían, con marcas repetidas, vacías, sin cerrar, dobles, en mayúsculas, con espacios o casi iguales a una marca, y
         /// horas de minutos negativos a años; y cada uno asigna solo la cadena que devuelve.
         /// </summary>
@@ -252,7 +252,7 @@ namespace Retaguardia.Tests.EditMode
 
         /// <summary>
         /// Una obra que se puede pagar un minuto y al siguiente no (a cadencia alta, a cada barrido) reabre su aviso sin
-        /// rehacer el titular, que conserva su cadena (0.0.92); el estado, el rótulo y la cabecera dicen lo que decía la
+        /// rehacer el titular, que conserva su cadena (0.0.93); el estado, el rótulo y la cabecera dicen lo que decía la
         /// concatenación de antes, y cada barrido asigna solo las cadenas de los textos que cambian.
         /// </summary>
         [Test]

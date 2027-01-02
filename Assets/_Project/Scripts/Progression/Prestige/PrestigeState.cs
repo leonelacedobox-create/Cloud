@@ -383,7 +383,7 @@ namespace Retaguardia.Progression.Prestige
 
         /// <summary>
         /// El mismo resultado que <see cref="CanRequest(out string)"/>; con <paramref name="detail"/>, escribe en él el mismo
-        /// motivo sin crear cadenas (0.0.92).
+        /// motivo sin crear cadenas (0.0.93).
         /// </summary>
         public RegroupResult CanRequest(TextComposer detail)
         {
@@ -450,7 +450,7 @@ namespace Retaguardia.Progression.Prestige
 
         /// <summary>
         /// El mismo resultado que <see cref="CanConfirm(long, out string)"/>; con <paramref name="detail"/>, escribe en él el
-        /// mismo motivo sin crear cadenas (0.0.92).
+        /// mismo motivo sin crear cadenas (0.0.93).
         /// </summary>
         public RegroupResult CanConfirm(long now, TextComposer detail)
         {
@@ -516,7 +516,7 @@ namespace Retaguardia.Progression.Prestige
 
         /// <summary>
         /// Los efectos de la bonificación con n expedientes, separados por " · ", como los escribe <see cref="PrestigeCommands.Describe(StatModifier)"/>
-        /// sobre <see cref="BonusFor"/>, compuestos en <paramref name="into"/> sin crear la lista ni las cadenas (0.0.92).
+        /// sobre <see cref="BonusFor"/>, compuestos en <paramref name="into"/> sin crear la lista ni las cadenas (0.0.93).
         /// </summary>
         public TextComposer AddBonusText(TextComposer into, int n)
         {
@@ -532,7 +532,7 @@ namespace Retaguardia.Progression.Prestige
 
         /// <summary>
         /// Los rótulos de <see cref="Dividend"/> ("12 DE HITOS DEL MANDO"), separados por ", ", compuestos en
-        /// <paramref name="into"/> sin crear cadenas (0.0.92). Devuelve cuántos escribió.
+        /// <paramref name="into"/> sin crear cadenas (0.0.93). Devuelve cuántos escribió.
         /// </summary>
         public int AddDividendLabels(TextComposer into, IReadOnlyList<object> services)
         {
@@ -564,10 +564,10 @@ namespace Retaguardia.Progression.Prestige
 
         public static string Number(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
 
-        /// <summary>El mismo texto que <see cref="Number"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="Number"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
         public static TextComposer AddNumber(TextComposer into, double v) => into.Add(v, "0.#");
 
-        /// <summary>El mismo texto que <see cref="Clock"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="Clock"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
         public static TextComposer AddClock(TextComposer into, long minute)
         {
             if (minute < 0) return into.Add('—');

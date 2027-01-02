@@ -1,11 +1,11 @@
 # Registro de cambios
 
-## 0.0.93: Tema Core
+## 0.0.94: Tema Core
 
 El Puesto de Mando cambia de aspecto. Pasa del panel de radio oliva y ámbar a un tablero azul
 marino oscuro, con tarjetas redondeadas de borde fino, acento cian y una orden principal en lima,
 como en la referencia de diseño. No cambia nada de lo que muestra ni de la simulación: las huellas
-de la suite sin cabeza son las de la 0.0.92.
+de la suite sin cabeza son las de la 0.0.93.
 
 - **Paleta** (`CommandCenter.uss`, variables de `.cc-root`): fondo, paneles, líneas y texto en
   azules fríos. El ámbar que hacía de acento (títulos, botones elegidos, barras de progreso,
@@ -46,10 +46,10 @@ hoja real a CSS y pinta la barra superior, las pestañas, un panel de líneas, a
 consola de radio. Al abrir el proyecto conviene mirar la consola por si Unity avisa de alguna
 propiedad.
 
-## 0.0.92: Simulación y paneles sin asignaciones de rutina
+## 0.0.93: Simulación y paneles sin asignaciones de rutina
 
-Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 433
-partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.91,
+Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 446
+partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.92,
 y la salida solo cambia en los tiempos y bytes medidos. Los paneles del puesto de mando muestran lo
 mismo que antes, pero ya no recomponen lo que no ha cambiado.
 
@@ -57,8 +57,8 @@ Se midió cada subsistema en toda la suite: cuánta memoria asigna, en qué part
 qué tamaños y si en ese ciclo publicó algún parte. Lo que asigna sin publicar nada es el primer
 sospechoso. Así se separa el trabajo de rutina que asigna sin necesidad de los hechos reales (partes,
 despachos, cambios de estado). Se corrigió el trabajo de rutina. Las cifras en MB de cada punto se
-midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.91; la tabla de
-memoria por ciclo de más abajo compara ya con la 0.0.91.
+midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.92; la tabla de
+memoria por ciclo de más abajo compara ya con la 0.0.92.
 
 - **Mesa de movimientos** (`log.orders`): una orden en espera o con el despacho rechazado ya no
   asigna memoria cada minuto ni en sus reintentos.
@@ -488,7 +488,7 @@ anterior, el panel conserva lo que ya mostraba.
   que no se redacta (también con los requisitos que faltan, unidos con `string.Join`) y su
   situación. Vaciaba y volvía a llenar las normas en vigor y el diario, y concatenaba la forma que
   leen las vistas. Además, cada recomposición creaba el cierre de la comparación que ordena las filas
-  aunque ya estuvieran hechas (como el de investigación en la 0.0.92). Ahora compone todo en un
+  aunque ya estuvieran hechas (como el de investigación en la 0.0.93). Ahora compone todo en un
   búfer, conserva la cadena que dice lo mismo, crea las ramas aparte y cuenta lo que recompone en
   `Compositions`. El título de un expediente, los requisitos que faltan y el motivo para no
   redactar tienen versiones compuestas (`DoctrineDocument.AddTitle`,
@@ -1179,7 +1179,7 @@ de la jefatura de operaciones. Con el desgaste son 19 de 60. Fuera de los sistem
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
 
-| Línea de coste | 0.0.91 | 0.0.92 |
+| Línea de coste | 0.0.92 | 0.0.93 |
 |---|---|---|
 | DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 123,3 | 37,7 |
 | CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,6 | 30,1 |
@@ -1192,7 +1192,7 @@ cambio de al menos 5 B:
 | CON LA SECCIÓN DE RECONOCIMIENTO | 51,5 | 22,1 |
 | CON CONVOYES MIXTOS EN MARCHA | 60,5 | 31,6 |
 | CON EL ESTADO DE LOS SECTORES | 53,6 | 25,5 |
-| CON RIESGO EN RUTA | 50,6 | 23,0 |
+| CON RIESGO EN RUTA | 50,4 | 22,8 |
 | CON MORAL Y RANCHO | 41,3 | 14,1 |
 | CON CONVOYES EN MARCHA | 44,6 | 18,4 |
 | CON EL CUADRO DE MANDO | 40,5 | 15,0 |
@@ -1204,7 +1204,7 @@ cambio de al menos 5 B:
 | CON LA JUNTA DE RECOMPENSAS | 35,0 | 13,2 |
 | CON EL MONITOR | 35,6 | 14,6 |
 | SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 39,4 | 19,2 |
-| CON 17 LÍNEAS Y 3 COLAS | 51,1 | 31,0 |
+| CON 17 LÍNEAS Y 3 COLAS | 50,8 | 30,7 |
 | CON 17 LÍNEAS CON DESGASTE | 55,3 | 35,2 |
 | DURANTE LA EVACUACIÓN TOTAL | 81,1 | 62,9 |
 | CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 27,1 | 9,2 |
@@ -1234,12 +1234,12 @@ cambio de al menos 5 B:
 
 Otras 4 líneas bajan entre 2,1 y 3,5 B; ninguna sube.
 
-En el escenario de estrés de la 0.0.91 (diez horas de juego a x100, sin sondas), la simulación pasa
+En el escenario de estrés de la 0.0.92 (diez horas de juego a x100, sin sondas), la simulación pasa
 de 59–264 B por ciclo según la hora a 37–112, y la consola entera, de 6,0–17,8 KB por cuadro a
 1,1–1,8; el refresco rápido (el reloj, la radio y las alertas) pasa de 1,0–7,6 KB a 0,3–0,6. El
 parte de rendimiento del juego pasa de 1.034 a 296 KB/s asignados, y el pico de un cuadro, de 301 a
 43 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
-guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.171 a 6.339 KB, sin
+guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.212 a 6.339 KB, sin
 deriva (vigilancia estable).
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
@@ -1252,10 +1252,10 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   corre dentro del ciclo medido. Para buscar la línea de la refinería usaba una lambda sobre la
   receta, y C# creaba el cierre al entrar en el suscriptor, en cada entrega de cualquier línea
   (24 B). Ahora busca con un bucle (`LineWith`), que encuentra la misma línea. La línea de coste
-  del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.91 a 23,6. No
+  del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.92 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1399/1399, de ellas 232 nuevas:
+**Pruebas:** 1408/1408, de ellas 232 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1982,7 +1982,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   mientras se dispara contra masas de distintos tamaños, con ninguna, una y dos escuadras del mismo
   tipo y con miles de disparos; lo que dice lo mismo es la misma cadena, y formar una escuadra sin
   disparos de por medio cambia el texto;
-- las filas de ARCHIVO dicen lo mismo que las de la 0.0.91 sin servicio de archivo, al archivar, tras un
+- las filas de ARCHIVO dicen lo mismo que las de la 0.0.92 sin servicio de archivo, al archivar, tras un
   fallo, con otra ranura, con autoguardado de segundos, minutos, horas, más de 99 horas o desactivado, y
   con cada clase de arranque: campaña nueva, sin archivo previo, restaurada, desde el respaldo, archivo
   ilegible e importada. Lo que dice lo mismo es la misma cadena, también la fecha de otro archivo en el
@@ -2153,7 +2153,85 @@ escuadras pesadas, como la de la base. La prueba de la base que mira el gasto de
 de un disparo fuera de un ciclo lo mira al pasar el minuto, porque el frente recompone en el minuto
 o por una orden. Las 11 pruebas nuevas de la base pasan; solo esa cambia.
 
-Suite sin cabeza: 831/831 conformes.
+Con la 0.0.92 de la base (progreso fuera de línea): la pestaña ARCHIVO compone sus filas como aquí
+y suma la fila RÉGIMEN DE AUSENCIA de la base; su parte de ausencia dice, como en la base, si el
+cómputo sigue en curso y si hay parte que volver a abrir. La prueba de ARCHIVO compara ya con las
+filas de la 0.0.92. Las 9 pruebas nuevas de la base pasan, y la base no mueve las líneas de coste de
+la tabla (como mucho 0,3 B) ni el escenario de estrés.
+
+Suite sin cabeza: 842/842 conformes.
+
+## 0.0.92: Pruebas de progreso offline
+
+- **Catálogo del parte de ausencia** (`absence.json`, `Data.AbsenceCatalog`, `AbsenceValidator`):
+  - Cinco secciones: PRODUCCIÓN, CONSUMO, LOGÍSTICA, FRENTE y ALERTAS.
+  - Cada renglón cita un indicador del registro y un modo: diferencia, nivel o mínimo con su hora.
+  - Se abre por sector (integridad) o por calibre (munición disparada).
+  - Ocho renglones con abreviatura forman el resumen de radio: FAB., DISP., ENTR., PERD., INTEG., BAJAS, CAÍDAS y FLASH.
+  - Dos reglas de alto: CAÍDA DE SECTOR y ALERTA FLASH.
+  - El validador rechaza:
+    - una diferencia sobre un indicador que no es acumulado, o un acumulado leído como nivel;
+    - una sección sin renglones;
+    - abreviaturas de resumen repetidas;
+    - una regla de alto que no vigila un acumulado;
+    - opciones del régimen sin regla de alto.
+- **Indicadores nuevos del frente**:
+  - munición disparada total (`cmb.fired.total`) y por calibre (`fired:<calibre>`);
+  - alertas abiertas y sin acuse;
+  - los acumulados de alertas abiertas y de alertas que llegan a FLASH al abrirse, empeorar o escalar.
+- **Recuperación por tramos** (`SaveSystem.OfflineCatchUp`):
+  - El tiempo real desde el último archivo se simula a x1 con el mismo motor, hasta el límite.
+  - Avanza en tramos que cierran minutos de campaña. Tras cada minuto anota los mínimos del parte y mira la regla de alto.
+  - Con alto, se detiene al cierre del minuto del suceso, da el parte INMEDIATO y deja la campaña en pausa a la espera del mando.
+  - Durante el cómputo solo los partes INMEDIATO y FLASH llegan a los destinos. El parte conserva por escrito los 200 primeros; el resto queda en el historial de radio.
+  - `OfflineProgress.Run` la lleva de una vez. La carga puede dejarla pendiente para el anfitrión.
+- **Libro de la ausencia** (`OfflineLedger`, `OfflineReport`):
+  - Lecturas al salir y al volver, mínimos con su hora, y partes por precedencia.
+  - Disparos por calibre, balance de existencias y resumen de radio.
+- **Archivo**:
+  - La cabecera lleva la velocidad del mando. La PAUSA SIN FOCO no cuenta como orden: se archiva la velocidad anterior.
+  - Una campaña archivada en pausa no computa ausencia.
+  - VELOCIDAD AL ABRIR «LA DEL ARCHIVO» restaura la velocidad archivada; hasta ahora no hacía nada.
+  - Los archivos anteriores no llevan velocidad y computan como antes.
+- **Ajustes de CAMPAÑA**:
+  - RÉGIMEN DE AUSENCIA: CÓMPUTO COMPLETO, ALTO EN CAÍDA DE SECTOR (por defecto), ALTO EN ALERTA FLASH o SIN CÓMPUTO.
+  - LÍMITE DE AUSENCIA: 1, 4, 8 o 24 h.
+- **Anfitrión**:
+  - La recuperación avanza en cada cuadro con 12 ms de presupuesto, seis minutos de campaña por llamada.
+  - Mientras dura, la campaña no corre por tiempo real y no se archiva. Si el proceso se cierra a medias, el archivo sigue siendo el de antes y la próxima carga la recomputa.
+  - Al terminar aplica la velocidad al abrir (salvo alto) y archiva.
+- **Consola: PARTE DE AUSENCIA** (`Presentation.AbsenceModel`, `UI.AbsenceOverlayView`):
+  - Panel a pantalla completa con la barra de avance y la hora de campaña alcanzada. No admite órdenes y no suena la red de audio.
+  - Al cerrar el cómputo:
+    - cabecera: tiempo fuera de línea, régimen, tramo de campaña, tiempo computado y no computado, alto y partes en red;
+    - secciones del parte, con los cambios adversos en ámbar;
+    - existencias en base;
+    - partes INMEDIATO y FLASH recibidos.
+  - ASUMIR EL MANDO (o ENTER) lo retira. La pestaña ARCHIVO muestra el régimen y VER PARTE DE AUSENCIA lo reabre.
+  - Glosario: PARTE DE AUSENCIA y RÉGIMEN DE AUSENCIA.
+- **Escenario sin cabeza `Absence`** (11 verificaciones):
+  - Una campaña de dos días, con la dirección de producción, el Estado Mayor y 12 órdenes permanentes delegados, se archiva con reloj inyectado.
+  - Se recupera por tramos tras 1 h, 8 h y 24 h reales (60 horas, 20 días y 60 días de campaña).
+  - Cada recuperación se compara con un gemelo restaurado del mismo archivo y llevado minuto a minuto:
+    - huella idéntica;
+    - cada renglón (antes, después y mínimo);
+    - disparos por calibre contra el total;
+    - carga entregada, alertas, alertas FLASH y caídas;
+    - partes FLASH, INMEDIATO, PRIORITARIO y RUTINA;
+    - existencias artículo a artículo.
+  - Tras 24 h: la integridad cae del 86 % al 0 % y caen los 6 sectores.
+  - ALTO EN ALERTA FLASH para a las D+2 11:36 y ALTO EN CAÍDA DE SECTOR a las D+5 03:31, en el mismo minuto y con la misma huella que el gemelo.
+  - La campaña archivada en pausa y el régimen SIN CÓMPUTO no avanzan ni un ciclo tras 8 h.
+  - 24 h se recuperan en unos 8 s. El cuadro más largo es de unos 25 ms; solo las recolecciones completas del montón de .NET pasan de ahí.
+- **Pruebas** (`AbsenceTests`, 9):
+  - catálogo y validador;
+  - tramos frente a una vez frente a juego continuo;
+  - libro frente a contadores y partes;
+  - alto en la primera caída;
+  - pausa archivada y régimen SIN CÓMPUTO;
+  - velocidad en la cabecera y archivos antiguos;
+  - modelo del parte y pestaña ARCHIVO.
+- **Pendiente para 0.0.95**: con la campaña desatendida, la planta se atasca porque el techo del polvorín frena las prensas mientras el empaque espera lotes completos. El parte lo muestra: la producción apenas varía entre 1 h y 8 h de ausencia.
 
 ## 0.0.91: Balance de escuadras pesadas y calibres
 

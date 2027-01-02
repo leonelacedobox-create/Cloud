@@ -196,7 +196,7 @@ namespace Retaguardia.Presentation
             }
 
             Visible = true;
-            // Puerta de refresco (0.0.92): la junta, la guarnición, la retaguardia y los contadores de los hitos.
+            // Puerta de refresco (0.0.93): la junta, la guarnición, la retaguardia y los contadores de los hitos.
             _gate.Begin(game);
             _gate.Add(s.Revision);
             _gate.Add(s.Now);
@@ -243,7 +243,7 @@ namespace Retaguardia.Presentation
             Trim(_journal, journal);
         }
 
-        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.92): la cadena que dice lo mismo ya no cambia.</summary>
+        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.93): la cadena que dice lo mismo ya no cambia.</summary>
         public int Compositions { get; private set; }
 
         private static void Put(List<string> list, int i, TextComposer t)

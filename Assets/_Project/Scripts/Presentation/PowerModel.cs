@@ -67,7 +67,7 @@ namespace Retaguardia.Presentation
         private readonly List<GeneratorBuildOption> _build = new List<GeneratorBuildOption>();
         private readonly RefreshGate _gate = new RefreshGate();
 
-        // Textos (0.0.92): se componen en cada ciclo en este búfer y solo crean la cadena si dicen otra cosa.
+        // Textos (0.0.93): se componen en cada ciclo en este búfer y solo crean la cadena si dicen otra cosa.
         private readonly TextComposer _t = new TextComposer(256);
 
         public bool Visible { get; private set; }
@@ -103,7 +103,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.92): la red se calcula en cada ciclo.
+            // Puerta de refresco (0.0.93): la red se calcula en cada ciclo.
             _gate.Begin(game);
             _gate.Add(game.CurrentTick);
             _gate.Add(grid.Revision);

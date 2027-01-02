@@ -457,7 +457,7 @@ namespace Retaguardia.Tests
 
         // ---------------------------------------------------------------- Presentación
 
-        // ---------------------------------------------------------------- 0.0.92: el centro de operaciones compuesto en un búfer
+        // ---------------------------------------------------------------- 0.0.93: el centro de operaciones compuesto en un búfer
 
         private static void Swap<T>(object target, string property, T value) => target.GetType().GetProperty(property).SetValue(target, value);
 
@@ -468,7 +468,7 @@ namespace Retaguardia.Tests
             typeof(IncidentState).GetMethod("Expire", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(_inc, new object[] { e });
 
         /// <summary>
-        /// El centro de operaciones (0.0.92) compone cabecera, cadencia, totales, efectos, diario y cada incidente abierto con
+        /// El centro de operaciones (0.0.93) compone cabecera, cadencia, totales, efectos, diario y cada incidente abierto con
         /// sus opciones en un búfer: dice lo mismo que uno recién creado y que la concatenación de siempre, y lo que no cambia
         /// es la misma cadena. Los efectos que bajan o suben de fila y los asientos del diario que bajan conservan la suya.
         /// </summary>
@@ -653,7 +653,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// El centro de operaciones (0.0.92) recompone 200 veces seguidas sin asignar memoria cuando lo que dice no cambia: sin
+        /// El centro de operaciones (0.0.93) recompone 200 veces seguidas sin asignar memoria cuando lo que dice no cambia: sin
         /// incidentes, con la cadencia y el último abierto, con incidentes abiertos cuyo coste no cubre Base Central, y con
         /// efectos en vigor y el diario lleno; y conserva sus cadenas.
         /// </summary>
@@ -723,7 +723,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// Las piezas compuestas del centro de operaciones (0.0.92) dicen lo mismo que con cadena: el porcentaje, el código, el
+        /// Las piezas compuestas del centro de operaciones (0.0.93) dicen lo mismo que con cadena: el porcentaje, el código, el
         /// coste, la cantidad, lo que falta, el motivo de no poder ordenar (y su veredicto) y las consecuencias de cada
         /// desenlace del catálogo, también detrás de otro texto; y rechazan un búfer nulo.
         /// </summary>
@@ -930,7 +930,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// El centro de operaciones frente a uno recién creado y a la concatenación de siempre (0.0.92): cada texto dice lo mismo,
+    /// El centro de operaciones frente a uno recién creado y a la concatenación de siempre (0.0.93): cada texto dice lo mismo,
     /// lo que no cambia es la misma cadena y, recompuesto sin que pase nada, devuelve las mismas.
     /// </summary>
     internal sealed class IncidentPanelCheck

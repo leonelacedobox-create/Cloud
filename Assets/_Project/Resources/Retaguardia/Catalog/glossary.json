@@ -1545,6 +1545,37 @@
       ]
     },
     {
+      "id": "glo.absence",
+      "kind": "Term",
+      "section": "glo.sec.archive",
+      "name": "PARTE DE AUSENCIA",
+      "aliases": [
+        "AUSENCIA",
+        "CÓMPUTO DE AUSENCIA"
+      ],
+      "order": 60,
+      "description": "Al volver, el tiempo real fuera de línea desde el último archivo se simula a cadencia x1 con el mismo motor, hasta el LÍMITE DE AUSENCIA, y el parte da lo ocurrido por secciones: producción, consumo por calibre, logística, frente y alertas, con mínimos y partes INMEDIATO y FLASH recibidos. Una campaña archivada en pausa no computa ausencia.",
+      "seeAlso": [
+        "glo.absenceregime",
+        "glo.campaigncode"
+      ]
+    },
+    {
+      "id": "glo.absenceregime",
+      "kind": "Term",
+      "section": "glo.sec.archive",
+      "name": "RÉGIMEN DE AUSENCIA",
+      "aliases": [
+        "REGLA DE ALTO"
+      ],
+      "order": 70,
+      "description": "Ajuste de CAMPAÑA que decide hasta dónde se computa la ausencia: por completo hasta el límite, sin cómputo, o con alto en la primera caída de sector o alerta FLASH. Con alto, el cómputo se detiene al cierre de ese minuto y la campaña queda en pausa a la espera del mando.",
+      "seeAlso": [
+        "glo.absence",
+        "glo.flash"
+      ]
+    },
+    {
       "id": "glo.resolution",
       "kind": "Term",
       "section": "glo.sec.trends",

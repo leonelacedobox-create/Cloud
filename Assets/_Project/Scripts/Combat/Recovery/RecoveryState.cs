@@ -354,7 +354,7 @@ namespace Retaguardia.Combat.Recovery
 
         public static string Ratio(double r) => r.ToString("0.0", CultureInfo.InvariantCulture);
 
-        /// <summary>El mismo texto que <see cref="Ratio"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="Ratio"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
         public static TextComposer AddRatio(TextComposer into, double r)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -363,7 +363,7 @@ namespace Retaguardia.Combat.Recovery
 
         public static string Count(double v) => Math.Round(Math.Max(0, v)).ToString("0", CultureInfo.InvariantCulture);
 
-        /// <summary>El mismo texto que <see cref="Count"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="Count"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
         public static TextComposer AddCount(TextComposer into, double v) => into.Add(Math.Round(Math.Max(0, v)), "0");
 
         public static string PhaseText(RecapturePhase phase)

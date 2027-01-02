@@ -35,7 +35,7 @@ namespace Retaguardia.Presentation
         private readonly List<IntelLine> _reports = new List<IntelLine>();
         private readonly List<IntelLine> _hordes = new List<IntelLine>();
 
-        // 0.0.92: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa.
+        // 0.0.93: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa.
         private readonly TextComposer _text = new TextComposer(256);
 
         public bool Visible { get; private set; }
@@ -82,7 +82,7 @@ namespace Retaguardia.Presentation
         public bool CanSetPlan { get; private set; }
 
         /// <summary>
-        /// Puerta de la parte (0.0.92): la sección de inteligencia no lleva revisión, así que entra lo que muestra por su
+        /// Puerta de la parte (0.0.93): la sección de inteligencia no lleva revisión, así que entra lo que muestra por su
         /// valor: fase y día, factores, pico y horda con sus cifras, preavisos, plan, sectores elevados, totales, abatidos
         /// por clase y los partes ya escritos. El minuto, solo mientras un pico o una horda anunciados cuentan hacia atrás.
         /// </summary>
@@ -300,7 +300,7 @@ namespace Retaguardia.Presentation
             KillsText = t.Text(KillsText);
 
             // Los partes y las hordas entran arriba: de abajo arriba, la línea de una fila estaba antes en esa fila o en una de
-            // encima, que todavía no se ha reescrito, y si dice lo mismo conserva su cadena (0.0.92).
+            // encima, que todavía no se ha reescrito, y si dice lo mismo conserva su cadena (0.0.93).
             while (_reports.Count < state.Reports.Count) _reports.Add(new IntelLine());
             while (_reports.Count > state.Reports.Count) _reports.RemoveAt(_reports.Count - 1);
             for (int i = state.Reports.Count - 1; i >= 0; i--)
@@ -335,7 +335,7 @@ namespace Retaguardia.Presentation
 
         private static TextComposer AddWhere(TextComposer into, FrontSector s) => into.Add(s.Callsign).Add(" (").Add(s.Sector.Name).Add(')');
 
-        /// <summary>El mismo texto que <see cref="SectorMark"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="SectorMark"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
         internal static TextComposer AddSectorMark(TextComposer into, ThreatState state, FrontSector s, out bool peak, out bool horde)
         {
             peak = false;
@@ -417,7 +417,7 @@ namespace Retaguardia.Presentation
 
         internal string Shape() => _reports.Count + "|" + _hordes.Count + "|" + (Visible ? 1 : 0);
 
-        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
         internal TextComposer AddShape(TextComposer into) => into.Add(_reports.Count).Add('|').Add(_hordes.Count).Add('|').Add(Visible ? 1 : 0);
 
         // ---------------------------------------------------------------- Órdenes
@@ -431,7 +431,7 @@ namespace Retaguardia.Presentation
             return cmd;
         }
 
-        /// <summary>Horas del preaviso: enteras sin decimales, si no con uno (0.0.92: compuestas en <paramref name="into"/>).</summary>
+        /// <summary>Horas del preaviso: enteras sin decimales, si no con uno (0.0.93: compuestas en <paramref name="into"/>).</summary>
         private static TextComposer AddHours(TextComposer into, double h) => (Math.Abs(h - Math.Round(h)) < 1e-9 ? into.Add(Math.Round(h), "0") : into.Add(h, "0.0")).Add(" H");
     }
 }

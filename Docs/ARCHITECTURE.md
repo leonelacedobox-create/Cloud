@@ -996,7 +996,7 @@ Reglas:
 - **Estilo**: una hoja `Resources/Retaguardia/UI/CommandCenter.uss` (variables en `.cc-root`)
   importada por el tema `CommandCenterTheme.tss` junto al tema por defecto de Unity. La
   fábrica `Ui` quita las clases `unity-label`/`unity-button`/`unity-text-element` para que la
-  hoja propia no compita en especificidad. Tema Core (0.0.93): azul marino sobre cuadrícula,
+  hoja propia no compita en especificidad. Tema Core (0.0.94): azul marino sobre cuadrícula,
   tarjetas redondeadas, acento cian (`--c-accent`) para títulos, selección y progreso, lima
   (`--c-lime`) para la orden principal; ámbar, rojo y verde solo para avisos y estados. Fuentes
   en `Resources/Retaguardia/UI/Fonts` (OFL 1.1): IBM Plex Mono para el texto y Rajdhani para
@@ -1031,6 +1031,39 @@ Reglas:
   hace aparecer y desvanecerse en 0,6 s y cambia los tonos de ruta y la trama del tiempo en 0,8 s; la vista
   da un paso por cuadro solo mientras algo se mueve. Trama fija del tiempo sobre el plano (velo, lluvia,
   niebla, temporal, escarcha, rachas). Ajuste TRANSICIONES SUAVES (`set.display.motion`).
+- PROGRESO FUERA DE LÍNEA (0.0.92, `Data.AbsenceCatalog` desde `absence.json`; `SaveSystem.OfflineCatchUp`,
+  `OfflineLedger`, `OfflineReport`; `SaveDocument` con la velocidad del mando; `Presentation.AbsenceModel`,
+  `UI.AbsenceOverlayView`; ajustes RÉGIMEN y LÍMITE DE AUSENCIA; escenario `Absence`): el tiempo real desde el último
+  archivo se simula a x1 con el mismo motor por tramos alineados al minuto de campaña, con un libro de la ausencia que
+  lee los indicadores del catálogo y una regla de alto opcional; el parte sale por radio y en un panel al volver.
+  - Catálogo: secciones (PRODUCCIÓN, CONSUMO, LOGÍSTICA, FRENTE, ALERTAS), renglones y reglas de alto. Cada renglón cita
+    un indicador del registro y un modo: diferencia (solo acumulados: `counter:`, `fired:` o un total), nivel o mínimo.
+    Se abre por sector (`integrity:`, `endurance:`) o por calibre (`fired:`). Hasta ocho renglones con abreviatura única
+    forman el resumen de radio. Una regla de alto vigila un acumulado `counter:` y lleva su texto. El validador exige
+    además que el ajuste `set.campaign.absence` sea una elección con la opción «full» y opciones que sean «none» o
+    reglas de alto.
+  - Indicadores nuevos: `cmb.fired.total` y la familia `fired:<calibre>` (munición disparada por calibre),
+    `cmb.alerts.open`, `cmb.alerts.unacked` y los acumulados `cmb.alerts.raised` y `cmb.alerts.flash` (alertas abiertas
+    y las que llegan a FLASH al abrirse, empeorar o escalar).
+  - Recuperación: `OfflineCatchUp` toma la ausencia hasta el límite y avanza a lo sumo los ciclos pedidos por llamada,
+    en tramos que cierran minutos de campaña; tras cada minuto anota los mínimos y mira la regla de alto. Con alto se
+    detiene al cierre de ese minuto, el parte sale INMEDIATO y la campaña queda en pausa. Durante el cómputo solo los
+    partes INMEDIATO y FLASH llegan a los destinos; el libro conserva hasta 200 por escrito. `OfflineProgress.Run` la
+    lleva de una vez; con `SaveOptions.DeferOfflineProgress` la carga la deja pendiente en `LoadOutcome.PendingOffline`.
+  - Archivo: la cabecera lleva `speed`, la velocidad del mando al archivar, fuera de la suma de control. El anfitrión da
+    la anterior a la PAUSA SIN FOCO. Una campaña archivada en pausa no computa ausencia (`OfflineRespectPause`); los
+    archivos anteriores no llevan velocidad y computan como antes. VELOCIDAD AL ABRIR «LA DEL ARCHIVO» restaura la
+    archivada.
+  - Anfitrión: el régimen y el límite salen de los ajustes. La recuperación avanza en cada cuadro con 12 ms de
+    presupuesto, seis minutos de campaña por llamada, sin `Game.Update` ni autoguardado; si el proceso se cierra a
+    medias, el archivo sigue siendo el de antes. Al cerrar aplica la velocidad al abrir (salvo alto) y archiva.
+  - Consola: panel a pantalla completa con la barra de avance y la hora de campaña alcanzada; no admite órdenes ni suena
+    la red de audio. Después muestra cabecera, secciones con los cambios adversos en ámbar, existencias y partes
+    escritos hasta ASUMIR EL MANDO (ENTER). ARCHIVO da el régimen y VER PARTE DE AUSENCIA.
+  - Escenario `Absence`: una campaña de dos días con la retaguardia delegada se recupera tras 1, 8 y 24 h y se compara
+    con un gemelo restaurado del mismo archivo y llevado minuto a minuto: huella, cada renglón y mínimo, disparos por
+    calibre, partes por precedencia y existencias. Las dos reglas de alto paran en el minuto del suceso del gemelo; la
+    pausa del mando y SIN CÓMPUTO no avanzan; 24 h se recuperan en unos 8 s.
 - BALANCE DE ESCUADRAS PESADAS Y CALIBRES (0.0.91, `Economy.Costing.ProductionCost`;
   `Combat.Ammunition.ArmamentAppraisal`, `AmmunitionState.Bursts`; `FrontApproach.DirectFire`;
   `Presentation.AmmunitionPanel.Armament`; escenario `Calibers`): la munición se tasa por su receta hasta las materias
@@ -1497,7 +1530,7 @@ duración de cada subsistema y, si la herramienta fija `SystemScheduler.Allocati
 (la simulación sin cabeza usa `GC.GetAllocatedBytesForCurrentThread`), la memoria asignada.
 Norma: un subsistema no asigna memoria en un ciclo sin cambios (claves de alerta
 precalculadas, recorridos por índice en lugar de `foreach` sobre interfaces, textos solo al
-cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.92, los
+cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.93, los
 textos de estado que se recalculan cada pocos minutos (motivos de espera de las órdenes, estado
 logístico) se componen con `Core.Text.TextComposer`. Este escribe en un búfer reutilizado los números
 igual que `ToString` y devuelve la cadena que ya se tenía si el texto no cambia. Las revisiones

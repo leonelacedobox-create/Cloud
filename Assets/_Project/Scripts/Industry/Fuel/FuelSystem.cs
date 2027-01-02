@@ -124,7 +124,7 @@ namespace Retaguardia.Industry.Fuel
             return hours.ToString("0.0", CultureInfo.InvariantCulture) + " H";
         }
 
-        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
         public static TextComposer AddHours(TextComposer into, double hours)
         {
             if (double.IsPositiveInfinity(hours) || hours > 999) return into.Add("SIN LÍMITE");

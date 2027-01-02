@@ -74,7 +74,7 @@ namespace Retaguardia.Progression.Research
 
         public string Code => Definition.Code;
 
-        /// <summary>"INF-01 PATRONES DE ACTIVIDAD NOCTURNA" (0.0.92: se compone al crear el expediente; la signatura y el nombre no cambian).</summary>
+        /// <summary>"INF-01 PATRONES DE ACTIVIDAD NOCTURNA" (0.0.93: se compone al crear el expediente; la signatura y el nombre no cambian).</summary>
         public string Title { get; }
 
         /// <summary>Horas de estudio acumuladas.</summary>
@@ -254,7 +254,7 @@ namespace Retaguardia.Progression.Research
         public double Evidence(ResearchFile f) => f.Definition.Evidence != null && _counters != null ? _counters.Get(f.Definition.Evidence.Counter) : 0;
 
         /// <summary>
-        /// Las pruebas reunidas, como mucho la cifra pedida (0.0.92; el tope no baja de 1e-9, el divisor de la barra del
+        /// Las pruebas reunidas, como mucho la cifra pedida (0.0.93; el tope no baja de 1e-9, el divisor de la barra del
         /// panel). Lo que se muestra y si alcanzan salen igual que de <see cref="Evidence"/>, y una lectura abierta no
         /// cuenta lo que sigue subiendo el contador una vez reunidas.
         /// </summary>
@@ -385,7 +385,7 @@ namespace Retaguardia.Progression.Research
 
         /// <summary>
         /// Lo mismo que <see cref="CanOpen(ResearchFile, out string)"/>, con el motivo compuesto detrás de lo que ya tenga
-        /// <paramref name="detail"/> (0.0.92); si se puede abrir, no escribe nada.
+        /// <paramref name="detail"/> (0.0.93); si se puede abrir, no escribe nada.
         /// </summary>
         public ResearchResult CanOpen(ResearchFile f, TextComposer detail)
         {
@@ -438,7 +438,7 @@ namespace Retaguardia.Progression.Research
             return ResearchResult.Ok;
         }
 
-        /// <summary>El mismo texto que <see cref="MissingRequirements"/>, compuesto en <paramref name="into"/> (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="MissingRequirements"/>, compuesto en <paramref name="into"/> (0.0.93).</summary>
         public TextComposer AddMissingRequirements(TextComposer into, ResearchFile f)
         {
             IReadOnlyList<string> req = f.Definition.Requires;
@@ -482,14 +482,14 @@ namespace Retaguardia.Progression.Research
             return Number(Math.Round(hours / 24, 1)) + " DÍAS";
         }
 
-        /// <summary>El mismo texto que <see cref="Number"/>, compuesto en <paramref name="into"/> (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="Number"/>, compuesto en <paramref name="into"/> (0.0.93).</summary>
         public static TextComposer AddNumber(TextComposer into, double value)
         {
             double r = Math.Round(value, 1);
             return into.Add(r, Math.Abs(r - Math.Round(r)) < 1e-9 ? "0" : "0.0");
         }
 
-        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> (0.0.92).</summary>
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> (0.0.93).</summary>
         public static TextComposer AddHours(TextComposer into, double hours)
         {
             if (hours < 0) return into.Add("—");

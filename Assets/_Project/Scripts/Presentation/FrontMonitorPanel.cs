@@ -247,7 +247,7 @@ namespace Retaguardia.Presentation
             Order();
         }
 
-        /// <summary>Forma de las tarjetas para la vista; se guarda hasta el siguiente refresco u ordenación (0.0.92).</summary>
+        /// <summary>Forma de las tarjetas para la vista; se guarda hasta el siguiente refresco u ordenación (0.0.93).</summary>
         public string Shape()
         {
             if (_shapeText != null) return _shapeText;
@@ -258,7 +258,7 @@ namespace Retaguardia.Presentation
                 t.Add(c.Id).Add(':').Add(c.Calibers.Count).Add('/').Add(c.Squads.Count).Add(';');
             }
 
-            // La misma cadena mientras la forma no cambia (0.0.92).
+            // La misma cadena mientras la forma no cambia (0.0.93).
             return _shapeText = _shapeLast = t.Text(_shapeLast);
         }
 
@@ -314,7 +314,7 @@ namespace Retaguardia.Presentation
             MonitorCard least = null, hottest = null;
             double leastHours = double.PositiveInfinity;
 
-            // 0.0.92: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            // 0.0.93: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
             TextComposer t = _text;
             for (int i = 0; i < state.Sectors.Count; i++)
             {
@@ -649,7 +649,7 @@ namespace Retaguardia.Presentation
                 : EnduranceState.AddDuration(EnduranceState.AddCarrierText(t.Begin().Add("EN CAMINO: "), first).Add(", "), first.FirstEta / 60).Text(card.InboundText);
         }
 
-        /// <summary>"MUNICIÓN PARA 72 H DE GASTO CON LO QUE VA EN CAMINO": no cambia (0.0.92).</summary>
+        /// <summary>"MUNICIÓN PARA 72 H DE GASTO CON LO QUE VA EN CAMINO": no cambia (0.0.93).</summary>
         private static readonly string Covered = "MUNICIÓN PARA " + UrgentResupply.TargetHours.ToString("0", CultureInfo.InvariantCulture) + " H DE GASTO CON LO QUE VA EN CAMINO";
 
         private void BindOrder(TextComposer t, MonitorCard card)

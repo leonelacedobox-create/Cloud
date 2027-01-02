@@ -5,6 +5,7 @@ using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Diagnostics;
 using Retaguardia.Core.Logging;
+using Retaguardia.Core.Numerics;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
@@ -59,8 +60,11 @@ namespace Retaguardia.Bootstrap
         [Tooltip("Segundos reales entre autoguardados (0 = desactivado).")]
         [SerializeField] private float autosaveIntervalSeconds = 60f;
 
-        [Tooltip("Horas máximas de ausencia que se simulan al cargar.")]
+        [Tooltip("Horas máximas de ausencia que se simulan al cargar si el ajuste LÍMITE DE AUSENCIA no se lee.")]
         [SerializeField] private float offlineCapHours = 24f;
+
+        [Tooltip("Milisegundos reales por cuadro que se dedican a recuperar la ausencia (0.0.92).")]
+        [SerializeField] private float offlineFrameBudgetMs = 12f;
 
         [Header("Telemetría (solo lectura)")]
         [SerializeField] private string state;
@@ -90,6 +94,8 @@ namespace Retaguardia.Bootstrap
         private SimSpeed _speedBeforeFocus = SimSpeed.X1;
         private GameCatalog _catalog;
         private SaveGameService _saves;
+        private OfflineCatchUp _catchUp;
+        private readonly System.Diagnostics.Stopwatch _catchUpWatch = new System.Diagnostics.Stopwatch();
 
         public static GameManagerHost Instance { get; private set; }
 
@@ -107,6 +113,17 @@ namespace Retaguardia.Bootstrap
 
         /// <summary>Resultado de la carga inicial (null si se empezó campaña nueva sin archivo).</summary>
         public LoadOutcome LastLoad { get; private set; }
+
+        /// <summary>
+        /// Recuperación de la ausencia en curso (0.0.92): mientras no es null la campaña no corre por tiempo real, no se
+        /// archiva y la consola muestra el avance del cómputo en lugar de aceptar órdenes.
+        /// </summary>
+        public OfflineCatchUp CatchUp => _catchUp;
+
+        public bool CatchingUp => _catchUp != null;
+
+        /// <summary>Parte de ausencia de la carga de esta sesión (null si no hubo carga con ausencia).</summary>
+        public OfflineReport Absence => LastLoad != null && ReferenceEquals(LastLoad.Game, Game) ? LastLoad.Offline : null;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
@@ -188,11 +205,15 @@ namespace Retaguardia.Bootstrap
             var options = new SaveOptions
             {
                 AutosaveIntervalSeconds = Settings.GetChoiceNumber(SettingIds.Autosave, autosaveIntervalSeconds),
-                OfflineCapHours = offlineCapHours,
+                DeferOfflineProgress = true,
             };
+            ApplyAbsenceSettings(options);
             var storage = new FileSaveStorage(Path.Combine(Application.persistentDataPath, "Saves"));
             savePath = storage.PathOf(options.Slot);
             _saves = new SaveGameService(storage, options);
+
+            // 0.0.92: la pausa por pérdida de foco no es una orden del mando; se archiva la velocidad anterior a ella.
+            _saves.SpeedProbe = g => _focusPaused && g.Speed == SimSpeed.Paused ? _speedBeforeFocus : g.Speed;
             Exports = new CampaignFileStore(Path.Combine(Application.persistentDataPath, ExportFolder));
 
             if (loadOnStart)
@@ -201,6 +222,7 @@ namespace Retaguardia.Bootstrap
                 if (LastLoad.Game != null)
                 {
                     Game = LastLoad.Game;
+                    _catchUp = LastLoad.PendingOffline;
                 }
                 else if (LastLoad.Status == LoadStatus.Failed)
                 {
@@ -219,7 +241,17 @@ namespace Retaguardia.Bootstrap
                 }
             }
 
-            ApplyOpenSpeed();
+            if (_catchUp == null)
+            {
+                ApplyOpenSpeed();
+            }
+            else
+            {
+                // 0.0.92: la ausencia se computa por tramos en los cuadros siguientes; la velocidad se aplica al cerrarla.
+                Game.Log.Routine(LogChannel.System, OfflineProgress.Callsign, "CÓMPUTO DE AUSENCIA EN CURSO: "
+                    + NumberFormatter.FormatDuration(_catchUp.TotalTicks / (double)Game.Config.TicksPerSecond) + " POR RECUPERAR");
+            }
+
             Game.Log.Immediate(LogChannel.System, SettingsService.Callsign, SettingsStore.Report());
             if (InstructionStore.Warnings.Count > 0)
             {
@@ -261,10 +293,56 @@ namespace Retaguardia.Bootstrap
         /// <summary>La simulación está en pausa porque la ventana perdió el foco (ajuste PAUSA SIN FOCO).</summary>
         public bool FocusPaused => _focusPaused;
 
+        /// <summary>Régimen y límite de ausencia de los ajustes (0.0.92) sobre las opciones del archivo.</summary>
+        private void ApplyAbsenceSettings(SaveOptions options)
+        {
+            string regime = Settings.GetText(SettingIds.AbsenceRegime);
+            options.OfflineRegime = string.IsNullOrEmpty(regime) ? OfflineProgress.Full : regime;
+            options.OfflineCapHours = Settings.GetChoiceNumber(SettingIds.AbsenceCap, offlineCapHours);
+        }
+
+        /// <summary>
+        /// Avanza la recuperación de la ausencia con el presupuesto de tiempo real del cuadro, seis minutos de campaña cada vez;
+        /// al terminar da el parte, aplica la velocidad al abrir (salvo alto: la campaña queda en pausa) y archiva.
+        /// </summary>
+        private void AdvanceCatchUp()
+        {
+            _catchUpWatch.Restart();
+            double budget = Math.Max(1.0, offlineFrameBudgetMs);
+            long step = 6L * Game.Config.TicksPerSecond;
+            bool done = _catchUp.Done;
+            while (!done && _catchUpWatch.Elapsed.TotalMilliseconds < budget) done = _catchUp.Advance(step);
+            _catchUpWatch.Stop();
+            if (!done) return;
+            FinishCatchUp();
+        }
+
+        private void FinishCatchUp()
+        {
+            OfflineReport report = LastLoad.FinishOffline();
+            _catchUp = null;
+            if (report == null || !report.Halted) ApplyOpenSpeed();
+            if (!Application.isFocused && Settings.GetBool(SettingIds.FocusPause) && Game.State == GameState.Running && Game.Speed != SimSpeed.Paused)
+            {
+                // Recuperación cerrada con la ventana sin foco: rige la PAUSA SIN FOCO como si se acabara de perder.
+                _speedBeforeFocus = Game.Speed;
+                _focusPaused = true;
+                Game.SetSpeed(SimSpeed.Paused);
+            }
+
+            _appliedSpeed = speed = Game.Speed;
+            if (Game.State == GameState.Running) _saves.Save(Game, SaveReason.Autosave);
+        }
+
         private void ApplyOpenSpeed()
         {
             switch (Settings.GetText(SettingIds.OpenSpeed))
             {
+                case "last":
+                    // 0.0.92: LA DEL ARCHIVO restaura la velocidad del mando archivada con la campaña.
+                    SaveHeader header = LastLoad != null && ReferenceEquals(LastLoad.Game, Game) ? LastLoad.Header : null;
+                    if (header != null && header.Speed.HasValue) Game.SetSpeed(header.Speed.Value);
+                    break;
                 case "pause": Game.SetSpeed(SimSpeed.Paused); break;
                 case "x1": Game.SetSpeed(SimSpeed.X1); break;
                 case "x2": Game.SetSpeed(SimSpeed.X2); break;
@@ -281,6 +359,7 @@ namespace Retaguardia.Bootstrap
                 _settingsSeen = Settings.Revision;
                 _settingsChangedAt = Time.unscaledTime;
                 _saves.Options.AutosaveIntervalSeconds = Settings.GetChoiceNumber(SettingIds.Autosave, autosaveIntervalSeconds);
+                ApplyAbsenceSettings(_saves.Options);
                 bool transcript = Settings.GetBool(SettingIds.Transcript);
                 if (transcript != writeTranscript)
                 {
@@ -322,7 +401,7 @@ namespace Retaguardia.Bootstrap
         [ContextMenu("Guardar campaña ahora")]
         public bool SaveNow()
         {
-            return Game != null && _saves != null && _saves.Save(Game, SaveReason.Manual);
+            return Game != null && _saves != null && _catchUp == null && _saves.Save(Game, SaveReason.Manual);
         }
 
         /// <summary>
@@ -475,8 +554,17 @@ namespace Retaguardia.Bootstrap
             }
 
             UpdateSettings();
-            Game.Update(Time.unscaledDeltaTime);
-            _saves.Update(Game, Time.unscaledDeltaTime);
+            if (_catchUp != null)
+            {
+                // 0.0.92: durante la recuperación la campaña solo avanza por el cómputo de la ausencia y no se archiva: si
+                // el proceso se cierra a medias, el archivo sigue siendo el de antes y la próxima carga la recomputa.
+                AdvanceCatchUp();
+            }
+            else
+            {
+                Game.Update(Time.unscaledDeltaTime);
+                _saves.Update(Game, Time.unscaledDeltaTime);
+            }
 
             // El núcleo puede cambiar la cadencia por sí mismo (p. ej. pausa por falla).
             _appliedSpeed = Game.Speed;
@@ -494,7 +582,7 @@ namespace Retaguardia.Bootstrap
         private void OnApplicationPause(bool paused)
         {
             // Móvil y suspensión del sistema: archivar antes de perder el proceso.
-            if (paused && Game != null && Game.State == GameState.Running)
+            if (paused && Game != null && Game.State == GameState.Running && _catchUp == null)
             {
                 _saves.Save(Game, SaveReason.Suspend);
             }
@@ -504,7 +592,7 @@ namespace Retaguardia.Bootstrap
         {
             // Escritorio: al perder el foco se archiva (como mucho una vez cada 30 s reales).
             // La simulación sigue en segundo plano (runInBackground).
-            if (!focused && Game != null && Game.State == GameState.Running && Time.unscaledTime - _lastFocusSave > 30f)
+            if (!focused && Game != null && Game.State == GameState.Running && _catchUp == null && Time.unscaledTime - _lastFocusSave > 30f)
             {
                 _lastFocusSave = Time.unscaledTime;
                 _saves.Save(Game, SaveReason.Suspend);
@@ -513,6 +601,7 @@ namespace Retaguardia.Bootstrap
             // 0.0.71: PAUSA SIN FOCO. Se pausa al perder el foco y se vuelve a la velocidad anterior al recuperarlo, salvo
             // que el mando haya cambiado la velocidad entretanto.
             if (Game == null || Settings == null) return;
+            if (_catchUp != null) return;
             if (!focused && Settings.GetBool(SettingIds.FocusPause) && Game.State == GameState.Running && Game.Speed != SimSpeed.Paused)
             {
                 _speedBeforeFocus = Game.Speed;
@@ -535,7 +624,7 @@ namespace Retaguardia.Bootstrap
         {
             if (Settings != null && Settings.Dirty) SaveSettings();
             SaveInstruction();
-            if (Game != null && Game.State == GameState.Running)
+            if (Game != null && Game.State == GameState.Running && _catchUp == null)
             {
                 _saves.Save(Game, SaveReason.Shutdown);
             }
