@@ -232,7 +232,7 @@ namespace Retaguardia.Data.Definitions
 
         /// <summary>
         /// Capacidad de almacenamiento de una familia ("storage.cap.bulk"). Las claves de las familias
-        /// declaradas se componen una sola vez (0.0.94): la economía las pide para cada artículo del
+        /// declaradas se componen una sola vez (0.0.95): la economía las pide para cada artículo del
         /// catálogo al cambiar los modificadores.
         /// </summary>
         public static string StorageCapacity(StorageClass storageClass)

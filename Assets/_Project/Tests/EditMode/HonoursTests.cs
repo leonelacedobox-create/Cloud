@@ -176,7 +176,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(1140, c.HonoursBoard.Minute, "La junta se reúne a las 1900.");
             Assert.AreEqual(8, c.HonoursBoard.SquadCap, 1e-9);
             Assert.AreEqual(6, c.HonoursBoard.RearCap, 1e-9);
-            CollectionAssert.AreEqual(new[] { "CMC", "CG", "MHC", "CMB" }, c.Medals.Select(m => m.Abbr).ToArray(), "Por orden de precedencia.");
+            CollectionAssert.AreEqual(new[] { "CMC", "CG", "MHC", "CMM" }, c.Medals.Select(m => m.Abbr).ToArray(), "Por orden de precedencia.");
             HonourDefinition cmc = c.Medals[0];
             Assert.AreEqual(HonourDeed.Engagements, cmc.Deed);
             Assert.AreEqual(15, cmc.Threshold, 1e-9);
@@ -218,7 +218,7 @@ namespace Retaguardia.Tests
             SetRearDays(master.Serial, 31);
             int rearEligible = _rear.Staff.Count(m => m.ExperienceDays >= 30);
             ToHour();
-            HonourDefinition cmc = Medal("CMC"), cmb = Medal("CMB");
+            HonourDefinition cmc = Medal("CMC"), cmb = Medal("CMM");
             Assert.AreEqual(2, _honours.PendingOf(cmc));
             Assert.AreEqual(rearEligible, _honours.PendingOf(cmb), "Cada hombre de retaguardia con 30 días en su oficio.");
             HonourProposal p = _honours.Proposals.First(x => x.Serial == men[1].Serial);
@@ -574,7 +574,7 @@ namespace Retaguardia.Tests
             Assert.AreNotEqual(value, model.Milestones[0].ValueText);
         }
 
-        // ---------------------------------------------------------------- Textos compuestos (0.0.94)
+        // ---------------------------------------------------------------- Textos compuestos (0.0.95)
 
         /// <summary>Lo que la pestaña HONORES decía con sus concatenaciones de la 0.0.88, frente a lo que dice ahora.</summary>
         private int OldAndNow(HonoursModel m, string where)

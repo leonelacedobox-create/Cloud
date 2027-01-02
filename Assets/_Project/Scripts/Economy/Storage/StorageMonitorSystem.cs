@@ -112,7 +112,7 @@ namespace Retaguardia.Economy.Storage
             }
             else if (after == FillAlert.Clear)
             {
-                Report(LogChannel.Logistics, Precedence.Routine, f.Name + " POR DEBAJO DEL 75% " + amounts + ". ENTRADAS NORMALIZADAS");
+                Report(LogChannel.Logistics, Precedence.Routine, f.Name + " POR DEBAJO DEL 75 % " + amounts + ". ENTRADAS NORMALIZADAS");
             }
         }
 
@@ -130,7 +130,7 @@ namespace Retaguardia.Economy.Storage
             }
             else if (after == FillAlert.Clear)
             {
-                Report(LogChannel.Logistics, Precedence.Routine, "ZONA COMÚN DE " + f.Name + " POR DEBAJO DEL 75% " + amounts + ". ENTRADAS NORMALIZADAS");
+                Report(LogChannel.Logistics, Precedence.Routine, "ZONA COMÚN DE " + f.Name + " POR DEBAJO DEL 75 % " + amounts + ". ENTRADAS NORMALIZADAS");
             }
         }
 
@@ -142,11 +142,11 @@ namespace Retaguardia.Economy.Storage
             if (!rising) return;
             ItemDefinition def = stock.Catalog[item];
             string unit = def.Unit.Length > 0 ? " " + def.Unit.ToUpperInvariant() : string.Empty;
-            string what = stock.HasLimit(item) && stock.Limit(item) < stock.Capacity(item) ? "DE SU LÍMITE DE STOCK" : "DE SU CAPACIDAD";
+            string what = stock.HasLimit(item) && stock.Limit(item) < stock.Capacity(item) ? "DE SU LÍMITE DE EXISTENCIAS" : "DE SU CAPACIDAD";
             string amounts = "(" + NumberFormatter.Format(stock.Get(item)) + "/" + NumberFormatter.Format(stock.Ceiling(item)) + unit + ")";
             if (after == FillAlert.Full)
             {
-                Report(LogChannel.Logistics, Precedence.Priority, def.Name + " AL 100% " + what + " " + amounts + " EN " + stock.DisplayName + ". NUEVAS ENTRADAS DETENIDAS O PERDIDAS");
+                Report(LogChannel.Logistics, Precedence.Priority, def.Name + " AL 100 % " + what + " " + amounts + " EN " + stock.DisplayName + ". NUEVAS ENTRADAS DETENIDAS O PERDIDAS");
             }
             else
             {
@@ -156,6 +156,6 @@ namespace Retaguardia.Economy.Storage
 
         private static double Threshold(FillAlert level) => level == FillAlert.Full ? 1.0 : StorageState.WarningThreshold;
 
-        private static string Percent(double fill) => (fill * 100).ToString("0", CultureInfo.InvariantCulture) + "%";
+        private static string Percent(double fill) => (fill * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
     }
 }

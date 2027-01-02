@@ -214,7 +214,7 @@ namespace Retaguardia.Headless
             bool onePart = first.Game.Log.FindLatestContaining("SUBSISTEMA(S) SIN DATOS EN EL ARCHIVO").IsValid
                            && !first.Game.Log.FindLatestContaining("RESTAURACIÓN: SIN DATOS GUARDADOS PARA").IsValid;
             bool panel = rows.Count == 7 && rows["ORIGEN"].Contains("VERSIÓN 0.0.64") && rows["VEREDICTO"] == "PARTIDA ÍNTEGRA"
-                         && rows["LEGADO DE CAMPAÑA"].Contains("EXPEDIENTES CODIFICADOS") && rows["COPIA DE ORIGEN"].Contains(service.OriginSlot.ToUpperInvariant())
+                         && rows["LEGADO DE CAMPAÑA"].Contains("EXPEDIENTES CODIFICADOS") && rows["COPIA DE ORIGEN"] == "RANURA DE ORIGEN"
                          && model.AuditText.Contains("REGISTROS NUEVOS DESDE 0.0.64") && model.AuditText.Contains("SIN HALLAZGOS");
 
             report.Check("PERSISTENCIA · ORIGEN: el archivo de 0.0.64 queda byte a byte en la ranura de origen antes de la primera reescritura, con recarga de comprobación por defecto; la carga siguiente (ya de esta versión) no la toca y es la misma partida",

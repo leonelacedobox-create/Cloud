@@ -4,7 +4,7 @@
     {
       "id": "rec.ind.rounds",
       "name": "MUNICIÓN FABRICADA",
-      "abbr": "MUN",
+      "abbr": "MUN.",
       "group": "Industry",
       "mode": "Total",
       "unit": "CART.",
@@ -18,7 +18,7 @@
     {
       "id": "rec.ind.boxes",
       "name": "CAJAS EMBALADAS",
-      "abbr": "CAJ",
+      "abbr": "CAJAS",
       "group": "Industry",
       "mode": "Total",
       "unit": "CAJAS",
@@ -32,7 +32,7 @@
     {
       "id": "rec.ind.ordnance",
       "name": "COHETES Y GRANADAS",
-      "abbr": "COH",
+      "abbr": "COH.",
       "group": "Industry",
       "mode": "Total",
       "unit": "PIEZAS",
@@ -45,7 +45,7 @@
     {
       "id": "rec.ind.machines",
       "name": "MÁQUINAS INSTALADAS",
-      "abbr": "MAQ",
+      "abbr": "MÁQ.",
       "group": "Industry",
       "mode": "Total",
       "unit": "MÁQUINAS",
@@ -58,7 +58,7 @@
     {
       "id": "rec.ind.breakdowns",
       "name": "AVERÍAS DE MAQUINARIA",
-      "abbr": "AVM",
+      "abbr": "AVER.",
       "group": "Industry",
       "mode": "Total",
       "unit": "AVERÍAS",
@@ -103,7 +103,7 @@
     {
       "id": "rec.log.convoys",
       "name": "CONVOYES CUMPLIDOS",
-      "abbr": "CNV",
+      "abbr": "CONV.",
       "group": "Logistics",
       "mode": "Total",
       "unit": "CONVOYES",
@@ -130,7 +130,7 @@
     {
       "id": "rec.log.hit",
       "name": "CONVOYES SINIESTRADOS",
-      "abbr": "SIN",
+      "abbr": "SINIE.",
       "group": "Logistics",
       "mode": "Total",
       "unit": "CONVOYES",
@@ -146,7 +146,7 @@
     {
       "id": "rec.log.lost",
       "name": "CARGA PERDIDA EN RUTA",
-      "abbr": "PERD",
+      "abbr": "PERD.",
       "group": "Logistics",
       "mode": "Total",
       "unit": "T",
@@ -174,8 +174,8 @@
     },
     {
       "id": "rec.log.clean",
-      "name": "JORNADAS SIN SINIESTROS",
-      "abbr": "LIMP",
+      "name": "JORNADAS LIMPIAS",
+      "abbr": "LIMP.",
       "group": "Logistics",
       "mode": "Streak",
       "unit": "JORNADAS",
@@ -189,7 +189,7 @@
     {
       "id": "rec.cmb.casualties",
       "name": "BAJAS PROPIAS",
-      "abbr": "BAJ",
+      "abbr": "BAJAS",
       "group": "Front",
       "mode": "Total",
       "unit": "BAJAS",
@@ -206,7 +206,7 @@
     {
       "id": "rec.cmb.kia",
       "name": "MUERTOS EN COMBATE",
-      "abbr": "MUE",
+      "abbr": "MUERT.",
       "group": "Front",
       "mode": "Total",
       "unit": "HOMBRES",
@@ -220,7 +220,7 @@
     {
       "id": "rec.cmb.infected",
       "name": "INFECTADOS ABATIDOS",
-      "abbr": "ABAT",
+      "abbr": "ABAT.",
       "group": "Front",
       "mode": "Total",
       "unit": "INFECTADOS",
@@ -234,7 +234,7 @@
     {
       "id": "rec.cmb.contacts",
       "name": "CONTACTOS",
-      "abbr": "CONT",
+      "abbr": "CONT.",
       "group": "Front",
       "mode": "Total",
       "unit": "CONTACTOS",
@@ -247,8 +247,8 @@
     },
     {
       "id": "rec.cmb.falls",
-      "name": "SECTORES PERDIDOS",
-      "abbr": "CAÍD",
+      "name": "CAÍDAS DE SECTOR",
+      "abbr": "CAÍDAS",
       "group": "Front",
       "mode": "Total",
       "unit": "SECTORES",
@@ -262,7 +262,7 @@
     {
       "id": "rec.cmb.worst",
       "name": "INTEGRIDAD MÍNIMA",
-      "abbr": "INTG",
+      "abbr": "INTEG.",
       "group": "Front",
       "mode": "Low",
       "unit": "%",
@@ -288,8 +288,8 @@
     },
     {
       "id": "rec.cmb.held",
-      "name": "JORNADAS SIN PERDER SECTOR",
-      "abbr": "FIRME",
+      "name": "JORNADAS FIRMES",
+      "abbr": "FIRMES",
       "group": "Front",
       "mode": "Streak",
       "unit": "JORNADAS",
@@ -313,7 +313,7 @@
     {
       "id": "rec.rear.nights",
       "name": "NOCHES RESISTIDAS",
-      "abbr": "NOCH",
+      "abbr": "NOCH.",
       "group": "Rear",
       "mode": "Total",
       "unit": "NOCHES",
@@ -326,7 +326,7 @@
     {
       "id": "rec.rear.replacements",
       "name": "REEMPLAZOS ENVIADOS",
-      "abbr": "REEM",
+      "abbr": "REEM.",
       "group": "Rear",
       "mode": "Total",
       "unit": "HOMBRES",
@@ -352,7 +352,7 @@
     {
       "id": "rec.cmd.research",
       "name": "EXPEDIENTES TÉCNICOS CERRADOS",
-      "abbr": "EXPT",
+      "abbr": "EXPED.",
       "group": "Command",
       "mode": "Total",
       "unit": "EXPEDIENTES",
@@ -391,7 +391,7 @@
     {
       "id": "rec.cmd.honours",
       "name": "RECOMPENSAS CONCEDIDAS",
-      "abbr": "RECP",
+      "abbr": "RECOM.",
       "group": "Command",
       "mode": "Total",
       "unit": "RECOMPENSAS",

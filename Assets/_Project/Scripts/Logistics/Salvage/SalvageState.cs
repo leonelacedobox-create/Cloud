@@ -153,10 +153,10 @@ namespace Retaguardia.Logistics.Salvage
 
         public long Expires => Created + (long)Math.Round(Kind.LifetimeHours * 60);
 
-        public string Title => SalvageSources.Label(Kind.Source) + " Nº " + Number;
+        public string Title => SalvageSources.Label(Kind.Source) + " N.º " + Number;
 
-        /// <summary>El mismo texto que <see cref="Title"/>, compuesto sin crear cadenas (0.0.94).</summary>
-        public TextComposer AddTitle(TextComposer into) => into.Add(SalvageSources.Label(Kind.Source)).Add(" Nº ").Add(Number);
+        /// <summary>El mismo texto que <see cref="Title"/>, compuesto sin crear cadenas (0.0.95).</summary>
+        public TextComposer AddTitle(TextComposer into) => into.Add(SalvageSources.Label(Kind.Source)).Add(" N.º ").Add(Number);
     }
 
     /// <summary>Equipo de recuperación: camión grúa y escuadra.</summary>
@@ -165,7 +165,7 @@ namespace Retaguardia.Logistics.Salvage
         internal SalvageTeam(int index)
         {
             Index = index;
-            // El número no cambia: el indicativo se compone una vez (0.0.94).
+            // El número no cambia: el indicativo se compone una vez (0.0.95).
             Callsign = "RECUPERACIÓN-" + index.ToString(CultureInfo.InvariantCulture);
         }
 
@@ -466,7 +466,7 @@ namespace Retaguardia.Logistics.Salvage
         }
 
         /// <summary>"12 CHATARRA, 3 REPUESTOS" con unidades enteras (salvo líquidos).</summary>
-        /// <summary>El mismo texto que <see cref="Describe"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="Describe"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
         public TextComposer AddDescribe(TextComposer into, List<ConvoyLoad> lines)
         {
             int start = into.Length;
@@ -575,7 +575,7 @@ namespace Retaguardia.Logistics.Salvage
                 RouteEdgeState edge = _network != null ? _network.Edge(o.GetString("edge", string.Empty)) : null;
                 if (!_catalog.SalvageKinds.TryGet(o.GetString("kind", string.Empty), out kind) || edge == null)
                 {
-                    context.Warn("RESTOS EN RUTA DESCARTADOS (CLASE O RUTA RETIRADA DEL CATÁLOGO): Nº " + o.GetInt("n", 0));
+                    context.Warn("RESTOS EN RUTA DESCARTADOS (CLASE O RUTA RETIRADA DEL CATÁLOGO): N.º " + o.GetInt("n", 0));
                     continue;
                 }
 

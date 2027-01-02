@@ -64,7 +64,7 @@ namespace Retaguardia.Presentation
         private readonly List<StationRow> _rows = new List<StationRow>();
         private readonly RefreshGate _gate = new RefreshGate();
 
-        // 0.0.94: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa.
+        // 0.0.95: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa.
         private readonly TextComposer _text = new TextComposer();
 
         public IReadOnlyList<StationRow> Rows => _rows;
@@ -88,7 +88,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.94): los puestos manuales avanzan en cada ciclo, y el resumen lee los contadores.
+            // Puerta de refresco (0.0.95): los puestos manuales avanzan en cada ciclo, y el resumen lee los contadores.
             // Sin ciclo de por medio solo se interpola el avance.
             _gate.Begin(game);
             _gate.Add(game.CurrentTick);
@@ -178,7 +178,7 @@ namespace Retaguardia.Presentation
             r.QueueLimit = limit;
             r.CompletedSerial = s.CyclesCompleted;
             text.Begin().Add("CICLO ").Add(s.EffectiveCycleSeconds, "0.0").Add(" S");
-            if (s.SpeedFactor > 1 + 1e-9) text.Add(" (+").Add((s.SpeedFactor - 1) * 100, "0").Add("%)");
+            if (s.SpeedFactor > 1 + 1e-9) text.Add(" (+").Add((s.SpeedFactor - 1) * 100, "0").Add(" %)");
             r.CycleText = text.Text(r.CycleText);
             r.QueueText = text.Begin().Add("COLA ").Add(s.Pending).Add('/').Add(limit).Text(r.QueueText);
             r.CanOrder = s.Unlocked && s.Pending < limit;

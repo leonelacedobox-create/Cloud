@@ -394,8 +394,8 @@ namespace Retaguardia.Tests
             PersonnelTradeRow arm = p.Trades[0];
             Assert.AreEqual("0 BIS · 6 TIT · 0 VET · 0 DEC · PERICIA 100 %", arm.VeteranText);
             Assert.AreEqual("PERICIA NEUTRA: TODOS TITULARES", arm.ProficiencyText);
-            StringAssert.Contains("TODOS BISOÑOS: RENDIMIENTO DE PRENSA MANUAL −10%", arm.ProficiencyRange);
-            StringAssert.Contains("TODOS DECANOS: RENDIMIENTO DE PRENSA MANUAL +5%", arm.ProficiencyRange);
+            StringAssert.Contains("TODOS BISOÑOS: RENDIMIENTO DE PRENSA MANUAL −10 %", arm.ProficiencyRange);
+            StringAssert.Contains("TODOS DECANOS: RENDIMIENTO DE PRENSA MANUAL +5 %", arm.ProficiencyRange);
             StringAssert.StartsWith("PRÓXIMO ASCENSO: ", arm.NextPromotion);
             StringAssert.Contains(" A VETERANO EN ", arm.NextPromotion);
             Assert.AreEqual("INSTRUCCIÓN INTENSIVA", arm.InstructionLabel);
@@ -436,7 +436,7 @@ namespace Retaguardia.Tests
         [Test]
         public void ThePersonnelTabWritesAsBeforeAndKeepsWhatItSays()
         {
-            // 0.0.94: al recomponer, la pestaña reutiliza sus filas y compone sus textos. Dice lo mismo que una recién
+            // 0.0.95: al recomponer, la pestaña reutiliza sus filas y compone sus textos. Dice lo mismo que una recién
             // creada y que la concatenación de antes, y lo que no cambia sigue siendo la misma cadena.
             Create();
             var model = new PersonnelModel();
@@ -581,7 +581,7 @@ namespace Retaguardia.Tests
             _rear = game.Context.Services.Get<RearPersonnelState>();
         }
 
-        /// <summary>Los textos del panel MORAL OPERATIVA tal como se escribían antes de 0.0.94.</summary>
+        /// <summary>Los textos del panel MORAL OPERATIVA tal como se escribían antes de 0.0.95.</summary>
         private void MoraleAsBefore(MoraleModel p, string where)
         {
             MoraleState s = _game.Context.Services.Get<MoraleState>();
@@ -683,7 +683,7 @@ namespace Retaguardia.Tests
                 + " (" + RearPersonnelState.Amount(s.TotalRations) + " RACIONES) · HORAS-ESCUADRA EN MORAL BAJA " + s.LowHours, p.Totals, where);
         }
 
-        /// <summary>Los textos de la pestaña PERSONAL tal como se escribían antes de 0.0.94.</summary>
+        /// <summary>Los textos de la pestaña PERSONAL tal como se escribían antes de 0.0.95.</summary>
         private void PersonnelAsBefore(PersonnelModel p, string where)
         {
             RearPersonnelState s = _rear;

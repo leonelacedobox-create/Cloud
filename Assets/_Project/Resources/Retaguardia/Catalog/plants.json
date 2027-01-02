@@ -34,7 +34,7 @@
               "value": 0.15
             }
           ],
-          "description": "Punzones y matrices de metal duro: menos rebaba, menos ajustes y más golpes por minuto. Cadencia de prensa +15%."
+          "description": "Punzones y matrices de metal duro: menos rebaba, menos ajustes y más golpes por minuto. Cadencia de prensa +15 %."
         },
         {
           "level": 25,
@@ -91,7 +91,7 @@
               "value": 0.85
             }
           ],
-          "description": "Bancada gemela con accionamiento de volante compartido. Dos plazas de máquina más por línea y un 15% menos de consumo eléctrico."
+          "description": "Bancada gemela con accionamiento de volante compartido. Dos plazas de máquina más por línea y un 15 % menos de consumo eléctrico."
         },
         {
           "level": 100,
@@ -123,7 +123,7 @@
               "value": 0.7
             }
           ],
-          "description": "Transferencia automática entre estaciones sin parada de carro. Cadencia +25% y un 30% menos de desgaste por ciclo."
+          "description": "Transferencia automática entre estaciones sin parada de carro. Cadencia +25 % y un 30 % menos de desgaste por ciclo."
         }
       ],
       "description": "Líneas de prensa automática de calibre ligero y de fusil, y cebadora."
@@ -161,7 +161,7 @@
               "value": 0.15
             }
           ],
-          "description": "Recuento por pesada en lugar de por bandeja. Cadencia de empaquetado +15%."
+          "description": "Recuento por pesada en lugar de por bandeja. Cadencia de empaquetado +15 %."
         },
         {
           "level": 25,
@@ -220,7 +220,7 @@
               "value": 0.7
             }
           ],
-          "description": "Cilindros neumáticos en lugar de levas: un 25% menos de consumo eléctrico y un 30% menos de desgaste por ciclo."
+          "description": "Cilindros neumáticos en lugar de levas: un 25 % menos de consumo eléctrico y un 30 % menos de desgaste por ciclo."
         },
         {
           "level": 100,
@@ -247,7 +247,7 @@
               "value": 0.3
             }
           ],
-          "description": "Cierre, flejado y marcado sin detener la cinta. Cadencia de empaquetado +30%."
+          "description": "Cierre, flejado y marcado sin detener la cinta. Cadencia de empaquetado +30 %."
         }
       ],
       "description": "Empaquetadoras y encintadoras de cajas cerradas de todos los calibres."
@@ -290,7 +290,7 @@
               "value": 0.85
             }
           ],
-          "description": "Los humos precalientan el aire de combustión. Cadencia de fundición +10% y un 15% menos de consumo eléctrico."
+          "description": "Los humos precalientan el aire de combustión. Cadencia de fundición +10 % y un 15 % menos de consumo eléctrico."
         },
         {
           "level": 25,
@@ -341,7 +341,7 @@
               "value": 0.1
             }
           ],
-          "description": "Crisoles de grafito arcilloso con colada por el fondo. Rendimiento de fundición +10%."
+          "description": "Crisoles de grafito arcilloso con colada por el fondo. Rendimiento de fundición +10 %."
         },
         {
           "level": 100,
@@ -373,7 +373,7 @@
               "value": 0.2
             }
           ],
-          "description": "Horno de inducción de media frecuencia junto al de arco. Dos plazas de máquina más por línea y cadencia +20%."
+          "description": "Horno de inducción de media frecuencia junto al de arco. Dos plazas de máquina más por línea y cadencia +20 %."
         }
       ],
       "description": "Desguace mecanizado, hornos de latón, estampado de cajas, eslabones y cuerpos de granada."
@@ -415,7 +415,7 @@
               "value": 0.1
             }
           ],
-          "description": "Camisa de refrigeración en los reactores: se trabaja más cerca del límite térmico. Cadencia de refinería +10%."
+          "description": "Camisa de refrigeración en los reactores: se trabaja más cerca del límite térmico. Cadencia de refinería +10 %."
         },
         {
           "level": 25,
@@ -479,7 +479,7 @@
               "value": 0.75
             }
           ],
-          "description": "Condensadores de recuperación de éter y alcohol. Un 20% menos de consumo eléctrico y un 25% menos de desgaste por ciclo."
+          "description": "Condensadores de recuperación de éter y alcohol. Un 20 % menos de consumo eléctrico y un 25 % menos de desgaste por ciclo."
         },
         {
           "level": 100,
@@ -510,7 +510,7 @@
               "value": 0.15
             }
           ],
-          "description": "Destilación fraccionada en continuo. Rendimiento de refinería +15%."
+          "description": "Destilación fraccionada en continuo. Rendimiento de refinería +15 %."
         }
       ],
       "description": "Destilación de reactivos y nitración de pólvora."
@@ -812,7 +812,7 @@
               "value": 0.1
             }
           ],
-          "description": "Matrices escalonadas para vaina de 7.62 y 12.7. Cadencia de calibre pesado +10%."
+          "description": "Matrices escalonadas para vaina de 7.62 y 12.7. Cadencia de calibre pesado +10 %."
         },
         {
           "level": 25,
@@ -839,7 +839,7 @@
               "value": 0.7
             }
           ],
-          "description": "Calibres pasa/no pasa y cronógrafo en el banco de pruebas. Un 30% menos de cartuchos rechazados."
+          "description": "Calibres pasa/no pasa y cronógrafo en el banco de pruebas. Un 30 % menos de cartuchos rechazados."
         },
         {
           "level": 50,
@@ -895,7 +895,7 @@
               "value": 0.2
             }
           ],
-          "description": "Bancada adicional de 400 t. Dos plazas de máquina más por línea y cadencia +20%."
+          "description": "Bancada adicional de 400 t. Dos plazas de máquina más por línea y cadencia +20 %."
         }
       ],
       "description": "Prensas pesadas de 7.62 y 12.7 con banco de pruebas."
@@ -937,7 +937,7 @@
               "value": 0.8
             }
           ],
-          "description": "Útiles antichispa, puesta a tierra y cupos por cabina. Un 20% menos de riesgo de accidente."
+          "description": "Útiles antichispa, puesta a tierra y cupos por cabina. Un 20 % menos de riesgo de accidente."
         },
         {
           "level": 25,
@@ -1001,7 +1001,7 @@
               "value": 0.8
             }
           ],
-          "description": "Mezcladoras en celdas con muro de expansión. Cadencia +15% y un 20% menos de riesgo de accidente."
+          "description": "Mezcladoras en celdas con muro de expansión. Cadencia +15 % y un 20 % menos de riesgo de accidente."
         },
         {
           "level": 100,
@@ -1037,7 +1037,7 @@
               "value": 0.1
             }
           ],
-          "description": "Cámara de carga separada por traversa. Una plaza de máquina más por línea y rendimiento +10%."
+          "description": "Cámara de carga separada por traversa. Una plaza de máquina más por línea y rendimiento +10 %."
         }
       ],
       "description": "TNT, ojivas y propulsores AT, ensamblaje de cohetes y carga de granadas de mortero."
@@ -1079,7 +1079,7 @@
               "value": 0.15
             }
           ],
-          "description": "Lavado en tres tambores con agua recirculada. Cadencia de recalibrado +15%."
+          "description": "Lavado en tres tambores con agua recirculada. Cadencia de recalibrado +15 %."
         },
         {
           "level": 25,
@@ -1115,7 +1115,7 @@
               "value": 0.75
             }
           ],
-          "description": "Secado por radiación en lugar de aire caliente. Un 25% menos de consumo eléctrico y un 25% menos de desgaste por ciclo."
+          "description": "Secado por radiación en lugar de aire caliente. Un 25 % menos de consumo eléctrico y un 25 % menos de desgaste por ciclo."
         },
         {
           "level": 50,
@@ -1177,7 +1177,7 @@
               "value": 0.25
             }
           ],
-          "description": "Control dimensional de cuello y longitud sin intervención. Cadencia de recalibrado +25%."
+          "description": "Control dimensional de cuello y longitud sin intervención. Cadencia de recalibrado +25 %."
         }
       ],
       "description": "Lavado, secado y recalibrado de vainas servidas del frente."

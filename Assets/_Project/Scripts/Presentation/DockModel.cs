@@ -65,7 +65,7 @@ namespace Retaguardia.Presentation
         private readonly List<PalletRuleRow> _rules = new List<PalletRuleRow>();
         private readonly RefreshGate _gate = new RefreshGate();
 
-        // Textos (0.0.94): se componen en cada ciclo en este búfer y solo crean la cadena si dicen otra cosa.
+        // Textos (0.0.95): se componen en cada ciclo en este búfer y solo crean la cadena si dicen otra cosa.
         private readonly TextComposer _t = new TextComposer(192);
 
         public bool Visible { get; private set; }
@@ -122,7 +122,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.94): los equipos del muelle avanzan en cada ciclo; la expedición lee el parque,
+            // Puerta de refresco (0.0.95): los equipos del muelle avanzan en cada ciclo; la expedición lee el parque,
             // que entra con la firma común de logística.
             _gate.Begin(game);
             _gate.Add(game.CurrentTick);
@@ -155,7 +155,7 @@ namespace Retaguardia.Presentation
 
             PositionsFill = manifest.Capacity > 0 ? Math.Min(1, manifest.Positions / manifest.Capacity) : 0;
             PositionsText = _t.Begin().Add("MUELLE ").Add(manifest.Positions, "0.#").Add(" / ").Add(manifest.Capacity, "0").Add(" POSICIONES (")
-                .Add(PositionsFill * 100, "0").Add("%)").Text(PositionsText);
+                .Add(PositionsFill * 100, "0").Add(" %)").Text(PositionsText);
             if (manifest.Pallets == 0)
             {
                 ManifestText = "CARGA LISTA: NINGÚN PALÉ EN MUELLE";
@@ -176,7 +176,7 @@ namespace Retaguardia.Presentation
         /// <summary>Texto corto para el panel de producción: "MUELLE: 7 PALÉS (2.3 T) · 7.4/16 POS. · PALETIZANDO".</summary>
         public static string DashboardText(GameManager game) => AddDashboardText(new TextComposer(), game).ToString();
 
-        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
         public static TextComposer AddDashboardText(TextComposer into, GameManager game)
         {
             DockState state;

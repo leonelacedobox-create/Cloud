@@ -214,7 +214,7 @@ namespace Retaguardia.Combat.Integrity
             }
         }
 
-        /// <summary>El mismo texto que <see cref="FactorText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="FactorText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
         public static TextComposer AddFactorText(TextComposer into, IntegrityFactorDefinition d, SectorIntegrity s)
         {
             into.Add(d.Name);
@@ -224,7 +224,7 @@ namespace Retaguardia.Combat.Integrity
 
         /// <summary>
         /// Lo medido de <see cref="FactorText"/> sin el nombre del factor ni lo que lo separa: "16 %", "28 DE 31 HOMBRES", "A CARGO DEL ALTO MANDO"
-        /// (0.0.94).
+        /// (0.0.95).
         /// </summary>
         public static TextComposer AddMeasured(TextComposer into, IntegrityFactorDefinition d, SectorIntegrity s)
         {
@@ -419,7 +419,7 @@ namespace Retaguardia.Combat.Integrity
             return sb.Length > 0 ? sb.ToString() : "VACÍO";
         }
 
-        private static string Num(double v) => Math.Round(v).ToString("#,0", CultureInfo.InvariantCulture).Replace(",", ".");
+        private static string Num(double v) => Math.Round(v).ToString("#,0", CultureInfo.InvariantCulture).Replace(",", " ");
 
         private static string Hours(double hours)
         {

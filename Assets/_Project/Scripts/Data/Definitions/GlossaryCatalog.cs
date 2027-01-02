@@ -165,10 +165,16 @@ namespace Retaguardia.Data.Definitions
                 {
                     if (!sectionById.TryGetValue(src.Section, out GlossarySection section)) continue;
                     GlossaryEntry parent = src.Parent.Length > 0 ? g.Get(src.Parent) : null;
+                    bool codesOnly = src.Table == GlossaryTable.Abbreviations;
                     foreach (Card c in CardsOf(catalog, src.Table))
                     {
                         string id = CardId(src.Table, c.SourceId);
                         if (g._byId.ContainsKey(id)) continue;
+
+                        // El cuadro de abreviaturas solo explica lo que nadie explica ya: un código con término o ficha propia
+                        // (TRC, los indicativos de sector) se queda en su entrada, y el significado no se reclama como forma
+                        // (HORAS, KILÓMETROS son palabras de la prosa, no voces del glosario).
+                        if (codesOnly && claimed.ContainsKey(FormKey(c.Abbreviation))) continue;
                         bool qualified = src.Qualifier.Length > 0;
                         var e = new GlossaryEntry
                         {
@@ -184,6 +190,22 @@ namespace Retaguardia.Data.Definitions
                             Readings = c.Readings,
                         };
                         g.Claim(claimed, e, c.Abbreviation);
+                        if (codesOnly)
+                        {
+                            if (parent != null)
+                            {
+                                e.SeeAlso = new[] { parent };
+                                parent.ChildList.Add(e);
+                            }
+
+                            section.EntryList.Add(e);
+                            section.Cards++;
+                            g._byId[id] = e;
+                            g._bySource[SourceKey(src.Table, c.SourceId)] = e;
+                            g.Cards++;
+                            continue;
+                        }
+
                         if (qualified) g.Claim(claimed, e, src.Qualifier + " " + c.Name);
                         if (!qualified || src.Bare) g.Claim(claimed, e, c.Name);
                         foreach (string extra in c.Extra)
@@ -386,7 +408,40 @@ namespace Retaguardia.Data.Definitions
                 case GlossaryTable.HoldGrades:
                     foreach (HoldGradeDefinition d in c.HoldGrades) yield return C(d.Id, string.Empty, d.Name, d.Description);
                     break;
+                case GlossaryTable.Abbreviations:
+                    foreach (Card card in AbbreviationCards(c)) yield return card;
+                    break;
             }
+        }
+
+        /// <summary>
+        /// Fichas del cuadro de abreviaturas (0.0.94), en orden alfabético de la abreviatura: cada entrada del cuadro de
+        /// style.json y cada código o truncamiento de las familias marcadas para la ayuda que no respalda el cuadro, con su
+        /// significado (el nombre de la entrada del catálogo) y la descripción de su familia.
+        /// </summary>
+        private static List<Card> AbbreviationCards(GameCatalog c)
+        {
+            var cards = new List<Card>();
+            if (!c.HasStyle) return cards;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (StyleDefinition d in c.Style.Legend)
+            {
+                if (!seen.Add(AbbreviationRules.Normal(d.Abbr))) continue;
+                cards.Add(C(d.Id, d.Abbr, d.Name, d.Description));
+            }
+
+            foreach (StyleAbbreviation a in c.Style.Abbreviations)
+            {
+                if (a.Family == null || !a.Family.Glossary || a.Legend != null) continue;
+
+                // De las familias de abreviaturas solo entran los truncamientos (INTEG., M.RET.): CAJAS o BAJAS son palabras.
+                if (a.Family.Class == AbbreviationClass.Abbreviation && a.Abbr.IndexOf('.') < 0) continue;
+                if (!seen.Add(AbbreviationRules.Normal(a.Abbr))) continue;
+                cards.Add(C(a.Source + "." + a.EntryId, a.Abbr, a.Meaning, a.Kind));
+            }
+
+            cards.Sort((x, y) => string.CompareOrdinal(TextFold.Key(x.Abbreviation), TextFold.Key(y.Abbreviation)));
+            return cards;
         }
     }
 }

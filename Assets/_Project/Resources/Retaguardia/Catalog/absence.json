@@ -359,7 +359,7 @@
       "name": "SECTORES CAÍDOS",
       "gauge": "counter:cmb.sector.falls",
       "order": 60,
-      "abbr": "CAÍDAS",
+      "abbr": "CAÍDOS",
       "adverse": true,
       "summary": true,
       "description": "Sectores perdidos durante la ausencia."

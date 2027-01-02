@@ -21,7 +21,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual((100 + 20) * 1.5 * 0.5, m.Apply("ind.speed", 100), 1e-9);
             Assert.AreEqual(0.75, m.Factor("ind.speed"), 1e-9);
             Assert.AreEqual(1, m.Factor("log.speed"));
-            StringAssert.Contains("a: ind.speed +25%", m.Describe("ind.speed"));
+            StringAssert.Contains("a: ind.speed +25 %", m.Describe("ind.speed"));
         }
 
         [Test]

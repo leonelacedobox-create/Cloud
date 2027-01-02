@@ -48,7 +48,7 @@
       "id": "rcn.motor",
       "kind": "Mission",
       "name": "PATRULLA MOTORIZADA",
-      "abbr": "PMO",
+      "abbr": "PTM",
       "unlock": "unl.routes",
       "hours": 2,
       "cost": [
@@ -128,7 +128,7 @@
       "id": "rcn.air",
       "kind": "Mission",
       "name": "VUELO DE RECONOCIMIENTO",
-      "abbr": "VRA",
+      "abbr": "VRC",
       "unlock": "unl.fleet.air",
       "hours": 1,
       "cost": [

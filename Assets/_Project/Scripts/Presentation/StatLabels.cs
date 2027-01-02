@@ -110,7 +110,7 @@ namespace Retaguardia.Presentation
             "CADENCIA DE ", "RENDIMIENTO DE ", "CONSUMO ELÉCTRICO DE ", "DESGASTE DE ", "PLAZAS DE MÁQUINA DE ", "RECHAZO EN BANCO DE ", "RIESGO DE ACCIDENTE DE ",
         };
 
-        /// <summary>Los nombres de cada estadística de línea, compuestos una vez (0.0.94).</summary>
+        /// <summary>Los nombres de cada estadística de línea, compuestos una vez (0.0.95).</summary>
         private static readonly string[] LineNames = BuildLineNames();
 
         private static string[] BuildLineNames()
@@ -126,7 +126,7 @@ namespace Retaguardia.Presentation
 
         /// <summary>
         /// Estadísticas propias de un tipo de línea ("ind.press.speed" → "CADENCIA DE PRENSA");
-        /// null si no lo es. Desde la 0.0.94 compara por tramos y da el nombre de la tabla, sin crear cadenas.
+        /// null si no lo es. Desde la 0.0.95 compara por tramos y da el nombre de la tabla, sin crear cadenas.
         /// </summary>
         private static string LineStatName(string stat)
         {
@@ -169,10 +169,10 @@ namespace Retaguardia.Presentation
 
         private static string Signed(double fraction)
         {
-            return (fraction >= 0 ? "+" : "−") + (System.Math.Abs(fraction) * 100).ToString("0.#", CultureInfo.InvariantCulture) + "%";
+            return (fraction >= 0 ? "+" : "−") + (System.Math.Abs(fraction) * 100).ToString("0.#", CultureInfo.InvariantCulture) + " %";
         }
 
-        /// <summary>El mismo texto que <see cref="DescribeEffect"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="DescribeEffect"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
         public static TextComposer AddDescribeEffect(TextComposer into, StatModifier m)
         {
             into.Add(NameOf(m.Stat)).Add(' ');
@@ -187,7 +187,7 @@ namespace Retaguardia.Presentation
             }
         }
 
-        private static TextComposer AddSigned(TextComposer into, double fraction) => into.Add(fraction >= 0 ? "+" : "−").Add(System.Math.Abs(fraction) * 100, "0.#").Add('%');
+        private static TextComposer AddSigned(TextComposer into, double fraction) => into.Add(fraction >= 0 ? "+" : "−").Add(System.Math.Abs(fraction) * 100, "0.#").Add(" %");
 
         public static string Describe(StatModifier m)
         {
@@ -197,7 +197,7 @@ namespace Retaguardia.Presentation
                 case ModifierKind.Add:
                     return name + " " + (m.Value >= 0 ? "+" : string.Empty) + m.Value.ToString("0.##", CultureInfo.InvariantCulture);
                 case ModifierKind.Percent:
-                    return name + " " + (m.Value >= 0 ? "+" : string.Empty) + (m.Value * 100).ToString("0.#", CultureInfo.InvariantCulture) + "%";
+                    return name + " " + (m.Value >= 0 ? "+" : string.Empty) + (m.Value * 100).ToString("0.#", CultureInfo.InvariantCulture) + " %";
                 default:
                     return name + " X" + m.Value.ToString("0.###", CultureInfo.InvariantCulture);
             }

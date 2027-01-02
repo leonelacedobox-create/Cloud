@@ -366,7 +366,7 @@ namespace Retaguardia.Logistics.Air
                 double want = Math.Min(Math.Max(AirliftState.TargetDays * perDay, packing.Liquid ? 0 : 1), cap) - have;
                 if (want < step - 1e-9) continue;
                 needed = true;
-                // El gasóleo del parque no baja la reserva de Base Central, y se lee por FuelSteps (0.0.94).
+                // El gasóleo del parque no baja la reserva de Base Central, y se lee por FuelSteps (0.0.95).
                 bool reserved = packing.Liquid && fleet != null && fleet.HasFuelItem && item == fleet.FuelItem;
                 var line = new AirLine
                 {
@@ -429,7 +429,7 @@ namespace Retaguardia.Logistics.Air
         /// <summary>
         /// Litros del gasóleo de Base Central que lleva una posición: los <c>b</c> que pide, sin pasar de los bidones que
         /// quedan sobre la reserva con <c>a</c> litros ya cargados,
-        /// <c>mín(b, ⌊(máx(0, hay − reserva) − a) / paso + 1e-9⌋ · paso)</c> (0.0.94). Es la cuenta que hacía la carga con
+        /// <c>mín(b, ⌊(máx(0, hay − reserva) − a) / paso + 1e-9⌋ · paso)</c> (0.0.95). Es la cuenta que hacía la carga con
         /// lo disponible, así que compone lo mismo, y una vista previa que la lee no recompone mientras la carga no cambie.
         /// </summary>
         private static readonly StockView FuelSteps = (have, loaded, liters) =>
@@ -509,7 +509,7 @@ namespace Retaguardia.Logistics.Air
             public double UnitKg;
             public double Available;
 
-            /// <summary>Base Central, si la línea es el gasóleo del parque, que se lee por <see cref="FuelSteps"/> (0.0.94).</summary>
+            /// <summary>Base Central, si la línea es el gasóleo del parque, que se lee por <see cref="FuelSteps"/> (0.0.95).</summary>
             public Stockpile Origin;
 
             public double Pallets;

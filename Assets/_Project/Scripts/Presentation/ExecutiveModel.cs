@@ -66,7 +66,7 @@ namespace Retaguardia.Presentation
 
         public bool Visible { get; private set; }
 
-        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.94): la cadena que dice lo mismo ya no lo delata.</summary>
+        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.95): la cadena que dice lo mismo ya no lo delata.</summary>
         public int Compositions { get; private set; }
 
         /// <summary>"GABINETE DEL MANDO · PLAZAS 1 DE 2 EN USO · ENFRIAMIENTO ×0,90".</summary>
@@ -105,7 +105,7 @@ namespace Retaguardia.Presentation
 
             Visible = true;
             long now = Math.Max(0, s.Now);
-            // Puerta de refresco (0.0.94): el gabinete cambia en el minuto o por una orden, y lee los costes en Base
+            // Puerta de refresco (0.0.95): el gabinete cambia en el minuto o por una orden, y lee los costes en Base
             // Central, que cuentan por los artículos que lee, y las autorizaciones de cada orden.
             UnlockState granted;
             _gate.Begin(game);
@@ -118,7 +118,7 @@ namespace Retaguardia.Presentation
             using RefreshGate.Reading reads = _gate.Record();
             Compositions++;
 
-            // Cada texto se compone en el búfer y conserva su cadena si dice lo mismo (0.0.94).
+            // Cada texto se compone en el búfer y conserva su cadena si dice lo mismo (0.0.95).
             TextComposer t = _text;
             int active = s.ActiveCount, slots = s.Slots;
             double cool = s.CooldownFactor;

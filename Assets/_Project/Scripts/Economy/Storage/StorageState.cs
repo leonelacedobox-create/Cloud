@@ -217,7 +217,7 @@ namespace Retaguardia.Economy.Storage
                     double fraction = reserved.GetDouble(key, 0);
                     if (double.IsNaN(fraction) || fraction <= 0) continue;
                     double granted = Math.Min(fraction, f.MaxSectionFor(item));
-                    if (granted < fraction - 1e-9) context.Warn("SECCIÓN DE " + key + " RECORTADA AL " + (granted * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + "%");
+                    if (granted < fraction - 1e-9) context.Warn("SECCIÓN DE " + key + " RECORTADA AL " + (granted * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " %");
                     f.SetSection(item, granted);
                 }
             }

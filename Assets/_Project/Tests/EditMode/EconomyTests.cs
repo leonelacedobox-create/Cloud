@@ -58,10 +58,10 @@ namespace Retaguardia.Tests
         {
             Assert.AreEqual("1.25E4", NumberFormatter.Format(12500, NotationStyle.Scientific));
             Assert.AreEqual("9999", NumberFormatter.Format(9999, NotationStyle.Scientific));
-            Assert.AreEqual("1,234,567", NumberFormatter.Format(1234567.9, NotationStyle.Full));
+            Assert.AreEqual("1 234 567", NumberFormatter.Format(1234567.9, NotationStyle.Full));
             Assert.AreEqual("1.00E300", NumberFormatter.Format(SafeNumber.MaxAmount, NotationStyle.Full));
             Assert.AreEqual("---", NumberFormatter.Format(double.NaN));
-            Assert.AreEqual("MÁX", NumberFormatter.Format(double.PositiveInfinity));
+            Assert.AreEqual("MÁX.", NumberFormatter.Format(double.PositiveInfinity));
         }
 
         [Test]
@@ -70,7 +70,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual("+1.50/s", NumberFormatter.FormatRate(1.5));
             Assert.AreEqual("-0.20/s", NumberFormatter.FormatRate(-0.2));
             Assert.AreEqual("0/s", NumberFormatter.FormatRate(0.001));
-            Assert.AreEqual("35%", NumberFormatter.FormatPercent(0.35));
+            Assert.AreEqual("35 %", NumberFormatter.FormatPercent(0.35));
             Assert.AreEqual("2H 05M", NumberFormatter.FormatDuration(7500));
             Assert.AreEqual("4M 30S", NumberFormatter.FormatDuration(270));
             Assert.AreEqual("12S", NumberFormatter.FormatDuration(12.9));

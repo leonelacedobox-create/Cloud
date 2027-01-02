@@ -40,7 +40,7 @@ namespace Retaguardia.Presentation
         private readonly List<SpentRow> _rows = new List<SpentRow>();
         private readonly RefreshGate _gate = new RefreshGate();
 
-        // Textos (0.0.94): se componen en cada ciclo en este búfer y solo crean la cadena si dicen otra cosa.
+        // Textos (0.0.95): se componen en cada ciclo en este búfer y solo crean la cadena si dicen otra cosa.
         private readonly TextComposer _t = new TextComposer(160);
 
         public bool Visible { get; private set; }
@@ -85,7 +85,7 @@ namespace Retaguardia.Presentation
             }
 
             Visible = true;
-            // Puerta de refresco (0.0.94): la recogida de vainas avanza en cada ciclo.
+            // Puerta de refresco (0.0.95): la recogida de vainas avanza en cada ciclo.
             _gate.Begin(game);
             _gate.Add(game.CurrentTick);
             _gate.Add(economy.Base.Revision);

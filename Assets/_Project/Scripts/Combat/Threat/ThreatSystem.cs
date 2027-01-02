@@ -282,7 +282,7 @@ namespace Retaguardia.Combat.Threat
         /// <summary>Estimación de la Sección de Inteligencia: el total redondeado a la decena.</summary>
         public static string Estimate(int total) => total < 20 ? total.ToString(CultureInfo.InvariantCulture) : "UNOS " + ((int)Math.Round(total / 10.0) * 10).ToString(CultureInfo.InvariantCulture);
 
-        /// <summary>El mismo texto que <see cref="Estimate"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="Estimate"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
         public static TextComposer AddEstimate(TextComposer into, int total)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));

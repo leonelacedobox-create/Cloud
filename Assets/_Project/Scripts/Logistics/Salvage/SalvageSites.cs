@@ -108,7 +108,7 @@ namespace Retaguardia.Logistics.Salvage
             bool cargo = state.HasCargo(site);
             Precedence precedence = cargo ? Precedence.Priority : Precedence.Routine;
             string where = Where(site);
-            Log(context, precedence, "RESTOS EN RUTA Nº " + site.Number + ": " + kind.Name + " EN " + where + (site.Origin.Length > 0 ? " (" + site.Origin + ")" : string.Empty)
+            Log(context, precedence, "RESTOS EN RUTA N.º " + site.Number + ": " + kind.Name + " EN " + where + (site.Origin.Length > 0 ? " (" + site.Origin + ")" : string.Empty)
                 + ". APROVECHABLE: " + state.Describe(site.Contents) + ", " + FleetSystem.Tonnes(kg) + ". SAQUEADOS POR COMPLETO EN "
                 + RouteNetworkSystem.Hours(kind.LifetimeHours * 60) + " COMO MUCHO");
             MapIncidents.Record(context, MapIncidentKind.Salvage, site.Point, d.Id, string.Empty, kind.Name + " EN " + d.Name + ": " + FleetSystem.Tonnes(kg), precedence);
@@ -126,7 +126,7 @@ namespace Retaguardia.Logistics.Salvage
                 sites.RemoveAt(i);
                 state.TotalExpired++;
                 state.Touch();
-                Log(context, Precedence.Routine, "RESTOS EN RUTA Nº " + old.Number + " SE DAN POR PERDIDOS: REGISTRO COMPLETO (" + SalvageState.MaxSites + " PUNTOS)");
+                Log(context, Precedence.Routine, "RESTOS EN RUTA N.º " + old.Number + " SE DAN POR PERDIDOS: REGISTRO COMPLETO (" + SalvageState.MaxSites + " PUNTOS)");
                 return true;
             }
 
@@ -142,7 +142,7 @@ namespace Retaguardia.Logistics.Salvage
             return RouteNetworkSystem.Label(d) + " A " + RouteNetworkSystem.Km(nearFrom ? km : d.DistanceKm - km) + " DE " + (nearFrom ? d.From.Callsign : d.To.Callsign);
         }
 
-        /// <summary>El mismo texto que <see cref="Where"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="Where"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
         public static TextComposer AddWhere(TextComposer into, SalvageSite site)
         {
             RouteDefinition d = site.Edge.Definition;
@@ -214,7 +214,7 @@ namespace Retaguardia.Logistics.Salvage
 
         /// <summary>
         /// Horas de ida y mayor riesgo del itinerario que daría <see cref="Plan"/>, sin componerlo
-        /// (0.0.94). La salida automática puntúa así todos los restos y compone solo el elegido.
+        /// (0.0.95). La salida automática puntúa así todos los restos y compone solo el elegido.
         /// Son las mismas sumas, en el mismo orden, y el mismo desempate entre los dos accesos.
         /// </summary>
         public static bool Estimate(RouteNetworkState network, SalvageSite site, out double hours, out double maxRisk) =>
@@ -222,7 +222,7 @@ namespace Retaguardia.Logistics.Salvage
 
         /// <summary>
         /// Como <see cref="Estimate(RouteNetworkState, SalvageSite, out double, out double)"/>, con los km y el acceso del
-        /// itinerario, sumados en el mismo orden que <see cref="Plan"/> (0.0.94): el panel los escribe sin componerlo.
+        /// itinerario, sumados en el mismo orden que <see cref="Plan"/> (0.0.95): el panel los escribe sin componerlo.
         /// </summary>
         public static bool Estimate(RouteNetworkState network, SalvageSite site, out double hours, out double maxRisk, out double km, out RouteNodeDefinition approach)
         {

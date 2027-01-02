@@ -444,7 +444,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// 0.0.94: la inteligencia tiene su propia puerta dentro del frente. Sin revisión propia, firma lo que muestra, y el
+        /// 0.0.95: la inteligencia tiene su propia puerta dentro del frente. Sin revisión propia, firma lo que muestra, y el
         /// minuto solo mientras un pico o una horda anunciados cuentan hacia atrás. Minuto a minuto, por el preaviso, la horda
         /// y sus oleadas, y el pico, dice lo mismo que un frente recién creado; fuera de las cuentas atrás conserva sus textos.
         /// </summary>
@@ -494,7 +494,7 @@ namespace Retaguardia.Tests
             Assert.Greater(kept, 60, "Sin cuenta atrás, la inteligencia conserva sus textos.");
         }
 
-        // ---------------------------------------------------------------- Textos compuestos (0.0.94)
+        // ---------------------------------------------------------------- Textos compuestos (0.0.95)
 
         private static T Swap<T>(object o, string property, T value)
         {
@@ -821,7 +821,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// El panel de inteligencia frente a uno recién creado y a la concatenación de siempre (0.0.94): cada texto dice lo mismo,
+    /// El panel de inteligencia frente a uno recién creado y a la concatenación de siempre (0.0.95): cada texto dice lo mismo,
     /// lo que no cambia es la misma cadena y, recompuesto sin que pase nada, devuelve las mismas.
     /// </summary>
     internal sealed class ThreatPanelCheck

@@ -61,7 +61,7 @@ namespace Retaguardia.Presentation
         internal int TextLoad = -2;
         internal int TextWear = -1;
         internal int TextMissing = -1;
-        internal double SortKey; // baricentro al disponer su columna (0.0.94)
+        internal double SortKey; // baricentro al disponer su columna (0.0.95)
 
         /// <summary>Clave de la línea, id de la receta del puesto, "dock" o "remesas".</summary>
         public string Id { get; internal set; }
@@ -250,7 +250,7 @@ namespace Retaguardia.Presentation
         private int _rowStamp;
         private readonly HashSet<int> _chainItems = new HashSet<int>();
 
-        // 0.0.94: la disposición reutiliza sus listas, sus aristas y sus comparaciones; redisponer el plano no asigna.
+        // 0.0.95: la disposición reutiliza sus listas, sus aristas y sus comparaciones; redisponer el plano no asigna.
         private readonly List<int> _tiers = new List<int>();
         private readonly List<FlowNode> _column = new List<FlowNode>();
         private readonly List<FlowEdge> _edgePool = new List<FlowEdge>();
@@ -259,14 +259,14 @@ namespace Retaguardia.Presentation
         private Comparison<FlowEdge> _bySlot;
         private bool _slotsOutgoing;
         private string _chain;
-        // 0.0.94: el último coste de ampliación compuesto, para conservar su cadena entre un nodo y otro.
+        // 0.0.95: el último coste de ampliación compuesto, para conservar su cadena entre un nodo y otro.
         private string _expandText;
 
         // El coste de la máquina siguiente de la línea en la ficha, con su firma (definición y máquinas): sin rehacerlo en cada refresco.
         private readonly TextKey _costKey = new TextKey();
         private ItemBundle _cost;
 
-        // 0.0.94: los textos de nodos y materiales se componen aquí y solo se crea la cadena cuando dice otra cosa.
+        // 0.0.95: los textos de nodos y materiales se componen aquí y solo se crea la cadena cuando dice otra cosa.
         private readonly TextComposer _text = new TextComposer();
         private readonly bool _summaryOnly;
 
@@ -277,7 +277,7 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>
-        /// Con <paramref name="summaryOnly"/>, solo lo que lee el cuadro de mando (0.0.94): los estados de nodos, materiales y
+        /// Con <paramref name="summaryOnly"/>, solo lo que lee el cuadro de mando (0.0.95): los estados de nodos, materiales y
         /// flujos, los limitantes y el resumen, sin los textos de cada nodo y material, el diagnóstico, las cadenas ni la ficha.
         /// El cuadro de mando componía el plano entero para leer su línea corta.
         /// </summary>
@@ -286,7 +286,7 @@ namespace Retaguardia.Presentation
             _summaryOnly = summaryOnly;
         }
 
-        // 0.0.94: cuentas pequeñas de la firma ya encajonadas, para no encajonar una nueva en cada refresco.
+        // 0.0.95: cuentas pequeñas de la firma ya encajonadas, para no encajonar una nueva en cada refresco.
         private static readonly object[] BoxedCounts = BoxCounts(64);
 
         public bool Visible { get; private set; }
@@ -479,7 +479,7 @@ namespace Retaguardia.Presentation
                 Revision++;
             }
 
-            // 2. Estado de cada nodo; solo el resumen no compone sus textos (0.0.94).
+            // 2. Estado de cada nodo; solo el resumen no compone sus textos (0.0.95).
             TextComposer text = _summaryOnly ? null : _text;
             for (int i = 0; i < _nodes.Count; i++)
             {
@@ -678,7 +678,7 @@ namespace Retaguardia.Presentation
             return string.CompareOrdinal(a.Id, b.Id);
         }
 
-        /// <summary>"ESCALÓN 2": la misma cadena cada vez que el plano se redispone (0.0.94).</summary>
+        /// <summary>"ESCALÓN 2": la misma cadena cada vez que el plano se redispone (0.0.95).</summary>
         private string TierTitle(int tier)
         {
             if (tier < 0 || tier > 64) return "ESCALÓN " + tier.ToString(CultureInfo.InvariantCulture);
@@ -746,7 +746,7 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>
-        /// La arista siguiente (0.0.94): la que ocupaba ese puesto en la disposición anterior, o una nueva si hay más que
+        /// La arista siguiente (0.0.95): la que ocupaba ese puesto en la disposición anterior, o una nueva si hay más que
         /// nunca. Sus puertos los reescribe <see cref="AssignSlots"/>, y su artículo, su estado y su resalte
         /// <see cref="BindEdges"/> y <see cref="BindChains"/> en el mismo refresco, antes de que nada los lea; la vista
         /// las lee por su índice en cada pintado y no guarda ninguna.
@@ -808,11 +808,11 @@ namespace Retaguardia.Presentation
             n.Blocked = line.Status == LineStatus.OutputBlocked;
             n.BlockText = n.Blocked ? line.Detail : null;
             n.State = StateOf(line.Status, worn);
-            if (t == null) return; // Solo el resumen (0.0.94).
+            if (t == null) return; // Solo el resumen (0.0.95).
 
             // Textos recompuestos solo si cambia lo que muestran.
             // Math.Round redondea como el "F0" de los porcentajes (al par). El precalentamiento cuenta también con la línea
-            // gastada (0.0.94): antes, al acabar de precalentar, seguía en «PRECALENTANDO» hasta que cambiaba otra cifra.
+            // gastada (0.0.95): antes, al acabar de precalentar, seguía en «PRECALENTANDO» hasta que cambiaba otra cifra.
             int loadPct = samples >= 2 ? (int)Math.Round(load * 100) : -1;
             int wearPct = (worn ? (int)Math.Round(line.Wear * 100) : -1) * 2 + (line.WarmingUp ? 1 : 0);
             int missing = n.Starved ? MissingMask(line.Recipe.Inputs, stock) : 0;
@@ -941,7 +941,7 @@ namespace Retaguardia.Presentation
                     n.Starved = st.Block == BlockReason.MissingInputs;
                     n.Blocked = st.Block == BlockReason.StorageFull;
                     n.BlockText = st.BlockDetail;
-                    if (t == null) break; // Solo el resumen (0.0.94).
+                    if (t == null) break; // Solo el resumen (0.0.95).
                     n.StatusText = (n.Starved ? AddMissingAbbreviations(t.Begin().Add("SIN MATERIAL · "), st.Recipe.Inputs, stock, items)
                         : t.Begin().Add("SIN ESPACIO · ").Add(items[n.Primary].Abbreviation)).Text(n.StatusText);
                     break;
@@ -1067,7 +1067,7 @@ namespace Retaguardia.Presentation
                 double hours = net < -1e-9 ? stockNow / -net : double.PositiveInfinity;
 
                 // Los textos solo se recomponen cuando cambian sus cifras (la telemetría avanza por minuto); solo el resumen no los
-                // compone (0.0.94).
+                // compone (0.0.95).
                 if (!_summaryOnly && (stockNow != row.TextStock || inRate != row.TextIn || outRate != row.TextOut || room != row.TextRoom))
                 {
                     row.TextStock = stockNow;
@@ -1135,7 +1135,7 @@ namespace Retaguardia.Presentation
                     if (!_materialOf.TryGetValue(rb.Item.Index, out row) || row.Brake) continue;
                     row.Brake = true;
                     bool main = ReferenceEquals(rb, primary);
-                    // Compuesto y guardado si dice lo mismo (0.0.94). Antes se firmaba Math.Round(rb.Lost * 10), que redondea al
+                    // Compuesto y guardado si dice lo mismo (0.0.95). Antes se firmaba Math.Round(rb.Lost * 10), que redondea al
                     // par, y el "0.0" del texto se aleja de cero: de 0,2 a 0,25 seguía diciendo 0.2 y un plano nuevo, 0.3.
                     _text.Begin().Add(main ? "CUELLO DE BOTELLA PRINCIPAL · " : string.Empty).Add(rb.Brake == LineBrake.Storage ? "SIN HUECO: " : string.Empty).Add("FRENA ");
                     DiagnosisText.AddAmount(DiagnosisText.AddCount(_text, rb.Lines, "LÍNEA", "LÍNEAS").Add(" · "), rb.Lost).Add(" LÍNEAS EQ.");
@@ -1256,7 +1256,7 @@ namespace Retaguardia.Presentation
                 if (!victims) continue;
                 n.Limiting = true;
                 n.State = FlowState.Warning;
-                if (!_summaryOnly) n.StatusText = "A PLENA CARGA · LIMITANTE"; // Solo el resumen no tiene textos de nodo (0.0.94).
+                if (!_summaryOnly) n.StatusText = "A PLENA CARGA · LIMITANTE"; // Solo el resumen no tiene textos de nodo (0.0.95).
                 LimitingCount++;
             }
         }
@@ -1345,7 +1345,7 @@ namespace Retaguardia.Presentation
             _summaryKey = key;
             _summaryLimiting = firstLimiting;
 
-            // 0.0.94: el resumen y la línea corta se componen en el búfer y conservan su cadena mientras dicen lo mismo.
+            // 0.0.95: el resumen y la línea corta se componen en el búfer y conservan su cadena mientras dicen lo mismo.
             TextComposer t = _text;
             t.Begin().Add("PLANO: ").Add(_nodes.Count).Add(" NODOS · ").Add(Running).Add(" EN SERVICIO · ").Add(Warnings).Add(" CON AVISO · ").Add(Stopped)
                 .Add(Stopped == 1 ? " DETENIDO" : " DETENIDOS").Add(" · ").Add(Waiting).Add(" EN ESPERA · ").Add(_edges.Count).Add(" FLUJOS");
@@ -1366,7 +1366,7 @@ namespace Retaguardia.Presentation
         private void BindInspect(GameManager game, LineState lines, ManualProductionState manual, DockState dock, RecyclingState recycling,
             ProductionTelemetry telemetry, Stockpile stock, ItemCatalog items)
         {
-            // 0.0.94: cada texto de la ficha se compone en el búfer y conserva su cadena mientras dice lo mismo.
+            // 0.0.95: cada texto de la ficha se compone en el búfer y conserva su cadena mientras dice lo mismo.
             TextComposer t = _text;
             _inspect.Clear();
             InspectIsLine = false;
@@ -1473,7 +1473,7 @@ namespace Retaguardia.Presentation
 
         /// <summary>
         /// Quién abastece al nodo o a quién abastece, sin repetir una parte que ya diga lo escrito (como <c>IndexOf</c> sobre la
-        /// lista), o quién no hay. Compone tras lo que ya tenga el búfer (0.0.94).
+        /// lista), o quién no hay. Compone tras lo que ya tenga el búfer (0.0.95).
         /// </summary>
         private TextComposer AddNeighbours(TextComposer t, int index, bool outgoing)
         {
@@ -1496,13 +1496,13 @@ namespace Retaguardia.Presentation
 
         private void Add(string text, FlowState state)
         {
-            // 0.0.94: las filas de la ficha se reutilizan de un refresco a otro, como las de los demás paneles.
+            // 0.0.95: las filas de la ficha se reutilizan de un refresco a otro, como las de los demás paneles.
             FlowInspectRow row = NextRow();
             row.Text = text;
             row.State = state;
         }
 
-        /// <summary>Una fila de la ficha con lo compuesto: conserva su cadena mientras dice lo mismo (0.0.94).</summary>
+        /// <summary>Una fila de la ficha con lo compuesto: conserva su cadena mientras dice lo mismo (0.0.95).</summary>
         private void Add(TextComposer text, FlowState state)
         {
             FlowInspectRow row = NextRow();
@@ -1527,7 +1527,7 @@ namespace Retaguardia.Presentation
             return hours.ToString("0.0", CultureInfo.InvariantCulture) + " H";
         }
 
-        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
         public static TextComposer AddHours(TextComposer into, double hours)
         {
             if (double.IsPositiveInfinity(hours) || hours > 99) return into.Add("> 99 H");

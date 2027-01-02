@@ -140,7 +140,7 @@ namespace Retaguardia.Tests.EditMode
             Expect("falta el indicador", e => ById(e, "rec.cmb.kia").Set("gauges", new JsonArray()));
             Expect("indicador repetido", e => ById(e, "rec.cmb.casualties").Set("gauges", Gauges("counter:cmb.kia", "counter:cmb.kia")));
             Expect("familia de indicadores desconocida", e => ById(e, "rec.cmb.kia").Set("gauges", Gauges("log:cmb.kia")));
-            Expect("abreviatura repetida", e => ById(e, "rec.cmb.kia").Set("abbr", "MUN"));
+            Expect("abreviatura repetida", e => ById(e, "rec.cmb.kia").Set("abbr", "MUN."));
             Expect("abreviatura de más de 6", e => ById(e, "rec.cmb.kia").Set("abbr", "MUERTOS"));
             Expect("falta la descripción", e => ById(e, "rec.cmb.kia").Remove("description"));
             Expect("cifras de cabecera", e => e.ForEach(o => o.Set("headline", false)));

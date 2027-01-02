@@ -412,7 +412,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(0.5, arm.Mark, 1e-9);
             Assert.AreEqual(0, arm.Level);
             StringAssert.StartsWith("EFECTOS NEUTROS", arm.EffectsText);
-            StringAssert.Contains("SIN NADIE: CADENCIA MANUAL −40%", arm.RangeText);
+            StringAssert.Contains("SIN NADIE: CADENCIA MANUAL −40 %", arm.RangeText);
             Assert.IsTrue(arm.CanRequest);
             Assert.AreEqual("PEDIR 1 (LLEGA EN 24 H)", arm.RequestText);
 

@@ -76,7 +76,7 @@ namespace Retaguardia.Progression.Doctrine
         /// <summary>"DOC-IND-1 PROCEDIMIENTO DE PRENSA MANUAL".</summary>
         public string Title => Definition.Code + " " + Definition.Name;
 
-        /// <summary>El mismo texto que <see cref="Title"/>, compuesto en <paramref name="into"/> (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="Title"/>, compuesto en <paramref name="into"/> (0.0.95).</summary>
         public TextComposer AddTitle(TextComposer into)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -281,7 +281,7 @@ namespace Retaguardia.Progression.Doctrine
         public double Evidence(DoctrineDocument d) => d.Definition.Evidence != null && _counters != null ? _counters.Get(d.Definition.Evidence.Counter) : 0;
 
         /// <summary>
-        /// Las pruebas reunidas, como mucho la cifra pedida (0.0.94; el tope no baja de 1e-9). Lo que se muestra, su
+        /// Las pruebas reunidas, como mucho la cifra pedida (0.0.95; el tope no baja de 1e-9). Lo que se muestra, su
         /// fracción y si alcanzan salen igual que de <see cref="Evidence"/>, y una lectura abierta no cuenta lo que
         /// sigue subiendo el contador una vez reunidas.
         /// </summary>
@@ -393,7 +393,7 @@ namespace Retaguardia.Progression.Doctrine
 
         /// <summary>
         /// Lo mismo que <see cref="CanDraft(DoctrineDocument, out string)"/>, con el motivo compuesto detrás de lo que ya
-        /// tenga <paramref name="detail"/> (0.0.94); si se puede redactar, no escribe nada.
+        /// tenga <paramref name="detail"/> (0.0.95); si se puede redactar, no escribe nada.
         /// </summary>
         public DoctrineResult CanDraft(DoctrineDocument d, TextComposer detail)
         {
@@ -434,7 +434,7 @@ namespace Retaguardia.Progression.Doctrine
             return DoctrineResult.Ok;
         }
 
-        /// <summary>El mismo texto que <see cref="MissingRequirements"/>, compuesto en <paramref name="into"/> (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="MissingRequirements"/>, compuesto en <paramref name="into"/> (0.0.95).</summary>
         public TextComposer AddMissingRequirements(TextComposer into, DoctrineDocument d)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -487,7 +487,7 @@ namespace Retaguardia.Progression.Doctrine
             return Number(Math.Round(hours / 24, 1)) + " DÍAS";
         }
 
-        /// <summary>El mismo texto que <see cref="Number"/>, compuesto en <paramref name="into"/> (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="Number"/>, compuesto en <paramref name="into"/> (0.0.95).</summary>
         public static TextComposer AddNumber(TextComposer into, double value)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -495,7 +495,7 @@ namespace Retaguardia.Progression.Doctrine
             return into.Add(r, Math.Abs(r - Math.Round(r)) < 1e-9 ? "0" : "0.0");
         }
 
-        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> (0.0.95).</summary>
         public static TextComposer AddHours(TextComposer into, double hours)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));

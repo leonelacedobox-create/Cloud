@@ -103,7 +103,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(3, _game.Context.Counters.Get(ProductionCounters.Rejected), 1e-9);
             Assert.AreEqual(scrap0 - 1.4 + 3 * 0.025 * 0.8, Amount(ItemKeys.Scrap), 1e-9, "Segundo ciclo cargado; el metal rechazado vuelve como chatarra.");
             Assert.AreEqual(100, line.Produced + line.Rejected, 1e-9);
-            StringAssert.StartsWith("BANCO DE PRUEBAS: RECHAZO 3.0% · 3 RECHAZADOS", LinesModel.QualityText(line, _game.Context.Modifiers));
+            StringAssert.StartsWith("BANCO DE PRUEBAS: RECHAZO 3.0 % · 3 RECHAZADOS", LinesModel.QualityText(line, _game.Context.Modifiers));
         }
 
         [Test]
@@ -142,7 +142,7 @@ namespace Retaguardia.Tests
             SetAmount(ItemKeys.Brass, 200);
             ProductionLine line = Build("line.heavy");
             Seconds(8 * 10);
-            Assert.AreEqual(0.021, line.RejectFraction, 1e-12, "3% × (1 − 2 × 15%).");
+            Assert.AreEqual(0.021, line.RejectFraction, 1e-12, "3 % × (1 − 2 × 15 %).");
             Assert.AreEqual(System.Math.Floor(line.MachineCycles * 100 * 0.021 + 1e-9), line.Rejected, 1e-9);
         }
 

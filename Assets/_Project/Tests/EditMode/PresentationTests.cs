@@ -206,7 +206,7 @@ namespace Retaguardia.Tests
             UnlockRow works = panel.Unlocks.Single(u => u.Id == "unl.storage.works");
             Assert.IsFalse(works.Granted);
             Assert.AreEqual(40.0 / 60.0, works.Progress, 1e-9, "40 de 60 kg de chatarra.");
-            StringAssert.Contains("(67%)", works.ConditionText);
+            StringAssert.Contains("(67 %)", works.ConditionText);
             StringAssert.StartsWith("CHATARRA EN BASE: 60 KG", works.ConditionText);
             StringAssert.StartsWith("NOCHES RESISTIDAS: 1", panel.Unlocks.Single(u => u.Id == "unl.night.watch").ConditionText);
 
@@ -245,7 +245,7 @@ namespace Retaguardia.Tests
             panel.Refresh(_game);
             string situation = panel.SituationText;
             string nights = panel.Unlocks.Single(u => u.Id == "unl.night.watch").ConditionText;
-            StringAssert.EndsWith("(0%)", nights);
+            StringAssert.EndsWith("(0 %)", nights);
             int composed = panel.Compositions;
             panel.Refresh(_game);
             Assert.AreEqual(composed, panel.Compositions, "Sin ciclo ni orden de por medio no recompone.");
@@ -256,12 +256,12 @@ namespace Retaguardia.Tests
             _game.Context.Counters.Add("cal.nights", 1);
             panel.Refresh(_game);
             StringAssert.Contains("NOCHES RESISTIDAS 1", panel.SituationText);
-            StringAssert.EndsWith("(100%)", panel.Unlocks.Single(u => u.Id == "unl.night.watch").ConditionText);
+            StringAssert.EndsWith("(100 %)", panel.Unlocks.Single(u => u.Id == "unl.night.watch").ConditionText);
 
             // Las existencias de Base: el progreso de la autorización de obras.
             _eco.Base.SetAmount(_eco.Catalog.Require(ItemKeys.Scrap), 30);
             panel.Refresh(_game);
-            StringAssert.EndsWith("(50%)", panel.Unlocks.Single(u => u.Id == "unl.storage.works").ConditionText);
+            StringAssert.EndsWith("(50 %)", panel.Unlocks.Single(u => u.Id == "unl.storage.works").ConditionText);
 
             // El minuto recompone; lo que dice lo mismo conserva su cadena.
             situation = panel.SituationText;
@@ -329,7 +329,7 @@ namespace Retaguardia.Tests
         [Test]
         public void TheCommandPanelWritesAsBeforeAndKeepsWhatItSays()
         {
-            // 0.0.94: el panel MANDO compone sus textos y conserva la cadena que dice lo mismo. Minuto a minuto, y también
+            // 0.0.95: el panel MANDO compone sus textos y conserva la cadena que dice lo mismo. Minuto a minuto, y también
             // dentro del minuto, dice lo mismo que la concatenación de siempre y que un panel recién creado, mientras se
             // conceden autorizaciones, las existencias rondan el coste de cada obra, se compran obras y una llega al máximo.
             var upgrades = _game.Context.Services.Get<UpgradeState>();
@@ -353,7 +353,7 @@ namespace Retaguardia.Tests
                 fresh.Refresh(_game);
                 Dictionary<string, string> now = PanelTexts.Of(panel);
                 PanelTexts.AreEqual(PanelTexts.Of(fresh), now, what);
-                // Cada obra conserva su fila (0.0.94): lo que decía cada obra se compara con lo que dice ella, no con lo que
+                // Cada obra conserva su fila (0.0.95): lo que decía cada obra se compara con lo que dice ella, no con lo que
                 // dice la que ahora ocupa su posición.
                 now = ByWork(now, panel);
                 PanelTexts.Kept(before, now, what, ref kept, ref changed);
@@ -429,7 +429,7 @@ namespace Retaguardia.Tests
         [Test]
         public void TheCommandPanelKeepsTheRowOfEachWorkWhenAnotherIsOfferedBeforeIt()
         {
-            // 0.0.94: cada obra conserva su fila. Al concederse una autorización que ofrece obras delante de otras, las que
+            // 0.0.95: cada obra conserva su fila. Al concederse una autorización que ofrece obras delante de otras, las que
             // ya se ofrecían no pasan a la fila de otra obra: conservan su fila y sus textos, y el panel dice lo mismo que
             // uno recién creado.
             var unlocks = _game.Context.Services.Get<UnlockState>();
@@ -614,7 +614,7 @@ namespace Retaguardia.Tests
                 }
 
                 lines.Add(string.Join(" | ", def.Id, def.Name, false, progress.ToString("R", CultureInfo.InvariantCulture),
-                    conditions + " (" + (progress * 100).ToString("0", CultureInfo.InvariantCulture) + "%)"));
+                    conditions + " (" + (progress * 100).ToString("0", CultureInfo.InvariantCulture) + " %)"));
             }
 
             return lines;
@@ -1116,7 +1116,7 @@ namespace Retaguardia.Tests
             Assert.AreSame(stock, stores.SummaryText);
 
             // La notación de los almacenes es una elección de la vista. Lo que se escribe igual en las dos sigue siendo la
-            // misma cadena (0.0.94); 1500 se escribe distinto.
+            // misma cadena (0.0.95); 1500 se escribe distinto.
             ItemId big = _eco.Catalog.DisplayOrder.First(id => _eco.Base.Capacity(id) >= 2000 && _eco.Base.Capacity(id) < 1e12);
             _eco.Base.SetAmount(big, 1500);
             stores.Refresh(_game);
@@ -1167,7 +1167,7 @@ namespace Retaguardia.Tests
             var freshStores = new WarehouseModel { Notation = stores.Notation };
             freshStores.Refresh(_game);
             PanelTexts.AreEqual(PanelTexts.Of(freshStores), PanelTexts.Of(stores), "Almacenes tras el ciclo");
-            Assert.AreSame(stock, stores.SummaryText, "El resumen dice lo mismo tras el ciclo: la misma cadena (0.0.94).");
+            Assert.AreSame(stock, stores.SummaryText, "El resumen dice lo mismo tras el ciclo: la misma cadena (0.0.95).");
         }
 
         [Test]
@@ -1240,7 +1240,7 @@ namespace Retaguardia.Tests
                     speeded |= st.SpeedFactor > 1 + 1e-9;
                     Assert.AreEqual(st.Recipe.Outputs.Scale(st.YieldFactor).Describe(_eco.Catalog), r.OutputText, at);
                     Assert.AreEqual("CICLO " + st.EffectiveCycleSeconds.ToString("0.0", CultureInfo.InvariantCulture) + " S"
-                        + (st.SpeedFactor > 1 + 1e-9 ? " (+" + ((st.SpeedFactor - 1) * 100).ToString("0", CultureInfo.InvariantCulture) + "%)" : string.Empty), r.CycleText, at);
+                        + (st.SpeedFactor > 1 + 1e-9 ? " (+" + ((st.SpeedFactor - 1) * 100).ToString("0", CultureInfo.InvariantCulture) + " %)" : string.Empty), r.CycleText, at);
                     Assert.AreEqual("COLA " + st.Pending + "/" + industry.QueueLimit, r.QueueText, at);
                     string status = st.Status == StationStatus.Running ? "EN CURSO · FALTAN " + st.SecondsRemaining.ToString("0.0", CultureInfo.InvariantCulture) + " S"
                         : st.Status == StationStatus.Blocked ? "DETENIDO · " + st.BlockDetail
@@ -1266,10 +1266,10 @@ namespace Retaguardia.Tests
                     if (panel.State == FillState.Full) completed++;
                     else if (panel.State == FillState.Warning) warning++;
                     Assert.AreEqual(facility.Unlimited ? "SIN LÍMITE DE CAPACIDAD"
-                        : F0(facility.Used) + " / " + F0(facility.Capacity) + " " + unit + " (" + F0(panel.Fill * 100) + "%)", panel.FillText, at);
+                        : F0(facility.Used) + " / " + F0(facility.Capacity) + " " + unit + " (" + F0(panel.Fill * 100) + " %)", panel.FillText, at);
                     Assert.AreEqual(facility.Unlimited || !facility.HasSections ? string.Empty
-                        : "SECCIONES " + F0(facility.TotalReserved * 100) + "% · ZONA COMÚN " + F0(facility.CommonCapacity) + " " + unit
-                            + ", " + F0(Math.Min(999, facility.CommonFill * 100)) + "% OCUPADA", panel.SectionsText, at);
+                        : "SECCIONES " + F0(facility.TotalReserved * 100) + " % · ZONA COMÚN " + F0(facility.CommonCapacity) + " " + unit
+                            + ", " + F0(Math.Min(999, facility.CommonFill * 100)) + " % OCUPADA", panel.SectionsText, at);
                     shared |= panel.SectionsText.Length > 0;
                     for (int k = 0; k < facility.Items.Count; k++)
                     {
@@ -1287,7 +1287,7 @@ namespace Retaguardia.Tests
                         Assert.AreEqual("PRIORIDAD " + layout.PriorityOf(item).ToLabel(), row.PriorityText, on);
                         Assert.AreEqual(stock.HasLimit(item) ? "LÍMITE " + NumberFormatter.Format(stock.Limit(item), stores.Notation) + " " + row.Unit : "SIN LÍMITE", row.LimitText, on);
                         string block = stock.Free(item) > 1e-9 ? string.Empty
-                            : stock.NoRoomReason(item) == RoomLimit.StockLimit ? "LÍMITE DE STOCK ALCANZADO"
+                            : stock.NoRoomReason(item) == RoomLimit.StockLimit ? "LÍMITE DE EXISTENCIAS ALCANZADO"
                             : stock.NoRoomReason(item) == RoomLimit.Facility ? layout.FacilityBlockText(item)
                             : stock.NoRoomReason(item) == RoomLimit.Capacity ? "CAPACIDAD MÁXIMA ALCANZADA"
                             : string.Empty;
@@ -1299,7 +1299,7 @@ namespace Retaguardia.Tests
                         double section = of != null ? of.SectionOf(item) : 0;
                         Assert.AreEqual(of == null || of.Unlimited ? string.Empty
                             : section <= 0 ? "SIN SECCIÓN"
-                            : "SECCIÓN " + F0(section * 100) + "% · " + F0(section * of.Capacity) + " " + of.Definition.MeasureUnit.ToUpperInvariant(), row.SectionText, on);
+                            : "SECCIÓN " + F0(section * 100) + " % · " + F0(section * of.Capacity) + " " + of.Definition.MeasureUnit.ToUpperInvariant(), row.SectionText, on);
                         blocked |= block.Length > 0;
                         limited |= row.LimitText.StartsWith("LÍMITE ", StringComparison.Ordinal);
                         sectioned |= row.SectionText.StartsWith("SECCIÓN ", StringComparison.Ordinal);
@@ -1309,7 +1309,7 @@ namespace Retaguardia.Tests
                 double wasted = 0;
                 foreach (ItemId item in _eco.Catalog.DisplayOrder) wasted += stock.LifetimeWasted(item) * _eco.Catalog[item].UnitMassKg;
                 Assert.AreEqual(stock.DisplayName + " · DEPÓSITOS " + layout.Facilities.Count + " · EN ALERTA " + warning + " · COMPLETOS " + completed
-                    + " · LÍMITES DE STOCK " + limits + " · SECCIONES " + sections + " · MERMA POR FALTA DE ESPACIO "
+                    + " · LÍMITES DE EXISTENCIAS " + limits + " · SECCIONES " + sections + " · MERMA POR FALTA DE ESPACIO "
                     + NumberFormatter.Format(wasted, stores.Notation) + " KG", stores.SummaryText, where);
             }
 
@@ -1342,7 +1342,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(8, w.Facilities.Count, "Incluye el muelle de expedición (0.0.19), el parque de combustibles (0.0.22) y la cámara de víveres (0.0.56).");
             FacilityPanel yard = w.Facilities[0];
             Assert.AreEqual("PATIO DE ACOPIO", yard.Name);
-            Assert.AreEqual("70 / 600 KG (12%)", yard.FillText, "60 kg chatarra + 10 kg latón.");
+            Assert.AreEqual("70 / 600 KG (12 %)", yard.FillText, "60 kg chatarra + 10 kg latón.");
             Assert.AreEqual("OPERATIVO", yard.StatusText);
             StoredItemRow row = yard.Items.Single(r => r.ItemKey == ItemKeys.Scrap);
             Assert.AreEqual("PRIORIDAD NORMAL", row.PriorityText);
@@ -1367,7 +1367,7 @@ namespace Retaguardia.Tests
             _eco.Base.SetAmount(scrap, 450);
             _model.RefreshSlow(_game, null, null);
             Assert.AreEqual(FillState.Full, row.State);
-            Assert.AreEqual("LÍMITE DE STOCK ALCANZADO", row.BlockText);
+            Assert.AreEqual("LÍMITE DE EXISTENCIAS ALCANZADO", row.BlockText);
             Assert.AreEqual("450", Chip(ItemKeys.Scrap).CapacityText, "La barra superior muestra el techo real (límite).");
             Assert.AreEqual(FillState.Full, Chip(ItemKeys.Scrap).State);
 
@@ -1376,7 +1376,7 @@ namespace Retaguardia.Tests
             _game.Step(_game.Config.TicksPerSecond);
             _model.RefreshSlow(_game, null, null);
             Assert.AreEqual(FillState.Warning, yard.State, "550/600 kg: patio sobre el 80%.");
-            Assert.AreEqual("SOBRE EL 80% · PRIORIDAD BAJA EN ESPERA", yard.StatusText);
+            Assert.AreEqual("SOBRE EL 80 % · PRIORIDAD BAJA EN ESPERA", yard.StatusText);
             Assert.AreEqual("500", Chip(ItemKeys.Scrap).CapacityText, "Prioridad alta: el patio aún admite chatarra hasta su cubeta.");
             StringAssert.Contains("MERMA POR FALTA DE ESPACIO 0 KG", w.SummaryText);
         }

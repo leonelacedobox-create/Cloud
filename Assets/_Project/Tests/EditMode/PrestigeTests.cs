@@ -675,7 +675,7 @@ namespace Retaguardia.Tests
             StringAssert.Contains(" DE HITOS DEL MANDO", model.NextText);
         }
 
-        // ---------------------------------------------------------------- Textos compuestos (0.0.94)
+        // ---------------------------------------------------------------- Textos compuestos (0.0.95)
 
         /// <summary>Lo que el panel REPLIEGUE decía con sus concatenaciones de la 0.0.88, frente a lo que dice ahora.</summary>
         private int OldAndNow(PrestigeModel m, string where)

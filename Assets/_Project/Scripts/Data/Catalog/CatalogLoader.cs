@@ -172,7 +172,9 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Registros de la partida guardada (0.0.93): clave, sección, versión de alta y legado; y los retirados.</summary>
         public const string Persistence = "persistence";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends, Glossary, Instruction, Notices, Palette, Records, Weather, Display, Inspection, Opening, Absence, Persistence };
+        public const string Style = "style";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends, Glossary, Instruction, Notices, Palette, Records, Weather, Display, Inspection, Opening, Absence, Persistence, Style };
     }
 
     /// <summary>
@@ -434,6 +436,14 @@ namespace Retaguardia.Data.Catalog
             PersistenceValidator.Validate(reader, persistence);
             reader.ThrowIfErrors();
 
+            var style = reader.ParseAll(CatalogDocuments.Style, true, o => ParseStyle(o));
+            style.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind)
+                : a.Section != b.Section ? string.CompareOrdinal(a.Section, b.Section)
+                : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            List<StyleAbbreviation> abbreviations = StyleAbbreviations(reader, style);
+            StyleValidator.Validate(reader, style, abbreviations);
+            reader.ThrowIfErrors();
+
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             vehicles.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             sectors.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -532,7 +542,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<InspectionDefinition>(inspection, "Ficha técnica"),
                 new DefinitionTable<OpeningDefinition>(opening, "Plan de apertura"),
                 new DefinitionTable<AbsenceDefinition>(absence, "Parte de ausencia"),
-                new DefinitionTable<PersistenceDefinition>(persistence, "Registro de partida"));
+                new DefinitionTable<PersistenceDefinition>(persistence, "Registro de partida"),
+                new StyleCatalog(style, abbreviations));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -1077,6 +1088,78 @@ namespace Retaguardia.Data.Catalog
             return d;
         }
 
+        private static StyleDefinition ParseStyle(JsonObject o)
+        {
+            StyleKind kind = o.GetEnum<StyleKind>("kind");
+            var d = new StyleDefinition
+            {
+                Id = CatalogReader.Id(o, "sty."),
+                Kind = kind,
+                Name = CatalogReader.Label(o, "name"),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000, 0),
+                Description = o.GetString("description", string.Empty).Trim(),
+            };
+            if (kind == StyleKind.Section) return d;
+            d.Section = o.GetString("section").Trim();
+            d.Forms = Strings(o, "forms");
+            d.Use = o.GetString("use", string.Empty).Trim();
+            d.Pattern = o.GetString("pattern", string.Empty);
+            d.CaseSensitive = o.GetBool("caseSensitive", false);
+            d.Scope = o.Has("scope") ? o.GetEnum<StyleScope>("scope") : StyleScope.All;
+            if (kind == StyleKind.Family)
+            {
+                d.Class = o.GetEnum<AbbreviationClass>("class");
+                d.Sources = Strings(o, "sources");
+                d.Kinds = Strings(o, "kinds");
+                d.MaxLength = CatalogReader.Integer(o, "maxLength", 0, 100);
+                d.Mnemonic = o.GetBool("mnemonic", false);
+                d.Glossary = o.GetBool("glossary", false);
+            }
+
+            if (kind == StyleKind.Legend) d.Abbr = o.GetString("abbr").Trim();
+            return d;
+        }
+
+        /// <summary>Índice de abreviaturas: cada campo que cita una familia, leído del documento original.</summary>
+        private static List<StyleAbbreviation> StyleAbbreviations(CatalogReader reader, List<StyleDefinition> style)
+        {
+            var list = new List<StyleAbbreviation>();
+            var legend = new Dictionary<string, StyleDefinition>(StringComparer.Ordinal);
+            foreach (StyleDefinition d in style)
+                if (d.Kind == StyleKind.Legend && !legend.ContainsKey(d.Abbr)) legend[d.Abbr] = d;
+            var documents = new Dictionary<string, IReadOnlyList<JsonObject>>(StringComparer.Ordinal);
+            foreach (StyleDefinition f in style)
+            {
+                if (f.Kind != StyleKind.Family) continue;
+                for (int k = 0; k < f.Sources.Length; k++)
+                {
+                    string source = f.Sources[k];
+                    string kind = k < f.Kinds.Length ? f.Kinds[k] : f.Description;
+                    int dot = source.IndexOf('.');
+                    if (dot <= 0) continue;
+                    string doc = source.Substring(0, dot), field = source.Substring(dot + 1);
+                    if (!documents.TryGetValue(doc, out IReadOnlyList<JsonObject> entries)) documents[doc] = entries = reader.Entries(doc, false);
+                    foreach (JsonObject e in entries)
+                    {
+                        string abbr = e.GetString(field, string.Empty).Trim();
+                        if (abbr.Length == 0) continue;
+                        list.Add(new StyleAbbreviation
+                        {
+                            Abbr = abbr,
+                            Meaning = e.GetString("name", e.GetString("id", string.Empty)).Trim(),
+                            Family = f,
+                            Source = source,
+                            EntryId = e.GetString("id", "?"),
+                            Legend = legend.TryGetValue(abbr, out StyleDefinition l) ? l : null,
+                            Kind = kind,
+                        });
+                    }
+                }
+            }
+
+            return list;
+        }
+
         private static PersistenceDefinition ParsePersistence(JsonObject o)
         {
             PersistenceKind kind = o.GetEnum<PersistenceKind>("kind");
@@ -1274,6 +1357,7 @@ namespace Retaguardia.Data.Catalog
             {
                 case GlossaryKind.Section:
                     d.Tabs = Strings(o, "tabs");
+                    d.General = o.GetBool("general", false);
                     break;
                 case GlossaryKind.Term:
                     d.Section = o.GetString("section").Trim();

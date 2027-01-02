@@ -37,7 +37,7 @@ using Retaguardia.Progression.Unlocks;
 
 namespace Retaguardia.Tests
 {
-    /// <summary>0.0.94: compositor de textos de estado sin asignaciones mientras el texto no cambia.</summary>
+    /// <summary>0.0.95: compositor de textos de estado sin asignaciones mientras el texto no cambia.</summary>
     public sealed class TextComposerTests
     {
         [Test]
@@ -75,7 +75,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// 0.0.94: las líneas de un diario que crece por la cabeza. Cada entrada conserva la línea que se compuso para ella aunque
+        /// 0.0.95: las líneas de un diario que crece por la cabeza. Cada entrada conserva la línea que se compuso para ella aunque
         /// entren otras por delante, el diario llegue a su tope, se muestren solo las primeras o dos entradas digan lo mismo a la
         /// misma hora; solo se componen las que no se mostraban (una copia del texto en otra cadena es otra entrada), lo
         /// olvidado se vuelve a componer y recomponer sin entradas nuevas no asigna.
@@ -318,7 +318,7 @@ namespace Retaguardia.Tests
         [Test]
         public void AListOfAmountsDescribesAsTheBundleItWouldMake()
         {
-            // 0.0.94: lo que falta de un plan se escribe sin crear el lote: artículos repetidos, ceros delante y detrás, en
+            // 0.0.95: lo que falta de un plan se escribe sin crear el lote: artículos repetidos, ceros delante y detrás, en
             // cualquier orden, y listas vacías o solo con ceros.
             var t = new TextComposer(2);
             using (GameManager game = GameComposition.CreateGame(TestGames.Config()))
@@ -363,7 +363,7 @@ namespace Retaguardia.Tests
         [Test]
         public void TheHoursOfTheFactoryFuelAndPlantsReadExactlyAsTheirStrings()
         {
-            // Las horas que el plano, el combustible y las plantas componen sin crear cadenas (0.0.94), en los bordes de cada formato.
+            // Las horas que el plano, el combustible y las plantas componen sin crear cadenas (0.0.95), en los bordes de cada formato.
             var t = new TextComposer(2);
             double[] values =
             {
@@ -381,7 +381,7 @@ namespace Retaguardia.Tests
         [Test]
         public void TheDashboardPiecesReadExactlyAsTheirStrings()
         {
-            // Trozos, recortes y lo que el tablero compone con las piezas de la flota y de los lotes (0.0.94).
+            // Trozos, recortes y lo que el tablero compone con las piezas de la flota y de los lotes (0.0.95).
             var t = new TextComposer(4);
             Assert.AreEqual("ab·cd", t.Begin().Add("ab").Add("·cd".AsSpan()).ToString());
             Assert.AreEqual("ab", t.Begin().Add("ab").Add(ReadOnlySpan<char>.Empty).ToString());
@@ -395,7 +395,7 @@ namespace Retaguardia.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => t.Begin().Add("abc").Truncate(4));
             Assert.Throws<ArgumentOutOfRangeException>(() => t.Begin().Add("abc").Truncate(-1));
 
-            // Lo último compuesto buscado en lo anterior, como IndexOf ordinal sobre la cadena de antes (0.0.94).
+            // Lo último compuesto buscado en lo anterior, como IndexOf ordinal sobre la cadena de antes (0.0.95).
             string[] lists = { string.Empty, "PRS-1 (LAT)", "MAN (LAT), MAN (PÓL)", "XPRS-1 (LAT), MUE (C9)", "A, A", "aAá, ÁA" };
             string[] parts = { "PRS-1 (LAT)", "MAN (LAT)", "MAN (LA", "LAT)", "A", "a", "á", "Á", ", ", "(C9)" };
             foreach (string list in lists)
@@ -503,7 +503,7 @@ namespace Retaguardia.Tests
         public void PrintedFiguresChangeExactlyWhenTheirTextChanges()
         {
             // Por qué hace falta: los formatos no redondean igual en los puntos medios. Una firma con Math.Round y un texto con
-            // "0.0" o "0" se desfasaban (antes de la 0.0.94, en el combustible, el taller, las plantas y el diagnóstico).
+            // "0.0" o "0" se desfasaban (antes de la 0.0.95, en el combustible, el taller, las plantas y el diagnóstico).
             Assert.AreEqual("0.3", 0.25.ToString("0.0", CultureInfo.InvariantCulture));
             Assert.AreEqual("0.2", 0.25.ToString("F1", CultureInfo.InvariantCulture));
             Assert.AreEqual(2, Math.Round(0.25 * 10));
@@ -561,7 +561,7 @@ namespace Retaguardia.Tests
         [Test]
         public void TheFrontFiguresReadExactlyAsTheirStrings()
         {
-            // Las cifras que el frente compone sin crear cadenas (0.0.94), en los bordes de cada redondeo y formato.
+            // Las cifras que el frente compone sin crear cadenas (0.0.95), en los bordes de cada redondeo y formato.
             var t = new TextComposer(2);
             double[] values =
             {
@@ -630,7 +630,7 @@ namespace Retaguardia.Tests
         [Test]
         public void TheRearFiguresReadExactlyAsTheirStrings()
         {
-            // Las cifras que componen el personal y la moral al recomponer (0.0.94), en los bordes de cada redondeo.
+            // Las cifras que componen el personal y la moral al recomponer (0.0.95), en los bordes de cada redondeo.
             var t = new TextComposer(2);
             var swept = new List<double>
             {
@@ -687,7 +687,7 @@ namespace Retaguardia.Tests
         [Test]
         public void TheSalvageFiguresReadExactlyAsTheirStrings()
         {
-            // Las cifras que compone el salvamento al recomponer (0.0.94), en los bordes de cada redondeo, y las cantidades
+            // Las cifras que compone el salvamento al recomponer (0.0.95), en los bordes de cada redondeo, y las cantidades
             // de cada artículo del catálogo, con la unidad en singular y en plural.
             var t = new TextComposer(2);
             var swept = new List<double>
@@ -749,7 +749,7 @@ namespace Retaguardia.Tests
         [Test]
         public void TheConvoyFiguresReadExactlyAsTheirStrings()
         {
-            // Las cifras y los textos que compone el panel de convoyes al recomponer (0.0.94): litros, cuentas y horas en los
+            // Las cifras y los textos que compone el panel de convoyes al recomponer (0.0.95): litros, cuentas y horas en los
             // bordes de cada redondeo, la política de escolta, el itinerario y su riesgo entre cada par de nodos (con rutas
             // cerradas y con los tres criterios) y el motivo por el que no cabe un manifiesto.
             var t = new TextComposer(2);
@@ -847,7 +847,7 @@ namespace Retaguardia.Tests
         [Test]
         public void TheFrontPhrasesReadExactlyAsTheirStrings()
         {
-            // Las frases del frente compuestas sin crear cadenas (0.0.94) frente a sus versiones con cadena, minuto a minuto
+            // Las frases del frente compuestas sin crear cadenas (0.0.95) frente a sus versiones con cadena, minuto a minuto
             // mientras el frente combate, y con valores de fuera de la partida.
             using (GameManager game = GameComposition.CreateGame(TestGames.Config()))
             {
@@ -979,7 +979,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// Los textos de un panel (0.0.94), con su ruta, también los de sus filas: para comprobar que el panel que conserva
+    /// Los textos de un panel (0.0.95), con su ruta, también los de sus filas: para comprobar que el panel que conserva
     /// sus textos dice lo mismo que uno recién creado y que un texto que no cambia sigue siendo la misma cadena.
     /// </summary>
     internal static class PanelTexts

@@ -221,7 +221,7 @@ namespace Retaguardia.Logistics.Chain
         private readonly Dictionary<string, string> _fuelKeys = new Dictionary<string, string>(StringComparer.Ordinal);
 
         /// <summary>
-        /// <see cref="Key"/> compuesta una vez por destino y clase (0.0.94): el ciclo de
+        /// <see cref="Key"/> compuesta una vez por destino y clase (0.0.95): el ciclo de
         /// sostenimiento la pedía dos veces por orden permanente y una por puesto en cada pasada.
         /// </summary>
         internal string KeyOf(string targetId, bool fuel)

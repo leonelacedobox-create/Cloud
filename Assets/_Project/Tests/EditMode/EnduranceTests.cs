@@ -224,8 +224,8 @@ namespace Retaguardia.Tests
             Assert.AreEqual("3 H 20 MIN", EnduranceState.Duration(3 + 1.0 / 3 + 1e-9));
             Assert.AreEqual("31 H", EnduranceState.Duration(31.7));
             Assert.AreEqual("MÁS DE 72 H", EnduranceState.ForecastText(double.PositiveInfinity));
-            Assert.AreEqual("7.62 MM", EnduranceState.CaliberText(_catalog.Calibers.Require("cal.762")));
-            Assert.AreEqual("9 MM", EnduranceState.CaliberText(_catalog.Calibers.Require("cal.9mm")));
+            Assert.AreEqual("7.62MM", EnduranceState.CaliberText(_catalog.Calibers.Require("cal.762")));
+            Assert.AreEqual("9MM", EnduranceState.CaliberText(_catalog.Calibers.Require("cal.9mm")));
             Assert.AreEqual("GRANADAS", EnduranceState.RoundsWord(_catalog.Calibers.Require("cal.mortar")));
         }
 
@@ -315,7 +315,7 @@ namespace Retaguardia.Tests
             LogEntry flash = Latest("PN: TIEMPO RESTANTE DE COMBATE AGOTÁNDOSE");
             Assert.IsTrue(flash.IsValid);
             Assert.AreEqual(Precedence.Flash, flash.Precedence);
-            StringAssert.Contains("LIMITA 7.62 MM: " + SquadOf(Pn, "sqd.mg").Rounds + " DISPAROS A MANO Y 0 EN EL DEPÓSITO DEL PUESTO", flash.Message);
+            StringAssert.Contains("LIMITA 7.62MM: " + SquadOf(Pn, "sqd.mg").Rounds + " DISPAROS A MANO Y 0 EN EL DEPÓSITO DEL PUESTO", flash.Message);
             Assert.Less(SquadOf(Pn, "sqd.mg").Rounds, SquadOf(Pn, "sqd.mg").Definition.Burst, "Lo que queda no alcanza para una ráfaga.");
             StringAssert.Contains("DISPAROS/H EN LAS ÚLTIMAS 3 H. NADA EN CAMINO. MUNICIÓN DE 7.62 AGOTADA EN EL SECTOR", flash.Message);
             Assert.AreEqual(1, e.Alerts);
@@ -450,15 +450,15 @@ namespace Retaguardia.Tests
             Assert.IsTrue(p.Alert);
             Assert.AreEqual("AGOTÁNDOSE", p.LevelLabel);
             Assert.AreEqual("0 MIN", p.HoursText);
-            StringAssert.StartsWith("LIMITA 7.62 MM: " + SquadOf(Pn, "sqd.mg").Rounds + " DISPAROS A MANO", p.LimitText);
+            StringAssert.StartsWith("LIMITA 7.62MM: " + SquadOf(Pn, "sqd.mg").Rounds + " DISPAROS A MANO", p.LimitText);
             StringAssert.StartsWith("PREVISIÓN CON EL PERFIL DE FUEGO DE 24 H: ", p.ForecastText);
             Assert.AreEqual(Of(Pn).Lines.Count(l => l.InUse), p.Calibers.Count);
-            EnduranceCaliberRow c762 = p.Calibers.Single(c => c.Title.StartsWith("7.62 MM"));
+            EnduranceCaliberRow c762 = p.Calibers.Single(c => c.Title.StartsWith("7.62MM"));
             Assert.IsTrue(c762.Limiting);
             Assert.IsTrue(c762.Alert);
             StringAssert.Contains("· LIMITA", c762.HoursText);
             Assert.AreEqual("A MANO " + SquadOf(Pn, "sqd.mg").Rounds + " · DEPÓSITO 0", c762.StockText);
-            StringAssert.StartsWith("9 MM · ARMA PERSONAL · ", p.Calibers.Single(c => c.Title.StartsWith("9 MM")).Title);
+            StringAssert.StartsWith("9MM · ARMA PERSONAL · ", p.Calibers.Single(c => c.Title.StartsWith("9MM")).Title);
             Assert.AreEqual(Sector(Pn).Squads.Count(q => q.Status == SquadStatus.Posted), p.Squads.Count);
             EnduranceSquadRow mgRow = p.Squads.Single(s => s.Callsign == SquadOf(Pn, "sqd.mg").Callsign);
             Assert.IsTrue(mgRow.Low, "Sin munición a mano.");

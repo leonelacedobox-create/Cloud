@@ -77,7 +77,7 @@ namespace Retaguardia.Presentation
 
         public double Amount { get; internal set; }
 
-        /// <summary>Unidades enteras que hay en Base Central, las de «EN BASE» (0.0.94; antes, la cantidad exacta).</summary>
+        /// <summary>Unidades enteras que hay en Base Central, las de «EN BASE» (0.0.95; antes, la cantidad exacta).</summary>
         public double Stock { get; internal set; }
 
         /// <summary>Paso de los botones ± (palé 1, cajas 10, repuestos 10, gasóleo 100 L).</summary>
@@ -166,7 +166,7 @@ namespace Retaguardia.Presentation
     {
         private readonly List<ConvoySectorRow> _sectors = new List<ConvoySectorRow>();
         private readonly List<ConvoyRow> _convoys = new List<ConvoyRow>();
-        // 0.0.94: las filas del refresco anterior, mientras cada convoy recupera la suya, y las que dejaron los que terminaron.
+        // 0.0.95: las filas del refresco anterior, mientras cada convoy recupera la suya, y las que dejaron los que terminaron.
         private readonly List<ConvoyRow> _convoysBefore = new List<ConvoyRow>();
         private readonly List<ConvoyRow> _spareConvoys = new List<ConvoyRow>();
         private readonly List<int> _serials = new List<int>();
@@ -179,7 +179,7 @@ namespace Retaguardia.Presentation
         private readonly List<ManifestUnitRow> _manifestUnits = new List<ManifestUnitRow>();
         private readonly List<FleetUnit> _units = new List<FleetUnit>();
         private List<ItemId> _cargoItems;
-        // 0.0.94: la fila de cada artículo transportable, en el orden de _cargoItems (null hasta que sale por primera vez).
+        // 0.0.95: la fila de cada artículo transportable, en el orden de _cargoItems (null hasta que sale por primera vez).
         private ManifestRow[] _cargoRows;
         private GameCatalog _cargoCatalog;
         private (int State, long Stock, int Fleet, long Ready) _manifestKey = (-1, -1, -1, -1);
@@ -291,7 +291,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.94): la firma común de la logística.
+            // Puerta de refresco (0.0.95): la firma común de la logística.
             _gate.Begin(game);
             LogisticsSignature.Add(_gate, game.Context);
             if (!_gate.End()) return;
@@ -306,7 +306,7 @@ namespace Retaguardia.Presentation
 
             // Composición de la próxima orden rápida (igual para todos los destinos).
             int pallets = ConvoyPlanner.ComposePallets(state.Catalog, fleet, stock, dock, state.PalletsPerConvoy, _serials, _cargo);
-            // Al recomponer, los textos se componen en un búfer y conservan la cadena que dice lo mismo (0.0.94). El avance de
+            // Al recomponer, los textos se componen en un búfer y conservan la cadena que dice lo mismo (0.0.95). El avance de
             // la próxima orden de palés se escribe ya en su texto, antes de que la cisterna rehaga la lista de unidades.
             TextComposer t = _text;
             int stocked = 0;
@@ -320,7 +320,7 @@ namespace Retaguardia.Presentation
             StockText = t.Text(StockText);
             bool generalReady = AnyReady(fleet, CargoRestriction.General);
             // Del gasóleo de Base Central, el panel lee la carga de la próxima cisterna y los litros enteros que escribe
-            // (0.0.94): no recompone por cada litro que se gaste.
+            // (0.0.95): no recompone por cada litro que se gaste.
             double load = fleet.HasFuelItem ? stock.View(fleet.FuelItem, ConvoyPlanner.TankerLoad, KeepLiters, state.LitersPerTanker) : 0;
             double liters = fleet.HasFuelItem ? ConvoyPlanner.ComposeFuel(fleet, load, fleet.FuelItem, state.LitersPerTanker, _serials, _cargo) : 0;
             double spare = fleet.HasFuelItem ? stock.View(fleet.FuelItem, SpareShown, KeepLiters) : 0;
@@ -374,7 +374,7 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>"3 EMBOSCADAS (1 RECHAZADA POR LA ESCOLTA) · 2 AVERÍAS · 1.2 T DE CARGA PERDIDA · 4 LOTES DE REPUESTOS EN REPARACIONES".</summary>
-        /// <summary>El mismo texto que <see cref="IncidentsOf"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="IncidentsOf"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
         public static TextComposer AddIncidentsOf(TextComposer into, ConvoyState state)
         {
             if (state == null || state.TotalAmbushes == 0 && state.TotalBreakdowns == 0) return into.Add("SIN INCIDENCIAS EN RUTA");
@@ -486,7 +486,7 @@ namespace Retaguardia.Presentation
             return F0(Math.Floor(unit.Ammo + 1e-9)) + "/" + unit.Loadout + " CAJAS";
         }
 
-        /// <summary>El mismo texto que <see cref="AmmoOf"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="AmmoOf"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
         public static TextComposer AddAmmoOf(TextComposer into, FleetUnit unit)
         {
             if (unit == null || unit.Loadout <= 0) return into;
@@ -561,7 +561,7 @@ namespace Retaguardia.Presentation
             }
             else
             {
-                // La vuelta de un convoy de depósito: el riesgo del itinerario, sin componerlo (0.0.94).
+                // La vuelta de un convoy de depósito: el riesgo del itinerario, sin componerlo (0.0.95).
                 back = ConvoyHazards.PlannedRisk(network, c.Target, c.Origin, c.SpeedKmh);
             }
 
@@ -609,7 +609,7 @@ namespace Retaguardia.Presentation
         /// </summary>
         /// <summary>
         /// Lo que la fila del manifiesto de un artículo muestra de lo que hay en Base Central, con <c>a</c> la cantidad del
-        /// manifiesto (0.0.94): <see cref="Unlisted"/> si la fila no sale (nada pedido y menos de una unidad),
+        /// manifiesto (0.0.95): <see cref="Unlisted"/> si la fila no sale (nada pedido y menos de una unidad),
         /// <see cref="Lacking"/> si pide más de lo que hay y, si no, las unidades enteras de «EN BASE». Las unidades
         /// enteras nunca son negativas cuando la fila sale y no falta nada, así que no se confunden con las otras dos.
         /// </summary>
@@ -620,7 +620,7 @@ namespace Retaguardia.Presentation
 
         private const double Lacking = -2;
 
-        /// <summary>Litros enteros que escribe «GASÓLEO PARA CISTERNAS»: lo que hay sobre la reserva <c>a</c> (0.0.94).</summary>
+        /// <summary>Litros enteros que escribe «GASÓLEO PARA CISTERNAS»: lo que hay sobre la reserva <c>a</c> (0.0.95).</summary>
         private static readonly StockView SpareShown = (have, keep, unused) => TextComposer.PrintedWhole(Math.Max(0, have - keep));
 
         private string BindManifest(ConvoyState state, FleetState fleet, Stockpile stock)
@@ -653,11 +653,11 @@ namespace Retaguardia.Presentation
                 double shown = stock.View(id, ManifestShown, amount);
                 if (shown == Unlisted) continue;
                 bool lacking = shown == Lacking;
-                // Solo el primer artículo que falta dice cuánto falta, y para eso lee lo que hay exacto (0.0.94).
+                // Solo el primer artículo que falta dice cuánto falta, y para eso lee lo que hay exacto (0.0.95).
                 double have = lacking && !shortSeen ? stock.Get(id) : 0;
                 double whole = !lacking ? shown : !shortSeen ? Math.Floor(have + 1e-9) : stock.View(id, Stockpile.Whole);
                 CargoDefinition rule = catalog.CargoOf(id);
-                // Cada artículo conserva su fila aunque otro entre en la lista o salga de ella (0.0.94): no se crean filas
+                // Cada artículo conserva su fila aunque otro entre en la lista o salga de ella (0.0.95): no se crean filas
                 // y sus textos se comparan con los del mismo artículo, no con los del que ocupaba antes su puesto.
                 ManifestRow row = _cargoRows[i] ?? (_cargoRows[i] = new ManifestRow());
                 if (_manifest.Count <= n) _manifest.Add(row);
@@ -772,7 +772,7 @@ namespace Retaguardia.Presentation
 
         private void BindUnits(GameCatalog catalog, IReadOnlyList<ConvoyLoad> manifest, LoadPlan plan)
         {
-            // Las filas se reutilizan: cada una se rehace entera (0.0.94).
+            // Las filas se reutilizan: cada una se rehace entera (0.0.95).
             TextComposer t = _text;
             for (int u = 0; u < _units.Count && u < plan.Units; u++)
             {
@@ -890,7 +890,7 @@ namespace Retaguardia.Presentation
         private void BindConvoys(ConvoyState state, FleetState fleet, RouteNetworkState network)
         {
             int n = state.Convoys.Count;
-            // Cada convoy conserva su fila aunque termine uno de los de delante (0.0.94): sus textos se comparan con los suyos.
+            // Cada convoy conserva su fila aunque termine uno de los de delante (0.0.95): sus textos se comparan con los suyos.
             // Las filas de los que terminaron quedan de reserva para los nuevos, y solo se crea otra si no queda ninguna.
             _convoysBefore.Clear();
             for (int i = 0; i < _convoys.Count; i++) _convoysBefore.Add(_convoys[i]);
@@ -962,7 +962,7 @@ namespace Retaguardia.Presentation
             }
         }
 
-        /// <summary>La fila que tenía en el refresco anterior el convoy <paramref name="number"/>, que deja de estar libre; null si no tenía (0.0.94).</summary>
+        /// <summary>La fila que tenía en el refresco anterior el convoy <paramref name="number"/>, que deja de estar libre; null si no tenía (0.0.95).</summary>
         private ConvoyRow TakeRow(int number)
         {
             for (int i = 0; i < _convoysBefore.Count; i++)
@@ -983,7 +983,7 @@ namespace Retaguardia.Presentation
             return c.Label + " · " + (c.Origin.Kind == RouteNodeKind.Base ? string.Empty : c.Origin.Callsign + " › ") + c.Target.Callsign;
         }
 
-        /// <summary>El mismo texto que <see cref="TitleOf"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="TitleOf"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
         public static TextComposer AddTitleOf(TextComposer into, Convoy c)
         {
             into.Add(ConvoyState.ConvoyPrefix).Add(c.Number).Add(" · ");
@@ -992,7 +992,7 @@ namespace Retaguardia.Presentation
             return into.Add(c.Target.Callsign);
         }
 
-        /// <summary>El mismo texto que <see cref="PhaseOf"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="PhaseOf"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
         public static TextComposer AddPhaseOf(TextComposer into, RouteNetworkState network, Convoy c)
         {
             double eta = ConvoySystem.EtaMinutes(network, c);
@@ -1184,7 +1184,7 @@ namespace Retaguardia.Presentation
         /// <summary>"CONVOYES: 2 EN SERVICIO · 1 DETENIDO · 576 CAJAS ENTREGADAS".</summary>
         public static string DashboardText(GameManager game) => AddDashboardText(new TextComposer(), game).ToString();
 
-        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
         public static TextComposer AddDashboardText(TextComposer into, GameManager game)
         {
             ConvoyState state;

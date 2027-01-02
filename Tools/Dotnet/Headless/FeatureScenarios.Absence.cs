@@ -93,7 +93,7 @@ namespace Retaguardia.Headless
                     }
                     else
                     {
-                        // Tampoco cuenta la pausa de una recolección parcial (0.0.94): tras la suite entera, el montón guarda la basura
+                        // Tampoco cuenta la pausa de una recolección parcial (0.0.95): tras la suite entera, el montón guarda la basura
                         // de los escenarios anteriores, y esa pausa llevaba un cuadro por encima de 60 ms también en la base.
                         double pause = (GC.GetTotalPauseDuration() - paused).TotalMilliseconds;
                         worstPause = Math.Max(worstPause, pause);

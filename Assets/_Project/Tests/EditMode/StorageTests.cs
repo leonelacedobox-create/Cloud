@@ -87,7 +87,7 @@ namespace Retaguardia.Tests
 
             Run(new SetFillPriorityCommand(EconomyState.BaseLocationId, ItemKeys.Ammo9, FillPriority.High));
             Assert.AreEqual(60 / 0.012, b.Free(Id(ItemKeys.Ammo9)), 1e-6, "Alta: puede ocupar el 5% restante.");
-            Assert.IsTrue(_game.Log.FindLatestContaining("PRIORIDAD DE LLENADO DE CARTUCHOS 9MM: ALTA (POLVORÍN, HASTA EL 100%)").IsValid);
+            Assert.IsTrue(_game.Log.FindLatestContaining("PRIORIDAD DE LLENADO DE CARTUCHOS 9MM: ALTA (POLVORÍN, HASTA EL 100 %)").IsValid);
 
             Run(new SetFillPriorityCommand(EconomyState.BaseLocationId, ItemKeys.Powder, FillPriority.Low));
             Assert.AreEqual(0, b.Free(Id(ItemKeys.Powder)), 1e-9, "Baja: el polvorín ya supera el 80%.");
@@ -106,7 +106,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(300, b.Get(scrap), "El límite no destruye existencias.");
             Assert.AreEqual(0, b.Free(scrap));
             Assert.AreEqual(RoomLimit.StockLimit, b.NoRoomReason(scrap));
-            Assert.IsTrue(_game.Log.FindLatestContaining("LÍMITE DE STOCK DE CHATARRA FIJADO EN 100 KG").IsValid);
+            Assert.IsTrue(_game.Log.FindLatestContaining("LÍMITE DE EXISTENCIAS DE CHATARRA FIJADO EN 100 KG").IsValid);
 
             b.SetAmount(scrap, 95);
             _game.Enqueue(new ManualOrderCommand("rec.manual.scrap", 3));
@@ -115,11 +115,11 @@ namespace Retaguardia.Tests
             ManualStation station;
             _game.Context.Services.Get<ManualProductionState>().TryGet("rec.manual.scrap", out station);
             Assert.AreEqual(BlockReason.StorageFull, station.Block);
-            StringAssert.Contains("LÍMITE DE STOCK ALCANZADO EN CHATARRA", station.BlockDetail);
+            StringAssert.Contains("LÍMITE DE EXISTENCIAS ALCANZADO EN CHATARRA", station.BlockDetail);
 
             Run(new SetStockLimitCommand(EconomyState.BaseLocationId, ItemKeys.Scrap, -1));
             Assert.IsFalse(b.HasLimit(scrap));
-            Assert.IsTrue(_game.Log.FindLatestContaining("LÍMITE DE STOCK DE CHATARRA RETIRADO").IsValid);
+            Assert.IsTrue(_game.Log.FindLatestContaining("LÍMITE DE EXISTENCIAS DE CHATARRA RETIRADO").IsValid);
             _game.Step(10);
             Assert.AreNotEqual(BlockReason.StorageFull, station.Block, "Sin límite, el puesto reanuda.");
         }
@@ -139,11 +139,11 @@ namespace Retaguardia.Tests
             b.SetAmount(scrap, 410);
             _game.Step(tps);
             Assert.AreEqual(FillAlert.Warning, _storage.AlertOf(key));
-            Assert.IsTrue(_game.Log.FindLatestContaining("CHATARRA AL 82% DE SU CAPACIDAD (410/500 KG) EN BASE CENTRAL").IsValid);
+            Assert.IsTrue(_game.Log.FindLatestContaining("CHATARRA AL 82 % DE SU CAPACIDAD (410/500 KG) EN BASE CENTRAL").IsValid);
             b.SetAmount(scrap, 500);
             _game.Step(tps);
             Assert.AreEqual(FillAlert.Full, _storage.AlertOf(key));
-            LogEntryAssert(Core.Logging.Precedence.Priority, "CHATARRA AL 100% DE SU CAPACIDAD (500/500 KG)");
+            LogEntryAssert(Core.Logging.Precedence.Priority, "CHATARRA AL 100 % DE SU CAPACIDAD (500/500 KG)");
 
             b.SetAmount(scrap, 380);
             _game.Step(tps);
@@ -167,8 +167,8 @@ namespace Retaguardia.Tests
             _game.Step(_game.Config.TicksPerSecond);
             Facility magazine = Facility("fac.base.magazine");
             Assert.AreEqual(FillAlert.Warning, _storage.AlertOf(StorageState.FacilityKey(magazine)));
-            Assert.IsTrue(_game.Log.FindLatestContaining("POLVORÍN AL 83% (997.98/1.2K KG). PRIORIDAD BAJA EN ESPERA").IsValid
-                || _game.Log.FindLatestContaining("POLVORÍN AL 83%").IsValid);
+            Assert.IsTrue(_game.Log.FindLatestContaining("POLVORÍN AL 83 % (997.98/1.2K KG). PRIORIDAD BAJA EN ESPERA").IsValid
+                || _game.Log.FindLatestContaining("POLVORÍN AL 83 %").IsValid);
 
             _game.Context.Services.Get<UnlockState>().GrantSilently("unl.storage.works");
             b.SetAmount(Id(ItemKeys.Scrap), 200);
@@ -177,7 +177,7 @@ namespace Retaguardia.Tests
             Assert.IsTrue(buy.Succeeded, buy.Status.ToString());
             Assert.AreEqual(1500, magazine.Capacity, 1e-9, "Polvorín reforzado +25%: también el depósito compartido.");
             _game.Step(_game.Config.TicksPerSecond);
-            Assert.AreEqual(FillAlert.Clear, _storage.AlertOf(StorageState.FacilityKey(magazine)), "997.98/1500 = 67%.");
+            Assert.AreEqual(FillAlert.Clear, _storage.AlertOf(StorageState.FacilityKey(magazine)), "997.98/1500 = 67 %.");
         }
 
         [Test]
@@ -201,9 +201,9 @@ namespace Retaguardia.Tests
                 Assert.AreEqual(150, eco.Base.Limit(Id(ItemKeys.Brass)));
                 Assert.AreEqual(FillPriority.Low, storage.LayoutOf(EconomyState.BaseLocationId).PriorityOf(Id(ItemKeys.Scrap)));
                 Assert.AreEqual(FillAlert.Warning, storage.AlertOf(StorageState.ItemKey(eco.Base, Id(ItemKeys.Scrap))));
-                long before = load.Game.Log.FindLatestContaining("CHATARRA AL 90%").Sequence;
+                long before = load.Game.Log.FindLatestContaining("CHATARRA AL 90 %").Sequence;
                 load.Game.Step(_game.Config.TicksPerSecond);
-                Assert.AreEqual(before, load.Game.Log.FindLatestContaining("CHATARRA AL 90%").Sequence, "Tras cargar no se repite la alerta ya emitida.");
+                Assert.AreEqual(before, load.Game.Log.FindLatestContaining("CHATARRA AL 90 %").Sequence, "Tras cargar no se repite la alerta ya emitida.");
             }
             finally
             {

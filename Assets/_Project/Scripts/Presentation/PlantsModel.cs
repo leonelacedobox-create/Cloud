@@ -120,7 +120,7 @@ namespace Retaguardia.Presentation
         private readonly List<PlantCard> _cards = new List<PlantCard>();
         private readonly StringBuilder _sb = new StringBuilder();
 
-        // 0.0.94: el resumen y el progreso de cada planta se componen aquí; solo se crea la cadena del que dice otra cosa.
+        // 0.0.95: el resumen y el progreso de cada planta se componen aquí; solo se crea la cadena del que dice otra cosa.
         private readonly TextComposer _text = new TextComposer();
         private int _summaryKey = -1;
 
@@ -173,13 +173,13 @@ namespace Retaguardia.Presentation
             if (key != _summaryKey)
             {
                 _summaryKey = key;
-                // 0.0.94: compuesto; si la clave cambia y el texto no (el nivel medio redondea), conserva su cadena.
+                // 0.0.95: compuesto; si la clave cambia y el texto no (el nivel medio redondea), conserva su cadena.
                 SummaryText = n == 0 ? string.Empty : AddSummary(_text.Begin(), n, levels, due, reforming, done).Text(SummaryText);
             }
         }
 
         /// <summary>
-        /// <see cref="SummaryText"/> compuesto en <paramref name="into"/> desde el estado de las plantas, sin sus tarjetas (0.0.94): el
+        /// <see cref="SummaryText"/> compuesto en <paramref name="into"/> desde el estado de las plantas, sin sus tarjetas (0.0.95): el
         /// cuadro de mando solo muestra esta línea, y antes guardaba un panel entero que componía cada tarjeta para ella. Sin plantas
         /// a la vista no añade nada.
         /// </summary>
@@ -189,7 +189,7 @@ namespace Retaguardia.Presentation
             return Count(game, out n, out levels, out due, out reforming, out done) && n > 0 ? AddSummary(into, n, levels, due, reforming, done) : into;
         }
 
-        /// <summary>Alguna planta a la vista tiene un hito alcanzado sin reformar (<see cref="DueCount"/>), sin componer el panel (0.0.94).</summary>
+        /// <summary>Alguna planta a la vista tiene un hito alcanzado sin reformar (<see cref="DueCount"/>), sin componer el panel (0.0.95).</summary>
         public static bool DashboardAlert(GameManager game)
         {
             int n, levels, due, reforming, done;
@@ -269,7 +269,7 @@ namespace Retaguardia.Presentation
                 machines += lines.Lines[i].Machines;
             }
 
-            // Compuesto en cada refresco y guardado si dice lo mismo (0.0.94). Antes, hasta la 0.0.94, solo se recomponía al
+            // Compuesto en cada refresco y guardado si dice lo mismo (0.0.95). Antes, hasta la 0.0.95, solo se recomponía al
             // cambiar las décimas enteras de horas, pero el texto las redondea: de x,x5 a la décima siguiente seguía atrasado.
             TextComposer t = _text.Begin();
             if (p.AtMaxLevel)
@@ -308,7 +308,7 @@ namespace Retaguardia.Presentation
                     v.Position = (double)(m.Level - 1) / (PlantDefinition.MaxLevel - 1);
                 }
 
-                // El nombre es el del hito, sin más: antes de la 0.0.94 se guardaba con el nivel y, si la tarjeta pasaba a otra
+                // El nombre es el del hito, sin más: antes de la 0.0.95 se guardaba con el nivel y, si la tarjeta pasaba a otra
                 // planta con los mismos niveles de hito, seguía con los nombres de la anterior.
                 v.Name = m.Name;
 
@@ -352,7 +352,7 @@ namespace Retaguardia.Presentation
             switch (status)
             {
                 case ReformOrderStatus.InProgress:
-                    // Compuesto en cada refresco y guardado si dice lo mismo (0.0.94). Antes solo se recomponía al cambiar el
+                    // Compuesto en cada refresco y guardado si dice lo mismo (0.0.95). Antes solo se recomponía al cambiar el
                     // minuto que falta, y el porcentaje avanza varias veces por minuto: decía «EN CURSO 0 %» hasta el minuto siguiente.
                     c.StatusKey = 1;
                     NumberFormatter.AddPercent(_text.Begin().Add("EN CURSO "), p.ReformProgress).Add(" · ").Add(Math.Ceiling(p.ReformRemaining), "0").Add(" MIN");
@@ -363,7 +363,7 @@ namespace Retaguardia.Presentation
                     key = 2_000_000 + (long)Math.Ceiling(left);
                     if (key != c.StatusKey)
                     {
-                        // 0.0.94: compuesto; asignaba la cadena, el número de horas y la lista de la concatenación cada
+                        // 0.0.95: compuesto; asignaba la cadena, el número de horas y la lista de la concatenación cada
                         // vez que faltaba una hora menos. Si la hora cambia y el texto no (de mil horas arriba se
                         // escriben en miles), conserva su cadena.
                         c.StatusKey = key;
@@ -376,7 +376,7 @@ namespace Retaguardia.Presentation
                     key = 3_000_000 + ShortfallKey(economy, m.Cost);
                     if (key != c.StatusKey)
                     {
-                        // 0.0.94: compuesto, sin el lote de lo que falta. Cada clave nueva es otra falta y dice otro texto:
+                        // 0.0.95: compuesto, sin el lote de lo que falta. Cada clave nueva es otra falta y dice otro texto:
                         // ninguna reforma pide mil unidades de nada, que se escribirían en miles.
                         c.StatusKey = key;
                         c.ReformStatus = AddShortfall(_text.Begin().Add("RECURSOS INSUFICIENTES · FALTAN "), economy, m.Cost, items).ToString();
@@ -430,7 +430,7 @@ namespace Retaguardia.Presentation
 
         private static long ShortfallKey(EconomyState economy, ItemBundle cost)
         {
-            // Con el mismo umbral que el texto (0.0.94): una falta de hasta 1e-9 no se escribe, pero Math.Ceiling la contaba como
+            // Con el mismo umbral que el texto (0.0.95): una falta de hasta 1e-9 no se escribe, pero Math.Ceiling la contaba como
             // una unidad; cuando faltaba una de verdad la clave no cambiaba y el texto seguía sin nombrar el artículo.
             long key = 0;
             for (int i = 0; i < cost.Count; i++)
@@ -445,7 +445,7 @@ namespace Retaguardia.Presentation
         /// <summary>
         /// Lo que falta en Base Central para el coste, en unidades enteras: "3 U REPUESTOS, 12 KG LATÓN", o "NADA". Es el
         /// texto del lote de lo que falta (<c>new ItemBundle(faltas).Describe(items)</c>), compuesto en
-        /// <paramref name="into"/> sin crear el lote ni cadenas (0.0.94); el coste ya viene sin repetidos y en el orden del lote.
+        /// <paramref name="into"/> sin crear el lote ni cadenas (0.0.95); el coste ya viene sin repetidos y en el orden del lote.
         /// </summary>
         private static TextComposer AddShortfall(TextComposer into, EconomyState economy, ItemBundle cost, ItemCatalog items)
         {
@@ -468,7 +468,7 @@ namespace Retaguardia.Presentation
             return NumberFormatter.Format(Math.Floor(hours));
         }
 
-        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
         public static TextComposer AddHours(TextComposer into, double hours)
         {
             if (hours < 100) return into.Add(hours, "0.0");

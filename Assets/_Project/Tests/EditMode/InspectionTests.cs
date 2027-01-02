@@ -293,7 +293,7 @@ namespace Retaguardia.Tests
             Assert.IsFalse(InspectionModel.Mentions("CONVOY 10 Y CONVOY 11", c1));
             Assert.IsTrue(InspectionModel.Mentions("CONVOY 10 Y CONVOY 1", c1));
             string[] pn = { "PN" };
-            Assert.IsTrue(InspectionModel.Mentions("PN: INTEGRIDAD 80%", pn));
+            Assert.IsTrue(InspectionModel.Mentions("PN: INTEGRIDAD 80 %", pn));
             Assert.IsFalse(InspectionModel.Mentions("PNX SIN NOVEDAD", pn));
             Assert.IsFalse(InspectionModel.Mentions(null, pn));
         }

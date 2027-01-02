@@ -1,11 +1,11 @@
 # Registro de cambios
 
-## 0.0.95: Tema Core
+## 0.0.96: Tema Core
 
 El Puesto de Mando cambia de aspecto. Pasa del panel de radio oliva y ámbar a un tablero azul
 marino oscuro, con tarjetas redondeadas de borde fino, acento cian y una orden principal en lima,
 como en la referencia de diseño. No cambia nada de lo que muestra ni de la simulación: las huellas
-de la suite sin cabeza son las de la 0.0.94.
+de la suite sin cabeza son las de la 0.0.95.
 
 - **Paleta** (`CommandCenter.uss`, variables de `.cc-root`): fondo, paneles, líneas y texto en
   azules fríos. El ámbar que hacía de acento (títulos, botones elegidos, barras de progreso,
@@ -46,10 +46,10 @@ hoja real a CSS y pinta la barra superior, las pestañas, un panel de líneas, a
 consola de radio. Al abrir el proyecto conviene mirar la consola por si Unity avisa de alguna
 propiedad.
 
-## 0.0.94: Simulación y paneles sin asignaciones de rutina
+## 0.0.95: Simulación y paneles sin asignaciones de rutina
 
-Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 603
-partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.93,
+Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 604
+partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.94,
 y la salida solo cambia en los tiempos y bytes medidos. Los paneles del puesto de mando muestran lo
 mismo que antes, pero ya no recomponen lo que no ha cambiado.
 
@@ -57,8 +57,8 @@ Se midió cada subsistema en toda la suite: cuánta memoria asigna, en qué part
 qué tamaños y si en ese ciclo publicó algún parte. Lo que asigna sin publicar nada es el primer
 sospechoso. Así se separa el trabajo de rutina que asigna sin necesidad de los hechos reales (partes,
 despachos, cambios de estado). Se corrigió el trabajo de rutina. Las cifras en MB de cada punto se
-midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.93; la tabla de
-memoria por ciclo de más abajo compara ya con la 0.0.93.
+midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.94; la tabla de
+memoria por ciclo de más abajo compara ya con la 0.0.94.
 
 - **Mesa de movimientos** (`log.orders`): una orden en espera o con el despacho rechazado ya no
   asigna memoria cada minuto ni en sus reintentos.
@@ -488,7 +488,7 @@ anterior, el panel conserva lo que ya mostraba.
   que no se redacta (también con los requisitos que faltan, unidos con `string.Join`) y su
   situación. Vaciaba y volvía a llenar las normas en vigor y el diario, y concatenaba la forma que
   leen las vistas. Además, cada recomposición creaba el cierre de la comparación que ordena las filas
-  aunque ya estuvieran hechas (como el de investigación en la 0.0.94). Ahora compone todo en un
+  aunque ya estuvieran hechas (como el de investigación en la 0.0.95). Ahora compone todo en un
   búfer, conserva la cadena que dice lo mismo, crea las ramas aparte y cuenta lo que recompone en
   `Compositions`. El título de un expediente, los requisitos que faltan y el motivo para no
   redactar tienen versiones compuestas (`DoctrineDocument.AddTitle`,
@@ -1179,48 +1179,48 @@ de la jefatura de operaciones. Con el desgaste son 19 de 60. Fuera de los sistem
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
 
-| Línea de coste | 0.0.93 | 0.0.94 |
+| Línea de coste | 0.0.94 | 0.0.95 |
 |---|---|---|
-| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 123,3 | 37,7 |
-| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,6 | 30,1 |
-| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,4 | 29,1 |
-| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 92,8 | 30,2 |
+| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 123,4 | 37,9 |
+| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,7 | 30,1 |
+| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,4 | 29,2 |
+| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 92,9 | 30,2 |
 | CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 56,4 | 15,4 |
 | CON LA SECCIÓN TÉCNICA | 50,6 | 15,1 |
 | EN OFENSIVA GENERAL | 56,8 | 24,0 |
 | CON MUNICIONAMIENTO | 53,5 | 22,9 |
 | CON LA SECCIÓN DE RECONOCIMIENTO | 51,5 | 22,1 |
-| CON CONVOYES MIXTOS EN MARCHA | 60,6 | 31,6 |
+| CON CONVOYES MIXTOS EN MARCHA | 60,5 | 31,6 |
 | CON EL ESTADO DE LOS SECTORES | 53,6 | 25,5 |
-| CON RIESGO EN RUTA | 50,4 | 22,8 |
+| CON RIESGO EN RUTA | 50,4 | 22,9 |
 | CON MORAL Y RANCHO | 41,3 | 14,1 |
-| CON CONVOYES EN MARCHA | 44,6 | 18,4 |
+| CON CONVOYES EN MARCHA | 44,6 | 18,5 |
 | CON EL CUADRO DE MANDO | 40,5 | 15,0 |
-| CON ESCOLTAS | 46,3 | 21,7 |
+| CON ESCOLTAS | 46,4 | 21,7 |
 | CON SECTORES CAÍDOS Y RECAPTURAS | 45,7 | 22,6 |
 | CON DEPÓSITO AVANZADO | 48,8 | 25,7 |
 | CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,9 | 28,9 |
-| CON EL ENLACE DEL ALTO MANDO | 42,4 | 19,4 |
+| CON EL ENLACE DEL ALTO MANDO | 42,3 | 19,4 |
 | CON LA JUNTA DE RECOMPENSAS | 35,0 | 13,2 |
 | CON EL MONITOR | 35,6 | 14,6 |
 | SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 39,4 | 19,2 |
 | CON 17 LÍNEAS Y 3 COLAS | 50,8 | 30,7 |
-| CON 17 LÍNEAS CON DESGASTE | 55,3 | 35,2 |
-| DURANTE LA EVACUACIÓN TOTAL | 81,1 | 62,9 |
+| CON 17 LÍNEAS CON DESGASTE | 55,4 | 35,7 |
+| DURANTE LA EVACUACIÓN TOTAL | 81,1 | 62,8 |
 | CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 27,1 | 9,2 |
 | CON LA FILIACIÓN Y AMENAZA ×2 | 40,1 | 23,6 |
 | CON LA JEFATURA DE ESTADO MAYOR | 34,4 | 17,9 |
 | CON MUELLE DE EXPEDICIÓN | 61,0 | 46,1 |
-| CON EL GABINETE DEL MANDO | 30,7 | 16,4 |
-| CON 17 LÍNEAS | 54,4 | 40,2 |
+| CON 17 LÍNEAS | 54,5 | 40,2 |
+| CON EL GABINETE DEL MANDO | 30,6 | 16,4 |
 | CON FATIGA Y ROTACIÓN AUTOMÁTICA | 24,0 | 10,2 |
 | CON 11 LÍNEAS | 52,3 | 39,3 |
-| CON 18 LÍNEAS Y PROGRAMA DE RECICLAJE | 47,5 | 34,5 |
+| CON 18 LÍNEAS Y PROGRAMA DE RECICLAJE | 47,4 | 34,5 |
 | CON RED DE RUTAS | 18,8 | 6,0 |
 | CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,8 | 21,0 |
 | CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 26,6 | 14,9 |
 | CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 20,9 | 9,3 |
-| DE LA CAMPAÑA (JEFATURA) | 39,0 | 27,6 |
+| DE LA CAMPAÑA (JEFATURA) | 38,9 | 27,6 |
 | CON SECTORES SOSTENIDOS | 24,5 | 14,3 |
 | CON EL CENTRO DE OPERACIONES TÁCTICAS | 23,5 | 13,6 |
 | CON LÍNEAS | 35,6 | 25,9 |
@@ -1230,16 +1230,16 @@ cambio de al menos 5 B:
 | `RearVeterancy` (ESTABLE) | 10,1 | 2,2 |
 | CON 17 LÍNEAS Y 3 FUENTES | 24,8 | 17,7 |
 | CON ALERTAS ABIERTAS | 17,6 | 11,6 |
-| CON 7 LÍNEAS | 21,6 | 15,9 |
+| CON 7 LÍNEAS | 21,6 | 16,0 |
 
 Otras 4 líneas bajan entre 2,1 y 3,5 B; ninguna sube.
 
-En el escenario de estrés de la 0.0.93 (diez horas de juego a x100, sin sondas), la simulación pasa
-de 59–264 B por ciclo según la hora a 37–112, y la consola entera, de 6,0–17,8 KB por cuadro a
+En el escenario de estrés de la 0.0.94 (diez horas de juego a x100, sin sondas), la simulación pasa
+de 59–264 B por ciclo según la hora a 37–112, y la consola entera, de 6,1–17,8 KB por cuadro a
 1,1–1,8; el refresco rápido (el reloj, la radio y las alertas) pasa de 1,0–7,6 KB a 0,3–0,6. El
-parte de rendimiento del juego pasa de 1.034 a 296 KB/s asignados, y el pico de un cuadro, de 301 a
+parte de rendimiento del juego pasa de 1.033 a 296 KB/s asignados, y el pico de un cuadro, de 302 a
 43 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
-guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.217 a 6.425 KB, sin
+guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.596 a 6.764 KB, sin
 deriva (vigilancia estable).
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
@@ -1252,10 +1252,10 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   corre dentro del ciclo medido. Para buscar la línea de la refinería usaba una lambda sobre la
   receta, y C# creaba el cierre al entrar en el suscriptor, en cada entrega de cualquier línea
   (24 B). Ahora busca con un bucle (`LineWith`), que encuentra la misma línea. La línea de coste
-  del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.93 a 23,6. No
+  del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.94 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1423/1423, de ellas 232 nuevas:
+**Pruebas:** 1452/1452, de ellas 232 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -2134,9 +2134,9 @@ cuadro de la recuperación pase de 60 ms, y deja fuera los cuadros con una recol
 montón. Tras la suite entera, el montón guarda la basura de los escenarios anteriores (unos 160-210 MB,
 con 2,3 MB vivos en la base y en esta versión), y la pausa de una recolección parcial llevaba un
 cuadro a 60-69 ms, también en la base sola: 68,6 ms en la 0.0.92, con una recolección de la
-generación 1 en ese cuadro, y 60,4 ms en la 0.0.93. Ejecutado solo, el escenario no pasa de 27 ms en
-la base ni en esta versión. Ahora descuenta también la pausa de las recolecciones parciales, y su
-línea dice la mayor.
+generación 1 en ese cuadro, 60,4 ms en la 0.0.93 y 62,4 ms en la 0.0.94. Ejecutado solo, el
+escenario no pasa de 27 ms en la base ni en esta versión. Ahora descuenta también la pausa de las
+recolecciones parciales, y su línea dice la mayor.
 
 Dos pruebas de esta versión siguen los cambios de la 0.0.86: sin muelle, la orden de palés espera
 «SIN CAJAS DE LOS CALIBRES…» con el polvorín vacío, y el mapa de rutas se abre con la autorización
@@ -2173,7 +2173,93 @@ ARCHIVO escribe sus renglones como en la base, con la ayuda `Row`, que este trab
 componer las filas. Las 15 pruebas nuevas de la base pasan, y la base tampoco mueve las líneas de
 coste (como mucho 0,1 B) ni el escenario de estrés.
 
-Suite sin cabeza: 852/852 conformes.
+Con la 0.0.94 de la base (pulido final de textos militares): los textos compuestos de este trabajo
+dicen lo que dice ahora la base. Los millares van con espacio en la munición, los honores, el plano
+estratégico, los contratos y la notación completa del formateador; el signo de porcentaje va separado
+en el formateador (también «--- %»), los modificadores, MANDO, la dirección de producción, el muelle,
+las estaciones manuales, el tablero y los depósitos; y salen «MÁX.» y «−MÁX.», «N.º», «LLEGADA» en
+vez de ETA, «MÍN.» y «MÁX.» en las tendencias, «EXISTENCIAS» en vez de STOCK, el calibre «7.62MM» y
+la marca «■» de las fases hechas del plan de apertura. Las pruebas que rehacen el texto de la base lo
+rehacen como la 0.0.94, y las de este trabajo siguen a la base en la orden AMX (antes AMP) y en los
+códigos que salen de las letras de su nombre. La línea de diagnóstico del tablero ya pasa de los 128
+caracteres con que empieza el búfer de un panel, que crece una vez: su prueba empieza con búfer de
+sobra. La base tampoco mueve las líneas de coste (como mucho 0,1 B) ni el escenario de estrés.
+
+Suite sin cabeza: 857/857 conformes.
+
+## 0.0.94: Pulido final de textos militares
+
+- **Norma de redacción** (`style.json`, `Data.StyleCatalog`, `StyleValidator`):
+  - Cinco secciones: TONO, ORTOGRAFÍA, VOCABULARIO, CIFRAS Y UNIDADES, y ABREVIATURAS Y CÓDIGOS.
+  - 70 formas vetadas, cada una con la forma que se usa en su lugar:
+    - anglicismos y jerga de videojuego: STOCK, ITEM, SLOT, TICK, BONUS, UPGRADE, COOLDOWN, WAVE, LOOT, SPAWN, ETA y otros;
+    - palabras escritas sin su tilde: LOGISTICA, VEHICULO, MUNICION, LINEA, DEBIL y otras.
+  - Diez patrones:
+    - -CIÓN sin tilde;
+    - millares con coma;
+    - calibre separado de la cifra;
+    - % pegado a la cifra;
+    - HRS;
+    - MÍN. y MÁX. sin punto;
+    - Nº;
+    - espacio antes de la puntuación;
+    - tres puntos.
+  - 16 homógrafos que difieren solo en la tilde y son correctos los dos: PERDIDA y PÉRDIDA, CAMBIO y CAMBIÓ, MIN y MÍN, entre otros.
+  - Literales exentos: el identificador del formato de archivo y los archivos que enumeran las propias formas vetadas.
+  - El validador rechaza:
+    - una expresión que no compila;
+    - un homógrafo que difiere en algo más que la tilde;
+    - una forma vetada y admitida a la vez;
+    - una familia sobre un campo que no existe;
+    - secciones sin reglas.
+- **Cuadro de abreviaturas**:
+  - Once familias leen 285 abreviaturas de los documentos que citan: material, indicativos, unidades, niveles, órdenes, áreas, renglones del registro, series de tendencia, resumen de ausencia, ficha técnica y empleos.
+  - Regla de los códigos: empiezan por la inicial de una palabra significativa del nombre, y el resto de sus letras siguen en orden (CMB en COMBUSTIBLE, PSP en PRODUCCIÓN SIN PARADAS).
+  - Regla de los truncamientos: la palabra se corta y se conserva su tilde (MÁQ., INTEG.). Cada palabra se abrevia de una sola manera.
+  - La misma abreviatura no nombra dos conceptos, salvo que el cuadro lo respalde.
+  - 32 entradas de cuadro para unidades, redes de radio, eslabones de la cadena, teclas y siglas compartidas.
+- **Renombrados en el catálogo** (cada código antiguo incumplía la regla o chocaba con otro):
+  - Cajas: B09/B55/B76/B12/BAT/BMO pasan a CJ09/CJ55/CJ76/CJ12/CJAT/CJMO.
+  - Cámara de víveres VIV, patio de acopio PAC y polvorín PVN: dejan de chocar con los palés AT y la pólvora.
+  - Conato de incendio CNI; PRODUCCIÓN SIN PARADAS PSP; vigilancia VRC; patrulla motorizada PTM.
+  - Archivo del Alto Mando AAM, contratos CAM y reconocimiento RCN en el cuadro de mando.
+  - Helada HLD, ALERTA MÁXIMA AMX, repliegue RPL, CRUZ AL MÉRITO MILITAR CMM.
+  - Diecisiete abreviaturas del Registro y otras tantas de TENDENCIAS pasan a truncamientos con punto: MUN., MÁQ., INTEG., M.RET., etc.
+  - Renglones de ausencia CAÍDOS, y COMB., DETENC., PERD. e INTEG. en la ficha técnica.
+- **Textos corregidos en toda la consola**:
+  - Tanto por ciento separado de la cifra en 25 formatos de código y en cuatro catálogos («76 %»).
+  - Millares con espacio en todos los formatos (1 200, 52 800), antes con punto en cinco estados y con coma en la notación completa.
+  - LÍMITE DE STOCK pasa a LÍMITE DE EXISTENCIAS. ETA pasa a LLEGADA en la red de tránsito.
+  - Calibre unido a la cifra (9MM, 81MM, 7.62MM).
+  - N.º, MÍN. y MÁX. con punto; infinito como MÁX.
+  - × en lugar de ✕ y ■ en lugar de ✓.
+  - Pestañas compactas como truncamientos: IND., LOG., PERS., INV., DOCT., ARCH., HON., TEND.
+  - Red de combate CBT y eslabón FAB en la cadena de suministro.
+  - La ranura de origen se nombra RANURA DE ORIGEN, no SAVE-ORIGEN.
+  - Fuentes del glosario con nombre en castellano: SECTORES, EMPLEOS, ARTÍCULOS y las demás.
+- **Ayuda: ABREVIATURAS Y CÓDIGOS**:
+  - Sección general del glosario, sin pestaña.
+  - Términos NORMA DE REDACCIÓN y CUADRO DE ABREVIATURAS.
+  - 135 fichas derivadas del cuadro. Cada una da el significado y qué nombra: «Orden ejecutiva del mando.», «Columna del Registro de campaña.».
+  - Solo reclaman el código: el significado sigue siendo prosa.
+  - Cada ficha cuelga del término CUADRO DE ABREVIATURAS, y la sección remite a FICHA TÉCNICA y TRC: el glosario sigue siendo un solo grupo de 401 fichas.
+  - Un código con término o ficha propia (TRC, indicativos de sector) no se repite.
+- **Censo de textos** (`Presentation.StyleGuide`, `TextCensus`):
+  - La guía aplica el tono y la norma a un texto completo o a un fragmento de código.
+  - El censo recorre:
+    - los catálogos, campo a campo;
+    - los literales de las 580 fuentes de Scripts, con cadenas literales e interpoladas y sin comentarios;
+    - los modelos de la consola, por reflexión;
+    - el diario.
+  - Informa de faltas, de parejas de formas que difieren en la tilde sin declarar y de códigos cortos sin cuadro.
+- **Pruebas**:
+  - `StyleTests`: norma y cuadro cargados, cada falta con su regla y su corrección, textos militares que pasan, fragmentos y extractor de literales, reglas de códigos y truncamientos, validador con siete mutaciones, y censo de catálogos y fuentes sin faltas.
+  - Glosario: diez secciones, 113 términos y 288 fichas.
+  - Las pruebas existentes, ajustadas a los nuevos textos y códigos.
+- **Escenario `Wording`**:
+  - Censo estático: 2 990 textos de catálogo y 8 008 literales, con cero faltas, cero variantes y cero códigos sin cuadro. Ninguna falta en las abreviaturas.
+  - 145 códigos explicados en la ayuda.
+  - Campaña de tres jornadas con 72 recorridos de la consola por las 11 pestañas, 1 644 fichas de ayuda, la paleta y 36 fichas técnicas. Se censan 12 961 textos de consola y diario, sin una falta.
 
 ## 0.0.93: Auditoría completa de persistencia y migración
 

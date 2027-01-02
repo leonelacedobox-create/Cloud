@@ -138,7 +138,7 @@ namespace Retaguardia.Tests
             GameCatalog c = _game.Context.Services.Get<GameCatalog>();
             Assert.IsTrue(c.HasExecutive);
             Assert.AreEqual(2, c.ExecutiveCabinet.Slots);
-            CollectionAssert.AreEqual(new[] { "JIL", "REC", "PVC", "AMP", "FLB", "ECM", "TFU", "LER", "REX", "PET" }, c.ExecutiveOrders.Select(o => o.Abbr).ToArray());
+            CollectionAssert.AreEqual(new[] { "JIL", "REC", "PVC", "AMX", "FLB", "ECM", "TFU", "LER", "REX", "PET" }, c.ExecutiveOrders.Select(o => o.Abbr).ToArray());
             foreach (ExecutiveOrderDefinition d in c.ExecutiveOrders)
             {
                 Assert.Greater(d.Effects.Count, 0, d.Id);
@@ -259,7 +259,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(ExecutiveResult.Exclusive, rec.Result);
             StringAssert.StartsWith("EXCLUYENTE CON JIL EN VIGOR HASTA", rec.Detail);
             Assert.AreEqual(ExecutiveResult.Ok, Order("PET").Result);
-            ExecutiveOrderCommand amp = Order("AMP");
+            ExecutiveOrderCommand amp = Order("AMX");
             Assert.AreEqual(ExecutiveResult.NoSlot, amp.Result);
             Assert.AreEqual("SIN PLAZA EN EL GABINETE: 2 DE 2 ÓRDENES EN VIGOR", amp.Detail);
             _game.Context.Modifiers.SetSource("test.cabinet", new[]
@@ -268,9 +268,9 @@ namespace Retaguardia.Tests
                 new StatModifier(StatKeys.ExecutiveCooldown, ModifierKind.Percent, -0.5),
             });
             Assert.AreEqual(3, _exo.Slots);
-            Assert.AreEqual(ExecutiveResult.Ok, Order("AMP").Result);
+            Assert.AreEqual(ExecutiveResult.Ok, Order("AMX").Result);
             Assert.AreEqual(3, _exo.ActiveCount);
-            Assert.AreEqual(540, _exo.CooldownMinutes(Find("AMP")), "Enfriamiento de 18 h a la mitad.");
+            Assert.AreEqual(540, _exo.CooldownMinutes(Find("AMX")), "Enfriamiento de 18 h a la mitad.");
             Assert.AreEqual(ExecutiveResult.NoSlot, Order("FLB").Result, "Tres de tres plazas en uso.");
 
             // Sin la plaza de más, tres órdenes en vigor en dos plazas: el motivo compuesto dice las dos cifras.
@@ -308,9 +308,9 @@ namespace Retaguardia.Tests
         {
             Authorize("unl.tab.front");
             Stock("res.fuel", 7);
-            ExecutiveOrder amp = Find("AMP");
+            ExecutiveOrder amp = Find("AMX");
             MoraleState morale = _game.Context.Services.Get<MoraleState>();
-            Assert.AreEqual(ExecutiveResult.Ok, Order("AMP").Result);
+            Assert.AreEqual(ExecutiveResult.Ok, Order("AMX").Result);
             Assert.AreEqual(1.25, Factor(StatKeys.CombatWatch), 1e-9);
             Assert.AreEqual(1, Added(StatKeys.ThreatWarning), 1e-9);
             long issued = amp.IssuedAt;
@@ -324,7 +324,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(1, Factor(StatKeys.CombatWatch), 1e-9);
             Assert.AreEqual(-3, morale.FrontOrders, 1e-9, "La secuela rige también al caducar.");
             Assert.AreEqual(issued + 120 + 1080, amp.ReadyAt);
-            LogEntry e = _game.Log.FindLatestContaining("AMP CADUCADA");
+            LogEntry e = _game.Log.FindLatestContaining("AMX CADUCADA");
             Assert.AreEqual(Precedence.Priority, e.Precedence);
             StringAssert.Contains("2 DE 5 L DE COMBUSTIBLE", e.Message);
         }
@@ -360,9 +360,9 @@ namespace Retaguardia.Tests
             Stock("res.rations", 400);
             Stock("res.fuel", 400);
             Order("JIL");
-            Order("AMP");
-            Minutes(Find("AMP").Until - _exo.Now + 30);
-            Assert.AreEqual(ExecutiveStatus.Aftermath, _exo.StatusOf(Find("AMP")));
+            Order("AMX");
+            Minutes(Find("AMX").Until - _exo.Now + 30);
+            Assert.AreEqual(ExecutiveStatus.Aftermath, _exo.StatusOf(Find("AMX")));
             Assert.IsTrue(Find("JIL").Active);
             var saves = new SaveGameService(new MemorySaveStorage(), new SaveOptions { ApplyOfflineProgress = false });
             Assert.IsTrue(saves.Save(_game, SaveReason.Manual));
@@ -454,7 +454,7 @@ namespace Retaguardia.Tests
             StringAssert.Contains("REVOCADA · DISPONIBLE D+", m.Find("exo.mess").StatusText);
         }
 
-        // ---------------------------------------------------------------- Textos compuestos (0.0.94)
+        // ---------------------------------------------------------------- Textos compuestos (0.0.95)
 
         [Test]
         public void TheComposedCabinetTextsSayWhatTheStringsSaid()
@@ -573,14 +573,14 @@ namespace Retaguardia.Tests
             });
             Minutes(1);
             Look("tres plazas y enfriamiento a la mitad");
-            Assert.AreEqual(ExecutiveResult.Ok, Order("AMP").Result);
-            Look("AMP cursada con su mantenimiento");
+            Assert.AreEqual(ExecutiveResult.Ok, Order("AMX").Result);
+            Look("AMX cursada con su mantenimiento");
             Walk("tres en vigor", 130, 10);
             Assert.AreEqual(ExecutiveResult.Ok, Order("REX", ExecutiveAction.Revoke).Result);
             Look("REX revocada");
             Stock("res.fuel", 2);
-            Walk("AMP sin combustible", 70, 7);
-            Assert.IsFalse(Find("AMP").Active, "AMP caduca.");
+            Walk("AMX sin combustible", 70, 7);
+            Assert.IsFalse(Find("AMX").Active, "AMX caduca.");
             Stock("res.fuel", 400);
             _game.Context.Modifiers.ClearSource("test.cabinet");
             Minutes(1);
@@ -665,7 +665,7 @@ namespace Retaguardia.Tests
             HoldsStill("constituido");
             Authorize("unl.tab.front");
             Minutes(1);
-            Assert.AreEqual(ExecutiveResult.Ok, Order("AMP").Result);
+            Assert.AreEqual(ExecutiveResult.Ok, Order("AMX").Result);
             Minutes(75);
             HoldsStill("con una orden en vigor y su mantenimiento");
             _game.Context.Modifiers.SetSource("test.cabinet", new[] { new StatModifier(StatKeys.ExecutiveCooldown, ModifierKind.Percent, -0.5) });
@@ -675,8 +675,8 @@ namespace Retaguardia.Tests
             Assert.AreEqual(ExecutiveResult.Ok, Order("FLB").Result);
             Assert.AreEqual(ExecutiveResult.Exclusive, Order("ECM").Result);
             Assert.AreEqual(ExecutiveResult.Ok, Order("FLB", ExecutiveAction.Revoke).Result);
-            Minutes(Find("AMP").Until - _exo.Now + 30);
-            Assert.AreEqual(ExecutiveStatus.Aftermath, _exo.StatusOf(Find("AMP")));
+            Minutes(Find("AMX").Until - _exo.Now + 30);
+            Assert.AreEqual(ExecutiveStatus.Aftermath, _exo.StatusOf(Find("AMX")));
             Assert.GreaterOrEqual(_exo.Journal.Count, ExecutiveModel.MaxJournalRows);
             Stock("res.rations", 10);
             Assert.AreEqual(ExecutiveResult.Insufficient, _exo.CanIssue(Find("LER"), out string poor), "LER lee las raciones que faltan.");
@@ -685,7 +685,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// Comprobación del gabinete del mando al recomponer (0.0.94): dice lo mismo que un panel recién creado y que las cadenas de
+    /// Comprobación del gabinete del mando al recomponer (0.0.95): dice lo mismo que un panel recién creado y que las cadenas de
     /// antes, conserva la cadena de lo que dice lo mismo, reutiliza las filas, y la línea del diario que baja de fila sigue siendo
     /// la misma cadena. De paso, cursar con el motivo compuesto responde como con la cadena.
     /// </summary>

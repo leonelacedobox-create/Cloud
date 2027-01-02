@@ -170,7 +170,7 @@
       "name": "EQUIPO ANTICARRO",
       "short": "ACC",
       "kind": "AntiTank",
-      "weapon": "LANZADOR SIN RETROCESO 84 MM",
+      "weapon": "LANZADOR SIN RETROCESO 84MM",
       "caliber": "cal.at",
       "crew": [
         {
@@ -222,10 +222,10 @@
     },
     {
       "id": "sqd.mortar",
-      "name": "PIEZA DE MORTERO DE 81 MM",
+      "name": "PIEZA DE MORTERO DE 81MM",
       "short": "MRT",
       "kind": "Mortar",
-      "weapon": "MORTERO MEDIO 81 MM",
+      "weapon": "MORTERO MEDIO 81MM",
       "caliber": "cal.mortar",
       "indirect": true,
       "crew": [

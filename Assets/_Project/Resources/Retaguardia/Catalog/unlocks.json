@@ -41,7 +41,7 @@
         }
       ],
       "order": 11,
-      "message": "SECCIÓN LOGÍSTICA ABIERTA. CONTROL DE DEPÓSITOS, PRIORIDADES DE LLENADO Y LÍMITES DE STOCK DE BASE CENTRAL",
+      "message": "SECCIÓN LOGÍSTICA ABIERTA. CONTROL DE DEPÓSITOS, PRIORIDADES DE LLENADO Y LÍMITES DE EXISTENCIAS DE BASE CENTRAL",
       "description": "Sección LOGÍSTICA: árbol de depósitos de Base Central. En fases posteriores, rutas y convoyes."
     },
     {

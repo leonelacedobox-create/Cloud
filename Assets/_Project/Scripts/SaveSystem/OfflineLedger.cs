@@ -57,7 +57,7 @@ namespace Retaguardia.SaveSystem
             }
         }
 
-        /// <summary>Valor del renglón: «+52,800 CART.» o «86 % → 50 % (MÍN. 42 % A LAS D+3 14:00)».</summary>
+        /// <summary>Valor del renglón: «+52 800 CART.» o «86 % → 50 % (MÍN. 42 % A LAS D+3 14:00)».</summary>
         public string Text
         {
             get
@@ -104,7 +104,8 @@ namespace Retaguardia.SaveSystem
             if (double.IsNaN(v)) return "---";
             if (double.IsInfinity(v)) return "SIN CONSUMO";
             double r = Math.Round(v, decimals);
-            return decimals == 0 ? r.ToString("#,0", CultureInfo.InvariantCulture) : r.ToString("#,0." + new string('0', decimals), CultureInfo.InvariantCulture);
+            string text = decimals == 0 ? r.ToString("#,0", CultureInfo.InvariantCulture) : r.ToString("#,0." + new string('0', decimals), CultureInfo.InvariantCulture);
+            return text.Replace(',', ' ');
         }
 
         internal static string Signed(double v, int decimals)

@@ -395,7 +395,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(12.0 / 48, p.Marks[0], 1e-12);
             Assert.AreEqual("BONIFICACIÓN EN VIGOR 113 % = GRADO 75 % × VERDE 100 % × INTENSIVA 150 %", p.FactorText);
             Assert.AreEqual(2, p.Bonus.Count, "Rendimiento de salvamento y chatarra.");
-            Assert.AreEqual("RENDIMIENTO DE SALVAMENTO +25%", p.Bonus[0].Full);
+            Assert.AreEqual("RENDIMIENTO DE SALVAMENTO +25 %", p.Bonus[0].Full);
             Assert.AreEqual("+28.1 %", p.Bonus[0].Now);
             Assert.IsTrue(p.Bonus[1].Output);
             Assert.AreEqual("CHATARRA 12 KG/H A BASE CENTRAL", p.Bonus[1].Full);

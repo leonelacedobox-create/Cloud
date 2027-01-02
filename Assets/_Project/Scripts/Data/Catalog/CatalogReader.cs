@@ -209,7 +209,7 @@ namespace Retaguardia.Data.Catalog
                 ModifierKind kind = entry.GetEnum<ModifierKind>("kind");
                 double value = Number(entry, "value", -1e6, 1e6);
                 if (kind == ModifierKind.Multiply && value <= 0) throw new JsonException(entry.Path + ".value: el factor debe ser positivo.");
-                if (kind == ModifierKind.Percent && value <= -1) throw new JsonException(entry.Path + ".value: porcentaje menor o igual a -100%.");
+                if (kind == ModifierKind.Percent && value <= -1) throw new JsonException(entry.Path + ".value: porcentaje menor o igual a -100 %.");
                 list.Add(new StatModifier(stat, kind, value));
             }
 

@@ -89,7 +89,7 @@ namespace Retaguardia.Industry
             switch (stock.NoRoomReason(item))
             {
                 case RoomLimit.StockLimit:
-                    return "LÍMITE DE STOCK ALCANZADO EN " + name;
+                    return "LÍMITE DE EXISTENCIAS ALCANZADO EN " + name;
                 case RoomLimit.Facility:
                     Facility f = stock.Layout.FacilityOf(item);
                     string where = !f.HasSections ? f.Name : f.SectionOf(item) > 0 ? "SECCIÓN Y ZONA COMÚN DE " + f.Name : "ZONA COMÚN DE " + f.Name;

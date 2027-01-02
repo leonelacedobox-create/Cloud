@@ -168,7 +168,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(0.15, s.Watch, 1e-12);
             Assert.AreEqual(17, s.ReportHour);
             CollectionAssert.AreEqual(new[] { "rcn.foot", "rcn.motor", "rcn.listen", "rcn.post", "rcn.air" }, c.ReconMissions.Select(m => m.Id).ToArray());
-            CollectionAssert.AreEqual(new[] { "PAP", "PMO", "PNE", "OBA", "VRA" }, c.ReconMissions.Select(m => m.Abbr).ToArray());
+            CollectionAssert.AreEqual(new[] { "PAP", "PTM", "PNE", "OBA", "VRC" }, c.ReconMissions.Select(m => m.Abbr).ToArray());
             ReconDefinition pne = c.Recon.Require("rcn.listen"), air = c.Recon.Require("rcn.air"), pmo = c.Recon.Require("rcn.motor"), oba = c.Recon.Require("rcn.post");
             Assert.IsTrue(pne.Detect);
             Assert.AreEqual(ReconWindow.Night, pne.Window);
@@ -405,7 +405,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(ReconResult.Ok, c.Result, c.Detail);
             Minutes(61);
             Assert.IsTrue(_recon.Intel.All(i => Math.Abs(i.Quality - 0.5) < 1e-9), "El vuelo observa todo el frente.");
-            Assert.AreEqual(1, CountLog("VRA-1 SOBRE TODO EL FRENTE CUMPLIDA: "));
+            Assert.AreEqual(1, CountLog("VRC-1 SOBRE TODO EL FRENTE CUMPLIDA: "));
             Until(() => _threat.Horde != null, 120, "La horda se decide a las 1800.");
             Horde h = _threat.Horde;
             double extra = _threat.SectorWarning(h.Sector);
@@ -419,7 +419,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(1, _recon.TotalForewarned);
             Assert.AreEqual(plain - h.WarnAt, _recon.TotalLeadMinutes);
             Assert.AreEqual(0, _recon.TotalDetected);
-            Assert.AreEqual(1, CountLog("POR EL RECONOCIMIENTO DEL SECTOR (VRA-1). RECUENTO DE LA SECCIÓN: " + h.Total + " INFECTADOS"));
+            Assert.AreEqual(1, CountLog("POR EL RECONOCIMIENTO DEL SECTOR (VRC-1). RECUENTO DE LA SECCIÓN: " + h.Total + " INFECTADOS"));
         }
 
         [Test]
@@ -574,7 +574,7 @@ namespace Retaguardia.Tests
             .Set("woundsMin", 1).Set("woundsMax", 2).Set("lethality", 0.5)));
 
         /// <summary>
-        /// El reconocimiento (0.0.94: compuesto en un búfer, con sus filas reutilizadas) dice lo que decía la concatenación de
+        /// El reconocimiento (0.0.95: compuesto en un búfer, con sus filas reutilizadas) dice lo que decía la concatenación de
         /// antes, con el sector seleccionado, otro y ninguno: equipos en base, en misión, con heridos, vacantes y sin hombres;
         /// la información en cada escalón, con su efecto y su plan; cada motivo por el que una misión no sale; misiones con y
         /// sin equipo, con contactos y del plan; el diario y los totales. Lo que dice lo mismo conserva su cadena.
@@ -681,7 +681,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// Recompuesto sin que cambie lo que dice (0.0.94), el reconocimiento no asigna más que los motivos que compone la
+        /// Recompuesto sin que cambie lo que dice (0.0.95), el reconocimiento no asigna más que los motivos que compone la
         /// comprobación de cada misión (la que dice por qué no sale), y sus textos siguen siendo las mismas cadenas.
         /// </summary>
         [Test]
@@ -821,7 +821,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// El reconocimiento frente a uno recién creado y a la concatenación de siempre (0.0.94): cada texto dice lo mismo, lo
+    /// El reconocimiento frente a uno recién creado y a la concatenación de siempre (0.0.95): cada texto dice lo mismo, lo
     /// que no cambia es la misma cadena y, recompuesto sin que pase nada, devuelve las mismas.
     /// </summary>
     internal sealed class ReconPanelCheck

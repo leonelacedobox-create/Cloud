@@ -87,7 +87,7 @@ namespace Retaguardia.Progression.Doctrine
         /// <summary>"NAME R2/3".</summary>
         public string Title => Name + " R" + Rank.ToString(CultureInfo.InvariantCulture) + "/" + Ranks.ToString(CultureInfo.InvariantCulture);
 
-        /// <summary>El mismo texto que <see cref="Title"/>, compuesto en <paramref name="into"/> (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="Title"/>, compuesto en <paramref name="into"/> (0.0.95).</summary>
         public TextComposer AddTitle(TextComposer into)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -272,7 +272,7 @@ namespace Retaguardia.Progression.Doctrine
             return sb.ToString();
         }
 
-        /// <summary>El mismo texto que <see cref="MissingRequirements"/>, compuesto en <paramref name="into"/> (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="MissingRequirements"/>, compuesto en <paramref name="into"/> (0.0.95).</summary>
         public TextComposer AddMissingRequirements(TextComposer into, DoctrineTreeNode n)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -349,7 +349,7 @@ namespace Retaguardia.Progression.Doctrine
 
         /// <summary>
         /// Lo mismo que <see cref="CanAdopt(DoctrineTreeNode, out string)"/>, con el motivo compuesto detrás de lo que ya
-        /// tenga <paramref name="detail"/> (0.0.94); si se puede adoptar, no escribe nada.
+        /// tenga <paramref name="detail"/> (0.0.95); si se puede adoptar, no escribe nada.
         /// </summary>
         public DoctrineTreeResult CanAdopt(DoctrineTreeNode n, TextComposer detail)
         {
@@ -423,7 +423,7 @@ namespace Retaguardia.Progression.Doctrine
             return sb.ToString();
         }
 
-        /// <summary>El mismo texto que <see cref="EffectText"/>, compuesto en <paramref name="into"/> (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="EffectText"/>, compuesto en <paramref name="into"/> (0.0.95).</summary>
         public static TextComposer AddEffectText(TextComposer into, DoctrineTreeDefinition d, int rank)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -472,7 +472,7 @@ namespace Retaguardia.Progression.Doctrine
             return sb.ToString();
         }
 
-        /// <summary>El mismo texto que <see cref="StockText"/>, compuesto en <paramref name="into"/> (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="StockText"/>, compuesto en <paramref name="into"/> (0.0.95).</summary>
         public TextComposer AddStockText(TextComposer into, DoctrineTreeDefinition d, int rank)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -502,7 +502,7 @@ namespace Retaguardia.Progression.Doctrine
             return sb.ToString();
         }
 
-        /// <summary>El mismo texto que <see cref="UnlockText"/>, compuesto en <paramref name="into"/> (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="UnlockText"/>, compuesto en <paramref name="into"/> (0.0.95).</summary>
         public TextComposer AddUnlockText(TextComposer into, DoctrineTreeDefinition d)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -528,7 +528,7 @@ namespace Retaguardia.Progression.Doctrine
             return string.Join(" · ", parts.ToArray());
         }
 
-        /// <summary>El mismo texto que <see cref="Measures"/>, compuesto en <paramref name="into"/> sin listas ni cadenas (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="Measures"/>, compuesto en <paramref name="into"/> sin listas ni cadenas (0.0.95).</summary>
         public TextComposer AddMeasures(TextComposer into, DoctrineTreeDefinition d, int rank)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -568,7 +568,7 @@ namespace Retaguardia.Progression.Doctrine
             return Math.Abs(v - Math.Round(v)) < 1e-6 ? Math.Round(v).ToString("0", CultureInfo.InvariantCulture) : v.ToString("0.#", CultureInfo.InvariantCulture);
         }
 
-        /// <summary>El mismo texto que <see cref="Number"/>, compuesto en <paramref name="into"/> (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="Number"/>, compuesto en <paramref name="into"/> (0.0.95).</summary>
         public static TextComposer AddNumber(TextComposer into, double v)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));

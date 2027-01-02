@@ -837,7 +837,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// 0.0.94: refresca un panel del parque y lo compara con uno recién creado y con lo que escribía antes de componer en el
+    /// 0.0.95: refresca un panel del parque y lo compara con uno recién creado y con lo que escribía antes de componer en el
     /// búfer; lo que dice lo mismo que en el refresco anterior tiene que ser la misma cadena.
     /// </summary>
     internal sealed class FleetPanelCheck
@@ -879,7 +879,7 @@ namespace Retaguardia.Tests
             Checks++;
         }
 
-        /// <summary>La situación de un vehículo como la concatenaba la 0.0.94 (<c>FleetModel.StatusOf</c>, que usaban el parque y el taller).</summary>
+        /// <summary>La situación de un vehículo como la concatenaba la 0.0.95 (<c>FleetModel.StatusOf</c>, que usaban el parque y el taller).</summary>
         internal static string StatusText(FleetUnit u)
         {
             switch (u.Status)
@@ -907,7 +907,7 @@ namespace Retaguardia.Tests
             return StatusText(u);
         }
 
-        /// <summary>Los textos del parque como los concatenaba la 0.0.94 antes de componerlos en el búfer.</summary>
+        /// <summary>Los textos del parque como los concatenaba la 0.0.95 antes de componerlos en el búfer.</summary>
         private void AsBefore(GameManager game, string where)
         {
             SimulationContext context = game.Context;

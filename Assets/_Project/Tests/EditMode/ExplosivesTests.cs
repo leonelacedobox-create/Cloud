@@ -269,7 +269,7 @@ namespace Retaguardia.Tests
             _game.Context.Modifiers.ClearSource("test.risk");
             Seconds(0.2);
             Assert.AreEqual(0.004, line.IncidentRisk, 1e-12);
-            StringAssert.StartsWith("SEGURIDAD: RIESGO 0.40% POR MÁQUINA Y CICLO · POLVORÍN ×1.0 · SIN ACCIDENTES", LinesModel.SafetyText(line));
+            StringAssert.StartsWith("SEGURIDAD: RIESGO 0.40 % POR MÁQUINA Y CICLO · POLVORÍN ×1.0 · SIN ACCIDENTES", LinesModel.SafetyText(line));
 
             // Polvorín lleno de cajas y munición suelta: el riesgo crece hasta ×2,5.
             Stockpile b = _eco.Base;
@@ -352,7 +352,7 @@ namespace Retaguardia.Tests
             var model = new LinesModel();
             LinePanelTexts.Refresh(model, _game);
             LineCard card = model.Cards[0];
-            StringAssert.StartsWith("SEGURIDAD: RIESGO 100.00% POR MÁQUINA Y CICLO", card.SafetyLine);
+            StringAssert.StartsWith("SEGURIDAD: RIESGO 100.00 % POR MÁQUINA Y CICLO", card.SafetyLine);
             StringAssert.Contains("1 ACCIDENTE · PERDIDO 2", card.SafetyLine);
             StringAssert.EndsWith("ACCIDENTES 1", model.SummaryText);
             Assert.AreEqual(LineStatus.SafetyHold, card.Status);

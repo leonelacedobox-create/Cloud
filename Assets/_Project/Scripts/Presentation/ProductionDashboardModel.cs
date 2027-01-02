@@ -64,7 +64,7 @@ namespace Retaguardia.Presentation
 
         private readonly List<SupplyRow> _supply = new List<SupplyRow>();
         private readonly List<Bottleneck> _bottlenecks = new List<Bottleneck>();
-        // 0.0.94: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa.
+        // 0.0.95: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa.
         private readonly TextComposer _text = new TextComposer();
         private readonly RefreshGate _gate = new RefreshGate();
 
@@ -139,7 +139,7 @@ namespace Retaguardia.Presentation
         /// <summary>Hay unidades detenidas o limitantes en el plano.</summary>
         public bool FactoryAlert { get; private set; }
 
-        // Solo el resumen (0.0.94): el cuadro de mando lee la línea corta, los detenidos y los limitantes.
+        // Solo el resumen (0.0.95): el cuadro de mando lee la línea corta, los detenidos y los limitantes.
         private readonly FactoryFlowModel _factory = new FactoryFlowModel(true);
 
         /// <summary>"PLANTAS: NIVEL MEDIO 12 · REFORMAS DISPONIBLES 2 · EN REFORMA 1" (0.0.21); vacío sin plantas visibles.</summary>
@@ -219,7 +219,7 @@ namespace Retaguardia.Presentation
             ItemCatalog items = economy.Catalog;
             Stockpile stock = economy.Base;
 
-            // Puerta de refresco (0.0.94): el tablero resume la industria, que cambia en cada ciclo; sin un ciclo de
+            // Puerta de refresco (0.0.95): el tablero resume la industria, que cambia en cada ciclo; sin un ciclo de
             // por medio (en pausa, o con la pestaña refrescando más deprisa que la simulación) no recompone. Entran
             // también las existencias de Base y los contadores, por si cambian fuera de un ciclo.
             _gate.Begin(game);
@@ -287,7 +287,7 @@ namespace Retaguardia.Presentation
                 _factory.Refresh(game);
                 FactoryText = _factory.ShortText;
                 FactoryAlert = _factory.Stopped > 0 || _factory.LimitingCount > 0;
-                // 0.0.94: compuesto desde el estado, sin un panel de plantas entero con sus tarjetas.
+                // 0.0.95: compuesto desde el estado, sin un panel de plantas entero con sus tarjetas.
                 PlantsText = PlantsModel.AddDashboardText(_text.Begin(), game).Text(PlantsText);
                 PlantsAlert = PlantsModel.DashboardAlert(game);
                 _fuel.Refresh(game);
@@ -296,11 +296,11 @@ namespace Retaguardia.Presentation
                 _workshop.Refresh(game);
                 WorkshopText = _workshop.AddDashboardText(_text.Begin(), stock).Text(WorkshopText);
                 WorkshopAlert = WorkshopText.Length > 0 && _workshop.Alert;
-                // 0.0.94: compuesto desde el estado, como las demás líneas; antes guardaba un panel de diagnóstico entero y lo
+                // 0.0.95: compuesto desde el estado, como las demás líneas; antes guardaba un panel de diagnóstico entero y lo
                 // refrescaba, con sus fichas de línea y su clasificación, para leer esta línea.
                 DiagnosisText = DiagnosticsModel.AddDashboardText(_text.Begin(), game).Text(DiagnosisText);
                 DiagnosisAlert = DiagnosisText.Length > 0 && DiagnosticsModel.DashboardAlert(game);
-                // 0.0.94: compuesto desde el estado, sin un panel de dirección entero con su diario.
+                // 0.0.95: compuesto desde el estado, sin un panel de dirección entero con su diario.
                 DirectorateText = DirectorateModel.AddDashboardText(_text.Begin(), game).Text(DirectorateText);
                 DirectorateAlert = DirectorateText.Length > 0 && DirectorateModel.DashboardAlert(game);
                 BottleneckAnalysis.Analyze(manual, lines, stock, planning != null ? planning.Graph : null, _bottlenecks);
@@ -398,7 +398,7 @@ namespace Retaguardia.Presentation
                     if (_text.Length > start) _text.Add(" · ");
                     _text.Add(f.Name);
                     if (alert == FillAlert.Full) _text.Add(" COMPLETO");
-                    else _text.Add(" AL ").Add(f.Fill * 100, "0").Add('%');
+                    else _text.Add(" AL ").Add(f.Fill * 100, "0").Add(" %");
                 }
             }
 

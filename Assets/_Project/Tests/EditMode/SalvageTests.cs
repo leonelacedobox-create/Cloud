@@ -182,7 +182,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(0.3, site.At, 1e-9);
             Assert.AreEqual("APARTADOS AL DESPEJAR EL CORTE", site.Origin);
             Assert.GreaterOrEqual(site.InitialKg, 180);
-            Assert.IsTrue(Logged("RESTOS EN RUTA Nº " + site.Number + ": RESTOS CALCINADOS DE CONVOY EN AUTOVÍA A-3") || Logged("RESTOS EN RUTA Nº " + site.Number));
+            Assert.IsTrue(Logged("RESTOS EN RUTA N.º " + site.Number + ": RESTOS CALCINADOS DE CONVOY EN AUTOVÍA A-3") || Logged("RESTOS EN RUTA N.º " + site.Number));
             MapIncident mark = _game.Context.Services.Get<MapIncidentLog>().Incidents.Last(i => i.Kind == MapIncidentKind.Salvage);
             Assert.AreEqual("rt.a3", mark.EdgeId);
             Assert.AreEqual("RESTOS EN RUTA", MapIncidents.Label(MapIncidentKind.Salvage));
@@ -476,7 +476,7 @@ namespace Retaguardia.Tests
         [Test]
         public void EstimateGivesThePlannedHoursAndRiskForEverySiteAndNetworkState()
         {
-            // 0.0.94: la salida automática puntúa con Estimate, sin componer el itinerario, y el panel lo escribe con
+            // 0.0.95: la salida automática puntúa con Estimate, sin componer el itinerario, y el panel lo escribe con
             // ella. Las horas, el riesgo, los km y el acceso deben ser exactamente los del itinerario que compone Plan.
             Ready();
             Action check = () =>
@@ -498,7 +498,7 @@ namespace Retaguardia.Tests
                             planned++;
                             Assert.AreEqual(route.Hours, hours, 0, what);
                             Assert.AreEqual(route.MaxRisk, risk, 0, what);
-                            // El panel escribe con la estimación: los km y el acceso, también exactos (0.0.94).
+                            // El panel escribe con la estimación: los km y el acceso, también exactos (0.0.95).
                             Assert.AreEqual(route.Hours, h2, 0, what);
                             Assert.AreEqual(route.MaxRisk, r2, 0, what);
                             Assert.AreEqual(route.Km, km, 0, what);
@@ -615,7 +615,7 @@ namespace Retaguardia.Tests
             Assert.AreNotEqual(revision, model.StructureRevision, "Restos nuevos: se reconstruye el panel.");
             SalvageSiteRow row = model.Sites.Single();
             Assert.AreEqual(site.Number, row.Number);
-            StringAssert.StartsWith("RESTOS CALCINADOS Nº " + site.Number, row.Title);
+            StringAssert.StartsWith("RESTOS CALCINADOS N.º " + site.Number, row.Title);
             StringAssert.Contains("(DIN–PN) A 4 KM DE DIN · PRUEBA", row.WhereText);
             StringAssert.StartsWith("14 KM POR DIN · ", row.TripText);
             StringAssert.Contains("DE CARGA", row.TripText);
@@ -631,7 +631,7 @@ namespace Retaguardia.Tests
             Assert.IsFalse(model.Sites.Single().CanDiscard);
             SalvageTeamRow team = model.Teams.Single();
             Assert.AreEqual(SalvageTeamPhase.Outbound, team.Phase);
-            StringAssert.StartsWith("HACIA RESTOS CALCINADOS Nº", team.DetailText);
+            StringAssert.StartsWith("HACIA RESTOS CALCINADOS N.º", team.DetailText);
             Assert.IsTrue(team.CanRecall);
             Minutes(10);
             model.Refresh(_game);
@@ -684,7 +684,7 @@ namespace Retaguardia.Tests
         [Test]
         public void ThePanelWritesAsBeforeAndKeepsWhatItSays()
         {
-            // 0.0.94: al recomponer, el panel compone sus textos y escribe el itinerario con la estimación, sin componerlo.
+            // 0.0.95: al recomponer, el panel compone sus textos y escribe el itinerario con la estimación, sin componerlo.
             // Dice lo mismo que uno recién creado y que la concatenación de antes, y lo que no cambia es la misma cadena.
             Ready();
             var model = new SalvageModel();
@@ -823,7 +823,7 @@ namespace Retaguardia.Tests
             TestContext.WriteLine(checks + " comprobaciones · conservadas " + kept + " · cambiadas " + changed + " · " + rebuilt + " reconstrucciones · " + string.Join(" / ", seen.OrderBy(x => x)));
         }
 
-        /// <summary>Los textos del panel tal como los concatenaba antes de la 0.0.94, con el itinerario compuesto.</summary>
+        /// <summary>Los textos del panel tal como los concatenaba antes de la 0.0.95, con el itinerario compuesto.</summary>
         private void AsBefore(SalvageModel model, string where)
         {
             SalvageState state = _salvage;

@@ -460,7 +460,7 @@
       "speedStat": "ind.press.speed",
       "yieldStat": "ind.press.yield",
       "order": 111,
-      "description": "Alimentador de doble carril: el fleje de latón se recorta a cota y el retal vuelve a la tolva. Un 15% menos de latón y un 19% menos de chatarra por cartucho."
+      "description": "Alimentador de doble carril: el fleje de latón se recorta a cota y el retal vuelve a la tolva. Un 15 % menos de latón y un 19 % menos de chatarra por cartucho."
     },
     {
       "id": "rec.auto.press.556",
@@ -532,7 +532,7 @@
       "speedStat": "ind.press.speed",
       "yieldStat": "ind.press.yield",
       "order": 117,
-      "description": "Embutición de vaina de fusil con recorte mínimo. Un 17% menos de latón y un 18% menos de chatarra por cartucho."
+      "description": "Embutición de vaina de fusil con recorte mínimo. Un 17 % menos de latón y un 18 % menos de chatarra por cartucho."
     },
     {
       "id": "rec.auto.primer",
@@ -659,7 +659,7 @@
       "speedStat": "ind.foundry.speed",
       "yieldStat": "ind.foundry.yield",
       "order": 145,
-      "description": "Fusión en horno de inducción con fundente químico. Rinde un 40% de latón frente al 25% de la fundición manual."
+      "description": "Fusión en horno de inducción con fundente químico. Rinde un 40 % de latón frente al 25 % de la fundición manual."
     },
     {
       "id": "rec.auto.smelt.brass.flux",
@@ -687,7 +687,7 @@
       "speedStat": "ind.foundry.speed",
       "yieldStat": "ind.foundry.yield",
       "order": 146,
-      "description": "Cubierta de fundente salino sobre el baño: menos escoria y menos pérdida de cinc. Rinde el mismo latón con un 13% menos de chatarra y un 40% menos de reactivo, a un ciclo algo más largo."
+      "description": "Cubierta de fundente salino sobre el baño: menos escoria y menos pérdida de cinc. Rinde el mismo latón con un 13 % menos de chatarra y un 40 % menos de reactivo, a un ciclo algo más largo."
     },
     {
       "id": "rec.auto.crate",
@@ -773,7 +773,7 @@
       "speedStat": "ind.refinery.speed",
       "yieldStat": "ind.refinery.yield",
       "order": 166,
-      "description": "Nitrocelulosa gelatinizada con nitroglicerina: más energía por kilo de reactivo. Un 17% menos de químicos por kilo de pólvora, con un ciclo más largo."
+      "description": "Nitrocelulosa gelatinizada con nitroglicerina: más energía por kilo de reactivo. Un 17 % menos de químicos por kilo de pólvora, con un ciclo más largo."
     },
     {
       "id": "rec.auto.link",
@@ -866,7 +866,7 @@
       "speedStat": "ind.heavy.speed",
       "yieldStat": "ind.heavy.yield",
       "order": 171,
-      "description": "Embutición profunda en cinco pasos con recocido intermedio. Un 14% menos de latón y un 21% menos de chatarra por cartucho."
+      "description": "Embutición profunda en cinco pasos con recocido intermedio. Un 14 % menos de latón y un 21 % menos de chatarra por cartucho."
     },
     {
       "id": "rec.auto.press.127",
@@ -1018,7 +1018,7 @@
       "speedStat": "ind.explosives.speed",
       "yieldStat": "ind.explosives.yield",
       "order": 181,
-      "description": "Nitración en continuo y colada en caldera de vapor: menos ácido residual. Un 17% menos de químicos y un 25% menos de pólvora por kilo de TNT."
+      "description": "Nitración en continuo y colada en caldera de vapor: menos ácido residual. Un 17 % menos de químicos y un 25 % menos de pólvora por kilo de TNT."
     },
     {
       "id": "rec.auto.warhead",
@@ -1270,7 +1270,7 @@
       "speedStat": "ind.recycling.speed",
       "yieldStat": "ind.recycling.yield",
       "order": 230,
-      "description": "Tambor de lavado, secadero, recalibrado de cuello y recorte a cota. Se descarta un 10% de vainas rajadas o fatigadas."
+      "description": "Tambor de lavado, secadero, recalibrado de cuello y recorte a cota. Se descarta un 10 % de vainas rajadas o fatigadas."
     },
     {
       "id": "rec.auto.recondition.rifle",
@@ -1298,7 +1298,7 @@
       "speedStat": "ind.recycling.speed",
       "yieldStat": "ind.recycling.yield",
       "order": 231,
-      "description": "Recalibrado completo de vaina de 51 mm con recocido de cuello. Se descarta un 10% de vainas rajadas o fatigadas."
+      "description": "Recalibrado completo de vaina de 51 mm con recocido de cuello. Se descarta un 10 % de vainas rajadas o fatigadas."
     },
     {
       "id": "rec.auto.recondition.heavy",
@@ -1354,7 +1354,7 @@
       "yieldStat": "ind.foundry.yield",
       "unlock": "unl.recycling",
       "order": 148,
-      "description": "Las vainas que no merecen recalibrado van al horno: latón de ley con un 90% de rendimiento, muy por encima del desguace."
+      "description": "Las vainas que no merecen recalibrado van al horno: latón de ley con un 90 % de rendimiento, muy por encima del desguace."
     },
     {
       "id": "rec.auto.press.9mm.rc",

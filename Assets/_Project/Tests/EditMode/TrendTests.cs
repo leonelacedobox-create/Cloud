@@ -437,7 +437,7 @@ namespace Retaguardia.Tests.EditMode
             Assert.AreEqual(c.Y(c.Count - 1), c.FitY1, 1e-5f, "La recta pasa por los puntos de una serie lineal.");
             Assert.That(c.ValueTicks.Select(t => t.Label), Is.EqualTo(new[] { "0", "250", "500", "750", "1000" }));
             Assert.AreEqual(m.Chart.ValueTicks.Count, 5);
-            StringAssert.StartsWith("MÍN 700 · MÁX 810", m.StatsText);
+            StringAssert.StartsWith("MÍN. 700 · MÁX. 810", m.StatsText);
 
             m.HoverAt(1f);
             Assert.AreEqual(c.Count - 1, m.Hover);
@@ -554,7 +554,7 @@ namespace Retaguardia.Tests.EditMode
         [Test]
         public void TheTrendFormatsComposeWhatTheirStringsSaid()
         {
-            // AddValue, AddSigned, AddInterval y AddHours (0.0.94) frente a Value, Signed, Interval y Hours: cada decimal del
+            // AddValue, AddSigned, AddInterval y AddHours (0.0.95) frente a Value, Signed, Interval y Hours: cada decimal del
             // catálogo y los de la caché, con y sin unidad, en los puntos medios de cada redondeo, en el paso a la notación con
             // prefijo (100.000), con ceros con signo, NaN e infinitos.
             var t = new TextComposer();
@@ -607,7 +607,7 @@ namespace Retaguardia.Tests.EditMode
         [Test]
         public void TheTrendsTabComposesWhatItSaidAndKeepsTheStringsThatSayTheSame()
         {
-            // La pestaña TENDENCIAS compone sus textos en el búfer (0.0.94): en cada paso dice lo que decía la concatenación de
+            // La pestaña TENDENCIAS compone sus textos en el búfer (0.0.95): en cada paso dice lo que decía la concatenación de
             // antes y lo que dice una pestaña recién creada con la misma selección, conserva la cadena de lo que dice lo mismo
             // (también los rótulos de las marcas de los ejes) y, reconstruida sin que cambie nada, no asigna.
             var gauges = new GaugeRegistry();
@@ -819,7 +819,7 @@ namespace Retaguardia.Tests.EditMode
 
             e[".StatsText"] = !valid
                 ? "SIN DATOS EN LA VENTANA"
-                : "MÍN " + TrendFormat.Value(d, c.Min, false) + " · MÁX " + TrendFormat.Value(d, c.Max, false) + " · MEDIA " + TrendFormat.Value(d, c.Mean, false) + " " + d.Unit;
+                : "MÍN. " + TrendFormat.Value(d, c.Min, false) + " · MÁX. " + TrendFormat.Value(d, c.Max, false) + " · MEDIA " + TrendFormat.Value(d, c.Mean, false) + " " + d.Unit;
             if (!valid) seen.Add("sin datos");
             if (m.Hover >= 0)
             {

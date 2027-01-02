@@ -169,7 +169,7 @@ namespace Retaguardia.Tests
             StringAssert.Contains("% · ", d.StorageText, "Dos depósitos en alerta.");
         }
 
-        /// <summary>La línea de almacenes del tablero tal como se escribía antes de 0.0.94.</summary>
+        /// <summary>La línea de almacenes del tablero tal como se escribía antes de 0.0.95.</summary>
         private string OldStorageText()
         {
             StorageState storage = _game.Context.Services.Get<StorageState>();
@@ -182,7 +182,7 @@ namespace Retaguardia.Tests
                     if (alert == FillAlert.Clear) continue;
                     if (sb.Length > 0) sb.Append(" · ");
                     sb.Append(f.Name).Append(alert == FillAlert.Full ? " COMPLETO" : " AL ")
-                        .Append(alert == FillAlert.Full ? string.Empty : (f.Fill * 100).ToString("0", CultureInfo.InvariantCulture) + "%");
+                        .Append(alert == FillAlert.Full ? string.Empty : (f.Fill * 100).ToString("0", CultureInfo.InvariantCulture) + " %");
                 }
             }
 
@@ -207,7 +207,7 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("CAJAS LISTAS PARA EXPEDICIÓN: 16 · ", d.ReadinessText);
             Assert.AreEqual("7", d.Supply[0].StockText);
 
-            // Un ciclo recompone (0.0.94): lo que dice lo mismo sigue siendo la misma cadena; lo que cambia, otra.
+            // Un ciclo recompone (0.0.95): lo que dice lo mismo sigue siendo la misma cadena; lo que cambia, otra.
             stations = d.StationsText;
             _game.Step(1);
             d.Refresh(_game);

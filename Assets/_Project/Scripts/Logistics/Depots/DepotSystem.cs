@@ -127,7 +127,7 @@ namespace Retaguardia.Logistics.Depots
             return Count(pallets) + " PALÉS POR TIPO, " + FleetSystem.L(fuel) + " L DE GASÓLEO";
         }
 
-        /// <summary>El mismo texto que <see cref="CapacityText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="CapacityText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
         public static TextComposer AddCapacityText(TextComposer into, ForwardDepot depot)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -331,7 +331,7 @@ namespace Retaguardia.Logistics.Depots
             return sb.ToString();
         }
 
-        /// <summary>El mismo texto que <see cref="StockSummary"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="StockSummary"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
         public static TextComposer AddStockSummary(TextComposer into, ForwardDepot depot)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));

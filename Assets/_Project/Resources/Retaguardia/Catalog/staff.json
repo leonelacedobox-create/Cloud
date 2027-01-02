@@ -48,7 +48,7 @@
       "id": "stf.del.regroup",
       "kind": "Delegation",
       "name": "REPLIEGUE",
-      "abbr": "REP",
+      "abbr": "RPL",
       "area": "Regroup",
       "default": false,
       "order": 40,

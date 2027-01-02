@@ -305,7 +305,7 @@ namespace Retaguardia.UI
                 + " LIMITA EL CALIBRE QUE ANTES SE AGOTA.");
             Root.Add(_enduranceSummary);
             _fireSummary = Ui.Text(string.Empty, "front__status", "front__status--sectors");
-            hints.Attach(_fireSummary, () => "PIEZAS DE MORTERO DE 81 MM EN POSICIÓN, SUS GRANADAS A MANO Y LAS MISIONES DE FUEGO EN CURSO. CADA SECCIÓN BATE SU SECTOR Y LOS VECINOS.");
+            hints.Attach(_fireSummary, () => "PIEZAS DE MORTERO DE 81MM EN POSICIÓN, SUS GRANADAS A MANO Y LAS MISIONES DE FUEGO EN CURSO. CADA SECCIÓN BATE SU SECTOR Y LOS VECINOS.");
             Root.Add(_fireSummary);
             _fatigueSummary = Ui.Text(string.Empty, "front__status", "front__status--sectors");
             hints.Attach(_fatigueSummary, () => "FATIGA DE LAS ESCUADRAS EN POSICIÓN EN TODO EL PERÍMETRO, LAS QUE ESTÁN EN DESCANSO Y LOS SECTORES CON ROTACIÓN AUTOMÁTICA.");

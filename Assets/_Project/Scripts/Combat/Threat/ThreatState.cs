@@ -473,7 +473,7 @@ namespace Retaguardia.Combat.Threat
 
         // ---------------------------------------------------------------- Textos
 
-        /// <summary>El mismo texto que <see cref="When"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="When"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
         public static TextComposer AddWhen(TextComposer into, long minute)
         {
             long m = minute % 1440;
@@ -487,7 +487,7 @@ namespace Retaguardia.Combat.Threat
             return "D+" + day.ToString(CultureInfo.InvariantCulture) + " " + (m / 60).ToString("00", CultureInfo.InvariantCulture) + ":" + (m % 60).ToString("00", CultureInfo.InvariantCulture);
         }
 
-        /// <summary>El mismo texto que <see cref="Clock"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="Clock"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
         public static TextComposer AddClock(TextComposer into, long minute)
         {
             long m = minute % 1440;
@@ -502,7 +502,7 @@ namespace Retaguardia.Combat.Threat
 
         public static long MinuteOf(CampaignTime time) => time.TotalSeconds / 60;
 
-        /// <summary>El mismo texto que <see cref="MixText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="MixText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
         public static TextComposer AddMixText(TextComposer into, ThreatStageDefinition stage)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));

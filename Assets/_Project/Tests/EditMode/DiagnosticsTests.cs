@@ -83,7 +83,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>Repone lo que no se estudia cada 2 minutos de campaña: el freno lo deciden las banderas.</summary>
-        /// <summary>Avanza el juego y comprueba que la causa raíz y la recomendación compuestas dicen lo mismo que sus cadenas (0.0.94).</summary>
+        /// <summary>Avanza el juego y comprueba que la causa raíz y la recomendación compuestas dicen lo mismo que sus cadenas (0.0.95).</summary>
         private void Step(long ticks)
         {
             _game.Step(ticks);
@@ -427,7 +427,7 @@ namespace Retaguardia.Tests
                 Assert.AreEqual(RootCause.Storage, d.Root, d.Line.Callsign);
                 Assert.AreEqual(RoomLimit.Facility, d.RootRoom);
                 Assert.AreEqual(FillPriority.Normal, d.RootPriority);
-                StringAssert.StartsWith("PATIO DE ACOPIO AL 100% (TOPE DE PRIORIDAD NORMAL): SIN ESPACIO PARA LATÓN", LinePanelTexts.Root(d, _eco.Catalog));
+                StringAssert.StartsWith("PATIO DE ACOPIO AL 100 % (TOPE DE PRIORIDAD NORMAL): SIN ESPACIO PARA LATÓN", LinePanelTexts.Root(d, _eco.Catalog));
                 Assert.AreEqual(RemedyKind.FillPriority, d.Remedy, "Con prioridad ALTA el latón gana el tramo final del patio.");
                 Assert.AreEqual("PRIORIDAD DE LLENADO ALTA PARA LATÓN EN PATIO DE ACOPIO", LinePanelTexts.Remedy(d, _eco.Catalog));
                 Assert.IsTrue(d.Executable);
@@ -462,8 +462,8 @@ namespace Retaguardia.Tests
             Minutes(2);
             Assert.AreEqual(RoomLimit.StockLimit, _eco.Base.NoRoomReason(brass));
             Assert.AreEqual(RoomLimit.StockLimit, _diag.Of(press).RootRoom);
-            Assert.AreEqual("LÍMITE DE STOCK DE LATÓN ALCANZADO", LinePanelTexts.Root(_diag.Of(press), _eco.Catalog));
-            Assert.AreEqual("ELEVAR O RETIRAR EL LÍMITE DE STOCK DE LATÓN", LinePanelTexts.Remedy(_diag.Of(foundry), _eco.Catalog));
+            Assert.AreEqual("LÍMITE DE EXISTENCIAS DE LATÓN ALCANZADO", LinePanelTexts.Root(_diag.Of(press), _eco.Catalog));
+            Assert.AreEqual("ELEVAR O RETIRAR EL LÍMITE DE EXISTENCIAS DE LATÓN", LinePanelTexts.Remedy(_diag.Of(foundry), _eco.Catalog));
         }
 
         [Test]
@@ -737,9 +737,11 @@ namespace Retaguardia.Tests
         [Test]
         public void TheDashboardComposesItsDiagnosisLineFromTheStateAsThePanelSaysIt()
         {
-            // El cuadro de mando compone su línea desde el estado (0.0.94), sin refrescar un panel de diagnóstico entero: dice lo que
-            // diría un panel recién creado, conserva la cadena que dice lo mismo y, al componerla, solo asigna la cadena nueva.
-            var t = new Core.Text.TextComposer();
+            // El cuadro de mando compone su línea desde el estado (0.0.95), sin refrescar un panel de diagnóstico entero: dice lo que
+            // diría un panel recién creado, conserva la cadena que dice lo mismo y, al componerla, solo asigna la cadena nueva. El
+            // búfer empieza con sitio de sobra: el de un panel crece una vez y se queda así, y desde que la 0.0.94 de la base
+            // separa el signo de porcentaje, alguna línea pasa de los 128 caracteres con que empieza.
+            var t = new Core.Text.TextComposer(512);
             var dashboard = new ProductionDashboardModel();
             Assert.AreEqual(0, DiagnosticsModel.AddDashboardText(t.Begin(), null).Length);
             Assert.IsFalse(DiagnosticsModel.DashboardAlert(null));
@@ -812,7 +814,7 @@ namespace Retaguardia.Tests
             Assert.Greater(composed, 100);
         }
 
-        /// <summary>Los textos del diagnóstico con las concatenaciones de antes de la 0.0.94, leídos del análisis.</summary>
+        /// <summary>Los textos del diagnóstico con las concatenaciones de antes de la 0.0.95, leídos del análisis.</summary>
         private Dictionary<string, string> DiagnosisAsBefore()
         {
             var x = new Dictionary<string, string>();
@@ -880,7 +882,7 @@ namespace Retaguardia.Tests
             return x;
         }
 
-        /// <summary>Los textos de los materiales y las líneas del plano con las concatenaciones de antes de la 0.0.94.</summary>
+        /// <summary>Los textos de los materiales y las líneas del plano con las concatenaciones de antes de la 0.0.95.</summary>
         private Dictionary<string, string> FactoryAsBefore(FactoryFlowModel fresh)
         {
             var x = new Dictionary<string, string>();
@@ -957,7 +959,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// 0.0.94: el diagnóstico, el plano de fábrica y el tablero componen sus textos y solo crean la cadena del que dice
+        /// 0.0.95: el diagnóstico, el plano de fábrica y el tablero componen sus textos y solo crean la cadena del que dice
         /// otra cosa. En cada minuto dicen lo mismo que unos recién creados y lo que no cambia es la misma cadena; los frenos,
         /// recursos, porcentajes, cuentas y ritmos compuestos dicen lo mismo que sus funciones de cadena.
         /// </summary>
@@ -1051,7 +1053,7 @@ namespace Retaguardia.Tests
                 for (int i = 0; i < _diag.Lines.Count; i++)
                 {
                     // Los tramos de la barra, más hondos que lo que recorre PanelTexts. El panel que conserva sus textos firma
-                    // los tramos que muestra y en qué orden (0.0.94): un tramo que baja del 2 % deja de verse en el mismo
+                    // los tramos que muestra y en qué orden (0.0.95): un tramo que baja del 2 % deja de verse en el mismo
                     // minuto, sin esperar a que cambie otra cifra, y sus etiquetas son las del panel recién creado.
                     LineDiagnosis d = _diag.Lines[i];
                     IReadOnlyList<BrakeSegment> segments = freshDiagnosis.Rows[i].SegmentList;

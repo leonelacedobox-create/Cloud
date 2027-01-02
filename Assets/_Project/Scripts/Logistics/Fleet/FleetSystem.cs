@@ -287,7 +287,7 @@ namespace Retaguardia.Logistics.Fleet
         {
             Stockpile stock = _economy.Base;
             // Primera escolta a la que no llega la munición: el aviso se da una vez, y su texto solo
-            // se compone entonces (0.0.94). Cada unidad se rearma una vez por minuto, así que su
+            // se compone entonces (0.0.95). Cada unidad se rearma una vez por minuto, así que su
             // dotación al final del bucle es la de ese momento.
             FleetUnit shortUnit = null;
             for (int i = 0; i < _state.Units.Count; i++)
@@ -383,7 +383,7 @@ namespace Retaguardia.Logistics.Fleet
             if (!first) sb.Append(')');
         }
 
-        /// <summary>Lo mismo que <see cref="Composition"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
+        /// <summary>Lo mismo que <see cref="Composition"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
         public static TextComposer AddComposition(TextComposer into, FleetState state)
         {
             bool first = true;
@@ -410,7 +410,7 @@ namespace Retaguardia.Logistics.Fleet
 
         public static string L(double liters) => Math.Max(0, liters).ToString("0", CultureInfo.InvariantCulture);
 
-        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto sin crear cadenas (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto sin crear cadenas (0.0.95).</summary>
         public static TextComposer AddHours(TextComposer into, double minutes)
         {
             long total = (long)Math.Ceiling(Math.Max(0, minutes) - 1e-9);
@@ -420,12 +420,12 @@ namespace Retaguardia.Logistics.Fleet
             return m == 0 ? into.Add(h).Add(" H") : into.Add(h).Add(" H ").Add(m).Add(" MIN");
         }
 
-        /// <summary>El mismo texto que <see cref="L"/>, compuesto sin crear cadenas (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="L"/>, compuesto sin crear cadenas (0.0.95).</summary>
         public static TextComposer AddL(TextComposer into, double liters) => into.Add(Math.Max(0, liters), "0");
 
         public static string Percent(double fraction) => (Math.Max(0, Math.Min(1, fraction)) * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
 
-        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
         public static TextComposer AddPercent(TextComposer into, double fraction) => into.Add(Math.Max(0, Math.Min(1, fraction)) * 100, "0").Add(" %");
 
         /// <summary>"6.6 T" / "800 KG".</summary>
@@ -435,7 +435,7 @@ namespace Retaguardia.Logistics.Fleet
             return (kg / 1000).ToString("0.#", CultureInfo.InvariantCulture) + " T";
         }
 
-        /// <summary>El mismo texto que <see cref="Tonnes"/>, compuesto sin crear cadenas (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="Tonnes"/>, compuesto sin crear cadenas (0.0.95).</summary>
         public static TextComposer AddTonnes(TextComposer into, double kg) => kg < 1000 ? into.Add(kg, "0").Add(" KG") : into.Add(kg / 1000, "0.#").Add(" T");
     }
 }

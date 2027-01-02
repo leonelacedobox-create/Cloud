@@ -38,7 +38,7 @@ namespace Retaguardia.Core.Numerics
 
             if (double.IsInfinity(value))
             {
-                return value > 0 ? "MÁX" : "-MÁX";
+                return value > 0 ? "MÁX." : "−MÁX.";
             }
 
             decimals = decimals < 0 ? 0 : (decimals > 6 ? 6 : decimals);
@@ -51,7 +51,7 @@ namespace Retaguardia.Core.Numerics
                     return abs < 10000 ? sign + FormatSmall(abs, decimals) : sign + Scientific(abs, decimals);
                 case NotationStyle.Full:
                     return abs < 1e15
-                        ? sign + Math.Floor(abs).ToString("#,0", CultureInfo.InvariantCulture)
+                        ? sign + Math.Floor(abs).ToString("#,0", CultureInfo.InvariantCulture).Replace(',', ' ')
                         : sign + Scientific(abs, decimals);
                 default:
                     if (abs < 1000)
@@ -88,15 +88,15 @@ namespace Retaguardia.Core.Numerics
             return (perSecond > 0 ? "+" : "-") + body + "/s";
         }
 
-        /// <summary>Fracción [0,1] como porcentaje entero: "35%".</summary>
+        /// <summary>Fracción [0,1] como porcentaje entero: "35 %".</summary>
         public static string FormatPercent(double fraction, int decimals = 0)
         {
             if (!SafeNumber.IsUsable(fraction))
             {
-                return "---%";
+                return "--- %";
             }
 
-            return (fraction * 100).ToString("F" + decimals, CultureInfo.InvariantCulture) + "%";
+            return (fraction * 100).ToString("F" + decimals, CultureInfo.InvariantCulture) + " %";
         }
 
         /// <summary>Duración en segundos como "2H 05M", "4M 30S", "12S" o "&gt;99H".</summary>
@@ -129,7 +129,7 @@ namespace Retaguardia.Core.Numerics
             return string.Format(CultureInfo.InvariantCulture, "{0}S", secs);
         }
 
-        /// <summary>El mismo texto que <see cref="FormatDuration"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="FormatDuration"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
         public static TextComposer AddDuration(TextComposer into, double seconds)
         {
             if (!SafeNumber.IsUsable(seconds) || seconds >= 99 * 3600 + 3599)
@@ -152,12 +152,12 @@ namespace Retaguardia.Core.Numerics
         }
 
         /// <summary>
-        /// El mismo texto que <see cref="Format"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).
+        /// El mismo texto que <see cref="Format"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).
         /// </summary>
         public static TextComposer AddFormat(TextComposer into, double value, NotationStyle style = NotationStyle.SiPrefix, int decimals = 2)
         {
             if (double.IsNaN(value)) return into.Add("---");
-            if (double.IsInfinity(value)) return into.Add(value > 0 ? "MÁX" : "-MÁX");
+            if (double.IsInfinity(value)) return into.Add(value > 0 ? "MÁX." : "−MÁX.");
             decimals = decimals < 0 ? 0 : (decimals > 6 ? 6 : decimals);
             double abs = Math.Abs(value);
             if (value < 0) into.Add('-');
@@ -166,7 +166,9 @@ namespace Retaguardia.Core.Numerics
                 case NotationStyle.Scientific:
                     return abs < 10000 ? AddSmall(into, abs, decimals) : AddScientific(into, abs, decimals);
                 case NotationStyle.Full:
-                    return abs < 1e15 ? into.Add(Math.Floor(abs), "#,0") : AddScientific(into, abs, decimals);
+                    if (!(abs < 1e15)) return AddScientific(into, abs, decimals);
+                    int start = into.Length;
+                    return into.Add(Math.Floor(abs), "#,0").Replace(start, ',', ' ');
                 default:
                     if (abs < 1000) return AddSmall(into, abs, decimals);
                     int exponent = (int)Math.Floor(Math.Log10(abs) / 3);
@@ -183,7 +185,7 @@ namespace Retaguardia.Core.Numerics
         }
 
         /// <summary>
-        /// Lo que escribe <see cref="AddFormat"/> con prefijos, como una cifra que cambia cuando cambia el texto (0.0.94):
+        /// Lo que escribe <see cref="AddFormat"/> con prefijos, como una cifra que cambia cuando cambia el texto (0.0.95):
         /// para las firmas de los paneles, que antes anotaban tres cifras significativas redondeadas al par y se quedaban
         /// atrás en los puntos medios y con los miles («12.34 K» y «12.35 K» firmaban igual). Cada tramo (entero, décimas,
         /// centésimas, cada prefijo) ocupa su propio intervalo, de modo que «12» y «12.00» no se confunden; el signo,
@@ -226,7 +228,7 @@ namespace Retaguardia.Core.Numerics
         }
 
         /// <summary>
-        /// El mismo texto que <see cref="FormatRate"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).
+        /// El mismo texto que <see cref="FormatRate"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).
         /// </summary>
         public static TextComposer AddRate(TextComposer into, double perSecond, NotationStyle style = NotationStyle.SiPrefix)
         {
@@ -236,12 +238,12 @@ namespace Retaguardia.Core.Numerics
         }
 
         /// <summary>
-        /// El mismo texto que <see cref="FormatPercent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).
+        /// El mismo texto que <see cref="FormatPercent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).
         /// </summary>
         public static TextComposer AddPercent(TextComposer into, double fraction, int decimals = 0)
         {
-            if (!SafeNumber.IsUsable(fraction)) return into.Add("---%");
-            return into.Add(fraction * 100, decimals >= 0 && decimals < Fixed.Length ? Fixed[decimals] : "F" + decimals).Add('%');
+            if (!SafeNumber.IsUsable(fraction)) return into.Add("--- %");
+            return into.Add(fraction * 100, decimals >= 0 && decimals < Fixed.Length ? Fixed[decimals] : "F" + decimals).Add(" %");
         }
 
         private static TextComposer AddSmall(TextComposer into, double abs, int decimals)

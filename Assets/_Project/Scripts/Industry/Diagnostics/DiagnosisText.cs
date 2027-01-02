@@ -137,7 +137,7 @@ namespace Retaguardia.Industry.Diagnostics
                     switch (d.RootRoom)
                     {
                         case RoomLimit.StockLimit:
-                            return "LÍMITE DE STOCK DE " + item + " ALCANZADO";
+                            return "LÍMITE DE EXISTENCIAS DE " + item + " ALCANZADO";
                         case RoomLimit.Facility:
                             return (d.RootPlace ?? "DEPÓSITO") + " AL " + Percent(d.RootFill) + " (TOPE DE PRIORIDAD " + d.RootPriority.ToLabel() + "): SIN ESPACIO PARA " + item;
                         default:
@@ -201,7 +201,7 @@ namespace Retaguardia.Industry.Diagnostics
                     switch (d.RootRoom)
                     {
                         case RoomLimit.StockLimit:
-                            return "ELEVAR O RETIRAR EL LÍMITE DE STOCK DE " + item;
+                            return "ELEVAR O RETIRAR EL LÍMITE DE EXISTENCIAS DE " + item;
                         case RoomLimit.Facility:
                             return "DESPEJAR O AMPLIAR " + (d.RootPlace ?? "EL DEPÓSITO");
                         default:
@@ -283,7 +283,7 @@ namespace Retaguardia.Industry.Diagnostics
 
         public static string Percent(double fraction) => NumberFormatter.FormatPercent(Math.Max(0, Math.Min(1, fraction)));
 
-        // ------------------------------------------------------------------ compuestos (0.0.94)
+        // ------------------------------------------------------------------ compuestos (0.0.95)
         // Los mismos textos que sus funciones de cadena, compuestos en el compositor de la presentación: lo que cambia con
         // cada porcentaje se escribe sin crear cadenas y el panel solo crea la del texto que dice otra cosa.
 
@@ -362,7 +362,7 @@ namespace Retaguardia.Industry.Diagnostics
             return AddPercent(AddBrake(into, d, catalog).Add(' '), d.BrakeShare);
         }
 
-        /// <summary>El mismo texto que <see cref="Root"/> (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="Root"/> (0.0.95).</summary>
         public static TextComposer AddRoot(TextComposer into, LineDiagnosis d, ItemCatalog catalog)
         {
             string item = d.RootItem.IsValid && catalog != null ? catalog[d.RootItem].Name : "MATERIAL";
@@ -388,7 +388,7 @@ namespace Retaguardia.Industry.Diagnostics
                     switch (d.RootRoom)
                     {
                         case RoomLimit.StockLimit:
-                            return into.Add("LÍMITE DE STOCK DE ").Add(item).Add(" ALCANZADO");
+                            return into.Add("LÍMITE DE EXISTENCIAS DE ").Add(item).Add(" ALCANZADO");
                         case RoomLimit.Facility:
                             AddPercent(into.Add(d.RootPlace ?? "DEPÓSITO").Add(" AL "), d.RootFill);
                             return into.Add(" (TOPE DE PRIORIDAD ").Add(d.RootPriority.ToLabel()).Add("): SIN ESPACIO PARA ").Add(item);
@@ -425,7 +425,7 @@ namespace Retaguardia.Industry.Diagnostics
             }
         }
 
-        /// <summary>El mismo texto que <see cref="Remedy"/> (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="Remedy"/> (0.0.95).</summary>
         public static TextComposer AddRemedy(TextComposer into, LineDiagnosis d, ItemCatalog catalog)
         {
             string who = d.RemedyLine != null ? d.RemedyLine.Callsign : string.Empty;
@@ -451,7 +451,7 @@ namespace Retaguardia.Industry.Diagnostics
                     switch (d.RootRoom)
                     {
                         case RoomLimit.StockLimit:
-                            return into.Add("ELEVAR O RETIRAR EL LÍMITE DE STOCK DE ").Add(item);
+                            return into.Add("ELEVAR O RETIRAR EL LÍMITE DE EXISTENCIAS DE ").Add(item);
                         case RoomLimit.Facility:
                             return into.Add("DESPEJAR O AMPLIAR ").Add(d.RootPlace ?? "EL DEPÓSITO");
                         default:

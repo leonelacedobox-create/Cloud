@@ -1,0 +1,1823 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "sty.sec.tone",
+      "kind": "Section",
+      "name": "TONO",
+      "order": 10,
+      "description": "Registro seco de parte militar: sin coloquialismos, exclamaciones ni símbolos decorativos; rótulos en mayúsculas y prosa con mayúscula inicial y punto final."
+    },
+    {
+      "id": "sty.sec.spelling",
+      "kind": "Section",
+      "name": "ORTOGRAFÍA",
+      "order": 20,
+      "description": "Tildes de la norma académica también en mayúsculas. Los homógrafos que solo se distinguen por la tilde conviven cuando cada forma tiene su función."
+    },
+    {
+      "id": "sty.sec.vocabulary",
+      "kind": "Section",
+      "name": "VOCABULARIO",
+      "order": 30,
+      "description": "Términos propios en castellano en lugar de anglicismos de jerga informática o de videojuego."
+    },
+    {
+      "id": "sty.sec.figures",
+      "kind": "Section",
+      "name": "CIFRAS Y UNIDADES",
+      "order": 40,
+      "description": "Millares con espacio, decimales con punto, calibres con la unidad unida a la cifra, porcentajes con espacio y horas en H."
+    },
+    {
+      "id": "sty.sec.abbr",
+      "kind": "Section",
+      "name": "ABREVIATURAS Y CÓDIGOS",
+      "order": 50,
+      "description": "Códigos en mayúsculas sin punto ni tilde y con letras de su nombre; abreviaturas de renglón con punto y tilde; una abreviatura por significado y un solo truncamiento por palabra."
+    },
+    {
+      "id": "sty.word.stock",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "STOCK: EXISTENCIAS",
+      "order": 10,
+      "forms": [
+        "STOCK",
+        "STOCKS"
+      ],
+      "use": "EXISTENCIAS",
+      "description": "Anglicismo fuera del registro de la consola: se escribe EXISTENCIAS."
+    },
+    {
+      "id": "sty.word.item",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "ITEM: ARTÍCULO",
+      "order": 20,
+      "forms": [
+        "ITEM",
+        "ITEMS"
+      ],
+      "use": "ARTÍCULO",
+      "description": "Anglicismo fuera del registro de la consola: se escribe ARTÍCULO."
+    },
+    {
+      "id": "sty.word.ok",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "OK: CONFORME",
+      "order": 30,
+      "forms": [
+        "OK"
+      ],
+      "use": "CONFORME",
+      "description": "Anglicismo fuera del registro de la consola: se escribe CONFORME."
+    },
+    {
+      "id": "sty.word.save",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "SAVE: ARCHIVO",
+      "order": 40,
+      "forms": [
+        "SAVE",
+        "SAVES"
+      ],
+      "use": "ARCHIVO",
+      "description": "Anglicismo fuera del registro de la consola: se escribe ARCHIVO."
+    },
+    {
+      "id": "sty.word.load",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "LOAD: CARGA",
+      "order": 50,
+      "forms": [
+        "LOAD"
+      ],
+      "use": "CARGA",
+      "description": "Anglicismo fuera del registro de la consola: se escribe CARGA."
+    },
+    {
+      "id": "sty.word.slot",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "SLOT: RANURA",
+      "order": 60,
+      "forms": [
+        "SLOT",
+        "SLOTS"
+      ],
+      "use": "RANURA",
+      "description": "Anglicismo fuera del registro de la consola: se escribe RANURA."
+    },
+    {
+      "id": "sty.word.backup",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "BACKUP: RESPALDO",
+      "order": 70,
+      "forms": [
+        "BACKUP"
+      ],
+      "use": "RESPALDO",
+      "description": "Anglicismo fuera del registro de la consola: se escribe RESPALDO."
+    },
+    {
+      "id": "sty.word.checksum",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "CHECKSUM: SUMA DE CONTROL",
+      "order": 80,
+      "forms": [
+        "CHECKSUM"
+      ],
+      "use": "SUMA DE CONTROL",
+      "description": "Anglicismo fuera del registro de la consola: se escribe SUMA DE CONTROL."
+    },
+    {
+      "id": "sty.word.hash",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "HASH: HUELLA",
+      "order": 90,
+      "forms": [
+        "HASH"
+      ],
+      "use": "HUELLA",
+      "description": "Anglicismo fuera del registro de la consola: se escribe HUELLA."
+    },
+    {
+      "id": "sty.word.tick",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "TICK: CICLO",
+      "order": 100,
+      "forms": [
+        "TICK",
+        "TICKS"
+      ],
+      "use": "CICLO",
+      "description": "Anglicismo fuera del registro de la consola: se escribe CICLO."
+    },
+    {
+      "id": "sty.word.fps",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "FPS: CUADROS POR SEGUNDO",
+      "order": 110,
+      "forms": [
+        "FPS"
+      ],
+      "use": "CUADROS POR SEGUNDO",
+      "description": "Anglicismo fuera del registro de la consola: se escribe CUADROS POR SEGUNDO."
+    },
+    {
+      "id": "sty.word.bonus",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "BONUS: BONIFICACIÓN",
+      "order": 120,
+      "forms": [
+        "BONUS"
+      ],
+      "use": "BONIFICACIÓN",
+      "description": "Anglicismo fuera del registro de la consola: se escribe BONIFICACIÓN."
+    },
+    {
+      "id": "sty.word.upgrade",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "UPGRADE: MEJORA",
+      "order": 130,
+      "forms": [
+        "UPGRADE",
+        "UPGRADES"
+      ],
+      "use": "MEJORA",
+      "description": "Anglicismo fuera del registro de la consola: se escribe MEJORA."
+    },
+    {
+      "id": "sty.word.level",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "LEVEL: NIVEL",
+      "order": 140,
+      "forms": [
+        "LEVEL"
+      ],
+      "use": "NIVEL",
+      "description": "Anglicismo fuera del registro de la consola: se escribe NIVEL."
+    },
+    {
+      "id": "sty.word.cooldown",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "COOLDOWN: ESPERA",
+      "order": 150,
+      "forms": [
+        "COOLDOWN"
+      ],
+      "use": "ESPERA",
+      "description": "Anglicismo fuera del registro de la consola: se escribe ESPERA."
+    },
+    {
+      "id": "sty.word.buff",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "BUFF: BONIFICACIÓN O PENALIZACIÓN",
+      "order": 160,
+      "forms": [
+        "BUFF",
+        "NERF"
+      ],
+      "use": "BONIFICACIÓN O PENALIZACIÓN",
+      "description": "Anglicismo fuera del registro de la consola: se escribe BONIFICACIÓN O PENALIZACIÓN."
+    },
+    {
+      "id": "sty.word.kia",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "KIA: MUERTOS EN COMBATE",
+      "order": 170,
+      "forms": [
+        "KIA"
+      ],
+      "use": "MUERTOS EN COMBATE",
+      "description": "Anglicismo fuera del registro de la consola: se escribe MUERTOS EN COMBATE."
+    },
+    {
+      "id": "sty.word.wia",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "WIA: HERIDOS O DESAPARECIDOS",
+      "order": 180,
+      "forms": [
+        "WIA",
+        "MIA"
+      ],
+      "use": "HERIDOS O DESAPARECIDOS",
+      "description": "Anglicismo fuera del registro de la consola: se escribe HERIDOS O DESAPARECIDOS."
+    },
+    {
+      "id": "sty.word.eta",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "ETA: LLEGADA",
+      "order": 190,
+      "forms": [
+        "ETA"
+      ],
+      "use": "LLEGADA",
+      "description": "Anglicismo fuera del registro de la consola: se escribe LLEGADA."
+    },
+    {
+      "id": "sty.word.hq",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "HQ: CUARTEL GENERAL",
+      "order": 200,
+      "forms": [
+        "HQ"
+      ],
+      "use": "CUARTEL GENERAL",
+      "description": "Anglicismo fuera del registro de la consola: se escribe CUARTEL GENERAL."
+    },
+    {
+      "id": "sty.word.done",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "DONE: CUMPLIDO",
+      "order": 210,
+      "forms": [
+        "DONE"
+      ],
+      "use": "CUMPLIDO",
+      "description": "Anglicismo fuera del registro de la consola: se escribe CUMPLIDO."
+    },
+    {
+      "id": "sty.word.status",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "STATUS: ESTADO",
+      "order": 220,
+      "forms": [
+        "STATUS"
+      ],
+      "use": "ESTADO",
+      "description": "Anglicismo fuera del registro de la consola: se escribe ESTADO."
+    },
+    {
+      "id": "sty.word.settings",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "SETTINGS: AJUSTES",
+      "order": 230,
+      "forms": [
+        "SETTINGS"
+      ],
+      "use": "AJUSTES",
+      "description": "Anglicismo fuera del registro de la consola: se escribe AJUSTES."
+    },
+    {
+      "id": "sty.word.debug",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "DEBUG: DEPURACIÓN",
+      "order": 240,
+      "forms": [
+        "DEBUG"
+      ],
+      "use": "DEPURACIÓN",
+      "description": "Anglicismo fuera del registro de la consola: se escribe DEPURACIÓN."
+    },
+    {
+      "id": "sty.word.wave",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "WAVE: OLEADA",
+      "order": 250,
+      "forms": [
+        "WAVE",
+        "WAVES"
+      ],
+      "use": "OLEADA",
+      "description": "Anglicismo fuera del registro de la consola: se escribe OLEADA."
+    },
+    {
+      "id": "sty.word.loot",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "LOOT: BOTÍN",
+      "order": 260,
+      "forms": [
+        "LOOT"
+      ],
+      "use": "BOTÍN",
+      "description": "Anglicismo fuera del registro de la consola: se escribe BOTÍN."
+    },
+    {
+      "id": "sty.word.queue",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "QUEUE: COLA",
+      "order": 270,
+      "forms": [
+        "QUEUE"
+      ],
+      "use": "COLA",
+      "description": "Anglicismo fuera del registro de la consola: se escribe COLA."
+    },
+    {
+      "id": "sty.word.timer",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "TIMER: TEMPORIZADOR",
+      "order": 280,
+      "forms": [
+        "TIMER"
+      ],
+      "use": "TEMPORIZADOR",
+      "description": "Anglicismo fuera del registro de la consola: se escribe TEMPORIZADOR."
+    },
+    {
+      "id": "sty.word.reset",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "RESET: REINICIO",
+      "order": 290,
+      "forms": [
+        "RESET"
+      ],
+      "use": "REINICIO",
+      "description": "Anglicismo fuera del registro de la consola: se escribe REINICIO."
+    },
+    {
+      "id": "sty.word.ready",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "READY: LISTO",
+      "order": 300,
+      "forms": [
+        "READY"
+      ],
+      "use": "LISTO",
+      "description": "Anglicismo fuera del registro de la consola: se escribe LISTO."
+    },
+    {
+      "id": "sty.word.spawn",
+      "kind": "Word",
+      "section": "sty.sec.vocabulary",
+      "name": "SPAWN: APARICIÓN",
+      "order": 310,
+      "forms": [
+        "SPAWN"
+      ],
+      "use": "APARICIÓN",
+      "description": "Anglicismo fuera del registro de la consola: se escribe APARICIÓN."
+    },
+    {
+      "id": "sty.word.debil",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "DÉBIL CON TILDE",
+      "order": 10,
+      "forms": [
+        "DEBIL",
+        "DEBILES"
+      ],
+      "use": "DÉBIL",
+      "description": "La tilde se escribe también en mayúsculas: DÉBIL."
+    },
+    {
+      "id": "sty.word.maximo",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "MÁXIMO CON TILDE",
+      "order": 20,
+      "forms": [
+        "MAXIMO",
+        "MAXIMA",
+        "MAXIMOS",
+        "MAXIMAS"
+      ],
+      "use": "MÁXIMO",
+      "description": "La tilde se escribe también en mayúsculas: MÁXIMO."
+    },
+    {
+      "id": "sty.word.minimo",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "MÍNIMO CON TILDE",
+      "order": 30,
+      "forms": [
+        "MINIMO",
+        "MINIMA",
+        "MINIMOS",
+        "MINIMAS"
+      ],
+      "use": "MÍNIMO",
+      "description": "La tilde se escribe también en mayúsculas: MÍNIMO."
+    },
+    {
+      "id": "sty.word.ultimo",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "ÚLTIMO CON TILDE",
+      "order": 40,
+      "forms": [
+        "ULTIMO",
+        "ULTIMA",
+        "ULTIMOS",
+        "ULTIMAS"
+      ],
+      "use": "ÚLTIMO",
+      "description": "La tilde se escribe también en mayúsculas: ÚLTIMO."
+    },
+    {
+      "id": "sty.word.dia",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "DÍA CON TILDE",
+      "order": 50,
+      "forms": [
+        "DIA",
+        "DIAS"
+      ],
+      "use": "DÍA",
+      "description": "La tilde se escribe también en mayúsculas: DÍA."
+    },
+    {
+      "id": "sty.word.logistica",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "LOGÍSTICA CON TILDE",
+      "order": 60,
+      "forms": [
+        "LOGISTICA",
+        "LOGISTICO",
+        "LOGISTICAS",
+        "LOGISTICOS"
+      ],
+      "use": "LOGÍSTICA",
+      "description": "La tilde se escribe también en mayúsculas: LOGÍSTICA."
+    },
+    {
+      "id": "sty.word.tactica",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "TÁCTICA CON TILDE",
+      "order": 70,
+      "forms": [
+        "TACTICA",
+        "TACTICO",
+        "TACTICAS",
+        "TACTICOS"
+      ],
+      "use": "TÁCTICA",
+      "description": "La tilde se escribe también en mayúsculas: TÁCTICA."
+    },
+    {
+      "id": "sty.word.tecnico",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "TÉCNICO CON TILDE",
+      "order": 80,
+      "forms": [
+        "TECNICO",
+        "TECNICA",
+        "TECNICOS",
+        "TECNICAS"
+      ],
+      "use": "TÉCNICO",
+      "description": "La tilde se escribe también en mayúsculas: TÉCNICO."
+    },
+    {
+      "id": "sty.word.vehiculo",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "VEHÍCULO CON TILDE",
+      "order": 90,
+      "forms": [
+        "VEHICULO",
+        "VEHICULOS"
+      ],
+      "use": "VEHÍCULO",
+      "description": "La tilde se escribe también en mayúsculas: VEHÍCULO."
+    },
+    {
+      "id": "sty.word.camion",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "CAMIÓN CON TILDE",
+      "order": 100,
+      "forms": [
+        "CAMION"
+      ],
+      "use": "CAMIÓN",
+      "description": "La tilde se escribe también en mayúsculas: CAMIÓN."
+    },
+    {
+      "id": "sty.word.transito",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "TRÁNSITO CON TILDE",
+      "order": 110,
+      "forms": [
+        "TRANSITO"
+      ],
+      "use": "TRÁNSITO",
+      "description": "La tilde se escribe también en mayúsculas: TRÁNSITO."
+    },
+    {
+      "id": "sty.word.almacen",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "ALMACÉN CON TILDE",
+      "order": 120,
+      "forms": [
+        "ALMACEN"
+      ],
+      "use": "ALMACÉN",
+      "description": "La tilde se escribe también en mayúsculas: ALMACÉN."
+    },
+    {
+      "id": "sty.word.perimetro",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "PERÍMETRO CON TILDE",
+      "order": 130,
+      "forms": [
+        "PERIMETRO"
+      ],
+      "use": "PERÍMETRO",
+      "description": "La tilde se escribe también en mayúsculas: PERÍMETRO."
+    },
+    {
+      "id": "sty.word.polvorin",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "POLVORÍN CON TILDE",
+      "order": 140,
+      "forms": [
+        "POLVORIN"
+      ],
+      "use": "POLVORÍN",
+      "description": "La tilde se escribe también en mayúsculas: POLVORÍN."
+    },
+    {
+      "id": "sty.word.pale",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "PALÉ CON TILDE",
+      "order": 150,
+      "forms": [
+        "PALE",
+        "PALES"
+      ],
+      "use": "PALÉ",
+      "description": "La tilde se escribe también en mayúsculas: PALÉ."
+    },
+    {
+      "id": "sty.word.aereo",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "AÉREO CON TILDE",
+      "order": 160,
+      "forms": [
+        "AEREO",
+        "AEREA",
+        "AEREOS",
+        "AEREAS"
+      ],
+      "use": "AÉREO",
+      "description": "La tilde se escribe también en mayúsculas: AÉREO."
+    },
+    {
+      "id": "sty.word.numero",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "NÚMERO CON TILDE",
+      "order": 170,
+      "forms": [
+        "NUMERO",
+        "NUMEROS"
+      ],
+      "use": "NÚMERO",
+      "description": "La tilde se escribe también en mayúsculas: NÚMERO."
+    },
+    {
+      "id": "sty.word.critico",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "CRÍTICO CON TILDE",
+      "order": 180,
+      "forms": [
+        "CRITICO",
+        "CRITICOS"
+      ],
+      "use": "CRÍTICO",
+      "description": "La tilde se escribe también en mayúsculas: CRÍTICO."
+    },
+    {
+      "id": "sty.word.maquina",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "MÁQUINA CON TILDE",
+      "order": 190,
+      "forms": [
+        "MAQUINA",
+        "MAQUINAS"
+      ],
+      "use": "MÁQUINA",
+      "description": "La tilde se escribe también en mayúsculas: MÁQUINA."
+    },
+    {
+      "id": "sty.word.linea",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "LÍNEA CON TILDE",
+      "order": 200,
+      "forms": [
+        "LINEA",
+        "LINEAS"
+      ],
+      "use": "LÍNEA",
+      "description": "La tilde se escribe también en mayúsculas: LÍNEA."
+    },
+    {
+      "id": "sty.word.energia",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "ENERGÍA CON TILDE",
+      "order": 210,
+      "forms": [
+        "ENERGIA"
+      ],
+      "use": "ENERGÍA",
+      "description": "La tilde se escribe también en mayúsculas: ENERGÍA."
+    },
+    {
+      "id": "sty.word.quimico",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "QUÍMICO CON TILDE",
+      "order": 220,
+      "forms": [
+        "QUIMICO",
+        "QUIMICOS",
+        "QUIMICA"
+      ],
+      "use": "QUÍMICO",
+      "description": "La tilde se escribe también en mayúsculas: QUÍMICO."
+    },
+    {
+      "id": "sty.word.electrico",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "ELÉCTRICO CON TILDE",
+      "order": 230,
+      "forms": [
+        "ELECTRICO",
+        "ELECTRICA",
+        "ELECTRICOS",
+        "ELECTRICAS"
+      ],
+      "use": "ELÉCTRICO",
+      "description": "La tilde se escribe también en mayúsculas: ELÉCTRICO."
+    },
+    {
+      "id": "sty.word.electrogeno",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "ELECTRÓGENO CON TILDE",
+      "order": 240,
+      "forms": [
+        "ELECTROGENO",
+        "ELECTROGENOS"
+      ],
+      "use": "ELECTRÓGENO",
+      "description": "La tilde se escribe también en mayúsculas: ELECTRÓGENO."
+    },
+    {
+      "id": "sty.word.gasoleo",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "GASÓLEO CON TILDE",
+      "order": 250,
+      "forms": [
+        "GASOLEO"
+      ],
+      "use": "GASÓLEO",
+      "description": "La tilde se escribe también en mayúsculas: GASÓLEO."
+    },
+    {
+      "id": "sty.word.diesel",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "DIÉSEL CON TILDE",
+      "order": 260,
+      "forms": [
+        "DIESEL"
+      ],
+      "use": "DIÉSEL",
+      "description": "La tilde se escribe también en mayúsculas: DIÉSEL."
+    },
+    {
+      "id": "sty.word.ordenes",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "ÓRDENES CON TILDE",
+      "order": 270,
+      "forms": [
+        "ORDENES"
+      ],
+      "use": "ÓRDENES",
+      "description": "La tilde se escribe también en mayúsculas: ÓRDENES."
+    },
+    {
+      "id": "sty.word.rafaga",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "RÁFAGA CON TILDE",
+      "order": 280,
+      "forms": [
+        "RAFAGA",
+        "RAFAGAS"
+      ],
+      "use": "RÁFAGA",
+      "description": "La tilde se escribe también en mayúsculas: RÁFAGA."
+    },
+    {
+      "id": "sty.word.balistica",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "BALÍSTICA CON TILDE",
+      "order": 290,
+      "forms": [
+        "BALISTICA"
+      ],
+      "use": "BALÍSTICA",
+      "description": "La tilde se escribe también en mayúsculas: BALÍSTICA."
+    },
+    {
+      "id": "sty.word.codigo",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "CÓDIGO CON TILDE",
+      "order": 300,
+      "forms": [
+        "CODIGO",
+        "CODIGOS"
+      ],
+      "use": "CÓDIGO",
+      "description": "La tilde se escribe también en mayúsculas: CÓDIGO."
+    },
+    {
+      "id": "sty.word.kilometro",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "KILÓMETRO CON TILDE",
+      "order": 310,
+      "forms": [
+        "KILOMETRO",
+        "KILOMETROS"
+      ],
+      "use": "KILÓMETRO",
+      "description": "La tilde se escribe también en mayúsculas: KILÓMETRO."
+    },
+    {
+      "id": "sty.word.deposito",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "DEPÓSITO CON TILDE",
+      "order": 320,
+      "forms": [
+        "DEPOSITO",
+        "DEPOSITOS"
+      ],
+      "use": "DEPÓSITO",
+      "description": "La tilde se escribe también en mayúsculas: DEPÓSITO."
+    },
+    {
+      "id": "sty.word.refineria",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "REFINERÍA CON TILDE",
+      "order": 330,
+      "forms": [
+        "REFINERIA"
+      ],
+      "use": "REFINERÍA",
+      "description": "La tilde se escribe también en mayúsculas: REFINERÍA."
+    },
+    {
+      "id": "sty.word.artilleria",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "ARTILLERÍA CON TILDE",
+      "order": 340,
+      "forms": [
+        "ARTILLERIA"
+      ],
+      "use": "ARTILLERÍA",
+      "description": "La tilde se escribe también en mayúsculas: ARTILLERÍA."
+    },
+    {
+      "id": "sty.word.municion",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "MUNICIÓN CON TILDE",
+      "order": 350,
+      "forms": [
+        "MUNICION"
+      ],
+      "use": "MUNICIÓN",
+      "description": "La tilde se escribe también en mayúsculas: MUNICIÓN."
+    },
+    {
+      "id": "sty.word.viveres",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "VÍVERES CON TILDE",
+      "order": 360,
+      "forms": [
+        "VIVERES"
+      ],
+      "use": "VÍVERES",
+      "description": "La tilde se escribe también en mayúsculas: VÍVERES."
+    },
+    {
+      "id": "sty.word.metodo",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "MÉTODO CON TILDE",
+      "order": 370,
+      "forms": [
+        "METODO",
+        "METODOS"
+      ],
+      "use": "MÉTODO",
+      "description": "La tilde se escribe también en mayúsculas: MÉTODO."
+    },
+    {
+      "id": "sty.word.regimen",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "RÉGIMEN CON TILDE",
+      "order": 380,
+      "forms": [
+        "REGIMEN"
+      ],
+      "use": "RÉGIMEN",
+      "description": "La tilde se escribe también en mayúsculas: RÉGIMEN."
+    },
+    {
+      "id": "sty.word.pagina",
+      "kind": "Word",
+      "section": "sty.sec.spelling",
+      "name": "PÁGINA CON TILDE",
+      "order": 390,
+      "forms": [
+        "PAGINA",
+        "PAGINAS"
+      ],
+      "use": "PÁGINA",
+      "description": "La tilde se escribe también en mayúsculas: PÁGINA."
+    },
+    {
+      "id": "sty.pat.cion",
+      "kind": "Pattern",
+      "section": "sty.sec.spelling",
+      "name": "-CIÓN Y -SIÓN CON TILDE",
+      "order": 10,
+      "pattern": "(?<![\\p{L}])[A-ZÑ]+[CS]ION(?![\\p{L}])",
+      "caseSensitive": true,
+      "scope": "All",
+      "use": "MUNICIÓN, MISIÓN",
+      "description": "Las palabras agudas en -ción y -sión llevan tilde también en mayúsculas."
+    },
+    {
+      "id": "sty.pat.cionlower",
+      "kind": "Pattern",
+      "section": "sty.sec.spelling",
+      "name": "-CIÓN Y -SIÓN CON TILDE EN MINÚSCULAS",
+      "order": 20,
+      "pattern": "(?<![\\p{L}])[a-zñ]+[cs]ion(?![\\p{L}])",
+      "caseSensitive": true,
+      "scope": "All",
+      "use": "munición, misión",
+      "description": "Las palabras agudas en -ción y -sión llevan tilde."
+    },
+    {
+      "id": "sty.pat.thousands",
+      "kind": "Pattern",
+      "section": "sty.sec.figures",
+      "name": "MILLARES CON ESPACIO",
+      "order": 10,
+      "pattern": "(?<![\\d.,])\\d{1,3}(?:,\\d{3})+(?![\\d,])",
+      "caseSensitive": true,
+      "scope": "Text",
+      "use": "1 000",
+      "description": "El separador de millares es un espacio: 52 800, nunca 52,800."
+    },
+    {
+      "id": "sty.pat.caliber",
+      "kind": "Pattern",
+      "section": "sty.sec.figures",
+      "name": "CALIBRE UNIDO A LA CIFRA",
+      "order": 20,
+      "pattern": "(?<![\\p{L}\\d.])\\d+(?:\\.\\d+)? MM(?![\\p{L}])",
+      "caseSensitive": true,
+      "scope": "Upper",
+      "use": "9MM, 81MM",
+      "description": "En rótulos y partes el calibre se escribe con la unidad unida a la cifra, como en la designación del material."
+    },
+    {
+      "id": "sty.pat.percent",
+      "kind": "Pattern",
+      "section": "sty.sec.figures",
+      "name": "ESPACIO ANTES DEL TANTO POR CIENTO",
+      "order": 30,
+      "pattern": "\\d%",
+      "caseSensitive": true,
+      "scope": "Text",
+      "use": "76 %",
+      "description": "El signo de tanto por ciento va separado de la cifra por un espacio."
+    },
+    {
+      "id": "sty.pat.hours",
+      "kind": "Pattern",
+      "section": "sty.sec.figures",
+      "name": "HORAS EN H",
+      "order": 40,
+      "pattern": "(?<![\\p{L}])HRS?\\.?(?![\\p{L}])",
+      "caseSensitive": true,
+      "scope": "All",
+      "use": "24 H",
+      "description": "La hora se abrevia H, sin plural ni punto."
+    },
+    {
+      "id": "sty.pat.minmax",
+      "kind": "Pattern",
+      "section": "sty.sec.abbr",
+      "name": "MÍN. Y MÁX. CON PUNTO",
+      "order": 10,
+      "pattern": "(?<![\\p{L}])(MÍN|MÁX)(?![\\p{L}.])|(?<![\\p{L}])MAX\\.?(?![\\p{L}])",
+      "caseSensitive": true,
+      "scope": "All",
+      "use": "MÍN. 42 %",
+      "description": "Mínimo y máximo se abrevian con tilde y punto; MIN, sin tilde ni punto, es el minuto."
+    },
+    {
+      "id": "sty.pat.ordinal",
+      "kind": "Pattern",
+      "section": "sty.sec.abbr",
+      "name": "NÚMERO ABREVIADO N.º",
+      "order": 20,
+      "pattern": "(?<![\\p{L}])N[°º]",
+      "caseSensitive": true,
+      "scope": "All",
+      "use": "N.º 12",
+      "description": "Número se abrevia N.º, con punto y o volada."
+    },
+    {
+      "id": "sty.pat.spacepunct",
+      "kind": "Pattern",
+      "section": "sty.sec.tone",
+      "name": "SIN ESPACIO ANTES DE LA PUNTUACIÓN",
+      "order": 10,
+      "pattern": "[^\\s·] +[,;:.](?![\\d.\\p{L}])",
+      "caseSensitive": true,
+      "scope": "Text",
+      "use": "PARTE RECIBIDO, CONFORME",
+      "description": "Coma, punto y coma, dos puntos y punto van pegados a la palabra anterior."
+    },
+    {
+      "id": "sty.pat.ellipsis",
+      "kind": "Pattern",
+      "section": "sty.sec.tone",
+      "name": "SIN PUNTOS SUSPENSIVOS DE TRES PUNTOS",
+      "order": 20,
+      "pattern": "\\.\\.\\.",
+      "caseSensitive": true,
+      "scope": "All",
+      "use": "…",
+      "description": "Los textos recortados por la consola terminan en el carácter de puntos suspensivos; un parte no queda en suspenso."
+    },
+    {
+      "id": "sty.pair.esta",
+      "kind": "Pair",
+      "section": "sty.sec.spelling",
+      "name": "ESTA Y ESTÁ",
+      "order": 10,
+      "forms": [
+        "ESTA",
+        "ESTÁ"
+      ],
+      "description": "Demostrativo y verbo."
+    },
+    {
+      "id": "sty.pair.cambio",
+      "kind": "Pair",
+      "section": "sty.sec.spelling",
+      "name": "CAMBIO Y CAMBIÓ",
+      "order": 20,
+      "forms": [
+        "CAMBIO",
+        "CAMBIÓ"
+      ],
+      "description": "Sustantivo y pretérito."
+    },
+    {
+      "id": "sty.pair.continua",
+      "kind": "Pair",
+      "section": "sty.sec.spelling",
+      "name": "CONTINUA Y CONTINÚA",
+      "order": 30,
+      "forms": [
+        "CONTINUA",
+        "CONTINÚA"
+      ],
+      "description": "Adjetivo y verbo."
+    },
+    {
+      "id": "sty.pair.cortes",
+      "kind": "Pair",
+      "section": "sty.sec.spelling",
+      "name": "CORTES Y CORTÉS",
+      "order": 40,
+      "forms": [
+        "CORTES",
+        "CORTÉS"
+      ],
+      "description": "Sustantivo plural y apellido de la filiación."
+    },
+    {
+      "id": "sty.pair.de",
+      "kind": "Pair",
+      "section": "sty.sec.spelling",
+      "name": "DE Y DÉ",
+      "order": 50,
+      "forms": [
+        "DE",
+        "DÉ"
+      ],
+      "description": "Preposición y verbo."
+    },
+    {
+      "id": "sty.pair.el",
+      "kind": "Pair",
+      "section": "sty.sec.spelling",
+      "name": "EL Y ÉL",
+      "order": 60,
+      "forms": [
+        "EL",
+        "ÉL"
+      ],
+      "description": "Artículo y pronombre."
+    },
+    {
+      "id": "sty.pair.si",
+      "kind": "Pair",
+      "section": "sty.sec.spelling",
+      "name": "SI Y SÍ",
+      "order": 70,
+      "forms": [
+        "SI",
+        "SÍ"
+      ],
+      "description": "Conjunción y afirmación."
+    },
+    {
+      "id": "sty.pair.relevo",
+      "kind": "Pair",
+      "section": "sty.sec.spelling",
+      "name": "RELEVO Y RELEVÓ",
+      "order": 80,
+      "forms": [
+        "RELEVO",
+        "RELEVÓ"
+      ],
+      "description": "Sustantivo y pretérito."
+    },
+    {
+      "id": "sty.pair.archivo",
+      "kind": "Pair",
+      "section": "sty.sec.spelling",
+      "name": "ARCHIVO Y ARCHIVÓ",
+      "order": 90,
+      "forms": [
+        "ARCHIVO",
+        "ARCHIVÓ"
+      ],
+      "description": "Sustantivo y pretérito."
+    },
+    {
+      "id": "sty.pair.perdida",
+      "kind": "Pair",
+      "section": "sty.sec.spelling",
+      "name": "PERDIDA Y PÉRDIDA",
+      "order": 100,
+      "forms": [
+        "PERDIDA",
+        "PÉRDIDA"
+      ],
+      "description": "Participio y sustantivo."
+    },
+    {
+      "id": "sty.pair.perdidas",
+      "kind": "Pair",
+      "section": "sty.sec.spelling",
+      "name": "PERDIDAS Y PÉRDIDAS",
+      "order": 110,
+      "forms": [
+        "PERDIDAS",
+        "PÉRDIDAS"
+      ],
+      "description": "Participio y sustantivo."
+    },
+    {
+      "id": "sty.pair.quien",
+      "kind": "Pair",
+      "section": "sty.sec.spelling",
+      "name": "QUIEN Y QUIÉN",
+      "order": 120,
+      "forms": [
+        "QUIEN",
+        "QUIÉN"
+      ],
+      "description": "Relativo e interrogativo."
+    },
+    {
+      "id": "sty.pair.min",
+      "kind": "Pair",
+      "section": "sty.sec.spelling",
+      "name": "MIN Y MÍN",
+      "order": 130,
+      "forms": [
+        "MIN",
+        "MÍN"
+      ],
+      "description": "Minuto y mínimo (MÍN.)."
+    },
+    {
+      "id": "sty.pair.cuanto",
+      "kind": "Pair",
+      "section": "sty.sec.spelling",
+      "name": "CUANTO Y CUÁNTO",
+      "order": 140,
+      "forms": [
+        "CUANTO",
+        "CUÁNTO"
+      ],
+      "description": "Relativo e interrogativo."
+    },
+    {
+      "id": "sty.pair.donde",
+      "kind": "Pair",
+      "section": "sty.sec.spelling",
+      "name": "DONDE Y DÓNDE",
+      "order": 150,
+      "forms": [
+        "DONDE",
+        "DÓNDE"
+      ],
+      "description": "Relativo e interrogativo."
+    },
+    {
+      "id": "sty.pair.fabrica",
+      "kind": "Pair",
+      "section": "sty.sec.spelling",
+      "name": "FABRICA Y FÁBRICA",
+      "order": 160,
+      "forms": [
+        "FABRICA",
+        "FÁBRICA"
+      ],
+      "description": "Verbo y sustantivo."
+    },
+    {
+      "id": "sty.fam.material",
+      "kind": "Family",
+      "section": "sty.sec.abbr",
+      "name": "CÓDIGOS DE MATERIAL E INSTALACIONES",
+      "order": 100,
+      "class": "Code",
+      "sources": [
+        "items.abbr",
+        "storage.abbr",
+        "lines.abbr",
+        "power.abbr",
+        "vehicles.code"
+      ],
+      "maxLength": 4,
+      "mnemonic": true,
+      "glossary": false,
+      "description": "Artículos, dependencias de Base Central, líneas, grupos electrógenos y vehículos: el código que encabeza existencias, partes y matrículas."
+    },
+    {
+      "id": "sty.fam.callsigns",
+      "kind": "Family",
+      "section": "sty.sec.abbr",
+      "name": "INDICATIVOS",
+      "order": 110,
+      "class": "Code",
+      "sources": [
+        "sectors.callsign",
+        "routenodes.callsign"
+      ],
+      "maxLength": 3,
+      "mnemonic": true,
+      "glossary": false,
+      "description": "Indicativos de sector y de puesto de la red de rutas."
+    },
+    {
+      "id": "sty.fam.units",
+      "kind": "Family",
+      "section": "sty.sec.abbr",
+      "name": "UNIDADES Y OFICIOS",
+      "order": 120,
+      "class": "Code",
+      "sources": [
+        "squads.short",
+        "trades.abbr"
+      ],
+      "maxLength": 3,
+      "mnemonic": true,
+      "glossary": false,
+      "description": "Tipos de escuadra y oficios de retaguardia."
+    },
+    {
+      "id": "sty.fam.levels",
+      "kind": "Family",
+      "section": "sty.sec.abbr",
+      "name": "NIVELES Y ESTADOS",
+      "order": 130,
+      "class": "Code",
+      "sources": [
+        "experience.abbr",
+        "morale.abbr",
+        "weather.abbr"
+      ],
+      "maxLength": 4,
+      "mnemonic": true,
+      "glossary": true,
+      "description": "Grados de veteranía, niveles de moral y estados del parte meteorológico.",
+      "kinds": [
+        "Grado de veteranía del personal de retaguardia.",
+        "Nivel de moral operativa.",
+        "Estado del parte meteorológico."
+      ]
+    },
+    {
+      "id": "sty.fam.orders",
+      "kind": "Family",
+      "section": "sty.sec.abbr",
+      "name": "ÓRDENES, INCIDENTES Y CONTRATOS",
+      "order": 140,
+      "class": "Code",
+      "sources": [
+        "executive.abbr",
+        "incidents.abbr",
+        "contracts.abbr",
+        "recon.abbr",
+        "honours.abbr"
+      ],
+      "maxLength": 3,
+      "mnemonic": true,
+      "glossary": true,
+      "description": "Órdenes ejecutivas, incidentes tácticos, contratos del Alto Mando, misiones de reconocimiento y condecoraciones.",
+      "kinds": [
+        "Orden ejecutiva del mando.",
+        "Incidente táctico.",
+        "Contrato del Alto Mando.",
+        "Misión de reconocimiento.",
+        "Condecoración de la Junta de Recompensas."
+      ]
+    },
+    {
+      "id": "sty.fam.areas",
+      "kind": "Family",
+      "section": "sty.sec.abbr",
+      "name": "ÁREAS Y RAMAS",
+      "order": 150,
+      "class": "Code",
+      "sources": [
+        "board.abbr",
+        "tree.abbr",
+        "doctrine.abbr",
+        "research.abbr",
+        "staff.abbr",
+        "cadre.abbr"
+      ],
+      "maxLength": 3,
+      "mnemonic": true,
+      "glossary": true,
+      "description": "Áreas del cuadro de mando, ramas del árbol y de la doctrina, áreas de investigación, competencias de la Jefatura y cuadros de veteranos.",
+      "kinds": [
+        "Área del cuadro de mando doctrinal.",
+        "Rama del Árbol Permanente de Doctrina.",
+        "Área de la Oficina de Doctrina.",
+        "Área de la Sección Técnica de Investigación.",
+        "Competencia de la Jefatura de Estado Mayor.",
+        "Cuadro de veteranos retenido entre campañas."
+      ]
+    },
+    {
+      "id": "sty.fam.records",
+      "kind": "Family",
+      "section": "sty.sec.abbr",
+      "name": "RENGLONES DEL REGISTRO",
+      "order": 200,
+      "class": "Abbreviation",
+      "sources": [
+        "records.abbr"
+      ],
+      "maxLength": 6,
+      "mnemonic": false,
+      "glossary": true,
+      "description": "Columnas del Registro de campaña.",
+      "kinds": [
+        "Columna del Registro de campaña."
+      ]
+    },
+    {
+      "id": "sty.fam.trends",
+      "kind": "Family",
+      "section": "sty.sec.abbr",
+      "name": "SERIES DE TENDENCIA",
+      "order": 210,
+      "class": "Abbreviation",
+      "sources": [
+        "trends.abbr"
+      ],
+      "maxLength": 6,
+      "mnemonic": false,
+      "glossary": true,
+      "description": "Leyendas de las gráficas de TENDENCIAS.",
+      "kinds": [
+        "Leyenda de una serie de la pestaña TENDENCIAS."
+      ]
+    },
+    {
+      "id": "sty.fam.absence",
+      "kind": "Family",
+      "section": "sty.sec.abbr",
+      "name": "RESUMEN DE AUSENCIA",
+      "order": 220,
+      "class": "Abbreviation",
+      "sources": [
+        "absence.abbr"
+      ],
+      "maxLength": 10,
+      "mnemonic": false,
+      "glossary": true,
+      "description": "Renglones del resumen de radio del parte de ausencia.",
+      "kinds": [
+        "Renglón del resumen de radio del parte de ausencia."
+      ]
+    },
+    {
+      "id": "sty.fam.inspection",
+      "kind": "Family",
+      "section": "sty.sec.abbr",
+      "name": "FICHA TÉCNICA",
+      "order": 230,
+      "class": "Abbreviation",
+      "sources": [
+        "inspection.abbr"
+      ],
+      "maxLength": 8,
+      "mnemonic": false,
+      "glossary": true,
+      "description": "Rótulos cortos de la ficha técnica.",
+      "kinds": [
+        "Rótulo corto de la ficha técnica."
+      ]
+    },
+    {
+      "id": "sty.fam.ranks",
+      "kind": "Family",
+      "section": "sty.sec.abbr",
+      "name": "EMPLEOS",
+      "order": 240,
+      "class": "Abbreviation",
+      "sources": [
+        "ranks.short"
+      ],
+      "maxLength": 10,
+      "mnemonic": false,
+      "glossary": false,
+      "description": "Empleos de la filiación."
+    },
+    {
+      "id": "sty.leg.h",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "H",
+      "name": "HORAS",
+      "order": 300,
+      "description": "Unidad de tiempo: horas de campaña."
+    },
+    {
+      "id": "sty.leg.d",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "D",
+      "name": "DÍAS",
+      "order": 310,
+      "description": "Unidad de tiempo: días de campaña."
+    },
+    {
+      "id": "sty.leg.min",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "MIN",
+      "name": "MINUTOS",
+      "order": 320,
+      "description": "Unidad de tiempo: minutos de campaña."
+    },
+    {
+      "id": "sty.leg.ms",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "MS",
+      "name": "MILISEGUNDOS",
+      "order": 330,
+      "description": "Unidad de tiempo real de la consola."
+    },
+    {
+      "id": "sty.leg.km",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "KM",
+      "name": "KILÓMETROS",
+      "order": 340,
+      "description": "Unidad de distancia."
+    },
+    {
+      "id": "sty.leg.kg",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "KG",
+      "name": "KILOGRAMOS",
+      "order": 350,
+      "description": "Unidad de masa."
+    },
+    {
+      "id": "sty.leg.l",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "L",
+      "name": "LITROS",
+      "order": 360,
+      "description": "Unidad de volumen."
+    },
+    {
+      "id": "sty.leg.kw",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "KW",
+      "name": "KILOVATIOS",
+      "order": 370,
+      "description": "Unidad de potencia eléctrica."
+    },
+    {
+      "id": "sty.leg.trc",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "TRC",
+      "name": "TIEMPO RESTANTE DE COMBATE",
+      "order": 380,
+      "description": "Horas que un sector resiste con la munición y la dotación a mano."
+    },
+    {
+      "id": "sty.leg.jem",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "JEM",
+      "name": "JEFATURA DE ESTADO MAYOR",
+      "order": 390,
+      "description": "Órgano que asume las competencias delegadas por el mando."
+    },
+    {
+      "id": "sty.leg.tnt",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "TNT",
+      "name": "TRINITROTOLUENO",
+      "order": 400,
+      "description": "Explosivo de carga de la munición de mortero y de las ojivas.",
+      "forms": [
+        "EXPLOSIVO"
+      ]
+    },
+    {
+      "id": "sty.leg.lig",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "LIG",
+      "name": "VEHÍCULO LIGERO",
+      "order": 410,
+      "description": "Serie de matrícula de la camioneta de enlace.",
+      "forms": [
+        "CAMIONETA 4X4"
+      ]
+    },
+    {
+      "id": "sty.leg.tte",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "TTE",
+      "name": "TRANSPORTE",
+      "order": 420,
+      "description": "Serie de matrícula del camión de transporte.",
+      "forms": [
+        "CAMIÓN 6X6"
+      ]
+    },
+    {
+      "id": "sty.leg.fre",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "FRE",
+      "name": "FRENTE",
+      "order": 430,
+      "description": "Área del frente en el cuadro de mando, el árbol y la doctrina.",
+      "forms": [
+        "DEFENSA DEL PERÍMETRO",
+        "DOCTRINA DE FRENTE"
+      ]
+    },
+    {
+      "id": "sty.leg.ind",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "IND",
+      "name": "INDUSTRIA",
+      "order": 440,
+      "description": "Área de la industria de guerra.",
+      "forms": [
+        "INDUSTRIA DE GUERRA",
+        "DOCTRINA INDUSTRIAL"
+      ]
+    },
+    {
+      "id": "sty.leg.log",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "LOG",
+      "name": "LOGÍSTICA",
+      "order": 450,
+      "description": "Área del sostenimiento y la red logística.",
+      "forms": [
+        "SOSTENIMIENTO",
+        "DOCTRINA LOGÍSTICA"
+      ]
+    },
+    {
+      "id": "sty.leg.ret",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "RET",
+      "name": "RETAGUARDIA",
+      "order": 460,
+      "description": "Área del mando y la retaguardia.",
+      "forms": [
+        "MANDO Y RETAGUARDIA",
+        "DOCTRINA DE RETAGUARDIA"
+      ]
+    },
+    {
+      "id": "sty.leg.acc",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "ACC",
+      "name": "ARMAS CONTRACARRO",
+      "order": 470,
+      "description": "Designación de los equipos y armas contra carros y blindados.",
+      "forms": [
+        "EQUIPO ANTICARRO",
+        "ANTICARRO"
+      ]
+    },
+    {
+      "id": "sty.leg.sis",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "SIS",
+      "name": "SISTEMA",
+      "order": 480,
+      "description": "Red de radio del sistema: guardado, carga y avisos técnicos de la consola."
+    },
+    {
+      "id": "sty.leg.mdo",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "MDO",
+      "name": "MANDO",
+      "order": 490,
+      "description": "Red de radio del mando."
+    },
+    {
+      "id": "sty.leg.cbt",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "CBT",
+      "name": "COMBATE",
+      "order": 500,
+      "description": "Red de radio de combate: partes de los sectores del perímetro."
+    },
+    {
+      "id": "sty.leg.int",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "INT",
+      "name": "INTELIGENCIA",
+      "order": 510,
+      "description": "Red de radio de inteligencia y reconocimiento."
+    },
+    {
+      "id": "sty.leg.doc",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "DOC",
+      "name": "DOCTRINA",
+      "order": 520,
+      "description": "Red de radio y área de la Oficina de Doctrina.",
+      "forms": [
+        "EXPEDIENTES DE DOCTRINA",
+        "DOCTRINA"
+      ]
+    },
+    {
+      "id": "sty.leg.fab",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "FAB",
+      "name": "FÁBRICA",
+      "order": 530,
+      "description": "Eslabón de fabricación en la cadena de suministro.",
+      "forms": [
+        "FÁBRICA"
+      ]
+    },
+    {
+      "id": "sty.leg.cnv",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "CNV",
+      "name": "CONVOY",
+      "order": 540,
+      "description": "Eslabón de transporte en la cadena de suministro.",
+      "forms": [
+        "CONVOY"
+      ]
+    },
+    {
+      "id": "sty.leg.sec",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "SEC",
+      "name": "SECTOR",
+      "order": 550,
+      "description": "Eslabón de consumo en la cadena de suministro.",
+      "forms": [
+        "SECTORES SOSTENIDOS",
+        "SECTOR"
+      ]
+    },
+    {
+      "id": "sty.leg.man",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "MAN",
+      "name": "PUESTO MANUAL",
+      "order": 560,
+      "description": "Puesto de producción manual en el plano de fábrica.",
+      "forms": [
+        "PUESTO MANUAL"
+      ]
+    },
+    {
+      "id": "sty.leg.rpt",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "RPT",
+      "name": "REPETIDOR",
+      "order": 570,
+      "description": "Repetidor de la red de radio de tránsito en el mapa.",
+      "forms": [
+        "REPETIDOR"
+      ]
+    },
+    {
+      "id": "sty.leg.kb",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "KB",
+      "name": "KILOBYTES",
+      "order": 580,
+      "description": "Tamaño de un código de campaña o de un archivo."
+    },
+    {
+      "id": "sty.leg.tab",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "TAB",
+      "name": "TABULADOR",
+      "order": 590,
+      "description": "Tecla del teclado."
+    },
+    {
+      "id": "sty.leg.supr",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "SUPR",
+      "name": "SUPRIMIR",
+      "order": 600,
+      "description": "Tecla del teclado."
+    },
+    {
+      "id": "sty.leg.hon",
+      "kind": "Legend",
+      "section": "sty.sec.abbr",
+      "abbr": "HON",
+      "name": "HONORES",
+      "order": 610,
+      "description": "Condecoraciones concedidas, como en la pestaña HONORES.",
+      "forms": [
+        "CONDECORACIONES"
+      ]
+    },
+    {
+      "id": "sty.exempt.internal",
+      "kind": "Exempt",
+      "section": "sty.sec.vocabulary",
+      "name": "IDENTIFICADORES INTERNOS",
+      "order": 900,
+      "forms": [
+        "RETAGUARDIA-SAVE"
+      ],
+      "description": "Literales del código que no se muestran al operador: identificador del formato de archivo."
+    },
+    {
+      "id": "sty.exempt.rules",
+      "kind": "Exempt",
+      "section": "sty.sec.tone",
+      "name": "ARCHIVOS DE LA PROPIA NORMA",
+      "order": 900,
+      "forms": [
+        "ToneAudit.cs",
+        "StyleGuide.cs",
+        "TextCensus.cs",
+        "AbbreviationRules.cs",
+        "StyleValidator.cs",
+        "StyleDefinitions.cs"
+      ],
+      "description": "Código que enumera las formas vetadas para detectarlas: sus literales son la regla, no texto para el operador."
+    }
+  ]
+}

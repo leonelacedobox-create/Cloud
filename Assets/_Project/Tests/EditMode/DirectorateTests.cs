@@ -227,7 +227,7 @@ namespace Retaguardia.Tests
         [Test]
         public void TheDashboardComposesItsDirectorateLineFromTheStateAsThePanelSaysIt()
         {
-            // El cuadro de mando compone su línea desde el estado (0.0.94), sin refrescar un panel de dirección entero con su diario:
+            // El cuadro de mando compone su línea desde el estado (0.0.95), sin refrescar un panel de dirección entero con su diario:
             // dice lo que diría un panel recién creado, conserva la cadena que dice lo mismo y solo asigna la nueva.
             var t = new Core.Text.TextComposer();
             var dashboard = new ProductionDashboardModel();
@@ -1041,7 +1041,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// La dirección de producción frente a un panel recién creado y a la concatenación de siempre (0.0.94): solo recompone
+    /// La dirección de producción frente a un panel recién creado y a la concatenación de siempre (0.0.95): solo recompone
     /// cuando cambia su firma, y entonces dice lo mismo; lo que no cambia es la misma cadena y las filas se reutilizan.
     /// </summary>
     internal sealed class DirectoratePanelCheck
@@ -1321,7 +1321,7 @@ namespace Retaguardia.Tests
                 Assert.AreEqual(high, row.Raised, where);
                 Assert.AreEqual("TOPE " + Num(l.TargetStock) + unit + (demand > 1e-9 ? " · " + (l.TargetStock / demand).ToString("0.0", CultureInfo.InvariantCulture) + " H DE CONSUMO" : string.Empty)
                                 + (high ? " · COBERTURA ELEVADA A " + Hours(state.CoverageOf(item)) : string.Empty), row.TargetText, where + " · tope " + l.Callsign);
-                Assert.AreEqual("EXISTENCIAS " + Num(have) + unit + " (" + Math.Round(fill * 100).ToString(CultureInfo.InvariantCulture) + "% DEL TOPE)", row.StockText, where + " · existencias " + l.Callsign);
+                Assert.AreEqual("EXISTENCIAS " + Num(have) + unit + " (" + Math.Round(fill * 100).ToString(CultureInfo.InvariantCulture) + " % DEL TOPE)", row.StockText, where + " · existencias " + l.Callsign);
                 Assert.AreEqual("FABRICACIÓN " + Num(diag.Supply(item)) + "/H · CONSUMO " + Num(demand) + "/H", row.FlowText, where + " · flujo " + l.Callsign);
                 Seen.Add("tope");
                 if (demand > 1e-9) Seen.Add("tope con consumo");
@@ -1352,7 +1352,7 @@ namespace Retaguardia.Tests
             string dashboard = delegated == 0
                 ? "DIRECCIÓN: SIN COMPETENCIAS DELEGADAS"
                 : "DIRECCIÓN: " + names + " · " + Count(state.OrdersApplied, "ORDEN", "ÓRDENES") + " · " + Count(state.WorksDone, "OBRA", "OBRAS")
-                  + (state.AcopioActive ? " · ACOPIO PARA " + state.AcopioText + " (" + Math.Round(progress * 100).ToString(CultureInfo.InvariantCulture) + "%)" : string.Empty);
+                  + (state.AcopioActive ? " · ACOPIO PARA " + state.AcopioText + " (" + Math.Round(progress * 100).ToString(CultureInfo.InvariantCulture) + " %)" : string.Empty);
             Assert.AreEqual(dashboard, Model.DashboardText, where + " · tablero");
 
             Seen.Add(delegated == 0 ? "sin competencias" : delegated == 1 ? "una competencia" : "varias competencias");

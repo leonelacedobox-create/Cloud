@@ -122,7 +122,7 @@
     {
       "id": "wx.frost",
       "name": "HELADA",
-      "abbr": "HEL",
+      "abbr": "HLD",
       "order": 60,
       "severity": 1,
       "visual": "Frost",

@@ -117,7 +117,7 @@ namespace Retaguardia.Presentation
             Waiting = false;
             NextProgress = 0;
 
-            // 0.0.94: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            // 0.0.95: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
             TextComposer t = _text;
             if (!s.Linked)
             {
@@ -163,7 +163,7 @@ namespace Retaguardia.Presentation
             for (int i = 0; i < total; i++)
             {
                 OpeningDefinition d = plan.Stages[i];
-                t.Begin().Add(!s.Linked ? "·" : i < s.Stage ? "✓" : i == s.Stage ? "▶" : "·").Add(' ').Add(d.Name).Add(" · ");
+                t.Begin().Add(!s.Linked ? "·" : i < s.Stage ? "■" : i == s.Stage ? "▶" : "·").Add(' ').Add(d.Name).Add(" · ");
                 if (s.Linked) RearPersonnelState.AddWhen(t.Add("DESDE "), s.DueAt(d));
                 else AddElapsed(t.Add("ENLACE + "), d.After);
                 t.Add(" · ").Add(d.Effects.Count > 0 ? d.Legend : "SIN APOYO");
@@ -221,14 +221,14 @@ namespace Retaguardia.Presentation
             return h.ToString(CultureInfo.InvariantCulture) + " H" + (r > 0 ? " " + r.ToString(CultureInfo.InvariantCulture) + " MIN" : string.Empty);
         }
 
-        /// <summary>El mismo texto que <see cref="Clock"/>, compuesto en <paramref name="into"/> (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="Clock"/>, compuesto en <paramref name="into"/> (0.0.95).</summary>
         public static TextComposer AddClock(TextComposer into, long minutes)
         {
             long m = Math.Max(0, minutes);
             return into.Add(m / 60, "00").Add(':').Add(m % 60, "00");
         }
 
-        /// <summary>El mismo texto que <see cref="Elapsed"/>, compuesto en <paramref name="into"/> (0.0.94).</summary>
+        /// <summary>El mismo texto que <see cref="Elapsed"/>, compuesto en <paramref name="into"/> (0.0.95).</summary>
         public static TextComposer AddElapsed(TextComposer into, long minutes)
         {
             long m = Math.Max(0, minutes);

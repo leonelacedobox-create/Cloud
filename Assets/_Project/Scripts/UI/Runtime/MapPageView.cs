@@ -555,7 +555,7 @@ namespace Retaguardia.UI
                 Label l = _incidentMarks[i];
                 Vector2 p = _canvas.ToScreen(m.X, m.Y);
                 Set(l, p.x - IncidentSize / 2, p.y - IncidentSize / 2, IncidentSize, IncidentSize);
-                Ui.SetText(l, "✕");
+                Ui.SetText(l, "×");
                 l.style.opacity = 1f - 0.7f * (float)m.Age;
                 Ui.Toggle(l, "map__incident--priority", m.Precedence >= Core.Logging.Precedence.Priority);
                 Ui.Toggle(l, "map__incident--flash", m.Precedence >= Core.Logging.Precedence.Immediate);

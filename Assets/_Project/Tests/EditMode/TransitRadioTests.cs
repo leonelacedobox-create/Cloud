@@ -110,7 +110,7 @@ namespace Retaguardia.Tests
         [Test]
         public void ComposedClockAndKilometresSayWhatTheirStringsSay()
         {
-            // 0.0.94: el plano compone la hora de la última señal y el alcance de cada estación. Dicen lo mismo
+            // 0.0.95: el plano compone la hora de la última señal y el alcance de cada estación. Dicen lo mismo
             // que las cadenas de siempre, también detrás de lo que ya haya en el compositor.
             var into = new Core.Text.TextComposer();
             for (long minute = -90; minute <= 4 * 1440; minute++)
@@ -236,7 +236,7 @@ namespace Retaguardia.Tests
             TransitMessage departure = From(c).First();
             Assert.AreEqual(TransitReportKind.Departure, departure.Kind);
             StringAssert.StartsWith("SALIDA DE BC HACIA PN CON ", departure.Text);
-            StringAssert.Contains(". ETA ", departure.Text);
+            StringAssert.Contains(". LLEGADA ", departure.Text);
             Assert.LessOrEqual(departure.Delivered - departure.Created, 2, "Cursado en el acto: un operador libre.");
             TransitTrack t = _radio.ConvoyTrack(c.Number);
             Assert.AreEqual(TransitContact.Contact, t.Contact);
@@ -587,7 +587,7 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("ÚLTIMO PARTE ", unit.LastText);
             StringAssert.Contains("SALIDA DE BC HACIA PN", unit.LastText);
             StringAssert.Contains("DESTINO PN", unit.KnownText);
-            StringAssert.StartsWith("ETA ", unit.EtaText);
+            StringAssert.StartsWith("LLEGADA ", unit.EtaText);
             Assert.IsTrue(unit.CanRequest);
             TransitTrafficRow line = model.Traffic.First(r => !r.Outbound);
             StringAssert.Contains(" ← " + c.Label + " · SALIDA: SALIDA DE BC HACIA PN", line.Text);
@@ -678,10 +678,10 @@ namespace Retaguardia.Tests
             }
         }
 
-        // ---------------------------------------------------------------- Textos compuestos (0.0.94)
+        // ---------------------------------------------------------------- Textos compuestos (0.0.95)
 
         /// <summary>
-        /// El panel de la red de tránsito (0.0.94) dice en cada paso lo mismo que un panel recién creado y que las
+        /// El panel de la red de tránsito (0.0.95) dice en cada paso lo mismo que un panel recién creado y que las
         /// concatenaciones de siempre, y lo que no cambia sigue siendo la misma cadena: oculto; sin unidades; repetidores sin
         /// instalar, sin material y con él, en instalación, en cola, en servicio, caídos, en reparación y con caídas; más y
         /// menos alcance; la cadencia; dos convoyes, en contacto, con señal débil, sin contacto con uno y con varios partes retenidos, con
@@ -850,7 +850,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// Las versiones compuestas de la red de tránsito (0.0.94) dicen lo mismo que las de cadena, también detrás de otro
+        /// Las versiones compuestas de la red de tránsito (0.0.95) dicen lo mismo que las de cadena, también detrás de otro
         /// texto: el porcentaje en sus límites y fuera de [0, 1], y cada línea de tráfico, cursada o en cola, entrante y
         /// saliente, de cada precedencia y diferida; y rechazan un búfer nulo.
         /// </summary>
@@ -911,7 +911,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// 0.0.94: con la puerta abierta y lo que dice sin cambiar (una actividad enemiga ínfima en cada refresco), el panel de
+        /// 0.0.95: con la puerta abierta y lo que dice sin cambiar (una actividad enemiga ínfima en cada refresco), el panel de
         /// la red de tránsito recompone sin asignar memoria, sin recalcular la cobertura ni los huecos, y cada texto sigue
         /// siendo la misma cadena: sin unidades, con repetidores en instalación, y con convoyes, tráfico, un repetidor en
         /// servicio, más alcance y material que falta.
@@ -966,7 +966,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// 0.0.94: refresca un panel de la red de tránsito y lo compara con uno recién creado y con lo que escribía antes de
+    /// 0.0.95: refresca un panel de la red de tránsito y lo compara con uno recién creado y con lo que escribía antes de
     /// componer en el búfer; lo que dice lo mismo que en el refresco anterior tiene que ser la misma cadena.
     /// </summary>
     internal sealed class RadioPanelCheck
@@ -1023,7 +1023,7 @@ namespace Retaguardia.Tests
 
         private static string Minutes(double minutes) => Math.Round(Math.Max(0, minutes)).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " MIN";
 
-        /// <summary>Los textos de la red de tránsito como los concatenaba la 0.0.94 antes de componerlos en el búfer.</summary>
+        /// <summary>Los textos de la red de tránsito como los concatenaba la 0.0.95 antes de componerlos en el búfer.</summary>
         private void AsBefore(GameManager game, string where)
         {
             SimulationContext context = game.Context;
@@ -1175,7 +1175,7 @@ namespace Retaguardia.Tests
             if (t.Destination.Length > 0) Seen.Add("con destino");
             long late = t.EtaReported >= 0 && t.EtaPlanned >= 0 ? t.EtaReported - t.EtaPlanned : 0;
             Assert.AreEqual(late >= TransitRadioState.DelayMinutes, row.Delayed, where);
-            Eq(t.KnownEta >= 0 ? "ETA " + TransitRadio.Clock(context, t.KnownEta) + (late > 0 ? " · +" + late + " MIN SOBRE LO PREVISTO" : string.Empty) : string.Empty, row.EtaText, where + " · eta");
+            Eq(t.KnownEta >= 0 ? "LLEGADA " + TransitRadio.Clock(context, t.KnownEta) + (late > 0 ? " · +" + late + " MIN SOBRE LO PREVISTO" : string.Empty) : string.Empty, row.EtaText, where + " · eta");
             if (t.KnownEta >= 0) Seen.Add(late > 0 ? "eta con retraso" : "eta");
             Eq(t.Requested ? "PETICIÓN EN CURSO" : string.Empty, row.RequestBlock, where + " · petición");
             Assert.AreEqual(!t.Requested, row.CanRequest, where);

@@ -185,7 +185,7 @@ namespace Retaguardia.Tests
         [Test]
         public void ReadinessTextKeepsItsStringWhileTheReasonIsUnchanged()
         {
-            // 0.0.94: el motivo se recalcula cada 10 minutos, pero solo se crea una cadena nueva si cambia.
+            // 0.0.95: el motivo se recalcula cada 10 minutos, pero solo se crea una cadena nueva si cambia.
             Form();
             Assert.AreEqual(LogisticsReadiness.Green, _chain.Readiness);
             int kept = 0, changed = 0;
@@ -451,7 +451,7 @@ namespace Retaguardia.Tests
             Assert.IsTrue(model.StaffVisible);
         }
 
-        // ---------------------------------------------------------------- Textos compuestos (0.0.94)
+        // ---------------------------------------------------------------- Textos compuestos (0.0.95)
 
         [Test]
         public void TheComposedChainPanelTextsSayWhatTheStringsSaid()
@@ -604,7 +604,7 @@ namespace Retaguardia.Tests
             for (int i = 0; i < entries.Count; i++)
             {
                 JsonObject o = entries[i].AsObject();
-                if (o.GetString("id", string.Empty) == target) o.Set("callsign", "ZZT");
+                if (o.GetString("id", string.Empty) == target) o.Set("callsign", "PNR");
             }
 
             src.Set(CatalogDocuments.RouteNodes, JsonWriter.Write(doc));
@@ -615,7 +615,7 @@ namespace Retaguardia.Tests
             for (int i = 0; i < list.Count; i++)
             {
                 JsonObject o = list[i].AsObject();
-                if (o.GetString("callsign", string.Empty) == node.Callsign) o.Set("callsign", "ZZT");
+                if (o.GetString("callsign", string.Empty) == node.Callsign) o.Set("callsign", "PNR");
             }
 
             src.Set(CatalogDocuments.Sectors, JsonWriter.Write(sectors));
@@ -631,7 +631,7 @@ namespace Retaguardia.Tests
             var fresh = new SupplyChainModel();
             fresh.Refresh(_game);
             Assert.AreEqual(fresh.VetoText, model.VetoText);
-            StringAssert.Contains("ZZT · ", model.VetoText);
+            StringAssert.Contains("PNR · ", model.VetoText);
         }
 
         [Test]
@@ -685,7 +685,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// Comprobación del panel de la cadena de suministro al recomponer (0.0.94): dice lo mismo que un panel recién creado y que
+    /// Comprobación del panel de la cadena de suministro al recomponer (0.0.95): dice lo mismo que un panel recién creado y que
     /// las cadenas de antes, conserva la cadena de lo que dice lo mismo, reutiliza las filas, y el parte o la anotación que baja
     /// de fila sigue siendo la misma cadena. La forma cambia cuando cambia la de antes.
     /// </summary>

@@ -239,7 +239,7 @@ namespace Retaguardia.Tests
         [Test]
         public void StarvedTextsAreComposedOncePerRecipeAndMissingInputs()
         {
-            // 0.0.94: «FALTA …» se compone una vez por receta y por entradas que faltan. Al alternar
+            // 0.0.95: «FALTA …» se compone una vez por receta y por entradas que faltan. Al alternar
             // lo que falta, o tras invalidar los textos, la línea vuelve a la misma cadena.
             Stock();
             ProductionLine line = BuildPress();
@@ -357,9 +357,9 @@ namespace Retaguardia.Tests
             Assert.AreEqual(100, Amount(ItemKeys.Ammo9), 1e-9);
             Assert.AreEqual(100, _game.Context.Counters.Get(ProductionCounters.Wasted), 1e-9, "El ciclo cargado se pierde por encima del límite.");
             Assert.AreEqual(LineStatus.OutputBlocked, line.Status);
-            Assert.AreEqual("LÍMITE DE STOCK ALCANZADO EN CARTUCHOS 9MM", line.Detail);
+            Assert.AreEqual("LÍMITE DE EXISTENCIAS ALCANZADO EN CARTUCHOS 9MM", line.Detail);
             Seconds(ProductionLine.StallReportSeconds + 1);
-            Assert.IsTrue(_game.Log.FindLatestContaining("PRN-1 (PRENSA AUTOMÁTICA 9MM) DETENIDA: LÍMITE DE STOCK ALCANZADO EN CARTUCHOS 9MM").IsValid);
+            Assert.IsTrue(_game.Log.FindLatestContaining("PRN-1 (PRENSA AUTOMÁTICA 9MM) DETENIDA: LÍMITE DE EXISTENCIAS ALCANZADO EN CARTUCHOS 9MM").IsValid);
         }
 
         [Test]
@@ -965,13 +965,13 @@ namespace Retaguardia.Tests
             Seconds(1);
             var dashboard = new ProductionDashboardModel();
             dashboard.Refresh(_game);
-            Assert.AreEqual("LÍNEAS: 0 EN MARCHA · 1 DETENIDA · 0 EN TOPE · 1 MÁQUINAS · DESGASTE MEDIO 0%", dashboard.LinesText);
+            Assert.AreEqual("LÍNEAS: 0 EN MARCHA · 1 DETENIDA · 0 EN TOPE · 1 MÁQUINAS · DESGASTE MEDIO 0 %", dashboard.LinesText);
             StringAssert.StartsWith("CUELLO DE BOTELLA: FULMINANTES", dashboard.BottleneckText);
         }
     }
     /// <summary>
-    /// Lo que escribían las concatenaciones del panel de líneas y del diagnóstico hasta la 0.0.94, para comparar con lo que
-    /// componen (0.0.94): cada prueba del panel lo comprueba campo por campo, y que conserve la cadena cuando dice lo mismo.
+    /// Lo que escribían las concatenaciones del panel de líneas y del diagnóstico hasta la 0.0.95, para comparar con lo que
+    /// componen (0.0.95): cada prueba del panel lo comprueba campo por campo, y que conserve la cadena cuando dice lo mismo.
     /// </summary>
     internal static class LinePanelTexts
     {

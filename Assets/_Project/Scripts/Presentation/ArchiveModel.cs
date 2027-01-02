@@ -35,7 +35,7 @@ namespace Retaguardia.Presentation
 
         public void Refresh(GameManager game, SaveGameService saves, LoadOutcome lastLoad)
         {
-            // Filas compuestas (0.0.94): cada valor se escribe en el búfer del panel y conserva su cadena si dice lo
+            // Filas compuestas (0.0.95): cada valor se escribe en el búfer del panel y conserva su cadena si dice lo
             // mismo que en el refresco anterior; la ruta del archivo y la fecha del último solo se rehacen si cambian.
             _row = 0;
             Put("VERSIÓN", GameVersion.Label);
@@ -132,7 +132,7 @@ namespace Retaguardia.Presentation
             _auditRows.Add(Row("CAMPOS COTEJADOS", SaveAuditReport.Thousands(audit.Compared) + " · " + audit.Lost + " PERDIDOS · " + audit.Altered + " ALTERADOS"));
             _auditRows.Add(Row("RECARGA", audit.ReloadName + (audit.ReloadChecked ? " (" + Math.Round(audit.ReloadMilliseconds).ToString(CultureInfo.InvariantCulture) + " MS)" : string.Empty)));
             _auditRows.Add(Row("LEGADO DE CAMPAÑA", LegacyLine(game, audit)));
-            _auditRows.Add(Row("COPIA DE ORIGEN", audit.PreservedAs.Length > 0 ? "RANURA " + audit.PreservedAs.ToUpperInvariant()
+            _auditRows.Add(Row("COPIA DE ORIGEN", audit.PreservedAs.Length > 0 ? SaveGameService.SlotLabel(audit.PreservedAs)
                 : audit.FromOtherVersion ? "NO CONSERVADA" : "NO NECESARIA: MISMA VERSIÓN"));
             _auditRows.Add(Row("VEREDICTO", audit.VerdictName));
             AuditVerdict = audit.VerdictName;
@@ -216,7 +216,7 @@ namespace Retaguardia.Presentation
 
         public static string Describe(LoadOutcome load) => AddDescription(new TextComposer(), load).ToString();
 
-        /// <summary>El texto de <see cref="Describe"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
+        /// <summary>El texto de <see cref="Describe"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
         private static TextComposer AddDescription(TextComposer into, LoadOutcome load)
         {
             if (load == null) return into.Add("CAMPAÑA NUEVA");

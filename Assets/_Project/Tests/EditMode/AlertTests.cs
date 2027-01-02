@@ -456,7 +456,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(string.Empty, perimeter.Monitor.Cards.First(c => c.Id == Pn).AlertText);
         }
 
-        /// <summary>La edad, lo que sigue y la línea de la fila, como las componía el tablero en cada refresco hasta la 0.0.94.</summary>
+        /// <summary>La edad, lo que sigue y la línea de la fila, como las componía el tablero en cada refresco hasta la 0.0.95.</summary>
         private static string[] RowBefore(FrontAlert a, long now)
         {
             var sb = new System.Text.StringBuilder();
@@ -512,7 +512,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// Las filas de la cola (0.0.94: la edad, lo que sigue y la línea se componen al leerlas) dicen lo que componía el
+        /// Las filas de la cola (0.0.95: la edad, lo que sigue y la línea se componen al leerlas) dicen lo que componía el
         /// tablero en su último refresco, leídas al momento o minutos después sin refrescar, en cualquier orden; con
         /// alertas que elevan, se acusan, se repiten, callan, remiten y pasan de la hora, y conservan su cadena si dicen lo
         /// mismo.
@@ -598,7 +598,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// Refrescado cada minuto sin que nadie lea la cola, el tablero (0.0.94) solo asigna las cadenas de la banda, la
+        /// Refrescado cada minuto sin que nadie lea la cola, el tablero (0.0.95) solo asigna las cadenas de la banda, la
         /// cabecera y el resumen que cambian: antes rehacía en cada minuto la edad, lo que sigue y la línea de cada fila.
         /// </summary>
         [Test]

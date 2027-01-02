@@ -93,9 +93,9 @@ namespace Retaguardia.Tests.EditMode
         {
             Assert.IsTrue(Catalog.HasGlossary);
             GlossaryCatalog g = Glossary;
-            Assert.AreEqual(9, g.Sections.Count);
-            Assert.AreEqual(111, g.Terms, "Términos redactados en glossary.json (desde 0.0.83, CÓDIGO DE CAMPAÑA y CAMPAÑA APARTADA; desde 0.0.85, FICHA TÉCNICA; desde 0.0.86, PLAN DE APERTURA; desde 0.0.92, PARTE y RÉGIMEN DE AUSENCIA; desde 0.0.93, PARTE DE MIGRACIÓN y COPIA DE ORIGEN).");
-            Assert.AreEqual(153, g.Cards, "Fichas derivadas de veintiuna tablas del catálogo.");
+            Assert.AreEqual(10, g.Sections.Count, "Nueve secciones de pestaña y, desde 0.0.94, ABREVIATURAS Y CÓDIGOS.");
+            Assert.AreEqual(113, g.Terms, "Términos redactados en glossary.json (desde 0.0.83, CÓDIGO DE CAMPAÑA y CAMPAÑA APARTADA; desde 0.0.85, FICHA TÉCNICA; desde 0.0.86, PLAN DE APERTURA; desde 0.0.92, PARTE y RÉGIMEN DE AUSENCIA; desde 0.0.93, PARTE DE MIGRACIÓN y COPIA DE ORIGEN; desde 0.0.94, NORMA DE REDACCIÓN y CUADRO DE ABREVIATURAS).");
+            Assert.AreEqual(288, g.Cards, "153 fichas de veintiuna tablas del catálogo y, desde 0.0.94, 135 del cuadro de abreviaturas.");
             Assert.AreEqual(g.Terms + g.Cards, g.Entries.Count);
             for (int i = 0; i < g.Entries.Count; i++) Assert.AreEqual(i, g.Entries[i].Index);
             foreach (SettingDefinition d in Catalog.Settings.Where(s => s.Id.StartsWith("set.key.tab.", StringComparison.Ordinal)))
@@ -123,9 +123,26 @@ namespace Retaguardia.Tests.EditMode
             Assert.AreEqual("TRC BAJO", g.CardOf(GlossaryTable.Endurance, "trc.low").Headword, "Los niveles ambiguos llevan su calificativo.");
 
             // Las colisiones se resuelven por precedencia y quedan anotadas: el sector se queda la sigla de su puesto.
-            Assert.AreEqual(11, g.Ceded.Count, string.Join("\n", g.Ceded));
+            Assert.AreEqual(8, g.Ceded.Count, "Desde 0.0.94 PAT, POL y PMO ya no se repiten (patio PAC, polvorín PVN, patrulla motorizada PTM): " + string.Join("\n", g.Ceded));
             Assert.IsTrue(g.Ceded.Any(c => c.Contains("'PN' DE glo.nodes.node.outpost_pn CEDIDA A glo.sectors.sec.north_bridge")));
             Assert.IsTrue(g.Ceded.Any(c => c.Contains("'MASA' DE glo.infected.inf.mass CEDIDA A glo.mass")), "MASA en los partes es el tamaño del grupo.");
+
+            // Cuadro de abreviaturas (0.0.94): sección general sin pestaña, un código por ficha, sin reclamar el significado.
+            GlossarySection abbr = g.Sections.Single(x => x.Id == "glo.sec.abbr");
+            Assert.IsTrue(abbr.General);
+            Assert.AreEqual(2, abbr.Terms);
+            Assert.AreEqual(135, abbr.Cards);
+            GlossaryEntry amx = abbr.Entries.Single(e => e.Headword == "AMX");
+            Assert.AreEqual("ALERTA MÁXIMA EN EL PERÍMETRO", amx.Title);
+            Assert.AreEqual("Orden ejecutiva del mando.", amx.Text);
+            CollectionAssert.AreEqual(new[] { "AMX" }, amx.Forms.ToArray(), "El significado es prosa, no forma del glosario.");
+            Assert.AreEqual("glo.abbrtable", amx.Parent.Id);
+            Assert.IsTrue(amx.Parent.Children.Contains(amx), "La ficha cuelga del término CUADRO DE ABREVIATURAS y ATRÁS vuelve a él.");
+            CollectionAssert.AreEqual(new[] { amx.Parent }, amx.SeeAlso.ToArray());
+            Assert.AreEqual("Leyenda de una serie de la pestaña TENDENCIAS.", abbr.Entries.Single(e => e.Headword == "M.RET.").Text);
+            Assert.IsFalse(abbr.Entries.Any(e => e.Headword == "CAJAS"), "De las familias de abreviaturas solo entran los truncamientos.");
+            Assert.IsFalse(abbr.Entries.Any(e => e.Headword == "TRC"), "TRC tiene término propio: no se repite en el cuadro.");
+            Assert.AreEqual(GlossaryTable.Abbreviations, amx.Table);
             var owners = new Dictionary<string, string>();
             foreach (GlossaryEntry e in g.Entries)
                 foreach (string f in e.Forms)

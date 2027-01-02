@@ -83,7 +83,7 @@
       "id": "hcc.ind.machines",
       "kind": "Contract",
       "name": "PRODUCCIÓN SIN PARADAS",
-      "abbr": "SPA",
+      "abbr": "PSP",
       "branch": "Industry",
       "goal": "Limit",
       "counter": "ind.breakdowns",

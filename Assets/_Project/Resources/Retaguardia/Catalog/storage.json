@@ -4,7 +4,7 @@
     {
       "id": "fac.base.yard",
       "name": "PATIO DE ACOPIO",
-      "abbr": "PAT",
+      "abbr": "PAC",
       "location": "loc.base",
       "storage": "Bulk",
       "measure": "Mass",
@@ -37,13 +37,13 @@
     {
       "id": "fac.base.magazine",
       "name": "POLVORÍN",
-      "abbr": "POL",
+      "abbr": "PVN",
       "location": "loc.base",
       "storage": "Munitions",
       "measure": "Mass",
       "capacity": 1200,
       "order": 30,
-      "description": "Bunker de material sensible: pólvora, explosivo, fulminantes, munición suelta y cajas cerradas."
+      "description": "Búnker de material sensible: pólvora, explosivo, fulminantes, munición suelta y cajas cerradas."
     },
     {
       "id": "fac.base.store",
@@ -59,7 +59,7 @@
     {
       "id": "fac.base.commissary",
       "name": "CÁMARA DE VÍVERES",
-      "abbr": "VÍV",
+      "abbr": "VIV",
       "location": "loc.base",
       "storage": "Provisions",
       "measure": "Mass",

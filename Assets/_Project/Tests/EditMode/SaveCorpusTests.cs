@@ -490,7 +490,7 @@ namespace Retaguardia.Tests
             StringAssert.Contains("HUELLA ESTABLE", rows["RECARGA"]);
             StringAssert.Contains("8 EXPEDIENTES CODIFICADOS", rows["LEGADO DE CAMPAÑA"]);
             StringAssert.Contains("11 VETERANOS", rows["LEGADO DE CAMPAÑA"]);
-            StringAssert.Contains(service.OriginSlot.ToUpperInvariant(), rows["COPIA DE ORIGEN"]);
+            Assert.AreEqual("RANURA DE ORIGEN", rows["COPIA DE ORIGEN"]);
             Assert.AreEqual("PARTIDA ÍNTEGRA", rows["VEREDICTO"]);
             StringAssert.Contains("REGISTROS NUEVOS DESDE 0.0.64", model.AuditText);
             StringAssert.Contains("JEFATURA DE ESTADO MAYOR (0.0.70)", model.AuditText);

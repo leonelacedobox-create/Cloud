@@ -92,7 +92,7 @@
       "id": "dbd.origin.prs",
       "kind": "Origin",
       "name": "ARCHIVO DEL ALTO MANDO",
-      "abbr": "PRS",
+      "abbr": "AAM",
       "prefix": "prs:",
       "tier": "Permanent",
       "order": 40
@@ -182,7 +182,7 @@
       "id": "dbd.origin.rcn",
       "kind": "Origin",
       "name": "RECONOCIMIENTO",
-      "abbr": "REC",
+      "abbr": "RCN",
       "prefix": "rcn:",
       "tier": "Transient",
       "order": 140
@@ -200,7 +200,7 @@
       "id": "dbd.origin.hcc",
       "kind": "Origin",
       "name": "CONTRATOS DEL ALTO MANDO",
-      "abbr": "HCC",
+      "abbr": "CAM",
       "prefix": "hcc:",
       "tier": "Transient",
       "order": 151

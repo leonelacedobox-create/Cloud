@@ -197,7 +197,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(1, npa.FailEffects.Count, "Perder un sector bajo contrato baja la moral.");
             Assert.IsTrue(c.Merits.Any(m => m.Id == "prs.merit.contracts" && m.Counter == ContractState.FulfilledCounter && m.Weight > 0));
             Assert.IsTrue(c.Merits.Any(m => m.Id == "prs.merit.breaches" && m.Counter == ContractState.FailedCounter && m.Weight < 0));
-            Assert.IsTrue(c.BoardOrigins.Any(b => b.Prefix == ContractState.SourcePrefix && b.Abbr == "HCC"));
+            Assert.IsTrue(c.BoardOrigins.Any(b => b.Prefix == ContractState.SourcePrefix && b.Abbr == "CAM"));
         }
 
         [Test]
@@ -238,9 +238,9 @@ namespace Retaguardia.Tests
             ItemBundle r = ContractState.RewardOf(pmu, 1.5);
             Assert.AreEqual(2, AmountOf(r, "res.dossiers"), "1 expediente × 1,5 redondea a 2.");
             Assert.AreEqual(6, AmountOf(r, "res.parts"));
-            Assert.AreEqual("4.000 CARTUCHOS FABRICADOS EN 48 H", ContractState.GoalText(pmu, 4000));
+            Assert.AreEqual("4 000 CARTUCHOS FABRICADOS EN 48 H", ContractState.GoalText(pmu, 4000));
             Assert.AreEqual("SIN " + npa.Label + " EN 72 H", ContractState.GoalText(npa, 0));
-            Assert.AreEqual("12.000", ContractState.Number(12000));
+            Assert.AreEqual("12 000", ContractState.Number(12000));
         }
 
         // ---------------------------------------------------------------- Pliego
@@ -314,7 +314,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(Now + 48 * 60, run.Deadline, 1);
             Assert.AreEqual(1, _s.Offers.Count);
             Assert.AreEqual(1, _game.Context.Counters.Get(ContractState.AcceptedCounter));
-            StringAssert.Contains("CONTRATO 1 PMU PEDIDO DE MUNICIÓN DEL EJÉRCITO ACEPTADO: 4.000 CARTUCHOS FABRICADOS EN 48 H", LastLog(_game, "ACEPTADO"));
+            StringAssert.Contains("CONTRATO 1 PMU PEDIDO DE MUNICIÓN DEL EJÉRCITO ACEPTADO: 4 000 CARTUCHOS FABRICADOS EN 48 H", LastLog(_game, "ACEPTADO"));
             Minutes(2);
             Assert.AreEqual(0, run.Progress, 1e-9);
             Count("test.rounds", 2500);
@@ -334,7 +334,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(50, c.CreditBefore);
             Assert.AreEqual(56, c.CreditAfter);
             string log = LastLog(_game, "CUMPLIDO");
-            StringAssert.Contains("CONTRATO 1 PMU PEDIDO DE MUNICIÓN DEL EJÉRCITO CUMPLIDO: 4.000 DE 4.000 CARTUCHOS FABRICADOS.", log);
+            StringAssert.Contains("CONTRATO 1 PMU PEDIDO DE MUNICIÓN DEL EJÉRCITO CUMPLIDO: 4 000 DE 4 000 CARTUCHOS FABRICADOS.", log);
             StringAssert.Contains("RECIBIDO EN BASE CENTRAL: 4 U REPUESTOS, 1 U EXPEDIENTES DE DOCTRINA.", log);
             StringAssert.Contains("CRÉDITO ANTE EL ALTO MANDO 50 → 56.", log);
             Assert.AreEqual(Now - 1 + 24 * 60, _s.ReadyAt("hcc.ind.rounds"), 1, "Enfriamiento de 24 h tras cerrarse.");
@@ -380,11 +380,11 @@ namespace Retaguardia.Tests
             string source = ContractState.SourceOf(d, false);
             CollectionAssert.IsNotEmpty(_game.Context.Modifiers.GetSource(source));
             Assert.AreEqual(1, _s.Measures.Count);
-            StringAssert.Contains("EN VIGOR 24 H: CADENCIA DE LAS LÍNEAS +5 %.", LastLog(_game, "SPA PRODUCCIÓN SIN PARADAS CUMPLIDO"));
+            StringAssert.Contains("EN VIGOR 24 H: CADENCIA DE LAS LÍNEAS +5 %.", LastLog(_game, "PSP PRODUCCIÓN SIN PARADAS CUMPLIDO"));
             Minutes(24 * 60);
             CollectionAssert.IsEmpty(_game.Context.Modifiers.GetSource(source), "La medida vence a las 24 h.");
             Assert.AreEqual(0, _s.Measures.Count);
-            StringAssert.Contains("FIN DE LAS MEDIDAS DEL CONTRATO SPA", LastLog(_game, "FIN DE LAS MEDIDAS"));
+            StringAssert.Contains("FIN DE LAS MEDIDAS DEL CONTRATO PSP", LastLog(_game, "FIN DE LAS MEDIDAS"));
         }
 
         [Test]
@@ -604,7 +604,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(2, m.Runs.Count);
             ContractRunRow r = m.Runs.First(x => x.Id == "hcc.ind.rounds");
             Assert.AreEqual(0.25f, r.Fill, 1e-6);
-            Assert.AreEqual("1.000 DE 4.000 CARTUCHOS FABRICADOS", r.ProgressText);
+            Assert.AreEqual("1 000 DE 4 000 CARTUCHOS FABRICADOS", r.ProgressText);
             StringAssert.Contains("QUEDAN 47 H", r.DeadlineText);
             Assert.IsFalse(r.Delivery);
             ContractRunRow eco = m.Runs.First(x => x.Id == "hcc.log.fuel");
@@ -641,7 +641,7 @@ namespace Retaguardia.Tests
             StringAssert.EndsWith("DE 37 EN BASE CENTRAL)", model.Runs.Single(x => x.Id == "hcc.log.fuel").DeliverLabel);
         }
 
-        // ---------------------------------------------------------------- Textos compuestos (0.0.94)
+        // ---------------------------------------------------------------- Textos compuestos (0.0.95)
 
         [Test]
         public void TheComposedContractTextsSayWhatTheStringsSaid()
@@ -769,7 +769,7 @@ namespace Retaguardia.Tests
             Count("test.rounds", 1234.5);
             Minutes(1);
             check.Check(_game, "progreso con decimales");
-            Assert.AreEqual("1234.5 DE 4.000 CARTUCHOS FABRICADOS", check.Model.Runs.Single(x => x.Id == "hcc.ind.rounds").ProgressText);
+            Assert.AreEqual("1234.5 DE 4 000 CARTUCHOS FABRICADOS", check.Model.Runs.Single(x => x.Id == "hcc.ind.rounds").ProgressText);
             Assert.AreEqual(ContractResult.Ok, Run(new DeliverContractCommand("hcc.log.fuel")).Result);
             check.Check(_game, "entrega");
             Count("test.rounds", 3000);
@@ -932,7 +932,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// Comprobación del panel de contratos al recomponer (0.0.94): dice lo mismo que un panel recién creado y que las cadenas de
+    /// Comprobación del panel de contratos al recomponer (0.0.95): dice lo mismo que un panel recién creado y que las cadenas de
     /// antes, conserva la cadena de lo que dice lo mismo, reutiliza las filas, y la línea del libro o del diario que baja de fila
     /// sigue siendo la misma cadena. De paso, las órdenes con el motivo compuesto responden como las de la cadena.
     /// </summary>
