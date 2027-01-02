@@ -372,10 +372,10 @@ namespace Retaguardia.Tests
             Until(() => o.Dispatched == 1, 3, "El tiempo de combate por debajo de 24 h dispara la orden.");
             Assert.Less(o.Endurance, RouteOrderState.DefaultCombatHours, "La orden leyó el tiempo del sector antes de despachar.");
             Assert.Greater(o.Endurance, 0);
-            StringAssert.Contains("EN FORMACIÓN POR TIEMPO RESTANTE DE COMBATE DE PN ", Latest("EN FORMACIÓN POR TIEMPO RESTANTE DE COMBATE").Message);
-            StringAssert.Contains("(LIMITA 12.7), MÍNIMO 24 H", Latest("EN FORMACIÓN POR TIEMPO RESTANTE DE COMBATE").Message);
             Convoy c = _convoys.Find(o.LastConvoy);
             Assert.IsNotNull(c);
+            Assert.AreEqual("ORDEN 1 (BC › PN · PALÉS): CONVOY " + c.Number + " EN FORMACIÓN POR TIEMPO RESTANTE DE COMBATE DE PN 15 H (LIMITA 12.7), MÍNIMO 24 H.",
+                Latest("EN FORMACIÓN POR TIEMPO RESTANTE DE COMBATE").Message);
             double pallets = c.Cargo.Where(x => x.Item == r127.Pallet).Sum(x => x.Amount);
             Assert.Greater(pallets, 0, "Lleva palés de 12.7.");
 

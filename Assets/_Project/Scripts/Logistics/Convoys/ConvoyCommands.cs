@@ -1,10 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
 using Retaguardia.Core.Commands;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -293,7 +292,8 @@ namespace Retaguardia.Logistics.Convoys
 
             double oneWay = ConvoyHazards.PathRisk(network, route.Legs);
             Risk = Relocate ? oneWay : ConvoyHazards.RoundTrip(oneWay);
-            string escortNote = null;
+            // Aviso de escolta (0.0.96: se compone al dar el parte): 0 ninguno, 1 sale sin escolta, 2 escolta incompleta.
+            int escortNote = 0, escortHave = 0;
             if (AutoEscort && !Relocate && (state.EscortPolicy == EscortPolicy.Always || (state.EscortPolicy == EscortPolicy.HighRisk && ConvoyHazards.HighRiskTrip(Risk))))
             {
                 int have = 0;
@@ -337,9 +337,8 @@ namespace Retaguardia.Logistics.Convoys
                     AddedEscorts = picked.Count;
                     if (picked.Count < want)
                     {
-                        escortNote = picked.Count == 0 && have == 0
-                            ? "SALE SIN ESCOLTA: NINGUNA ESCOLTA LISTA EN " + origin.Callsign + " (RIESGO " + FleetSystem.Percent(Risk) + ")"
-                            : "ESCOLTA INCOMPLETA: " + (have + picked.Count) + " DE " + state.EscortsPerConvoy + " (RIESGO " + FleetSystem.Percent(Risk) + ")";
+                        escortNote = picked.Count == 0 && have == 0 ? 1 : 2;
+                        escortHave = have + picked.Count;
                     }
                 }
             }
@@ -379,13 +378,25 @@ namespace Retaguardia.Logistics.Convoys
                 if (kg > 0) context.Counters.Add(LogisticsCounters.DepotShippedKg, kg);
             }
 
+            // 0.0.96: el parte de formación y el aviso de escolta se componen en el búfer de los convoyes y se publican con
+            // una sola cadena cada uno (los mismos textos).
             string place = target.Sector != null ? target.Sector.Name : depots != null ? depots.PlaceName(target) : target.Name;
-            string head = convoy.Label + " EN FORMACIÓN" + (origin.Kind == RouteNodeKind.Base ? string.Empty : " EN " + origin.Callsign)
-                + (Relocate ? (target.Kind == RouteNodeKind.Base ? " PARA REPLEGAR EN " : " PARA DESTACAR EN ") : " PARA ") + place + " (" + target.Callsign + "): ";
-            context.Log.Routine(LogChannel.Logistics, ConvoyState.Callsign, head + ConvoySystem.UnitsText(fleet, convoy) + " · "
-                + (Relocate ? "SIN CARGA" : ConvoySystem.CargoText(catalog, convoy)) + " · SALIDA EN " + FleetSystem.Hours(convoy.PhaseMinutes)
-                + " POR " + route.Path + ", " + route.DistanceKm.ToString("0", CultureInfo.InvariantCulture) + " KM" + ConvoySystem.EscortText(fleet, convoy));
-            if (escortNote != null) context.Log.Priority(LogChannel.Logistics, ConvoyState.Callsign, convoy.Label + " A " + target.Callsign + ": " + escortNote);
+            TextComposer text = convoy.AddLabel(state.Drafting).Add(" EN FORMACIÓN");
+            if (origin.Kind != RouteNodeKind.Base) text.Add(" EN ").Add(origin.Callsign);
+            text.Add(Relocate ? (target.Kind == RouteNodeKind.Base ? " PARA REPLEGAR EN " : " PARA DESTACAR EN ") : " PARA ").Add(place).Add(" (").Add(target.Callsign).Add("): ");
+            ConvoySystem.AddUnitsText(text, fleet, convoy).Add(" · ");
+            if (Relocate) text.Add("SIN CARGA");
+            else ConvoySystem.AddCargoText(text, catalog, convoy);
+            route.AddPath(FleetSystem.AddHours(text.Add(" · SALIDA EN "), convoy.PhaseMinutes).Add(" POR ")).Add(", ").Add(route.DistanceKm, "0").Add(" KM");
+            context.Log.Post(LogChannel.Logistics, Precedence.Routine, ConvoyState.Callsign, ConvoySystem.AddEscortText(text, fleet, convoy));
+            if (escortNote != 0)
+            {
+                TextComposer note = convoy.AddLabel(state.Drafting).Add(" A ").Add(target.Callsign).Add(": ");
+                if (escortNote == 1) note.Add("SALE SIN ESCOLTA: NINGUNA ESCOLTA LISTA EN ").Add(origin.Callsign);
+                else note.Add("ESCOLTA INCOMPLETA: ").Add(escortHave).Add(" DE ").Add(state.EscortsPerConvoy);
+                context.Log.Post(LogChannel.Logistics, Precedence.Priority, ConvoyState.Callsign, FleetSystem.AddPercent(note.Add(" (RIESGO "), Risk).Add(')'));
+            }
+
             return ConvoyOrderResult.Done;
         }
     }

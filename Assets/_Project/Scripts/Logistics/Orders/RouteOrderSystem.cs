@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
 using Retaguardia.Core.Text;
@@ -271,18 +270,22 @@ namespace Retaguardia.Logistics.Orders
             if (o.Trigger == RouteOrderTrigger.Interval) o.NextDue = _state.Minute + o.IntervalHours * 60L;
             _state.TotalDispatched++;
             Context.Counters.Increment(LogisticsCounters.OrdersDispatched);
-            string why = o.Trigger == RouteOrderTrigger.Interval
-                ? "SERVICIO CADA " + o.IntervalHours + " H"
-                : o.Trigger == RouteOrderTrigger.Endurance && !double.IsNaN(o.Endurance) && CombatDue(o)
-                    ? "TIEMPO RESTANTE DE COMBATE DE " + o.Target.Sector.Callsign + " " + RouteOrders.Hours(o.Endurance) + LimitText(o) + ", MÍNIMO " + RouteOrders.Hours(o.CombatHours)
-                : StockDue(o)
-                    ? WhatIsLow(o, critical) + " AL " + Percent(o.Fill) + ", MÍNIMO " + Percent(o.Threshold)
-                    : "REPUESTOS DE " + o.Target.Callsign + " PARA " + OutpostSystem.Days(partsDays) + ", MÍNIMO " + OutpostSystem.Days(OutpostState.LowDays);
+            // 0.0.96: el parte, con su motivo, se compone en el búfer del sistema y se publica con una sola cadena (el mismo texto).
+            TextComposer report = o.AddLabel(Draft()).Add(": ").Add(ConvoyState.ConvoyPrefix).Add(cmd.Number).Add(" EN FORMACIÓN POR ");
+            if (o.Trigger == RouteOrderTrigger.Interval) report.Add("SERVICIO CADA ").Add(o.IntervalHours).Add(" H");
+            else if (o.Trigger == RouteOrderTrigger.Endurance && !double.IsNaN(o.Endurance) && CombatDue(o))
+            {
+                RouteOrders.AddHours(report.Add("TIEMPO RESTANTE DE COMBATE DE ").Add(o.Target.Sector.Callsign).Add(' '), o.Endurance);
+                RouteOrders.AddHours(AddLimit(report, o).Add(", MÍNIMO "), o.CombatHours);
+            }
+            else if (StockDue(o)) AddPercent(AddPercent(AddWhatIsLow(report, o, critical).Add(" AL "), o.Fill).Add(", MÍNIMO "), o.Threshold);
+            else OutpostSystem.AddDays(OutpostSystem.AddDays(report.Add("REPUESTOS DE ").Add(o.Target.Callsign).Add(" PARA "), partsDays).Add(", MÍNIMO "), OutpostState.LowDays);
+
             Set(o, RouteOrderHold.None, string.Empty);
             o.DueSince = -1;
             o.Escalated = false;
             _state.Touch();
-            Report(LogChannel.Logistics, Precedence.Routine, o.Label + ": " + ConvoyState.ConvoyPrefix + cmd.Number + " EN FORMACIÓN POR " + why);
+            Report(LogChannel.Logistics, Precedence.Routine, report);
         }
 
         /// <summary>
@@ -293,11 +296,11 @@ namespace Retaguardia.Logistics.Orders
 
         private static bool CombatDue(StandingRouteOrder o) => double.IsNaN(o.Endurance) ? o.Fill + 1e-9 < o.Threshold : o.Endurance < o.CombatHours;
 
-        /// <summary>" (LIMITA 7.62)".</summary>
-        private string LimitText(StandingRouteOrder o)
+        /// <summary>" (LIMITA 7.62)", compuesto en <paramref name="into"/> (nada si ninguna munición limita).</summary>
+        private TextComposer AddLimit(TextComposer into, StandingRouteOrder o)
         {
             string critical = _endurance != null && !double.IsNaN(o.Endurance) ? _endurance.CriticalOf(o.Target.Sector) : string.Empty;
-            return critical.Length > 0 ? " (LIMITA " + critical + ")" : string.Empty;
+            return critical.Length > 0 ? into.Add(" (LIMITA ").Add(critical).Add(')') : into;
         }
 
         /// <summary>Negativa al despacho: una por episodio (los reintentos con el mismo motivo no se vuelven a contar).</summary>
@@ -332,7 +335,7 @@ namespace Retaguardia.Logistics.Orders
             o.Escalated = false;
             Set(o, RouteOrderHold.NotDue, string.Empty);
             _state.Touch();
-            Report(LogChannel.Logistics, Precedence.Routine, o.Label + ": SERVICIO OMITIDO, " + detail + ". PRÓXIMO EN " + o.IntervalHours + " H");
+            Report(LogChannel.Logistics, Precedence.Routine, o.AddLabel(Draft()).Add(": SERVICIO OMITIDO, ").Add(detail).Add(". PRÓXIMO EN ").Add(o.IntervalHours).Add(" H"));
         }
 
         /// <summary>"SIN REPUESTOS EN BC PARA HC" (sin asignar si es el motivo que la orden ya tiene).</summary>
@@ -346,13 +349,13 @@ namespace Retaguardia.Logistics.Orders
             return n;
         }
 
-        /// <summary>"7.62MM DEL PUESTO" / "GASÓLEO DEL PUESTO" / "PALÉS DEL DEPÓSITO".</summary>
-        private string WhatIsLow(StandingRouteOrder o, ItemId critical)
+        /// <summary>"7.62MM DE PN" / "GASÓLEO DE PN" / "PALÉS DE DIN", compuesto en <paramref name="into"/>.</summary>
+        private TextComposer AddWhatIsLow(TextComposer into, StandingRouteOrder o, ItemId critical)
         {
-            string where = " DE " + o.Target.Callsign;
-            if (o.Kind == ConvoyKind.Fuel) return "GASÓLEO" + where;
-            if (o.Target.Kind == RouteNodeKind.Outpost && critical.IsValid) return _economy.Catalog[critical].Name + where;
-            return "PALÉS" + where;
+            if (o.Kind == ConvoyKind.Fuel) into.Add("GASÓLEO");
+            else if (o.Target.Kind == RouteNodeKind.Outpost && critical.IsValid) into.Add(_economy.Catalog[critical].Name);
+            else into.Add("PALÉS");
+            return into.Add(" DE ").Add(o.Target.Callsign);
         }
 
         /// <summary>Retira los convoyes de la orden que ya descargaron o se cerraron.</summary>
@@ -420,7 +423,7 @@ namespace Retaguardia.Logistics.Orders
             {
                 Context.Counters.Increment(LogisticsCounters.OrdersHeld);
                 _state.Touch();
-                Report(LogChannel.Logistics, Precedence.Routine, o.Label + " EN ESPERA: " + detail);
+                Report(LogChannel.Logistics, Precedence.Routine, o.AddLabel(Draft()).Add(" EN ESPERA: ").Add(detail));
             }
 
             Escalate(o);
@@ -431,8 +434,10 @@ namespace Retaguardia.Logistics.Orders
             if (o.Escalated || o.DueSince < 0 || _state.Minute - o.DueSince < RouteOrderState.EscalateHours * 60L) return;
             o.Escalated = true;
             _state.Touch();
-            Report(LogChannel.Logistics, Precedence.Priority, o.Label + " VENCIDA Y SIN CUMPLIR DESDE HACE " + FleetSystem.Hours(_state.Minute - o.DueSince)
-                + ": " + o.HoldDetail + ". " + (o.Target.Kind == RouteNodeKind.Outpost ? "EL PUESTO " + o.Target.Callsign + " SIGUE CONSUMIENDO" : "EL DEPÓSITO " + o.Target.Callsign + " NO SE REPONE"));
+            TextComposer late = FleetSystem.AddHours(o.AddLabel(Draft()).Add(" VENCIDA Y SIN CUMPLIR DESDE HACE "), _state.Minute - o.DueSince).Add(": ").Add(o.HoldDetail).Add(". ");
+            if (o.Target.Kind == RouteNodeKind.Outpost) late.Add("EL PUESTO ").Add(o.Target.Callsign).Add(" SIGUE CONSUMIENDO");
+            else late.Add("EL DEPÓSITO ").Add(o.Target.Callsign).Add(" NO SE REPONE");
+            Report(LogChannel.Logistics, Precedence.Priority, late);
         }
 
         private static void Set(StandingRouteOrder o, RouteOrderHold hold, string detail)
@@ -441,9 +446,10 @@ namespace Retaguardia.Logistics.Orders
             o.HoldDetail = detail ?? string.Empty;
         }
 
-        private static string Percent(double fraction) => (Math.Max(0, fraction) * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
+        /// <summary>"40 %", compuesto en <paramref name="into"/>.</summary>
+        private static TextComposer AddPercent(TextComposer into, double fraction) => into.Add(Pct(fraction), "0").Add(" %");
 
-        /// <summary>La cifra de <see cref="Percent"/> sin el signo, para componerla con <see cref="TextComposer"/>.</summary>
+        /// <summary>La cifra de <see cref="AddPercent"/> sin el signo.</summary>
         private static double Pct(double fraction) => Math.Max(0, fraction) * 100;
 
         /// <summary>

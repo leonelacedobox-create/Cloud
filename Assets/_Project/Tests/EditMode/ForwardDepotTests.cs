@@ -311,6 +311,39 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void AStandingOrderForTheDepotReportsWordForWordWhatItsConcatenationSaid()
+        {
+            // 0.0.96: los partes de la orden y los de formación de sus convoyes se componen en un búfer y se publican con
+            // una sola cadena. Son los de antes, palabra por palabra. Sin palés en Base Central, la primera salida lleva sus
+            // cajas sueltas; agotadas, la orden espera y vence a las 6 h; con palés, sale otra vez.
+            BuildNorth();
+            Grant(RouteOrderState.Unlock);
+            var sink = new ListLogSink();
+            _game.Log.AddSink(sink);
+            foreach (PalletRule rule in _game.Context.Services.Get<DockState>().Rules) _eco.Base.SetAmount(rule.Pallet, 0);
+            CreateRouteOrderCommand create = Run(new CreateRouteOrderCommand(string.Empty, Din, ConvoyKind.Pallets));
+            Assert.AreEqual(StandingOrderResult.Done, create.Result);
+            StandingRouteOrder o = _game.Context.Services.Get<RouteOrderState>().Find(create.Id);
+            Until(() => o.Escalated, 6 * 60 + 12, "Vencida 6 h sin palés que enviar.");
+            SetStock(Plt, 6);
+            Until(() => o.Dispatched == 2, 12, "Reintento con palés en Base Central.");
+
+            string[] said = sink.Entries.Where(e => e.Origin == RouteOrderState.Callsign || (e.Origin == ConvoyState.Callsign && e.Message.Contains(" EN FORMACIÓN ")))
+                .Select(e => e.Precedence + " · " + e.Message).ToArray();
+            string[] expected =
+            {
+                "Routine · ORDEN PERMANENTE REGISTRADA: ORDEN 1 (BC › DIN · PALÉS). PALÉS DE LA ORDEN RÁPIDA CUANDO LA EXISTENCIA DE PALÉS DEL DEPÓSITO BAJE DEL 40 % · SIN LÍMITE DE RIESGO · 1 CONVOY EN MARCHA.",
+                "Routine · CONVOY 1 EN FORMACIÓN PARA DEPÓSITO AVANZADO NORTE (DIN): LIG-02 · 13 CAJAS (158 KG) · SALIDA EN 15 MIN POR BC › DIN, 10 KM.",
+                "Routine · ORDEN 1 (BC › DIN · PALÉS): CONVOY 1 EN FORMACIÓN POR PALÉS DE DIN AL 0 %, MÍNIMO 40 %.",
+                "Routine · ORDEN 1 (BC › DIN · PALÉS) EN ESPERA: EXISTENCIAS INSUFICIENTES.",
+                "Priority · ORDEN 1 (BC › DIN · PALÉS) VENCIDA Y SIN CUMPLIR DESDE HACE 6 H: EXISTENCIAS INSUFICIENTES. EL DEPÓSITO DIN NO SE REPONE.",
+                "Routine · CONVOY 2 EN FORMACIÓN PARA DEPÓSITO AVANZADO NORTE (DIN): TTE-01 · 6 PALÉS (1.7 T) · SALIDA EN 22 MIN POR BC › DIN, 10 KM.",
+                "Routine · ORDEN 1 (BC › DIN · PALÉS): CONVOY 2 EN FORMACIÓN POR PALÉS DE DIN AL 0 %, MÍNIMO 40 %."
+            };
+            Assert.AreEqual(expected, said, string.Join("\n", said));
+        }
+
+        [Test]
         public void Station_MovesUnitToDepot_AndDepotConvoysUseOnlyItsGarrisonAndStock()
         {
             TestGames.NoUpkeep(_game);

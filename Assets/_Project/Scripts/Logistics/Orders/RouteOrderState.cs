@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Logistics.Convoys;
@@ -176,6 +177,10 @@ namespace Retaguardia.Logistics.Orders
 
         /// <summary>"ORDEN 3 (BC › PN · PALÉS)".</summary>
         public string Label => "ORDEN " + Id + " (" + Origin.Callsign + " › " + Target.Callsign + " · " + KindText + ")";
+
+        /// <summary>El mismo texto que <see cref="Label"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public TextComposer AddLabel(TextComposer into)
+            => into.Add("ORDEN ").Add(Id).Add(" (").Add(Origin.Callsign).Add(" › ").Add(Target.Callsign).Add(" · ").Add(KindText).Add(')');
 
         internal RoutePlan Plan { get; set; }
 

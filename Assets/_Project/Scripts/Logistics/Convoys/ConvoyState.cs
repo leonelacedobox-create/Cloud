@@ -859,6 +859,14 @@ namespace Retaguardia.Logistics.Convoys
         /// <summary>Prefijo de la asignación de las unidades en convoy.</summary>
         public const string ConvoyPrefix = "CONVOY ";
 
+        private Core.Text.TextComposer _drafting;
+
+        /// <summary>
+        /// Búfer de los partes de las órdenes de despacho (0.0.96), vacío: cada orden compone en él su parte y lo publica
+        /// enseguida. No se guarda ni entra en la huella.
+        /// </summary>
+        internal Core.Text.TextComposer Drafting => (_drafting ??= new Core.Text.TextComposer(256)).Begin();
+
         public void WriteStateHash(StateHasher hasher)
         {
             hasher.Add(Minute).Add(NextNumber).Add(PalletsPerConvoy).Add(LitersPerTanker).Add(TotalDispatched).Add(TotalCompleted)

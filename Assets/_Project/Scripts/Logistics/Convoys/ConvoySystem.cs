@@ -721,19 +721,25 @@ namespace Retaguardia.Logistics.Convoys
             return sb.ToString();
         }
 
-        /// <summary>" · ESCOLTA: ESC-01, BLD-01" con las unidades armadas del convoy (vacío si va sin escolta).</summary>
-        public static string EscortText(FleetState fleet, Convoy c)
+        /// <summary>
+        /// " · ESCOLTA: ESC-01, BLD-01" con las unidades armadas del convoy, compuesto en <paramref name="into"/> sin crear
+        /// cadenas; nada si va sin escolta (0.0.96: sustituye a <c>EscortText</c>, que lo devolvía en una cadena).
+        /// </summary>
+        public static TextComposer AddEscortText(TextComposer into, FleetState fleet, Convoy c)
         {
-            if (fleet == null || c == null) return string.Empty;
-            var sb = new StringBuilder();
+            if (fleet == null || c == null) return into;
+            int mark = into.Length;
+            into.Add(" · ESCOLTA: ");
+            int start = into.Length;
             for (int k = 0; k < c.Serials.Length; k++)
             {
                 FleetUnit unit = fleet.Unit(c.Serials[k]);
                 if (unit == null || unit.Definition.Escort == null || !unit.Armed) continue;
-                Append(sb, unit.Callsign);
+                if (into.Length > start) into.Add(", ");
+                into.Add(unit.Callsign);
             }
 
-            return sb.Length > 0 ? " · ESCOLTA: " + sb : string.Empty;
+            return into.Length > start ? into : into.Truncate(mark);
         }
 
         /// <summary>El mismo texto que <see cref="PolicyText"/>, compuesto sin crear cadenas (0.0.96).</summary>

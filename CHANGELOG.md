@@ -861,6 +861,23 @@ anterior, el panel conserva lo que ya mostraba.
   unos 467 B por parte a 308), el parte periódico de 1,5 KB a 320 B y la red entera de 37,7 KB a
   24,3; la línea de coste de la partida completa pasa de 56,7 a 54,5 B por ciclo. `TextComposer`
   escribe además un número sin formato como la concatenación (`Add(double)`).
+- **Órdenes permanentes: cada salida se compone en un búfer y se publica con una sola cadena**
+  (`RouteOrderSystem` y `DispatchConvoyCommand`): el parte de la orden que forma un convoy
+  concatenaba su motivo (servicio, tiempo de combate, existencias o repuestos) y el indicativo de la
+  orden, que se concatenaba de nuevo en cada lectura; el de formación del convoy concatenaba
+  unidades, carga, salida, itinerario y escoltas, con un `StringBuilder` para cada lista, y el aviso
+  de escolta se concatenaba antes de saber si el convoy salía. Los partes de espera, servicio
+  omitido y orden vencida también se concatenaban. Ahora la orden compone su indicativo en un búfer
+  (`StandingRouteOrder.AddLabel`), el sistema compone sus partes en el suyo y el centro de convoyes
+  compone la formación y el aviso en uno propio (`ConvoySystem.AddEscortText` sustituye a
+  `EscortText`); cada parte crea una sola cadena. Los textos son los mismos, letra a letra: no entran
+  en la huella, y el registro entero de la suite sin cabeza (618.814 partes) y el de las pruebas
+  (262.615) son los de antes, parte a parte. En los 600 minutos medidos de la partida completa de la
+  suite, con las mismas 6 salidas y 327 negativas, el parte de formación de cada convoy, con su aviso
+  de escolta, pasa de unos 2,5 KB a 447 B, el parte de la orden de 1.040 B a 211, y las órdenes
+  enteras, de 43,5 KB a 20,0; la línea de coste de la partida completa pasa de 54,5 a 50,6 B por
+  ciclo, y las de obras en curso, salvamento y red básica con 12 órdenes permanentes, de 25,3, 24,6 y
+  25,1 a 22,4, 22,9 y 23,6.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1223,10 +1240,10 @@ cambio de al menos 5 B:
 
 | Línea de coste | 0.0.95 | 0.0.96 |
 |---|---|---|
-| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 182,9 | 54,5 |
-| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,7 | 24,6 |
-| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,4 | 25,1 |
-| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 92,9 | 25,3 |
+| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 182,9 | 50,6 |
+| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,7 | 22,9 |
+| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 92,9 | 22,4 |
+| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,4 | 23,6 |
 | CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 56,4 | 14,3 |
 | CON LA SECCIÓN TÉCNICA | 50,6 | 15,1 |
 | EN OFENSIVA GENERAL | 56,8 | 24,0 |
@@ -1244,8 +1261,8 @@ cambio de al menos 5 B:
 | CON EL ENLACE DEL ALTO MANDO | 42,7 | 19,7 |
 | CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,9 | 28,9 |
 | CON LA JUNTA DE RECOMPENSAS | 35,0 | 13,2 |
+| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 39,4 | 18,3 |
 | CON EL MONITOR | 35,6 | 14,6 |
-| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 39,4 | 18,6 |
 | CON 17 LÍNEAS CON DESGASTE | 55,4 | 35,2 |
 | CON 17 LÍNEAS Y 3 COLAS | 50,8 | 30,7 |
 | DURANTE LA EVACUACIÓN TOTAL | 81,1 | 62,8 |
@@ -1297,7 +1314,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.95 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1480/1480, de ellas 244 nuevas:
+**Pruebas:** 1482/1482, de ellas 246 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -2151,11 +2168,17 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   con el código anterior;
 - un minuto sin partes no le cuesta memoria a la red, con el equipo de salvamento fuera y un convoy en
   ruta (220 minutos sin partes en cuatro horas). Con el código anterior falla: el título de los restos,
-  72 B por minuto.
+  72 B por minuto;
+- las salidas de las órdenes permanentes dan palabra por palabra los partes de antes: una orden para
+  un depósito avanzado, con la espera, el aviso de vencida a las 6 h y dos salidas con la formación de
+  sus convoyes (la primera con las cajas sueltas de Base Central, la segunda con palés), y dos
+  convoyes con escolta, con su formación y su aviso: uno con la suya elegida y ninguna más lista, que
+  avisa de escolta incompleta y no de salida sin escolta, y otro al que se suman dos. Las dos pruebas
+  pasan también con el código anterior.
 
 En las cuatro de investigación y doctrina, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
 
-Además, veintitrés pruebas existentes comprueban algo más: los paneles de industria dicen con la otra
+Además, treinta pruebas existentes comprueban algo más: los paneles de industria dicen con la otra
 notación lo mismo que uno recién creado y conservan la cadena tras un ciclo si no cambia; el tablero
 conserva tras un ciclo el resumen de puestos que no cambia y recompone con una orden; sus líneas de
 la red y del reciclaje dicen ciclo a ciclo lo mismo que la concatenación de siempre, con sobrecarga,
@@ -2173,7 +2196,9 @@ contratos, las obras de vías, el gabinete y los incidentes no recomponen con un
 contador que no leen (los incidentes siguen el combustible de su coste, el gabinete habilita una
 orden autorizada fuera de un ciclo, y las obras no recomponen mientras faltan las mismas unidades
 enteras), y el plano sigue los palés que lee su panel de convoyes después de recomponer por una capa
-sin él.
+sin él. Siete de órdenes permanentes, tiempo de combate y escoltas comparan el parte entero de la
+orden (por existencias, por servicio, por repuestos, por gasóleo, por tiempo de combate y vencida),
+el de formación de su convoy y los avisos de escolta, donde antes comparaban un trozo.
 
 En la suite sin cabeza, las fases 3, 4 y 5 (campaña 2) comprueban que refrescar sin cambios un panel ya
 compuesto no asigna memoria ni altera la partida, el reloj incluido. Los de líneas, salvamento,
@@ -2266,9 +2291,9 @@ la fase siguiente con el adelanto del escenario; y el plan de apertura, la leyen
 por el escenario, con el mismo texto que la ayuda `Legend` de la base. Las puertas del repliegue y de
 la amenaza vigilan también el escenario y su adelanto. Las 16 pruebas nuevas de la base pasan sin
 cambios. La base sube la línea de la partida completa: de 123,4 a 182,9 B por ciclo en la base, y de
-37,9 a 60,6 con este trabajo; la reserva de repuestos sin asignar de más (arriba) la deja en 56,7, y
-los partes de la red de tránsito en un búfer (arriba), en 54,5; el
-resto de la subida sigue a la trayectoria nueva de la partida, con más salidas de convoy y órdenes en
+37,9 a 60,6 con este trabajo; la reserva de repuestos sin asignar de más (arriba) la deja en 56,7,
+los partes de la red de tránsito en un búfer (arriba), en 54,5, y las salidas de las órdenes
+permanentes en un búfer (arriba), en 50,6; el resto de la subida sigue a la trayectoria nueva de la partida, con más salidas de convoy y órdenes en
 el tramo medido. Las demás líneas se mueven como mucho 2,1 B.
 
 Suite sin cabeza: 875/875 conformes.

@@ -414,7 +414,8 @@ namespace Retaguardia.Tests
             // 0.0.87: cuota por días: palés enteros hasta 7 días del consumo vigente (56 cajas 7.62MM, 21 de 9MM), no hasta llenar el depósito.
             Assert.AreEqual(2, p762, 1e-9, "32 cajas que faltan a 7 días: 2 palés.");
             Assert.AreEqual(1, p9, 1e-9, "19 cajas que faltan a 7 días: 1 palé.");
-            StringAssert.Contains("ORDEN 1 (BC › PN · PALÉS): CONVOY " + c.Number + " EN FORMACIÓN POR CAJAS 9MM DE PN AL 10 %, MÍNIMO 40 %", Latest("EN FORMACIÓN POR").Message);
+            Assert.AreEqual("ORDEN 1 (BC › PN · PALÉS): CONVOY " + c.Number + " EN FORMACIÓN POR CAJAS 9MM DE PN AL 10 %, MÍNIMO 40 %.", Latest("EN FORMACIÓN POR").Message);
+            Assert.AreEqual("CONVOY " + c.Number + " EN FORMACIÓN PARA PUENTE NORTE (PN): TTE-01 · 3 PALÉS · 8 LOTES DE REPUESTOS (944 KG) · SALIDA EN 17 MIN POR BC › DIN › PN, 18 KM.", Latest(c.Label + " EN FORMACIÓN PARA").Message, "El parte de formación, palabra por palabra como antes de componerse en un búfer (0.0.96).");
             Assert.AreEqual(1, _game.Context.Counters.Get(LogisticsCounters.OrdersDispatched));
 
             Minutes(1);
@@ -438,7 +439,7 @@ namespace Retaguardia.Tests
             Minutes(1);
             Assert.AreEqual(1, o.Dispatched, "Vence al registrarse.");
             Assert.AreEqual(o.LastDispatch + 6 * 60, o.NextDue);
-            StringAssert.Contains("EN FORMACIÓN POR SERVICIO CADA 6 H", Latest("EN FORMACIÓN POR").Message);
+            Assert.AreEqual("ORDEN 1 (BC › PN · PALÉS): CONVOY " + o.LastConvoy + " EN FORMACIÓN POR SERVICIO CADA 6 H.", Latest("EN FORMACIÓN POR").Message);
             Minutes(120);
             Assert.AreEqual(RouteOrderHold.NotDue, o.Hold);
             Assert.AreEqual(StandingOrderResult.Done, Configure(o, RouteOrderSetting.Interval, -4));
@@ -494,7 +495,7 @@ namespace Retaguardia.Tests
             Until(() => o.Escalated, 6 * 60 + 2, "Aviso prioritario a las 6 h vencida.");
             LogEntry esc = Latest("VENCIDA Y SIN CUMPLIR");
             Assert.AreEqual(Precedence.Priority, esc.Precedence);
-            StringAssert.StartsWith("ORDEN 1 (BC › PN · PALÉS) VENCIDA Y SIN CUMPLIR DESDE HACE 6 H: SIN CAJAS DE LOS CALIBRES QUE CONSUME EL PUESTO EN BC. EL PUESTO PN SIGUE CONSUMIENDO", esc.Message);
+            Assert.AreEqual("ORDEN 1 (BC › PN · PALÉS) VENCIDA Y SIN CUMPLIR DESDE HACE 6 H: SIN CAJAS DE LOS CALIBRES QUE CONSUME EL PUESTO EN BC. EL PUESTO PN SIGUE CONSUMIENDO.", esc.Message);
 
             SetStock(_eco.Base, Rule("box.9mm").Pallet, 12);
             Factor(StatKeys.LogisticsRisk, 30);
@@ -617,7 +618,8 @@ namespace Retaguardia.Tests
             Assert.AreEqual(1, c.Serials.Count());
             int smallest = _fleet.Units.Where(u => ConvoyPlanner.CarriesPacked(u.Definition)).Min(u => u.Definition.CargoSlots);
             Assert.AreEqual(smallest, _fleet.Unit(c.Serials.First()).Definition.CargoSlots, "En el vehículo menor que la lleva.");
-            StringAssert.Contains("EN FORMACIÓN POR REPUESTOS DE PN PARA 0.5 DÍAS, MÍNIMO 1 DÍA", Latest("EN FORMACIÓN POR").Message);
+            Assert.AreEqual("ORDEN 1 (BC › PN · PALÉS): CONVOY " + c.Number + " EN FORMACIÓN POR REPUESTOS DE PN PARA 0.5 DÍAS, MÍNIMO 1 DÍA.", Latest("EN FORMACIÓN POR").Message);
+            Assert.AreEqual("CONVOY " + c.Number + " EN FORMACIÓN PARA PUENTE NORTE (PN): LIG-02 · 13 LOTES DE REPUESTOS (52 KG) · SALIDA EN 15 MIN POR BC › DIN › PN, 18 KM.", Latest(c.Label + " EN FORMACIÓN PARA").Message);
             Until(() => c.Phase == ConvoyPhase.Return, 240, "Descarga en PN.");
             Assert.Greater(PnStock.Get(Item(ItemKeys.SpareParts)), 13);
         }
@@ -671,7 +673,8 @@ namespace Retaguardia.Tests
             Convoy c = _convoys.Find(o.LastConvoy);
             Assert.That(c.Liters, Is.GreaterThan(0).And.LessThanOrEqualTo(800 + 1e-6), "Base Central guarda 200 L de reserva.");
             Assert.GreaterOrEqual(_eco.Base.Get(Item(ItemKeys.Fuel)), RouteOrderState.DefaultBaseReserve - 1e-6);
-            StringAssert.Contains("EN FORMACIÓN POR GASÓLEO DE PN AL 25 %, MÍNIMO 40 %", Latest("EN FORMACIÓN POR").Message);
+            Assert.AreEqual("ORDEN 1 (BC › PN · GASÓLEO): CONVOY " + c.Number + " EN FORMACIÓN POR GASÓLEO DE PN AL 25 %, MÍNIMO 40 %.", Latest("EN FORMACIÓN POR").Message);
+            Assert.AreEqual("CONVOY " + c.Number + " EN FORMACIÓN PARA PUENTE NORTE (PN): CIS-01 · 760 L DE COMBUSTIBLE (646 KG) · SALIDA EN 18 MIN POR BC › DIN › PN, 18 KM.", Latest(c.Label + " EN FORMACIÓN PARA").Message);
             Until(() => c.Phase == ConvoyPhase.Return, 240, "Descarga en PN.");
 
             Assert.AreEqual(StandingOrderResult.Done, Configure(o, RouteOrderSetting.Active));

@@ -265,7 +265,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(ConvoyOrderResult.Done, first.Result);
             Assert.AreEqual(0, first.AddedEscorts);
             LogEntry bare = Latest("SALE SIN ESCOLTA: NINGUNA ESCOLTA LISTA");
-            Assert.IsTrue(bare.IsValid);
+            Assert.AreEqual("CONVOY " + first.Number + " A PN: SALE SIN ESCOLTA: NINGUNA ESCOLTA LISTA EN BC (RIESGO 100 %).", bare.Message);
             Assert.AreEqual(Precedence.Priority, bare.Precedence);
             Factor(StatKeys.LogisticsRisk, 0);
 
@@ -295,8 +295,8 @@ namespace Retaguardia.Tests
             Assert.AreSame(esc, ConvoyHazards.Escort(_fleet, escorted.Serials));
             Assert.AreEqual(1, ConvoyHazards.EscortCount(_fleet, escorted.Serials));
             LogEntry formed = Latest("CONVOY " + always.Number + " EN FORMACIÓN");
-            StringAssert.Contains(" KM · ESCOLTA: ESC-01", formed.Message);
-            StringAssert.Contains("ESCOLTA INCOMPLETA: 1 DE 3", Latest("CONVOY " + always.Number + " A ").Message);
+            Assert.AreEqual("CONVOY " + always.Number + " EN FORMACIÓN PARA PUENTE NORTE (PN): LIG-01, LIG-02, ESC-01 · 4 PALÉS (1.2 T) · SALIDA EN 15 MIN POR BC › DIN › PN, 18 KM · ESCOLTA: ESC-01.", formed.Message);
+            Assert.AreEqual("CONVOY " + always.Number + " A PN: ESCOLTA INCOMPLETA: 1 DE 3 (RIESGO 0 %).", Latest("CONVOY " + always.Number + " A ").Message);
             Assert.AreEqual(ConvoySystem.MassOf(_eco.Catalog, escorted.Cargo) + escorted.TareKg, escorted.UnitLoadKg.Sum(), 1e-6);
 
             // Nunca: los despachos rápidos salen sin escolta automática.
@@ -425,6 +425,41 @@ namespace Retaguardia.Tests
             {
                 load.Game?.Dispose();
             }
+        }
+
+        [Test]
+        public void AConvoyWithTwoEscortsIsFormedWordForWordAsBefore()
+        {
+            // 0.0.96: el parte de formación y el aviso de escolta se componen en un búfer y dicen lo mismo que cuando se
+            // concatenaban: con la escolta elegida y ninguna más lista (el aviso es de escolta incompleta, no de salida sin
+            // escolta) y con dos escoltas que se suman (la lista de indicativos).
+            Form();
+            Factor(StatKeys.LogisticsBreakdown, 0);
+            Factor(StatKeys.LogisticsRisk, 0);
+            FleetUnit lead = ReadyEscort("ESC-01");
+            Assert.AreEqual(ConvoyOrderResult.Done, Run(new SetEscortPolicyCommand(EscortPolicy.Always, 3)).Result);
+            SetStock(Plt, 12);
+            Factor(StatKeys.LogisticsRisk, 1000);
+            Minutes(1);
+
+            // Con su escolta elegida y ninguna más lista, el aviso es de escolta incompleta, no de salida sin escolta.
+            DispatchConvoyCommand chosen = Run(new DispatchConvoyCommand(Pn, new[] { Unit("TTE-01").Serial, lead.Serial }, new[] { (Plt, 4.0) }, true));
+            Assert.AreEqual(ConvoyOrderResult.Done, chosen.Result, chosen.Detail);
+            Assert.AreEqual(0, chosen.AddedEscorts);
+            Assert.AreEqual("CONVOY " + chosen.Number + " EN FORMACIÓN PARA PUENTE NORTE (PN): TTE-01, ESC-01 · 4 PALÉS (1.2 T) · SALIDA EN 18 MIN POR BC › PN, 21 KM · ESCOLTA: ESC-01.", Latest("CONVOY " + chosen.Number + " EN FORMACIÓN").Message);
+            Assert.AreEqual("CONVOY " + chosen.Number + " A PN: ESCOLTA INCOMPLETA: 1 DE 3 (RIESGO 100 %).", Latest("CONVOY " + chosen.Number + " A ").Message);
+            Factor(StatKeys.LogisticsRisk, 0);
+
+            ReadyEscort("ESC-02");
+            Until(() => lead.Ready && lead.Ammo >= lead.Loadout, 240, "ESC-01 de vuelta y lista.");
+            SetStock(Plt, 12);
+            Factor(StatKeys.LogisticsRisk, 1000);
+            Minutes(1);
+            QuickConvoyCommand cmd = Run(new QuickConvoyCommand(Pn, ConvoyKind.Pallets));
+            Assert.AreEqual(ConvoyOrderResult.Done, cmd.Result);
+            Assert.AreEqual(2, cmd.AddedEscorts);
+            Assert.AreEqual("CONVOY " + cmd.Number + " EN FORMACIÓN PARA PUENTE NORTE (PN): TTE-01, ESC-01, ESC-02 · 12 PALÉS (3.5 T) · SALIDA EN 34 MIN POR BC › PN, 21 KM · ESCOLTA: ESC-01, ESC-02.", Latest("CONVOY " + cmd.Number + " EN FORMACIÓN").Message);
+            Assert.AreEqual("CONVOY " + cmd.Number + " A PN: ESCOLTA INCOMPLETA: 2 DE 3 (RIESGO 100 %).", Latest("CONVOY " + cmd.Number + " A ").Message);
         }
 
         [Test]
