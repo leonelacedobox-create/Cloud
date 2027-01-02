@@ -121,6 +121,19 @@ namespace Retaguardia.Tests
             return escort;
         }
 
+        /// <summary>Da de alta un camión blindado (30 h de nave) sin munición 7.62 en Base Central y espera a que esté listo.</summary>
+        private FleetUnit BuildArmored()
+        {
+            Grant("unl.fleet.armored");
+            SetStock(ItemKeys.Scrap, 2400);
+            SetStock(ItemKeys.Brass, 200);
+            SetStock(ItemKeys.SpareParts, 120);
+            SetStock(Box, 0);
+            Assert.AreEqual(FleetOrderResult.Done, Run(new OrderVehicleCommand("veh.armored")).Result);
+            Until(() => Unit("BLD-01") != null && Unit("BLD-01").Ready, 32 * 60, "Camión blindado de alta y repostado.");
+            return Unit("BLD-01");
+        }
+
         private static InMemoryCatalogSource ProjectCopy() => new InMemoryCatalogSource(new DirectoryCatalogSource(CatalogLocator.FindDirectory()));
 
         private static string Rejects(string id, Action<JsonObject> change)
@@ -425,6 +438,30 @@ namespace Retaguardia.Tests
             {
                 load.Game?.Dispose();
             }
+        }
+
+        [Test]
+        public void AnArmouredTruckWithoutAmmunitionIsNotListedAsEscortInTheFormationReport()
+        {
+            // 0.0.96: las escoltas del parte de formación se componen en un búfer; un blindado lleva carga y puede salir sin
+            // munición, y entonces no figura como escolta, como cuando se concatenaban.
+            Form();
+            Factor(StatKeys.LogisticsBreakdown, 0);
+            Factor(StatKeys.LogisticsRisk, 0);
+            FleetUnit armored = BuildArmored();
+            Assert.AreEqual(0, armored.Ammo, 1e-12);
+            Assert.IsFalse(armored.Armed);
+            SetStock(Plt, 4);
+            DispatchConvoyCommand bare = Run(new DispatchConvoyCommand(Pn, new[] { armored.Serial }, new[] { (Plt, 2.0) }));
+            Assert.AreEqual(ConvoyOrderResult.Done, bare.Result, bare.Detail);
+            Assert.AreEqual("CONVOY " + bare.Number + " EN FORMACIÓN PARA PUENTE NORTE (PN): BLD-01 · 2 PALÉS (576 KG) · SALIDA EN 15 MIN POR BC › DIN › PN, 18 KM.", Latest("CONVOY " + bare.Number + " EN FORMACIÓN").Message);
+
+            Until(() => armored.Ready, 24 * 60, "Blindado de vuelta y listo.");
+            SetStock(Box, 20);
+            Until(() => armored.Ready && armored.Ammo >= armored.Loadout, 120, "Blindado con la dotación completa.");
+            DispatchConvoyCommand armed = Run(new DispatchConvoyCommand(Pn, new[] { armored.Serial }, new[] { (Plt, 2.0) }));
+            Assert.AreEqual(ConvoyOrderResult.Done, armed.Result, armed.Detail);
+            Assert.AreEqual("CONVOY " + armed.Number + " EN FORMACIÓN PARA PUENTE NORTE (PN): BLD-01 · 2 PALÉS (576 KG) · SALIDA EN 15 MIN POR BC › DIN › PN, 18 KM · ESCOLTA: BLD-01.", Latest("CONVOY " + armed.Number + " EN FORMACIÓN").Message);
         }
 
         [Test]

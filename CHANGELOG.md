@@ -1314,7 +1314,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.95 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1482/1482, de ellas 246 nuevas:
+**Pruebas:** 1483/1483, de ellas 247 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -2173,8 +2173,9 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   un depósito avanzado, con la espera, el aviso de vencida a las 6 h y dos salidas con la formación de
   sus convoyes (la primera con las cajas sueltas de Base Central, la segunda con palés), y dos
   convoyes con escolta, con su formación y su aviso: uno con la suya elegida y ninguna más lista, que
-  avisa de escolta incompleta y no de salida sin escolta, y otro al que se suman dos. Las dos pruebas
-  pasan también con el código anterior.
+  avisa de escolta incompleta y no de salida sin escolta, y otro al que se suman dos; y un camión
+  blindado, que lleva carga y sale sin munición, no figura como escolta hasta que tiene la suya. Las
+  tres pruebas pasan también con el código anterior.
 
 En las cuatro de investigación y doctrina, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
 
