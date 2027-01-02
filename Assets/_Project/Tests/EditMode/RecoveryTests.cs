@@ -352,6 +352,44 @@ namespace Retaguardia.Tests
             Assert.AreEqual(string.Empty, _recovery.SitrepClause());
         }
 
+        /// <summary>
+        /// 0.0.96: la infiltración que la fuerza de recaptura contiene mientras consolida el interior lo dice en su parte
+        /// palabra por palabra como su concatenación: PN recuperado por un asalto inmediato y la amenaza multiplicada por 12
+        /// durante la consolidación.
+        /// </summary>
+        [Test]
+        public void AnInfiltrationWhileTheForceConsolidatesSaysItIsContainedWordForWord()
+        {
+            FallFrozen(Pn);
+            FrontSector pn = Sector(Pn);
+            RecaptureOperation op = Order(Hasty, Rifle, Rifle, Rifle, Mg).Operation;
+            Until(() => !pn.Fallen, 61 + (int)GarrisonState.TransitMinutes(pn) + (int)(op.Plan.AssaultHours * 60) + 4, "El asalto resuelve.");
+            SectorIntegrity s = Of(Pn);
+            Assert.IsTrue(s.Shielding(_perimeter.Minute));
+            var sink = new ListLogSink();
+            _game.Log.AddSink(sink);
+            Threat(12);
+            var said = new List<string>();
+            for (int i = 0; i < (int)(op.Plan.ConsolidateHours * 60) && said.Count < 6; i++)
+            {
+                int before = sink.Entries.Count;
+                Minutes(1);
+                foreach (var e in sink.Entries.Skip(before))
+                {
+                    if (e.Origin != PerimeterState.Callsign || !e.Message.StartsWith("PN: INFILTRACIÓN POR ", StringComparison.Ordinal)) continue;
+                    Assert.IsTrue(s.Shielding(_perimeter.Minute), e.Message);
+                    said.Add(e.Precedence + " · " + e.Message);
+                }
+            }
+
+            CollectionAssert.AreEqual(new[]
+            {
+                "Priority · PN: INFILTRACIÓN POR RIBERA ESTE, ACCESO SIN GUARNECER. GRUPO DE 9 CAMINANTES ABATIDO EN EL INTERIOR DEL SECTOR. DAÑOS: "
+                    + "BÚNKER DEL ESTRIBO NORTE 28 %, TRINCHERA DE LA RIBERA OESTE 19 %. BAJAS: SDO. NAVARRO GALLEGO, M. (FUSILERO DE FUS-3/PN) HERIDO GRAVE, "
+                    + "EVACUADO A RETAGUARDIA. CONTROL DEL INTERIOR 61 % (−9 %, CONTENIDA EN PARTE POR LA FUERZA DE RECAPTURA).",
+            }, said);
+        }
+
         [Test]
         public void AWeakForceIsRepulsedWithLossesAndLeavesTheSectorFallenWithFewerInfected()
         {

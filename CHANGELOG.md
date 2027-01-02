@@ -929,6 +929,26 @@ anterior, el panel conserva lo que ya mostraba.
   dos sectores, de 1.336 a 728 B) y la guarnición entera, de 22,8 KB a 12,0; la línea de coste de
   la partida completa pasa de 46,6 a 44,8 B por ciclo, la de la filiación con amenaza ×2 de 23,1 a
   19,9 y la de la guarnición gestionada de 28,5 a 25,6; las demás bajan hasta 2,3 B y ninguna sube.
+- **Perímetro: contactos y partes compuestos en un búfer** (`PerimeterSystem`): cada contacto
+  escribía sus daños en un `StringBuilder` nuevo y creaba su cadena, componía el texto de su grupo
+  concatenando (`GroupText`) y, si tenía parte, lo concatenaba con el control del interior que dejaba
+  la infiltración en su propia cadena; el enlace, las posiciones inutilizadas, a menos de la mitad,
+  construidas y reparadas, el material recibido, la solidez perdida y recuperada y los avisos de la
+  protección final y de las escuadras se concatenaban, y el parte de situación se escribía en un
+  `StringBuilder` nuevo. Ahora los daños se escriben en un búfer del sistema y el contacto guarda su
+  cadena (sin daños, la misma siempre), el texto del grupo se crea una vez por clase y tamaño (hasta
+  127 infectados; `AddGroupText` lo compone) y los contactos del mismo grupo guardan la misma cadena,
+  el control del interior se anota como cifras y cada parte se compone en el búfer del sistema y crea
+  una sola cadena; `AddNumber` sustituye a `Number` en los partes, y `TextComposer.Add(StringBuilder)`
+  copia los avisos sin crear cadenas. Los textos son los mismos, letra a letra: no entran en la
+  huella, y el registro entero de la suite sin cabeza (618.814 partes, 66.230 del perímetro) y el de
+  las pruebas (269.090) son los de antes, parte a parte. En los 600 minutos medidos de la partida
+  completa de la suite, con los mismos 17 ciclos, el contacto sin parte pasa de 512–792 B a 144–288
+  B, el que da parte de 1,6–2,6 KB a 736–1.256 B, el de una posición reparada de 648 a 376 B y el
+  perímetro entero, de 19,7 KB a 8,8; la línea de coste de la partida completa pasa de 44,8 a 42,9 B
+  por ciclo, la del perímetro fortificado con amenaza ×2 de 19,7 a 14,9 y la de la guarnición
+  gestionada con amenaza ×2 de 25,6 a 18,3; las demás bajan hasta 0,2 B, dos quedan igual y ninguna
+  sube.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1291,65 +1311,65 @@ cambio de al menos 5 B:
 
 | Línea de coste | 0.0.95 | 0.0.96 |
 |---|---|---|
-| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 182,9 | 44,8 |
-| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,7 | 21,6 |
-| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 92,9 | 21,2 |
-| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,4 | 22,2 |
-| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 56,4 | 12,3 |
-| CON LA SECCIÓN TÉCNICA | 50,6 | 13,8 |
-| EN OFENSIVA GENERAL | 56,8 | 22,7 |
-| CON RIESGO EN RUTA | 50,4 | 17,5 |
-| CON CONVOYES MIXTOS EN MARCHA | 62,6 | 30,1 |
-| CON MUNICIONAMIENTO | 53,5 | 21,3 |
-| CON LA SECCIÓN DE RECONOCIMIENTO | 51,5 | 20,5 |
-| CON EL ESTADO DE LOS SECTORES | 53,6 | 22,8 |
-| CON CONVOYES EN MARCHA | 45,7 | 16,1 |
-| CON MORAL Y RANCHO | 41,3 | 11,9 |
-| CON ESCOLTAS | 46,4 | 17,4 |
-| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,9 | 25,6 |
-| CON DEPÓSITO AVANZADO | 48,8 | 22,9 |
-| CON EL CUADRO DE MANDO | 39,8 | 14,1 |
-| CON SECTORES CAÍDOS Y RECAPTURAS | 45,7 | 20,8 |
-| CON EL ENLACE DEL ALTO MANDO | 42,7 | 19,1 |
-| CON EL MONITOR | 35,6 | 13,2 |
-| CON LA JUNTA DE RECOMPENSAS | 35,0 | 12,6 |
-| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 39,4 | 17,2 |
-| CON 17 LÍNEAS CON DESGASTE | 55,4 | 34,9 |
-| DURANTE LA EVACUACIÓN TOTAL | 81,1 | 60,6 |
-| CON LA FILIACIÓN Y AMENAZA ×2 | 40,1 | 19,9 |
-| CON 17 LÍNEAS Y 3 COLAS | 50,8 | 30,6 |
-| CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 27,1 | 8,6 |
-| CON LA JEFATURA DE ESTADO MAYOR | 34,4 | 16,8 |
-| CON MUELLE DE EXPEDICIÓN | 61,0 | 43,6 |
-| CON 17 LÍNEAS | 54,5 | 38,0 |
-| CON 11 LÍNEAS | 52,3 | 36,2 |
-| CON EL GABINETE DEL MANDO | 30,6 | 15,4 |
-| CON 18 LÍNEAS Y PROGRAMA DE RECICLAJE | 47,6 | 33,5 |
-| CON FATIGA Y ROTACIÓN AUTOMÁTICA | 24,0 | 10,0 |
-| CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 26,6 | 13,3 |
-| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,8 | 19,7 |
-| DE LA CAMPAÑA (JEFATURA) | 39,0 | 26,0 |
-| CON RED DE RUTAS | 18,8 | 6,0 |
-| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 20,9 | 8,6 |
-| CON SECTORES SOSTENIDOS | 24,5 | 13,5 |
-| CON EL CENTRO DE OPERACIONES TÁCTICAS | 23,5 | 12,9 |
-| CON LÍNEAS | 35,6 | 25,6 |
-| CON LA CENTRAL DE FUEGOS Y EL PLAN AUTOMÁTICO | 23,7 | 13,9 |
-| CON PARQUE MÓVIL | 24,6 | 15,0 |
+| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 182,9 | 42,9 |
+| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,7 | 19,1 |
+| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 92,9 | 18,7 |
+| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,4 | 20,8 |
+| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 56,4 | 10,8 |
+| CON LA SECCIÓN TÉCNICA | 50,6 | 10,4 |
+| EN OFENSIVA GENERAL | 56,8 | 17,1 |
+| CON MUNICIONAMIENTO | 53,5 | 17,2 |
+| CON EL ESTADO DE LOS SECTORES | 53,6 | 18,9 |
+| CON RIESGO EN RUTA | 50,4 | 16,1 |
+| CON LA SECCIÓN DE RECONOCIMIENTO | 51,5 | 17,2 |
+| CON CONVOYES MIXTOS EN MARCHA | 62,6 | 28,5 |
+| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,9 | 18,3 |
+| CON MORAL Y RANCHO | 41,3 | 9,2 |
+| CON CONVOYES EN MARCHA | 45,7 | 14,5 |
+| CON ESCOLTAS | 46,4 | 16,0 |
+| CON SECTORES CAÍDOS Y RECAPTURAS | 45,7 | 17,1 |
+| CON DEPÓSITO AVANZADO | 48,8 | 20,4 |
+| DURANTE LA EVACUACIÓN TOTAL | 81,1 | 53,3 |
+| CON EL CUADRO DE MANDO | 39,8 | 12,5 |
+| CON EL ENLACE DEL ALTO MANDO | 42,7 | 17,5 |
+| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 39,4 | 14,7 |
+| CON LA FILIACIÓN Y AMENAZA ×2 | 40,1 | 15,7 |
+| CON 11 LÍNEAS | 52,3 | 28,1 |
+| CON LA JUNTA DE RECOMPENSAS | 35,0 | 10,9 |
+| CON MUELLE DE EXPEDICIÓN | 61,0 | 37,0 |
+| CON 17 LÍNEAS | 54,5 | 31,5 |
+| CON EL MONITOR | 35,6 | 13,0 |
+| CON 17 LÍNEAS CON DESGASTE | 55,4 | 33,3 |
+| CON 17 LÍNEAS Y 3 COLAS | 50,8 | 29,1 |
+| CON LA JEFATURA DE ESTADO MAYOR | 34,4 | 15,1 |
+| CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 27,1 | 7,9 |
+| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,8 | 14,9 |
+| CON 18 LÍNEAS Y PROGRAMA DE RECICLAJE | 47,6 | 30,3 |
+| CON FATIGA Y ROTACIÓN AUTOMÁTICA | 24,0 | 6,9 |
+| DE LA CAMPAÑA (JEFATURA) | 39,0 | 22,9 |
+| CON EL GABINETE DEL MANDO | 30,6 | 14,8 |
+| CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 26,6 | 12,0 |
+| CON RED DE RUTAS | 18,8 | 5,1 |
+| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 20,9 | 7,7 |
+| CON PARQUE MÓVIL | 24,6 | 11,9 |
+| CON SECTORES SOSTENIDOS | 24,5 | 11,8 |
+| CON EL CENTRO DE OPERACIONES TÁCTICAS | 23,5 | 11,8 |
+| CON LA CENTRAL DE FUEGOS Y EL PLAN AUTOMÁTICO | 23,7 | 12,9 |
+| CON LÍNEAS | 35,6 | 25,0 |
+| CON 17 LÍNEAS Y 3 FUENTES | 24,8 | 14,9 |
 | CON EL CUADRO DE VETERANOS | 18,5 | 9,7 |
+| CON ALERTAS ABIERTAS | 17,6 | 9,2 |
 | `RearVeterancy` (ESTABLE) | 10,1 | 2,2 |
-| CON ALERTAS ABIERTAS | 17,6 | 10,3 |
-| CON 17 LÍNEAS Y 3 FUENTES | 24,8 | 17,7 |
 | CON 7 LÍNEAS | 21,6 | 16,0 |
 
 Otras 4 líneas bajan entre 2,1 y 3,4 B; ninguna sube.
 
 En el escenario de estrés de la 0.0.95 (diez horas de juego a x100, sin sondas), la simulación pasa
-de 59–227 B por ciclo según la hora a 31–69, y la consola entera, de 6,7–18,3 KB por cuadro a
+de 59–227 B por ciclo según la hora a 30–66, y la consola entera, de 6,7–18,3 KB por cuadro a
 1,0–1,6; el refresco rápido (el reloj, la radio y las alertas) pasa de 1,0–8,0 KB a 0,3–0,5. El
-parte de rendimiento del juego pasa de 1.188 a 256 KB/s asignados, y el pico de un cuadro, de 271 a
+parte de rendimiento del juego pasa de 1.188 a 252 KB/s asignados, y el pico de un cuadro, de 271 a
 42 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
-guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 5.899 a 6.485 KB, sin
+guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 5.899 a 6.548 KB, sin
 deriva (vigilancia estable).
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
@@ -1365,7 +1385,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.95 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1493/1493, de ellas 257 nuevas:
+**Pruebas:** 1503/1503, de ellas 267 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -2256,7 +2276,32 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   el código anterior, y una séptima comprueba que `AddMinutes` y `AddPostText` dan el mismo texto
   que `Minutes` y `PostText`, en un barrido de minutos con los límites de cada forma (también en la
   media hora que el redondeo y el formato resolverían distinto) y en todas las escuadras del
-  perímetro, la pieza de mortero incluida.
+  perímetro, la pieza de mortero incluida;
+- los partes del perímetro dicen palabra por palabra lo que decía su concatenación: en casi cuatro
+  días con la trinchera y los proyectores del parque construidos, la amenaza multiplicada por 6
+  durante 16 h, un día de calma, otro por 3 y otro de calma, el enlace, el material recibido, las dos
+  clases de posición construida, reparaciones, posiciones a menos de la mitad e inutilizadas, la
+  solidez perdida y recuperada, contactos a corta distancia con bajas y sin ellas, uno a distancia
+  con bajas, infiltraciones, oleadas de horda, los avisos de las escuadras y los partes de situación,
+  el último con HC en postura reforzada y CE en máxima (los tres primeros de cada clase, el primero y
+  el último de situación, y cuántos hay de cada una); con la amenaza por 4 hasta la primera
+  infiltración y después por 12 durante 36 h, la primera infiltración con bajas y sin ellas que deja
+  el control sin aviso, en riesgo de caída y perdido; las siete oleadas de la primera horda; la
+  infiltración que la fuerza de recaptura contiene mientras consolida PN («CONTENIDA EN PARTE POR LA
+  FUERZA DE RECAPTURA»), y la protección final de CE con una salva de 13 de las 16 granadas de la
+  pieza, renovada al terminar cada misión, que la deja escasa, silenciada y otra vez escasa tras la
+  reposición; la alambrada de la ribera oeste de PN dice cuánto sube la solidez de su acceso y la del
+  sector; con el mantenimiento automático de CE suspendido y la amenaza por 6, la posición de tiro y
+  el obstáculo inutilizados con los zapadores en marcha y con el mantenimiento suspendido, un
+  contacto que deja una posición fuera de servicio, otro sin daños, la infiltración por un acceso sin
+  posiciones en servicio y el parte de situación con una sola plaza sin cubrir, y, con el búnker del
+  estribo de PN inutilizado en una partida guardada y la amenaza por 0,1, los partes de situación
+  con «1 INUTILIZADA» y «1 CONTACTO». Las ocho pruebas pasan también con el código anterior; una
+  novena comprueba que los contactos recientes del mismo grupo guardan la misma cadena (con el
+  código anterior, cada uno la suya), y una décima, que `AddGroupText`, `AddNumber` y `TextComposer.Add(StringBuilder)` dan el
+  mismo texto que `GroupText`, `Number` y la cadena del `StringBuilder`, con cada clase de infectado y
+  sin clase en tamaños de −1 a 300, con cifras con medios y negativas, y con un búfer vacío, nulo, de
+  varios trozos y recortado.
 
 En las cuatro de investigación y doctrina, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
 

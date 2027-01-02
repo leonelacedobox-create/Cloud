@@ -871,6 +871,40 @@ namespace Retaguardia.Tests
             }
         }
 
+        /// <summary>
+        /// 0.0.96: el texto de un grupo, la cifra redonda del perímetro y lo escrito en un <see cref="System.Text.StringBuilder"/>
+        /// compuestos sin crear cadenas dicen lo mismo que sus cadenas: cada clase de infectado (y ninguna) con tamaños a los
+        /// dos lados de la masa y de los que conserva el perímetro, cifras con medios y negativas, y búferes vacíos, nulos y de
+        /// varios trozos.
+        /// </summary>
+        [Test]
+        public void ThePerimeterGroupsFiguresAndBuildersReadExactlyAsTheirStrings()
+        {
+            using (GameManager game = GameComposition.CreateGame(TestGames.Config()))
+            {
+                GameCatalog catalog = game.Context.Services.Get<GameCatalog>();
+                var t = new TextComposer(4);
+                var kinds = new List<InfectedDefinition>(catalog.Infected) { null };
+                foreach (InfectedDefinition kind in kinds)
+                {
+                    for (int size = -1; size <= 300; size++)
+                        Assert.AreEqual(PerimeterSystem.GroupText(kind, size), PerimeterSystem.AddGroupText(t.Begin(), kind, size).ToString(), (kind != null ? kind.Id : "ninguna") + " " + size);
+                }
+            }
+
+            var c = new TextComposer(4);
+            foreach (double v in new[] { -2.5, -1.5, -0.5, -0.4, 0, 0.4, 0.5, 1.5, 2.5, 226.49, 226.5, 357.5, 5550, 1e6 + 0.5, 123456789.5 })
+                Assert.AreEqual(PerimeterSystem.Number(v), PerimeterSystem.AddNumber(c.Begin(), v).ToString(), v.ToString("R", CultureInfo.InvariantCulture));
+
+            var sb = new System.Text.StringBuilder();
+            Assert.AreEqual("X", c.Begin().Add("X").Add(sb).ToString(), "vacío");
+            Assert.AreEqual("X", c.Begin().Add("X").Add((System.Text.StringBuilder)null).ToString(), "nulo");
+            for (int i = 0; i < 400; i++) sb.Append("AMT-").Append(i).Append("/HC; ");
+            Assert.AreEqual("HC: " + sb, c.Begin().Add("HC: ").Add(sb).ToString(), "varios trozos");
+            sb.Length = 5;
+            Assert.AreEqual("HC: " + sb + ".", new TextComposer(2).Add("HC: ").Add(sb).Add('.').ToString(), "recortado");
+        }
+
         [Test]
         public void TheFrontPhrasesReadExactlyAsTheirStrings()
         {

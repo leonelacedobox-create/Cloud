@@ -294,6 +294,48 @@ namespace Retaguardia.Tests
             Assert.AreEqual(1, fpf.Cover, 1e-9, "La protección final pide una sola pieza.");
         }
 
+        /// <summary>
+        /// 0.0.96: la protección final que deja sus morteros cortos de munición lo dice palabra por palabra como su
+        /// concatenación: con una salva de 13 granadas de las 16 de la pieza, renovada al terminar cada misión y con la
+        /// amenaza multiplicada por 5, la pieza de CE queda escasa, silenciada y de nuevo escasa tras la reposición.
+        /// </summary>
+        [Test]
+        public void TheFinalProtectiveFireSaysWhenItsMortarsRunShortWordForWord()
+        {
+            var src = new InMemoryCatalogSource(new DirectoryCatalogSource(CatalogLocator.FindDirectory()));
+            JsonObject doc = JsonReader.ParseObject(src.Get(CatalogDocuments.FireSupport));
+            Entry(doc.GetArray("entries"), "fms.fpf").Set("salvo", 13);
+            src.Set(CatalogDocuments.FireSupport, JsonWriter.Write(doc));
+            _game.Dispose();
+            _game = GameComposition.CreateGame(TestGames.Config(), null, GameCatalog.Load(src));
+            _game.Start();
+            _perimeter = _game.Context.Services.Get<PerimeterState>();
+            _threat = _game.Context.Services.Get<ThreatState>();
+            _fires = _game.Context.Services.Get<FireSupportState>();
+            _catalog = _game.Context.Services.Get<GameCatalog>();
+            Link();
+            Threat(5);
+            var sink = new ListLogSink();
+            _game.Log.AddSink(sink);
+            Assert.IsNotNull(Run(new OrderFireMissionCommand("fms.fpf", Ce, Ce)).Mission);
+            var said = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < 12 * 60 && said.Count < 3; i++)
+            {
+                if (!_fires.Missions.Any(x => x.Kind == FireMissionKind.FinalProtective)) Assert.IsNotNull(Run(new OrderFireMissionCommand("fms.fpf", Ce, Ce)).Mission);
+                int before = sink.Entries.Count;
+                Minutes(1);
+                foreach (LogEntry e in sink.Entries.Skip(before))
+                    if (e.Origin == PerimeterState.Callsign && e.Message.StartsWith("MRT-", StringComparison.Ordinal)) said.Add(e.Precedence + " · " + e.Message);
+            }
+
+            CollectionAssert.AreEqual(new[]
+            {
+                "Priority · MRT-6/CE CON 1 DISPAROS DE MRT: MUNICIÓN ESCASA, FUEGO RACIONADO.",
+                "Priority · MRT-6/CE SIN MUNICIÓN DE MRT: PIEZA SILENCIADA.",
+                "Priority · MRT-6/CE CON 2 DISPAROS DE MRT: MUNICIÓN ESCASA, FUEGO RACIONADO.",
+            }, said);
+        }
+
         // ---------------------------------------------------------------- Horda y plan automático
 
         [Test]

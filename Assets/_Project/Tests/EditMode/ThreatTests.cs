@@ -374,6 +374,36 @@ namespace Retaguardia.Tests
             Assert.IsTrue(heavy.Squads.Any(q => q.Definition.ArmorFire >= 0.3));
         }
 
+        /// <summary>
+        /// 0.0.96: los contactos de las oleadas de la primera horda dicen palabra por palabra lo que decía su concatenación:
+        /// el número de oleada, a corta distancia y a distancia, masas y grupos, con bajas y sin ellas.
+        /// </summary>
+        [Test]
+        public void TheHordesWavesSayWordForWordWhatTheirConcatenationSaid()
+        {
+            var sink = new ListLogSink();
+            _game.Log.AddSink(sink);
+            Link();
+            ToHordeEve();
+            Minutes(61);
+            Horde h = _threat.Horde;
+            Until(() => h.Started, (int)(h.StartAt - _threat.Now) + 2, "Primera oleada.");
+            Until(() => _threat.Horde == null, 6 * 60, "La horda se rechaza.");
+            CollectionAssert.AreEqual(new[]
+            {
+                "Routine · CE: HORDA, OLEADA 1. CONTACTO A CORTA DISTANCIA EN ESCOMBRERA SUR. MASA DE 25 INFECTADOS ABATIDO. DAÑOS: PARAPETO DE LA ESCOMBRERA 37 %.",
+                "Routine · CE: HORDA, OLEADA 1. CONTACTO A CORTA DISTANCIA EN PUERTA DE LA ESCLUSA. GRUPO DE 5 CAMINANTES ABATIDO. DAÑOS: BÚNKER DE LA ESCLUSA 87 %.",
+                "Routine · CE: HORDA, OLEADA 2. CONTACTO A CORTA DISTANCIA EN TRAMO NORTE DESCUBIERTO. MASA DE 15 INFECTADOS ABATIDO. DAÑOS: ALAMBRADA DEL TRAMO NORTE "
+                    + "57 %. BAJAS: CBO. 1.º CALVO HERNÁNDEZ, S. (JEFE DE EQUIPO DE FUS-4/CE) HERIDO.",
+                "Routine · CE: HORDA, OLEADA 2. CONTACTO EN PUERTA DE LA ESCLUSA. MASA DE 17 INFECTADOS ABATIDO. DAÑOS: BÚNKER DE LA ESCLUSA 86 %.",
+                "Routine · CE: HORDA, OLEADA 2. CONTACTO A CORTA DISTANCIA EN PUERTA DE LA ESCLUSA. GRUPO DE 6 CAMINANTES ABATIDO. DAÑOS: BÚNKER DE LA ESCLUSA 84 %.",
+                "Routine · CE: HORDA, OLEADA 3. CONTACTO A CORTA DISTANCIA EN LIENZO DEL MURO DE CONTENCIÓN. MASA DE 19 CAMINANTES ABATIDO. DAÑOS: MURO DE CONTENCIÓN "
+                    + "89 %, TRINCHERA DEL CAMINO DE RONDA 85 %, TORRES DEL MURO 97 %, PROYECTORES DEL MURO 97 %.",
+                "Routine · CE: HORDA, OLEADA 3. CONTACTO EN LIENZO DEL MURO DE CONTENCIÓN. MASA DE 26 INFECTADOS ABATIDO. DAÑOS: MURO DE CONTENCIÓN 88 %, TRINCHERA "
+                    + "DEL CAMINO DE RONDA 84 %.",
+            }, sink.Entries.Where(e => e.Origin == PerimeterState.Callsign && e.Message.Contains("HORDA, OLEADA")).Select(e => e.Precedence + " · " + e.Message).ToArray());
+        }
+
         // ---------------------------------------------------------------- Guardado y presentación
 
         [Test]

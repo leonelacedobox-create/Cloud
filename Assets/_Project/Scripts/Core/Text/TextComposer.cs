@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 
 namespace Retaguardia.Core.Text
 {
@@ -64,7 +65,6 @@ namespace Retaguardia.Core.Text
             return this;
         }
 
-        /// <summary>Deja lo compuesto en sus primeros <paramref name="length"/> caracteres (0.0.96).</summary>
         /// <summary>Añade lo compuesto en <paramref name="other"/>, que debe ser otro búfer (0.0.96).</summary>
         public TextComposer Add(TextComposer other)
         {
@@ -72,6 +72,17 @@ namespace Retaguardia.Core.Text
             return other != null ? Add(other.AsSpan()) : this;
         }
 
+        /// <summary>Lo escrito en <paramref name="text"/>, como <c>Add(text.ToString())</c> sin crear la cadena (0.0.96).</summary>
+        public TextComposer Add(StringBuilder text)
+        {
+            if (text == null || text.Length == 0) return this;
+            Reserve(text.Length);
+            text.CopyTo(0, _chars, _length, text.Length);
+            _length += text.Length;
+            return this;
+        }
+
+        /// <summary>Deja lo compuesto en sus primeros <paramref name="length"/> caracteres (0.0.96).</summary>
         public TextComposer Truncate(int length)
         {
             if ((uint)length > (uint)_length) throw new ArgumentOutOfRangeException(nameof(length));
