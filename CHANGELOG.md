@@ -782,6 +782,12 @@ anterior, el panel conserva lo que ya mostraba.
   planificación; `ItemBundle.AddDescribe` (nuevo, para una lista) escribe lo que falta sin crear
   el lote. Las órdenes de plan siguen creando su propio plan. En dos horas del escenario de estrés,
   el panel pasa de 153 KB a 18 en sus 32 recálculos, y lo que queda son los textos que cambian.
+- **Panel MANDO: cada obra conserva su fila** (`CommandPanelModel`): las filas de las obras iban
+  por posición. Cuando una autorización ofrecía una obra delante de otras, cada obra siguiente
+  pasaba a la fila de la anterior y volvía a escribir sus efectos y su coste. Ahora cada obra tiene
+  su fila, que conserva aunque se ofrezcan otras delante o deje de ofrecerse alguna. En dos horas
+  del escenario de estrés, las obras del panel pasan de 98 KB a 49, y el panel entero, de 149 KB a
+  99; lo que queda en las obras es la primera vez que se escribe cada una y los textos que cambian.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1208,7 +1214,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.91 a 29,4. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1394/1394, de ellas 227 nuevas:
+**Pruebas:** 1395/1395, de ellas 228 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1928,6 +1934,9 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   cadena en espera de turno; lo recalcula sin asignar, y el panel, con el mismo plan y los mismos
   textos. Una lista de cantidades se escribe como el lote que haría, con repetidos, ceros y en
   cualquier orden, en las tres notaciones;
+- al conceder las autorizaciones de una en una, las obras que ya se ofrecían conservan su fila y
+  sus textos, y el panel MANDO dice lo mismo que uno recién creado; la prueba del panel que conserva
+  lo que dice compara ya cada obra consigo misma, no con la que ocupa su posición;
 - el búfer busca lo último compuesto en un tramo de lo anterior igual que `IndexOf` ordinal sobre la
   cadena de antes, en listas vacías, con una parte, con varias, con mayúsculas y acentos, y con
   trozos que solo encajan a medias; y rechaza cada argumento fuera de rango con su nombre;

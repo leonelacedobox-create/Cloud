@@ -353,6 +353,9 @@ namespace Retaguardia.Tests
                 fresh.Refresh(_game);
                 Dictionary<string, string> now = PanelTexts.Of(panel);
                 PanelTexts.AreEqual(PanelTexts.Of(fresh), now, what);
+                // Cada obra conserva su fila (0.0.92): lo que decía cada obra se compara con lo que dice ella, no con lo que
+                // dice la que ahora ocupa su posición.
+                now = ByWork(now, panel);
                 PanelTexts.Kept(before, now, what, ref kept, ref changed);
                 before = now;
                 foreach (UpgradeRow r in panel.Upgrades) statuses.Add(r.Status);
@@ -422,6 +425,84 @@ namespace Retaguardia.Tests
                 StringAssert.StartsWith("CHATARRA EN BASE: 120 KG", panel.Unlocks.Single(u => u.Id == "unl.storage.works").ConditionText);
             }
         }
+
+        [Test]
+        public void TheCommandPanelKeepsTheRowOfEachWorkWhenAnotherIsOfferedBeforeIt()
+        {
+            // 0.0.92: cada obra conserva su fila. Al concederse una autorización que ofrece obras delante de otras, las que
+            // ya se ofrecían no pasan a la fila de otra obra: conservan su fila y sus textos, y el panel dice lo mismo que
+            // uno recién creado.
+            var unlocks = _game.Context.Services.Get<UnlockState>();
+            CommandPanelModel panel = _model.Command;
+            panel.Refresh(_game);
+            int grants = 0, inserted = 0, kept = 0, changed = 0;
+            foreach (UnlockDefinition unlock in unlocks.Definitions.ToArray())
+            {
+                var before = new Dictionary<string, (UpgradeRow Row, string[] Texts)>();
+                foreach (UpgradeRow r in panel.Upgrades) before.Add(r.Id, (r, UpgradeTexts(r)));
+                if (!unlocks.GrantSilently(unlock.Id)) continue;
+                grants++;
+                panel.Refresh(_game);
+                var fresh = new CommandPanelModel();
+                fresh.Refresh(_game);
+                PanelTexts.AreEqual(PanelTexts.Of(fresh), PanelTexts.Of(panel), unlock.Id);
+                int lastKept = -1;
+                for (int i = 0; i < panel.Upgrades.Count; i++)
+                {
+                    if (before.ContainsKey(panel.Upgrades[i].Id)) lastKept = i;
+                }
+
+                for (int i = 0; i < panel.Upgrades.Count; i++)
+                {
+                    UpgradeRow r = panel.Upgrades[i];
+                    if (!before.TryGetValue(r.Id, out var was))
+                    {
+                        if (i < lastKept) inserted++;
+                        continue;
+                    }
+
+                    string at = unlock.Id + " · " + r.Id;
+                    Assert.AreSame(was.Row, r, at + ": la misma fila");
+                    string[] now = UpgradeTexts(r);
+                    for (int k = 0; k < now.Length; k++)
+                    {
+                        // Lo que cambia de verdad (el estado, si la autorización era su requisito) ya lo compara el panel nuevo.
+                        if (was.Texts[k] != now[k]) { changed++; continue; }
+                        Assert.AreSame(was.Texts[k], now[k], at + " · texto " + k);
+                    }
+
+                    kept++;
+                }
+            }
+
+            Assert.Greater(grants, 20, "Autorizaciones concedidas de una en una.");
+            Assert.Greater(inserted, 0, "Alguna autorización ofrece una obra delante de otras ya ofrecidas.");
+            Assert.Greater(kept, 100, "Obras que ya se ofrecían.");
+            TestContext.WriteLine($"MANDO: {grants} autorizaciones · {inserted} obras ofrecidas delante de otras · {kept} que conservan su fila · {changed} textos que cambian");
+        }
+
+        /// <summary>Los textos del panel con cada obra nombrada por su identificador en lugar de por su posición.</summary>
+        private static Dictionary<string, string> ByWork(Dictionary<string, string> texts, CommandPanelModel panel)
+        {
+            var byWork = new Dictionary<string, string>();
+            foreach (KeyValuePair<string, string> kv in texts)
+            {
+                string key = kv.Key;
+                const string Prefix = ".Upgrades[";
+                if (key.StartsWith(Prefix, StringComparison.Ordinal))
+                {
+                    int close = key.IndexOf(']', Prefix.Length);
+                    int index = int.Parse(key.Substring(Prefix.Length, close - Prefix.Length), CultureInfo.InvariantCulture);
+                    key = Prefix + panel.Upgrades[index].Id + key.Substring(close);
+                }
+
+                byWork.Add(key, kv.Value);
+            }
+
+            return byWork;
+        }
+
+        private static string[] UpgradeTexts(UpgradeRow r) => new[] { r.Name, r.Description, r.CategoryText, r.LevelText, r.CostText, r.EffectText, r.StatusText };
 
         /// <summary>El catálogo del proyecto con cada autorización renombrada y sus umbrales al doble.</summary>
         private static GameCatalog RenamedUnlocksCatalog()

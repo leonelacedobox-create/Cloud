@@ -72,6 +72,12 @@ namespace Retaguardia.Presentation
     public sealed class CommandPanelModel
     {
         private readonly List<UpgradeRow> _upgrades = new List<UpgradeRow>();
+
+        /// <summary>
+        /// La fila de cada obra que se ha ofrecido (0.0.92): al ofrecerse otra en medio, las siguientes no pasan a la fila de
+        /// otra obra ni vuelven a escribir sus efectos y su coste.
+        /// </summary>
+        private readonly Dictionary<string, UpgradeRow> _upgradeRows = new Dictionary<string, UpgradeRow>(System.StringComparer.Ordinal);
         private readonly List<UnlockRow> _unlocks = new List<UnlockRow>();
         private readonly RefreshGate _gate = new RefreshGate();
         private readonly TextComposer _text = new TextComposer();
@@ -146,8 +152,16 @@ namespace Retaguardia.Presentation
             {
                 if (!upgrades.IsOffered(def)) continue;
                 OfferedCount++;
-                if (row == _upgrades.Count) _upgrades.Add(new UpgradeRow());
-                UpgradeRow r = _upgrades[row++];
+                UpgradeRow r;
+                if (!_upgradeRows.TryGetValue(def.Id, out r))
+                {
+                    r = new UpgradeRow();
+                    _upgradeRows.Add(def.Id, r);
+                }
+
+                if (row == _upgrades.Count) _upgrades.Add(r);
+                else _upgrades[row] = r;
+                row++;
                 // El estado de Evaluate, sin crear el coste ni lo que falta (0.0.92); el coste se escribe sin crear el lote.
                 PurchaseStatus status = upgrades.Check(def.Id, economy.Base, out int level, out UpgradeRequirement requirement);
                 r.Id = def.Id;
