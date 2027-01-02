@@ -81,7 +81,7 @@ namespace Retaguardia.Presentation
         private readonly List<string> _journal = new List<string>();
         private readonly RefreshGate _gate = new RefreshGate();
 
-        // 0.0.93: los textos se componen aquí y se conserva la cadena que dice lo mismo.
+        // 0.0.94: los textos se componen aquí y se conserva la cadena que dice lo mismo.
         private readonly TextComposer _text = new TextComposer(256);
 
         public bool Visible { get; private set; }
@@ -129,7 +129,7 @@ namespace Retaguardia.Presentation
 
             Visible = true;
             long now = Math.Max(0, s.Now);
-            // Puerta de refresco (0.0.93): los incidentes cambian en el minuto o por una orden, y leen los costes en
+            // Puerta de refresco (0.0.94): los incidentes cambian en el minuto o por una orden, y leen los costes en
             // Base Central, que cuentan por los artículos que leen.
             _gate.Begin(game);
             _gate.Add(s.Revision);
@@ -275,7 +275,7 @@ namespace Retaguardia.Presentation
             return sb.ToString();
         }
 
-        /// <summary>El mismo texto que <see cref="Consequences"/>, compuesto en <paramref name="into"/> (0.0.93).</summary>
+        /// <summary>El mismo texto que <see cref="Consequences"/>, compuesto en <paramref name="into"/> (0.0.94).</summary>
         public static TextComposer AddConsequences(TextComposer into, IncidentState s, IncidentOutcome o)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -303,7 +303,7 @@ namespace Retaguardia.Presentation
             return into;
         }
 
-        /// <summary>"14 H", "7,5 H": horas con coma decimal, compuestas en <paramref name="into"/> (0.0.93).</summary>
+        /// <summary>"14 H", "7,5 H": horas con coma decimal, compuestas en <paramref name="into"/> (0.0.94).</summary>
         private static TextComposer AddHours(TextComposer into, double h)
         {
             int start = into.Length;

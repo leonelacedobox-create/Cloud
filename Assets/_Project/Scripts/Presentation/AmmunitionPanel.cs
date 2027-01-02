@@ -110,7 +110,7 @@ namespace Retaguardia.Presentation
 
         internal string Shape() => Visible ? "A" + _rows.Count + "." + _armament.Count : "-";
 
-        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
         internal TextComposer AddShape(TextComposer into) => Visible ? into.Add('A').Add(_rows.Count).Add('.').Add(_armament.Count) : into.Add('-');
 
         internal void Refresh(GameManager game, FrontSector s)
@@ -141,7 +141,7 @@ namespace Retaguardia.Presentation
             }
 
             _used.Sort((a, b) => a.Index.CompareTo(b.Index));
-            // 0.0.93: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            // 0.0.94: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
             TextComposer t = _text;
             if (posted == 0) StatusText = "SIN ESCUADRAS EN POSICIÓN";
             else
@@ -215,7 +215,7 @@ namespace Retaguardia.Presentation
                 line.SpendFired = fired;
                 line.SpendSquads = squads;
                 line.InSector = squads > 0;
-                // Compuesto en el búfer del panel (0.0.93), con el texto de la concatenación; conserva su cadena si dice lo mismo.
+                // Compuesto en el búfer del panel (0.0.94), con el texto de la concatenación; conserva su cadena si dice lo mismo.
                 TextComposer t = _text.Begin().Add("EN EL SECTOR: ");
                 if (squads == 0) t.Add("NINGUNA");
                 else t.Add(squads).Add(squads == 1 ? " ESCUADRA" : " ESCUADRAS");

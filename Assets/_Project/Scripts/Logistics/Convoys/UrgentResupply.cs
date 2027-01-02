@@ -85,7 +85,7 @@ namespace Retaguardia.Logistics.Convoys
         /// <summary>Plan de palés de munición para el puesto del sector (vacío si no hay muelle o puesto).</summary>
         public static List<ResupplyLine> Plan(SimulationContext context, SectorDefinition sector) => Plan(context, sector, new List<ResupplyLine>());
 
-        /// <summary>El plan de <see cref="Plan(SimulationContext, SectorDefinition)"/>, en la lista dada (la vacía antes; 0.0.93).</summary>
+        /// <summary>El plan de <see cref="Plan(SimulationContext, SectorDefinition)"/>, en la lista dada (la vacía antes; 0.0.94).</summary>
         public static List<ResupplyLine> Plan(SimulationContext context, SectorDefinition sector, List<ResupplyLine> lines)
         {
             lines.Clear();
@@ -158,10 +158,10 @@ namespace Retaguardia.Logistics.Convoys
 
         public static string PalletsText(int n) => n.ToString(CultureInfo.InvariantCulture) + (n == 1 ? " PALÉ" : " PALÉS");
 
-        /// <summary>El mismo texto que <see cref="PalletsText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
+        /// <summary>El mismo texto que <see cref="PalletsText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
         public static TextComposer AddPalletsText(TextComposer into, int n) => into.Add((long)n, "0").Add(n == 1 ? " PALÉ" : " PALÉS");
 
-        /// <summary>El mismo texto que <see cref="PlanText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
+        /// <summary>El mismo texto que <see cref="PlanText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
         public static TextComposer AddPlanText(TextComposer into, GameCatalog catalog, List<ResupplyLine> plan)
         {
             int total = Pallets(plan);

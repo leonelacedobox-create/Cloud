@@ -463,7 +463,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// 0.0.93: la jefatura, la inteligencia y el reconocimiento tienen su propia puerta dentro del frente. Cuando el frente
+        /// 0.0.94: la jefatura, la inteligencia y el reconocimiento tienen su propia puerta dentro del frente. Cuando el frente
         /// recompone en el minuto y ellos no muestran nada nuevo, conservan sus textos; en cada ciclo dicen lo mismo que un
         /// frente recién creado, también con propuestas abiertas, con un sector débil y con una patrulla en curso.
         /// </summary>
@@ -487,7 +487,7 @@ namespace Retaguardia.Tests
                     var fresh = new PerimeterModel();
                     fresh.Select(model.SelectedId);
                     fresh.Refresh(_game);
-                    // El frente recompuso (desde la 0.0.93 lo cuenta: sus textos conservan la cadena mientras dicen lo mismo).
+                    // El frente recompuso (desde la 0.0.94 lo cuenta: sus textos conservan la cadena mientras dicen lo mismo).
                     bool front = composed >= 0 && model.Compositions != composed;
                     composed = model.Compositions;
                     if (front) fronts++;
@@ -534,7 +534,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// 0.0.93: los diarios de la jefatura y del reconocimiento crecen por la cabeza. Cada entrada conserva la línea que se
+        /// 0.0.94: los diarios de la jefatura y del reconocimiento crecen por la cabeza. Cada entrada conserva la línea que se
         /// compuso para ella aunque entren otras por delante y la desplacen, también cuando el diario llega a su tope y suelta
         /// las más antiguas, y cada línea dice lo que dice en un frente recién creado.
         /// </summary>

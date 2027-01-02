@@ -1,6 +1,6 @@
 /*
  * RETAGUARDIA — Puesto de Mando.
- * Tema Core (0.0.94): azul marino oscuro sobre cuadrícula, tarjetas redondeadas, acento cian
+ * Tema Core (0.0.95): azul marino oscuro sobre cuadrícula, tarjetas redondeadas, acento cian
  * y lima para la orden principal. Ámbar, rojo y verde quedan para los avisos y estados.
  * Títulos, pestañas, reloj y cifras grandes en Rajdhani; el resto, en IBM Plex Mono.
  * Las variables cuelgan de .cc-root (no de :root) porque la hoja se aplica también
@@ -8559,6 +8559,11 @@
 
 .archive__modes {
     margin: 0 0 4px 0;
+}
+
+/* Parte de migración (0.0.93): hallazgos de una carga con daños. */
+.archive__audit--damaged {
+    color: var(--c-red);
 }
 
 .record__column {

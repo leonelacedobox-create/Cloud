@@ -137,7 +137,7 @@ namespace Retaguardia.Industry.Planning
     }
 
     /// <summary>
-    /// Lo que el planificador reutiliza de un plan al siguiente (0.0.93): el plan mismo, sus pasos, los arreglos de demanda y
+    /// Lo que el planificador reutiliza de un plan al siguiente (0.0.94): el plan mismo, sus pasos, los arreglos de demanda y
     /// existencias y los puestos. Con ellos, <see cref="ProductionPlanner.Plan(PlanningContext, ItemId, double, PlanBuffers)"/>
     /// reescribe <see cref="Plan"/> en cada llamada sin asignar: un panel que recalcula el plan cuando se mueven las existencias
     /// lo tiene así sin crear uno nuevo cada vez. El plan anterior deja de valer al calcular el siguiente.
@@ -192,7 +192,7 @@ namespace Retaguardia.Industry.Planning
 
         /// <summary>
         /// El plan de <see cref="Plan(PlanningContext, ItemId, double)"/>, escrito en <see cref="PlanBuffers.Plan"/> con lo que
-        /// guarda <paramref name="buffers"/> (0.0.93): el mismo cálculo, en el mismo orden, sin asignar desde que los búferes tienen
+        /// guarda <paramref name="buffers"/> (0.0.94): el mismo cálculo, en el mismo orden, sin asignar desde que los búferes tienen
         /// el tamaño del grafo. Sin búferes, un plan nuevo.
         /// </summary>
         public static ProductionPlan Plan(PlanningContext context, ItemId target, double amount, PlanBuffers buffers)

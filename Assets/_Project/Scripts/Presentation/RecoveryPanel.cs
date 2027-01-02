@@ -82,7 +82,7 @@ namespace Retaguardia.Presentation
         private readonly List<string> _history = new List<string>();
         private readonly Dictionary<string, int> _counts = new Dictionary<string, int>(StringComparer.Ordinal);
 
-        // 0.0.93: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa; las listas de trabajo y el
+        // 0.0.94: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa; las listas de trabajo y el
         // material de la fuerza (con su firma: plan y escuadras) se conservan entre refrescos.
         private readonly TextComposer _text = new TextComposer(256);
         private readonly List<SquadDefinition> _types = new List<SquadDefinition>();
@@ -188,7 +188,7 @@ namespace Retaguardia.Presentation
             return "R" + (int)Mode + "/" + _plans.Count + "/" + _force.Count + "/" + _history.Count;
         }
 
-        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
         internal TextComposer AddShape(TextComposer into)
         {
             if (!Visible) return into.Add('-');
@@ -388,7 +388,7 @@ namespace Retaguardia.Presentation
                 row.CanAdd = row.AddBlock.Length == 0;
             }
 
-            // El material de la fuerza, con su firma: el plan y cuántas escuadras de cada tipo (0.0.93).
+            // El material de la fuerza, con su firma: el plan y cuántas escuadras de cada tipo (0.0.94).
             List<SquadDefinition> ids = _ids;
             ids.Clear();
             _costKey.Begin().AddRef(plan);
@@ -526,7 +526,7 @@ namespace Retaguardia.Presentation
 
         private void BindHistory(RecoveryState state, long minute)
         {
-            // Cada asiento conserva su cadena mientras dice lo mismo (0.0.93).
+            // Cada asiento conserva su cadena mientras dice lo mismo (0.0.94).
             TextComposer t = _text;
             int n = 0;
             for (int i = state.History.Count - 1; i >= 0 && n < 6; i--, n++)
@@ -587,7 +587,7 @@ namespace Retaguardia.Presentation
             CanOrder = false;
         }
 
-        /// <summary>Una cadencia o una potencia: sin decimales desde 100, con uno como mucho por debajo (0.0.93: compuesta en <paramref name="into"/>).</summary>
+        /// <summary>Una cadencia o una potencia: sin decimales desde 100, con uno como mucho por debajo (0.0.94: compuesta en <paramref name="into"/>).</summary>
         private static TextComposer AddRate(TextComposer into, double v) => into.Add(v, v >= 100 ? "0" : "0.#");
 
         // ---------------------------------------------------------------- Órdenes

@@ -72,10 +72,10 @@ namespace Retaguardia.Presentation
         private bool _signed;
         private bool _changed;
 
-        // 0.0.93: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa.
+        // 0.0.94: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa.
         private readonly TextComposer _text = new TextComposer(160);
 
-        /// <summary>Veces que el taller ha recompuesto sus textos (0.0.93): solo cuando su firma cambia.</summary>
+        /// <summary>Veces que el taller ha recompuesto sus textos (0.0.94): solo cuando su firma cambia.</summary>
         public int Compositions { get; private set; }
 
         public bool Visible { get; private set; }
@@ -167,7 +167,7 @@ namespace Retaguardia.Presentation
                 if (daily > 1e-9 && stock.Get(_items[k]) / daily < CoverageDays && _made[k] + 1e-9 < _demand[k]) deficit = true;
             }
 
-            // Las cifras tal como se escriben (0.0.93). Antes se anotaba Math.Floor de las existencias (el texto suma 1e-9),
+            // Las cifras tal como se escriben (0.0.94). Antes se anotaba Math.Floor de las existencias (el texto suma 1e-9),
             // Math.Round de la capacidad y de lo fabricado (el "0" y el "0.0" del texto se alejan de cero en los puntos medios),
             // y ni la demanda diaria, ni los días de cobertura ni el déficit: con las mismas existencias redondeadas, la
             // cobertura podía pasar de 2 a 3 días sin que el texto cambiara. Las revisiones ya no se dejan de anotar a partir
@@ -191,7 +191,7 @@ namespace Retaguardia.Presentation
             Sig(state.Records.Count);
             for (int i = 0; i < state.Records.Count; i++)
             {
-                // Cada activo, con los mismos redondeos que su texto (0.0.93): antes se anotaba Math.Floor del uso sin el 1e-9
+                // Cada activo, con los mismos redondeos que su texto (0.0.94): antes se anotaba Math.Floor del uso sin el 1e-9
                 // del texto (17,999… escribe 18), ni el uso total, que tras una revisión cruza las horas enteras a otro ritmo,
                 // ni si ya tiene uso (habilita REVISAR desde el primer minuto), ni su estado ni si alcanzan las existencias.
                 ServiceRecord r = state.Records[i];
@@ -205,7 +205,7 @@ namespace Retaguardia.Presentation
             _signed = true;
             if (!_changed) return;
 
-            // 0.0.93: cada texto se compone en el búfer y conserva su cadena mientras dice lo mismo.
+            // 0.0.94: cada texto se compone en el búfer y conserva su cadena mientras dice lo mismo.
             Compositions++;
             TextComposer t = _text;
             AddStock(AddStock(AddStock(t.Begin(), stock, 0).Add(" · "), stock, 1).Add(" · "), stock, 2);
@@ -306,7 +306,7 @@ namespace Retaguardia.Presentation
 
         /// <summary>
         /// El estado de un activo: compone en <paramref name="t"/> el que lleva cifras (en taller, vencida y próxima) y devuelve
-        /// null, o devuelve el fijo (averiado y en servicio) sin componer nada (0.0.93).
+        /// null, o devuelve el fijo (averiado y en servicio) sin componer nada (0.0.94).
         /// </summary>
         private static string AddState(TextComposer t, ServiceRecord r, ServiceCondition condition)
         {
@@ -407,7 +407,7 @@ namespace Retaguardia.Presentation
         private string Short(Stockpile stock, int k) => stock.Catalog[_items[k]].Abbreviation + " " + Num(Math.Floor(stock.Get(_items[k]) + 1e-9));
 
         /// <summary>
-        /// El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93):
+        /// El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94):
         /// el tablero lo pide en cada refresco y solo crea la cadena cuando dice otra cosa.
         /// </summary>
         public TextComposer AddDashboardText(TextComposer into, Stockpile stock)

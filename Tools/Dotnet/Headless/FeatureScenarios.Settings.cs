@@ -171,7 +171,7 @@ namespace Retaguardia.Headless
             const int reads = 200000;
             double acc = 0;
             for (int i = 0; i < 1000; i++) acc += probe.GetNumber(SettingIds.MasterVolume);
-            // La mejor de cinco tandas, con la asignación de todas (0.0.93). Con una sola tanda, la lectura daba 120-170 ns o
+            // La mejor de cinco tandas, con la asignación de todas (0.0.94). Con una sola tanda, la lectura daba 120-170 ns o
             // 210-350 ns según la ejecución, con el mismo código y la máquina en reposo: la primera tanda puede correr antes de
             // que el compilador optimice lo que lee, y una sola tanda caía a veces por encima de 200 ns.
             var watch = new Stopwatch();

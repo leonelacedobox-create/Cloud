@@ -280,7 +280,7 @@ namespace Retaguardia.Industry.Workshop
 
         public static string Usage(ServiceRecord r, double value) => Num(Math.Floor(value + 1e-9)) + " " + r.Unit;
 
-        /// <summary>El mismo texto que <see cref="Usage"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
+        /// <summary>El mismo texto que <see cref="Usage"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
         public static TextComposer AddUsage(TextComposer into, ServiceRecord r, double value)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));

@@ -87,7 +87,7 @@ namespace Retaguardia.Logistics.Dock
 
         public static string Tonnes(double kg) => (kg / 1000.0).ToString("0.0", CultureInfo.InvariantCulture);
 
-        /// <summary>El mismo texto que <see cref="Tonnes"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
+        /// <summary>El mismo texto que <see cref="Tonnes"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
         public static TextComposer AddTonnes(TextComposer into, double kg) => into.Add(kg / 1000.0, "0.0");
     }
 }

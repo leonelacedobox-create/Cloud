@@ -82,7 +82,7 @@ namespace Retaguardia.Presentation
         private readonly RefreshGate _gate = new RefreshGate();
         private readonly TextComposer _text = new TextComposer(256);
 
-        // El plan de cada unidad (0.0.93): solo depende de su tipo, su chasis y si la revisión está vencida, así que se
+        // El plan de cada unidad (0.0.94): solo depende de su tipo, su chasis y si la revisión está vencida, así que se
         // guarda por indicativo mientras no cambian, sin volver a crear sus listas y su lote en cada recomposición.
         private readonly Dictionary<int, PlanEntry> _plans = new Dictionary<int, PlanEntry>();
 
@@ -94,7 +94,7 @@ namespace Retaguardia.Presentation
             public RepairPlan Plan;
         }
 
-        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.93): la puerta de refresco lo deja en su sitio si nada cambia.</summary>
+        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.94): la puerta de refresco lo deja en su sitio si nada cambia.</summary>
         public int Compositions { get; private set; }
 
         public bool Visible { get; private set; }
@@ -143,13 +143,13 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.93): la firma común de la logística.
+            // Puerta de refresco (0.0.94): la firma común de la logística.
             _gate.Begin(game);
             LogisticsSignature.Add(_gate, game.Context);
             if (!_gate.End()) return;
             using RefreshGate.Reading reads = _gate.Record();
             Compositions++;
-            // Al recomponer, los textos se componen en un búfer y conservan la cadena que dice lo mismo (0.0.93).
+            // Al recomponer, los textos se componen en un búfer y conservan la cadena que dice lo mismo (0.0.94).
             TextComposer t = _text;
             Policy = state.Policy;
             Services = state.Services;
@@ -316,7 +316,7 @@ namespace Retaguardia.Presentation
             return sb.ToString();
         }
 
-        /// <summary>El mismo texto que <see cref="WearText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
+        /// <summary>El mismo texto que <see cref="WearText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
         public static TextComposer AddWearText(TextComposer into, FleetUnit u)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -329,7 +329,7 @@ namespace Retaguardia.Presentation
             return into;
         }
 
-        /// <summary>El resumen de la campaña, compuesto en <paramref name="into"/> (0.0.93).</summary>
+        /// <summary>El resumen de la campaña, compuesto en <paramref name="into"/> (0.0.94).</summary>
         private static TextComposer AddSummary(TextComposer into, RepairState state, EconomyState economy)
         {
             if (state.TotalJobs == 0 && state.Jobs.Count == 0) return into.Add("SIN TRABAJOS TERMINADOS EN CAMPAÑA");
@@ -410,7 +410,7 @@ namespace Retaguardia.Presentation
         /// <summary>"TALLER: 1 EN FOSO · 2 EN COLA · CHASIS MEDIO 81 % · 1 FUERA DE SERVICIO · AUTOMÁTICO" (vacío sin parque).</summary>
         public static string DashboardText(GameManager game) => AddDashboardText(new TextComposer(), game).ToString();
 
-        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
+        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
         public static TextComposer AddDashboardText(TextComposer into, GameManager game)
         {
             RepairState state;

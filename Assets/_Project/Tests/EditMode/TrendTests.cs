@@ -554,7 +554,7 @@ namespace Retaguardia.Tests.EditMode
         [Test]
         public void TheTrendFormatsComposeWhatTheirStringsSaid()
         {
-            // AddValue, AddSigned, AddInterval y AddHours (0.0.93) frente a Value, Signed, Interval y Hours: cada decimal del
+            // AddValue, AddSigned, AddInterval y AddHours (0.0.94) frente a Value, Signed, Interval y Hours: cada decimal del
             // catálogo y los de la caché, con y sin unidad, en los puntos medios de cada redondeo, en el paso a la notación con
             // prefijo (100.000), con ceros con signo, NaN e infinitos.
             var t = new TextComposer();
@@ -607,7 +607,7 @@ namespace Retaguardia.Tests.EditMode
         [Test]
         public void TheTrendsTabComposesWhatItSaidAndKeepsTheStringsThatSayTheSame()
         {
-            // La pestaña TENDENCIAS compone sus textos en el búfer (0.0.93): en cada paso dice lo que decía la concatenación de
+            // La pestaña TENDENCIAS compone sus textos en el búfer (0.0.94): en cada paso dice lo que decía la concatenación de
             // antes y lo que dice una pestaña recién creada con la misma selección, conserva la cadena de lo que dice lo mismo
             // (también los rótulos de las marcas de los ejes) y, reconstruida sin que cambie nada, no asigna.
             var gauges = new GaugeRegistry();

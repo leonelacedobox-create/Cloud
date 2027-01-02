@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Retaguardia.Core.Stats
 {
     /// <summary>
-    /// Registro de los contadores que una vista lee mientras compone (0.0.93), con el valor que leyó. Abierto con
+    /// Registro de los contadores que una vista lee mientras compone (0.0.94), con el valor que leyó. Abierto con
     /// <see cref="CampaignCounters.BeginReads"/>, cada consulta de una clave la anota. Cerrado con
     /// <see cref="CampaignCounters.EndReads"/>, <see cref="CampaignCounters.ChangedSince"/> dice si alguna clave
     /// leída vale otra cosa. Así la junta de recompensas no recompone porque los grupos electrógenos sumen gasóleo

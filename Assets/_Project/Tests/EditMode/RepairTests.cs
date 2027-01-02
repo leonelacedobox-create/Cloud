@@ -837,7 +837,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// Los textos compuestos del taller (0.0.93) dicen lo mismo que los de cadena, también detrás de otro texto: el
+        /// Los textos compuestos del taller (0.0.94) dicen lo mismo que los de cadena, también detrás de otro texto: el
         /// trabajo en todas sus combinaciones (sin trabajo, sin vehículo, revisión vencida o anticipada), la revisión, los
         /// kilómetros y el material (sin material, nulo o con artículos); y rechazan un búfer nulo.
         /// </summary>
@@ -894,7 +894,7 @@ namespace Retaguardia.Tests
 
         /// <summary>
         /// Un tipo sin revisión periódica (un catálogo con el camión sin ella) y trabajos restaurados sin material (el suyo
-        /// salió del catálogo) se escriben como antes (0.0.93): «SIN REVISIÓN OBLIGATORIA», la reparación sola en la
+        /// salió del catálogo) se escriben como antes (0.0.94): «SIN REVISIÓN OBLIGATORIA», la reparación sola en la
         /// estimación y en el trabajo, y «MATERIAL: SIN MATERIAL».
         /// </summary>
         [Test]
@@ -950,7 +950,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// El plan que guarda el panel (0.0.93) es el del tipo del vehículo: en otra partida con el mismo indicativo para un
+        /// El plan que guarda el panel (0.0.94) es el del tipo del vehículo: en otra partida con el mismo indicativo para un
         /// vehículo de otro tipo, con el mismo chasis y sin la revisión vencida, el panel escribe la estimación del nuevo.
         /// </summary>
         [Test]
@@ -981,7 +981,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// 0.0.93: refresca un panel del taller y lo compara con uno recién creado y con lo que escribía antes de componer en
+    /// 0.0.94: refresca un panel del taller y lo compara con uno recién creado y con lo que escribía antes de componer en
     /// el búfer; lo que dice lo mismo que en el refresco anterior tiene que ser la misma cadena.
     /// </summary>
     internal sealed class RepairPanelCheck
@@ -1033,7 +1033,7 @@ namespace Retaguardia.Tests
             return text;
         }
 
-        /// <summary>Los textos del taller como los concatenaba la 0.0.93 antes de componerlos en el búfer.</summary>
+        /// <summary>Los textos del taller como los concatenaba la 0.0.94 antes de componerlos en el búfer.</summary>
         private void AsBefore(GameManager game, string where)
         {
             RepairState state = game.Context.Services.Get<RepairState>();

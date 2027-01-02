@@ -318,7 +318,7 @@ namespace Retaguardia.Progression.Executive
         }
 
         /// <summary>
-        /// Como <see cref="CanIssue(ExecutiveOrder, out string)"/>, con el motivo compuesto en <paramref name="detail"/> (0.0.93):
+        /// Como <see cref="CanIssue(ExecutiveOrder, out string)"/>, con el motivo compuesto en <paramref name="detail"/> (0.0.94):
         /// lee lo mismo y en el mismo orden.
         /// </summary>
         public ExecutiveResult CanIssue(ExecutiveOrder o, TextComposer detail)
@@ -477,7 +477,7 @@ namespace Retaguardia.Progression.Executive
             return h.ToString(CultureInfo.InvariantCulture) + " H" + (m > 0 ? " " + m.ToString(CultureInfo.InvariantCulture) + " MIN" : string.Empty);
         }
 
-        /// <summary>El mismo texto que <see cref="When"/>, compuesto en <paramref name="into"/> (0.0.93).</summary>
+        /// <summary>El mismo texto que <see cref="When"/>, compuesto en <paramref name="into"/> (0.0.94).</summary>
         public static TextComposer AddWhen(TextComposer into, long minute)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -486,7 +486,7 @@ namespace Retaguardia.Progression.Executive
             return into.Add("D+").Add(day, "0").Add(' ').Add(m / 60, "00").Add(':').Add(m % 60, "00");
         }
 
-        /// <summary>El mismo texto que <see cref="Span"/>, compuesto en <paramref name="into"/> (0.0.93).</summary>
+        /// <summary>El mismo texto que <see cref="Span"/>, compuesto en <paramref name="into"/> (0.0.94).</summary>
         public static TextComposer AddSpan(TextComposer into, long minutes)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -500,14 +500,14 @@ namespace Retaguardia.Progression.Executive
 
         public string Describe(ItemBundle bundle) => bundle.IsEmpty ? "SIN COSTE" : bundle.Describe(Economy.Catalog);
 
-        /// <summary>El mismo texto que <see cref="Describe"/>, compuesto en <paramref name="into"/> (0.0.93).</summary>
+        /// <summary>El mismo texto que <see cref="Describe"/>, compuesto en <paramref name="into"/> (0.0.94).</summary>
         public TextComposer AddDescribe(TextComposer into, ItemBundle bundle)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
             return bundle.IsEmpty ? into.Add("SIN COSTE") : bundle.AddDescribe(into, Economy.Catalog);
         }
 
-        /// <summary>El mismo texto que <see cref="Shortfall"/>, compuesto en <paramref name="into"/> (0.0.93).</summary>
+        /// <summary>El mismo texto que <see cref="Shortfall"/>, compuesto en <paramref name="into"/> (0.0.94).</summary>
         public TextComposer AddShortfall(TextComposer into, ItemBundle bundle)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -557,7 +557,7 @@ namespace Retaguardia.Progression.Executive
             return Math.Abs(r - Math.Round(r)) < 1e-9 ? r.ToString("0", CultureInfo.InvariantCulture) : r.ToString("0.0", CultureInfo.InvariantCulture);
         }
 
-        /// <summary>La misma cifra que <see cref="Number"/>, compuesta en <paramref name="into"/> (0.0.93).</summary>
+        /// <summary>La misma cifra que <see cref="Number"/>, compuesta en <paramref name="into"/> (0.0.94).</summary>
         public static TextComposer AddNumber(TextComposer into, double value)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));

@@ -173,7 +173,7 @@ namespace Retaguardia.Presentation
 
         public bool Visible { get; private set; }
 
-        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.93): la cadena que dice lo mismo se conserva.</summary>
+        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.94): la cadena que dice lo mismo se conserva.</summary>
         public int Compositions { get; private set; }
 
         /// <summary>Algún depósito con su guarnición sin gasóleo o sus escoltas sin munición.</summary>
@@ -216,7 +216,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.93): la firma común de la logística.
+            // Puerta de refresco (0.0.94): la firma común de la logística.
             _gate.Begin(game);
             LogisticsSignature.Add(_gate, game.Context);
             if (!_gate.End()) return;
@@ -238,7 +238,7 @@ namespace Retaguardia.Presentation
             double baseFuel = fleet.HasFuelItem ? economy.Base.View(fleet.FuelItem, ConvoyPlanner.TankerLoad, keep, convoys.LitersPerTanker) : 0;
             double baseLiters = fleet.HasFuelItem ? ConvoyPlanner.ComposeFuel(fleet, baseFuel, fleet.FuelItem, convoys.LitersPerTanker, _serials, _cargo) : 0;
             string phase = network.Phase.ToLabel();
-            // Al recomponer, los textos se componen en un búfer y conservan la cadena que dice lo mismo (0.0.93).
+            // Al recomponer, los textos se componen en un búfer y conservan la cadena que dice lo mismo (0.0.94).
             TextComposer t = _text;
 
             bool alert = false;
@@ -676,7 +676,7 @@ namespace Retaguardia.Presentation
         /// <summary>"DEPÓSITOS AVANZADOS: 1/3 OPERATIVOS (DIN) · OBRA EN DIE 45 % · 3 DESTACADOS · DIN SIN GASÓLEO".</summary>
         public static string DashboardText(GameManager game) => AddDashboardText(new TextComposer(), game).ToString();
 
-        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
+        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
         public static TextComposer AddDashboardText(TextComposer into, GameManager game)
         {
             DepotState state;

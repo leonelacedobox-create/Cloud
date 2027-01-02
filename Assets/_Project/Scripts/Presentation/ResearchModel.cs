@@ -163,7 +163,7 @@ namespace Retaguardia.Presentation
             return id != null && _rows.TryGetValue(id, out r) ? r : null;
         }
 
-        /// <summary>Forma del panel para la vista; se guarda hasta que el panel recompone (0.0.93).</summary>
+        /// <summary>Forma del panel para la vista; se guarda hasta que el panel recompone (0.0.94).</summary>
         public string Shape()
         {
             if (_shape != null) return _shape;
@@ -174,7 +174,7 @@ namespace Retaguardia.Presentation
             return _shape = _shapeLast = _text.Text(_shapeLast);
         }
 
-        /// <summary>Veces que el panel ha recompuesto sus textos tras pasar la puerta (0.0.93).</summary>
+        /// <summary>Veces que el panel ha recompuesto sus textos tras pasar la puerta (0.0.94).</summary>
         public int Compositions { get; private set; }
 
         public void Refresh(GameManager game)
@@ -194,7 +194,7 @@ namespace Retaguardia.Presentation
             }
 
             Visible = true;
-            // Puerta de refresco (0.0.93): la firma común de investigación y doctrina.
+            // Puerta de refresco (0.0.94): la firma común de investigación y doctrina.
             _gate.Begin(game);
             DoctrineSignature.Add(_gate, game.Context);
             if (!_gate.End()) return;
@@ -202,7 +202,7 @@ namespace Retaguardia.Presentation
             Compositions++;
             _shape = null;
 
-            // Cada texto se compone en el búfer y conserva su cadena si dice lo mismo (0.0.93).
+            // Cada texto se compone en el búfer y conserva su cadena si dice lo mismo (0.0.94).
             TextComposer t = _text;
             double rate = s.Rate;
             t.Begin().Add(s.Office.Name).Add(": ").Add(s.Analysts).Add(s.Analysts == 1 ? " ANALISTA" : " ANALISTAS").Add(" · ");
@@ -314,7 +314,7 @@ namespace Retaguardia.Presentation
         public const string RoomUpgrade = "upg.research.room";
 
         /// <summary>
-        /// Crea las filas de las ramas y de sus expedientes, por escalón. Va aparte desde la 0.0.93: la comparación del
+        /// Crea las filas de las ramas y de sus expedientes, por escalón. Va aparte desde la 0.0.94: la comparación del
         /// orden captura el estado, y su cierre se crea al entrar en el método que la contiene, no solo al ordenar.
         /// </summary>
         private void CreateBranches(ResearchState s)

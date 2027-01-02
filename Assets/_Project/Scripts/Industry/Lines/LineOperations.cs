@@ -616,7 +616,7 @@ namespace Retaguardia.Industry.Lines
         internal const int MaxCachedInputs = 6;
 
         /// <summary>
-        /// «FALTA …» de la máscara, compuesto una vez por receta y máscara (0.0.93). Antes se
+        /// «FALTA …» de la máscara, compuesto una vez por receta y máscara (0.0.94). Antes se
         /// recomponía cada vez que cambiaba lo que faltaba, y tras cada invalidación de textos.
         /// </summary>
         internal static string StarvedText(ProductionLine line, EconomyState economy, RecipeDefinition r, long mask)
@@ -658,7 +658,7 @@ namespace Retaguardia.Industry.Lines
                 : ((long)Math.Round(value)).ToString(CultureInfo.InvariantCulture);
         }
 
-        /// <summary>El mismo texto que <see cref="FormatAmount"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
+        /// <summary>El mismo texto que <see cref="FormatAmount"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
         public static TextComposer AddFormatAmount(TextComposer into, double value)
         {
             return value >= 1e6 || Math.Abs(value - Math.Round(value)) > 1e-9 ? into.Add(value, "0.##") : into.Add((long)Math.Round(value));

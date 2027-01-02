@@ -66,7 +66,7 @@ namespace Retaguardia.Logistics.Convoys
 
         /// <summary>
         /// Deja el plan como recién creado para <paramref name="units"/> vehículos y <paramref name="lines"/> líneas,
-        /// reutilizando sus vectores si caben (0.0.93). Solo para el plan de trabajo con el que la composición mira si
+        /// reutilizando sus vectores si caben (0.0.94). Solo para el plan de trabajo con el que la composición mira si
         /// la carga cabe: sus vectores pueden ser más largos que <see cref="Units"/>, así que no se entrega a nadie.
         /// </summary>
         internal void Reuse(int units, int lines)
@@ -186,13 +186,13 @@ namespace Retaguardia.Logistics.Convoys
         public static LoadPlan Allocate(GameCatalog catalog, IReadOnlyList<FleetUnit> units, IReadOnlyList<ConvoyLoad> cargo, bool airborne)
             => Fill(new LoadPlan(units.Count, cargo.Count), new double[cargo.Count], catalog, units, cargo, airborne);
 
-        // 0.0.93: el plan de trabajo y lo que queda por cargar de cada línea con los que la composición mira si la carga
+        // 0.0.94: el plan de trabajo y lo que queda por cargar de cada línea con los que la composición mira si la carga
         // cabe; uno por hilo, rehecho en cada consulta.
         [ThreadStatic] private static LoadPlan _fitPlan;
         [ThreadStatic] private static double[] _fitLeft;
 
         /// <summary>
-        /// Si la carga cabe en los vehículos, como <c>Allocate(catalog, units, cargo).Fits</c>, sin crear un plan (0.0.93):
+        /// Si la carga cabe en los vehículos, como <c>Allocate(catalog, units, cargo).Fits</c>, sin crear un plan (0.0.94):
         /// reparte sobre el plan de trabajo de este hilo.
         /// </summary>
         private static bool Fits(GameCatalog catalog, IReadOnlyList<FleetUnit> units, IReadOnlyList<ConvoyLoad> cargo)
@@ -307,7 +307,7 @@ namespace Retaguardia.Logistics.Convoys
             return plan;
         }
 
-        /// <summary>El mismo texto que <see cref="ShortfallText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
+        /// <summary>El mismo texto que <see cref="ShortfallText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
         public static TextComposer AddShortfallText(TextComposer into, GameCatalog catalog, LoadPlan plan, IReadOnlyList<ConvoyLoad> cargo)
         {
             if (plan == null || plan.Fits || plan.ShortLine < 0 || plan.ShortLine >= cargo.Count) return into;
@@ -340,7 +340,7 @@ namespace Retaguardia.Logistics.Convoys
             }
         }
 
-        /// <summary>El mismo texto que <see cref="AmountText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
+        /// <summary>El mismo texto que <see cref="AmountText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
         public static TextComposer AddAmountText(TextComposer into, GameCatalog catalog, ItemId item, double amount)
         {
             CargoDefinition rule = catalog.CargoOf(item);
@@ -383,7 +383,7 @@ namespace Retaguardia.Logistics.Convoys
             serials.Clear();
             cargo.Clear();
             if (catalog == null || fleet == null || stock == null || dock == null || wanted <= 0) return 0;
-            // 0.0.93: las listas y los vectores son los de trabajo de este hilo (ver Work), vacíos al empezar.
+            // 0.0.94: las listas y los vectores son los de trabajo de este hilo (ver Work), vacíos al empezar.
             Work work = Scratch();
             List<ConvoyLoad> loose = work.Loose;
             if (extras != null)
@@ -398,7 +398,7 @@ namespace Retaguardia.Logistics.Convoys
             }
 
             // Sin carga suelta hace falta al menos un palé y una posición de carga: si no, no hay convoy y
-            // se sale sin buscar vehículos (las órdenes permanentes reintentan con el muelle vacío; 0.0.93).
+            // se sale sin buscar vehículos (las órdenes permanentes reintentan con el muelle vacío; 0.0.94).
             if (loose.Count == 0 && (TotalAvailable(stock, dock, quota) < 1 || Lift(fleet, home) < 1)) return 0;
 
             List<FleetUnit> candidates = work.Candidates;
@@ -462,7 +462,7 @@ namespace Retaguardia.Logistics.Convoys
         }
 
         /// <summary>
-        /// Listas y vectores de trabajo de la composición de palés y de cajas sueltas (0.0.93): uno por hilo, en vez de
+        /// Listas y vectores de trabajo de la composición de palés y de cajas sueltas (0.0.94): uno por hilo, en vez de
         /// crearlos en cada composición (los depósitos y los convoyes componen al recomponer). Ninguna composición llama
         /// a otra, y lo que devuelve se copia a las listas de quien llama. Las existencias de cada regla o artículo se
         /// escriben antes de leerse, y la lista de vehículos la vacía <see cref="Fit"/> antes de llenarla.
@@ -770,7 +770,7 @@ namespace Retaguardia.Logistics.Convoys
         /// </summary>
         /// <summary>
         /// Litros enteros que <see cref="ComposeFuel"/> pediría para una cisterna de <c>b</c> litros, con <c>a</c> litros de
-        /// reserva: <c>⌊mín(b, máx(0, hay − a))⌋</c> (0.0.93). Lo que se carga solo depende de lo disponible por esta
+        /// reserva: <c>⌊mín(b, máx(0, hay − a))⌋</c> (0.0.94). Lo que se carga solo depende de lo disponible por esta
         /// cuenta, así que <c>ComposeFuel</c> con ella como disponible compone lo mismo, y un panel que la lee como
         /// vista de Base Central no recompone por cada litro que se gaste por encima de una cisterna.
         /// </summary>

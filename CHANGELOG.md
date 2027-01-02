@@ -1,11 +1,11 @@
 # Registro de cambios
 
-## 0.0.94: Tema Core
+## 0.0.95: Tema Core
 
 El Puesto de Mando cambia de aspecto. Pasa del panel de radio oliva y ámbar a un tablero azul
 marino oscuro, con tarjetas redondeadas de borde fino, acento cian y una orden principal en lima,
 como en la referencia de diseño. No cambia nada de lo que muestra ni de la simulación: las huellas
-de la suite sin cabeza son las de la 0.0.93.
+de la suite sin cabeza son las de la 0.0.94.
 
 - **Paleta** (`CommandCenter.uss`, variables de `.cc-root`): fondo, paneles, líneas y texto en
   azules fríos. El ámbar que hacía de acento (títulos, botones elegidos, barras de progreso,
@@ -46,7 +46,7 @@ hoja real a CSS y pinta la barra superior, las pestañas, un panel de líneas, a
 consola de radio. Al abrir el proyecto conviene mirar la consola por si Unity avisa de alguna
 propiedad.
 
-## 0.0.93: Simulación y paneles sin asignaciones de rutina
+## 0.0.94: Simulación y paneles sin asignaciones de rutina
 
 Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 446
 partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.92,
@@ -488,7 +488,7 @@ anterior, el panel conserva lo que ya mostraba.
   que no se redacta (también con los requisitos que faltan, unidos con `string.Join`) y su
   situación. Vaciaba y volvía a llenar las normas en vigor y el diario, y concatenaba la forma que
   leen las vistas. Además, cada recomposición creaba el cierre de la comparación que ordena las filas
-  aunque ya estuvieran hechas (como el de investigación en la 0.0.93). Ahora compone todo en un
+  aunque ya estuvieran hechas (como el de investigación en la 0.0.94). Ahora compone todo en un
   búfer, conserva la cadena que dice lo mismo, crea las ramas aparte y cuenta lo que recompone en
   `Compositions`. El título de un expediente, los requisitos que faltan y el motivo para no
   redactar tienen versiones compuestas (`DoctrineDocument.AddTitle`,
@@ -1179,7 +1179,7 @@ de la jefatura de operaciones. Con el desgaste son 19 de 60. Fuera de los sistem
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
 
-| Línea de coste | 0.0.92 | 0.0.93 |
+| Línea de coste | 0.0.92 | 0.0.94 |
 |---|---|---|
 | DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 123,3 | 37,7 |
 | CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,6 | 30,1 |
@@ -2168,6 +2168,68 @@ filas de la 0.0.92. Las 9 pruebas nuevas de la base pasan, y la base no mueve la
 la tabla (como mucho 0,3 B) ni el escenario de estrés.
 
 Suite sin cabeza: 842/842 conformes.
+
+## 0.0.93: Auditoría completa de persistencia y migración
+
+- **Catálogo de persistencia** (`persistence.json`, `Data.PersistenceCatalog`, `PersistenceValidator`):
+  - Seis secciones: NÚCLEO Y REGISTROS, ECONOMÍA Y PERSONAL, INDUSTRIA, LOGÍSTICA, FRENTE, y MANDO Y DOCTRINA.
+  - 64 registros de partida, cada uno con su clave, su nombre para el mando y la versión en que entró en el archivo.
+  - Nueve llevan la marca de legado: los que pasan a la campaña siguiente (doctrina, árbol, cuadro de veteranos, condecoraciones, registros, contratos, Jefatura, cuadro de mando y prestigio).
+  - Un registro retirado: la sonda del banco de pruebas.
+  - El validador rechaza:
+    - claves mal formadas o repetidas;
+    - una versión de alta posterior a la versión en curso;
+    - secciones sin registros;
+    - un retirado con legado, o con la baja anterior al alta.
+- **Auditoría de carga** (`SaveSystem.SaveAudit`):
+  - Cada carga coteja el archivo con la partida restaurada, registro a registro y campo a campo.
+  - Cada registro queda clasificado: restaurado, nuevo (entró después del archivo), ausente (el archivo ya debía llevarlo), descartado, conservado, retirado o sin catalogar.
+  - Un campo que falta con valor por defecto es un recorte; con valor, una pérdida.
+  - Avisa de enteros de 64 bits que la coma flotante no guarda exactos.
+  - Veredicto: PARTIDA ÍNTEGRA, ÍNTEGRA CON RESERVAS o PARTIDA CON DAÑOS.
+- **Recarga de comprobación**:
+  - Para archivos de otra versión, la partida restaurada se vuelve a archivar y se arranca un gemelo desde ese texto.
+  - Se comparan la huella, la huella por partes y el legado de campaña.
+  - `GameManager.ComputeStateHashParts` da la huella por subsistema, azar y servicio para localizar una divergencia.
+- **Copia de origen**:
+  - Al cargar un archivo de otra versión, el original se guarda tal cual en la ranura SAVE-ORIGEN antes de la primera reescritura.
+  - Una carga posterior de la misma versión no la toca. La importación no la escribe.
+- **Archivos de una versión posterior**:
+  - Los registros que esta versión no sabe leer se conservan sin lectura y el archivo siguiente los reescribe tal cual.
+  - `GameVersion.Compare`, `IsNewer` e `IsOlder` ordenan versiones por componentes (0.0.9 antes que 0.0.10).
+- **Corrección: centinelas de 64 bits**:
+  - El plazo «sin cambio» del parte meteorológico se guarda como 2^63 y volvía como el entero más negativo.
+  - Los archivos anteriores a 0.0.81 daban otra huella al recargarse. La lectura de enteros ahora satura en ±2^63.
+- **Parte de restauración**:
+  - Un solo parte de rutina con la cuenta de subsistemas sin datos en el archivo, en lugar de un parte PRIORITARIO por cada uno.
+  - El resumen de la auditoría sale PRIORITARIO para archivos de otra versión o con reservas, con sus hallazgos; de rutina en otro caso.
+- **Consola: panel PARTE DE MIGRACIÓN** en ARCHIVO:
+  - Filas: ORIGEN, REGISTROS, CAMPOS COTEJADOS, RECARGA, LEGADO DE CAMPAÑA, COPIA DE ORIGEN y VEREDICTO.
+  - El legado da la campaña, los méritos, los expedientes codificados, los rangos del árbol, los veteranos y las condecoraciones.
+  - Debajo, los registros nuevos por versión de alta y los hallazgos, en rojo si hay daños.
+  - Glosario: PARTE DE MIGRACIÓN y COPIA DE ORIGEN.
+- **Corpus de partidas** (`Tests/SaveCorpus`):
+  - 38 partidas de 17 versiones publicadas, de 0.0.4 a 0.0.91 (1.1 MB).
+  - Se eligieron entre 797 archivos generados con cada versión: la más avanzada, la de más expedientes codificados y la de más repliegues, nodos del árbol y veteranos.
+  - Cada versión nueva añade las suyas.
+- **Escenario sin cabeza `Persistence`** (10 verificaciones):
+  - Las 38 partidas cargan con 359 827 campos cotejados: 0 perdidos, 0 alterados y 0 registros ausentes.
+  - Legado íntegro en todas y el mismo en su recarga.
+  - En las 19 con doctrina codificada, doctrina, árbol y cuadro de veteranos entran enteros en una campaña nueva.
+  - Las 17 más avanzadas siguen 6 h junto a su recarga con la misma huella y la inspección de integridad limpia.
+  - Las 23 anteriores a 0.0.81 recargan el plazo meteorológico intacto.
+  - Copia de origen byte a byte; archivo de 0.2.0 con su registro desconocido conservado y reescrito.
+  - Seis archivos dañados (truncado, byte cambiado, esquema futuro, tipo cambiado, sin participantes, vacío): con respaldo se carga la partida buena; sin él, el archivo se aparta. Ninguna excepción escapa.
+  - Coste: unos 10 ms de auditoría y 16 ms de recarga por partida.
+- **Pruebas** (`SaveCorpusTests`, 15):
+  - corpus y catálogo frente a las claves de cada versión;
+  - carga sin pérdida y recarga estable de cada partida;
+  - paso del legado y continuación junto a la recarga;
+  - centinelas de 64 bits y orden de versiones;
+  - copia de origen, versión posterior, descartados y retirados;
+  - registro ausente, pérdida, alteración y recorte;
+  - archivos dañados;
+  - parte por radio y panel de ARCHIVO.
 
 ## 0.0.92: Pruebas de progreso offline
 

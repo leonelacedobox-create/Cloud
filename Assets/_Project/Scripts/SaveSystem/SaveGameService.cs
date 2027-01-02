@@ -43,6 +43,32 @@ namespace Retaguardia.SaveSystem
         /// avance por tramos con el avance a la vista, sin congelar el cuadro (0.0.92).
         /// </summary>
         public bool DeferOfflineProgress { get; set; }
+
+        /// <summary>
+        /// Auditoría de carga (0.0.93): coteja la partida restaurada con el archivo campo a campo y clasifica cada registro
+        /// con el catálogo de persistencia. Desactivarla solo tiene sentido en bancos de pruebas de rendimiento.
+        /// </summary>
+        public bool AuditOnLoad { get; set; } = true;
+
+        /// <summary>Cuándo se hace la recarga de comprobación en un núcleo gemelo (0.0.93).</summary>
+        public SaveReloadCheck ReloadCheck { get; set; } = SaveReloadCheck.OtherVersions;
+
+        /// <summary>
+        /// Conservar en la ranura de origen el archivo de otra versión antes de reescribirlo (0.0.93): una sola copia, la del
+        /// último cambio de versión, para poder volver a ella.
+        /// </summary>
+        public bool PreserveOrigin { get; set; } = true;
+    }
+
+    /// <summary>Recarga de comprobación de la auditoría de carga (0.0.93).</summary>
+    public enum SaveReloadCheck
+    {
+        Never = 0,
+
+        /// <summary>Solo para archivos de otra versión (donde hay migración o registros nuevos).</summary>
+        OtherVersions = 1,
+
+        Always = 2,
     }
 
     public enum SaveReason
@@ -105,6 +131,9 @@ namespace Retaguardia.SaveSystem
 
         /// <summary>Origen de la partida si llegó por importación (0.0.83): PORTAPAPELES, un archivo o la campaña apartada.</summary>
         public string ImportedFrom { get; internal set; }
+
+        /// <summary>Parte de la auditoría de carga (0.0.93); nulo si la auditoría está desactivada.</summary>
+        public SaveAuditReport Audit { get; internal set; }
     }
 
     /// <summary>
@@ -159,6 +188,23 @@ namespace Retaguardia.SaveSystem
         public int ImportCount { get; private set; }
 
         public bool TryReadPrevious(out string text) => _storage.TryRead(PreviousSlot, out text);
+
+        /// <summary>Sufijo de la ranura de origen (0.0.93): el archivo de otra versión tal como llegó, antes de reescribirlo.</summary>
+        public const string OriginSuffix = "-origen";
+
+        /// <summary>Ranura de origen: copia del último archivo cargado de otra versión.</summary>
+        public string OriginSlot => Options.Slot + OriginSuffix;
+
+        public bool TryReadOrigin(out string text) => _storage.TryRead(OriginSlot, out text);
+
+        /// <summary>
+        /// Fábrica de núcleos para la recarga de comprobación (0.0.93): sin registros de radio, transcripciones ni sondas
+        /// del anfitrión, para que el gemelo no escriba en ninguna parte. Sin ella, la recarga no se comprueba.
+        /// </summary>
+        public Func<GameConfig, GameManager> AuditFactory { get; set; }
+
+        /// <summary>Último parte de auditoría de carga (0.0.93).</summary>
+        public SaveAuditReport LastAudit { get; private set; }
 
         /// <summary>
         /// Código de campaña de la partida en curso (0.0.83): el mismo archivo que el guardado, comprimido y en Base64, con
@@ -343,7 +389,7 @@ namespace Retaguardia.SaveSystem
             }
 
             string primaryError;
-            if (TryLoadText(text, factory, template, outcome, out primaryError, Options.ApplyOfflineProgress))
+            if (TryLoadText(text, factory, template, outcome, out primaryError, Options.ApplyOfflineProgress, true))
             {
                 outcome.Status = LoadStatus.Loaded;
                 return outcome;
@@ -351,7 +397,7 @@ namespace Retaguardia.SaveSystem
 
             string backupError = "sin respaldo";
             string backup;
-            if (_storage.TryReadBackup(Options.Slot, out backup) && TryLoadText(backup, factory, template, outcome, out backupError, Options.ApplyOfflineProgress))
+            if (_storage.TryReadBackup(Options.Slot, out backup) && TryLoadText(backup, factory, template, outcome, out backupError, Options.ApplyOfflineProgress, true))
             {
                 outcome.Status = LoadStatus.LoadedFromBackup;
                 outcome.Error = primaryError;
@@ -366,7 +412,7 @@ namespace Retaguardia.SaveSystem
             return outcome;
         }
 
-        private bool TryLoadText(string text, Func<GameConfig, GameManager> factory, GameConfig template, LoadOutcome outcome, out string error, bool offline)
+        private bool TryLoadText(string text, Func<GameConfig, GameManager> factory, GameConfig template, LoadOutcome outcome, out string error, bool offline, bool preserve = false)
         {
             GameManager game = null;
             try
@@ -379,7 +425,9 @@ namespace Retaguardia.SaveSystem
                 config.Seed = header.Seed;
                 game = factory(config);
                 if (game == null) throw new InvalidOperationException("La fábrica no devolvió un núcleo.");
-                RestoreContext restore = game.StartFromSnapshot(doc.GetObject("game"));
+                // Un archivo de una versión posterior conserva los datos que esta no sabe leer (0.0.93).
+                bool newer = GameVersion.IsNewer(header.GameVersion);
+                RestoreContext restore = game.StartFromSnapshot(doc.GetObject("game"), newer);
                 if (restore == null || game.State != GameState.Running)
                 {
                     throw new SaveDataException("El núcleo no arrancó tras la restauración (" + game.State + ").");
@@ -388,6 +436,26 @@ namespace Retaguardia.SaveSystem
                 for (int i = 0; i < migrations.Count; i++)
                 {
                     game.Log.Routine(LogChannel.System, Callsign, "PARTIDA MIGRADA: " + migrations[i]);
+                }
+
+                outcome.Audit = null;
+                if (Options.AuditOnLoad)
+                {
+                    SaveAuditReport audit = SaveAudit.Inspect(doc.GetObject("game"), header, game, restore);
+                    bool reload = Options.ReloadCheck == SaveReloadCheck.Always || (Options.ReloadCheck == SaveReloadCheck.OtherVersions && audit.FromOtherVersion);
+                    if (reload && AuditFactory != null) SaveAudit.VerifyReload(audit, game, AuditFactory);
+                    if (preserve && Options.PreserveOrigin && audit.FromOtherVersion) Preserve(game, text, header, audit);
+                    outcome.Audit = audit;
+                    LastAudit = audit;
+                    if (audit.FromOtherVersion || audit.Verdict != SaveAuditVerdict.Intact)
+                    {
+                        game.Log.Priority(LogChannel.System, Callsign, audit.Summary);
+                        for (int i = 0; i < audit.Findings.Count; i++) game.Log.Routine(LogChannel.System, Callsign, "AUDITORÍA: " + audit.Findings[i]);
+                    }
+                    else
+                    {
+                        game.Log.Routine(LogChannel.System, Callsign, audit.Summary);
+                    }
                 }
 
                 outcome.Game = game;
@@ -430,5 +498,24 @@ namespace Retaguardia.SaveSystem
         }
 
         public bool DeleteSave() => _storage.Delete(Options.Slot);
+
+        /// <summary>
+        /// Copia de origen (0.0.93): el archivo de otra versión, tal como llegó, a la ranura de origen antes de que el primer
+        /// archivo de esta versión lo sustituya. Si no puede escribirse, la carga sigue y el parte lo dice.
+        /// </summary>
+        private void Preserve(GameManager game, string text, SaveHeader header, SaveAuditReport audit)
+        {
+            try
+            {
+                _storage.Write(OriginSlot, text);
+                audit.PreservedAs = OriginSlot;
+                game.Log.Routine(LogChannel.System, Callsign, "ARCHIVO ORIGINAL DE LA VERSIÓN " + header.GameVersion + " CONSERVADO EN LA RANURA "
+                    + OriginSlot.ToUpperInvariant() + " ANTES DE LA PRIMERA REESCRITURA");
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
+            {
+                game.Log.Priority(LogChannel.System, Callsign, "ARCHIVO ORIGINAL DE LA VERSIÓN " + header.GameVersion + " NO CONSERVADO: " + ex.Message.ToUpperInvariant());
+            }
+        }
     }
 }

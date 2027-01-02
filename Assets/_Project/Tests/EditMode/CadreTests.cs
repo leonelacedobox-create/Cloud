@@ -561,7 +561,7 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("HAN PASADO CON EL REPLIEGUE ", m.TotalsText);
         }
 
-        // ---------------------------------------------------------------- Panel compuesto (0.0.93)
+        // ---------------------------------------------------------------- Panel compuesto (0.0.94)
 
         /// <summary>Lo que el panel decía con la concatenación de la 0.0.88, comparado con lo que dice.</summary>
         private int OldAndNow(CadreModel m, string where)
@@ -691,7 +691,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// El panel del cuadro compone sus textos en un búfer y reutiliza candidatos y filas (0.0.93): dice lo mismo que la
+        /// El panel del cuadro compone sus textos en un búfer y reutiliza candidatos y filas (0.0.94): dice lo mismo que la
         /// concatenación de siempre y que un panel recién creado, conserva la cadena de lo que no cambia y no recompone sin
         /// ciclo de por medio. Recorre designaciones con las plazas llenas y el oficio cubierto, la campaña 2 y estados
         /// restaurados con cada suerte de los del cuadro, hombres que ya no figuran, heridos en la reserva, personal lesionado
@@ -872,7 +872,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// La reserva de la propuesta (0.0.93) empareja por filiación: cuando un hombre deja de alcanzar el mínimo o vuelve a
+        /// La reserva de la propuesta (0.0.94) empareja por filiación: cuando un hombre deja de alcanzar el mínimo o vuelve a
         /// alcanzarlo, los demás conservan su candidato y la cadena de su destino; solo se crea un candidato cuando no queda
         /// ninguno libre.
         /// </summary>
@@ -941,7 +941,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// El panel del cuadro (0.0.93) no asigna memoria al recomponer si no cambia nada de lo que dice: minuto a minuto, en
+        /// El panel del cuadro (0.0.94) no asigna memoria al recomponer si no cambia nada de lo que dice: minuto a minuto, en
         /// la primera campaña y en la segunda, con el cuadro incorporado.
         /// </summary>
         [Test]
@@ -996,7 +996,7 @@ namespace Retaguardia.Tests
 
         /// <summary>
         /// Con dos plazas por oficio en la retaguardia (catálogo de prueba), la regla, la propuesta y el motivo compuesto de un
-        /// oficio ya cubierto dicen lo mismo que siempre (0.0.93).
+        /// oficio ya cubierto dicen lo mismo que siempre (0.0.94).
         /// </summary>
         [Test]
         public void TwoPlacesPerTradeSayWhatTheyAlwaysSaid()
@@ -1044,7 +1044,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual("SU OFICIO YA TIENE 2 MAESTROS DESIGNADOS", model.Rear.First(x => !x.Designated).Reason);
         }
 
-        // ---------------------------------------------------------------- Recuento sin propuesta (0.0.93)
+        // ---------------------------------------------------------------- Recuento sin propuesta (0.0.94)
 
         /// <summary>
         /// El recuento de los que pasarían con el repliegue, que ya no compone la propuesta, da lo mismo que contar los
@@ -1115,7 +1115,7 @@ namespace Retaguardia.Tests
                     if (kind == CadreKind.Rear && v % 8 == 7 && selected == 1) tolerance++;
                     checks++;
 
-                    // La propuesta con reserva (0.0.93) es la de siempre, con el destino de siempre, y la reserva se reutiliza.
+                    // La propuesta con reserva (0.0.94) es la de siempre, con el destino de siempre, y la reserva se reutiliza.
                     _cadre.Proposal(kind, pooled, pools[kind]);
                     Assert.AreEqual(proposal.Count, pooled.Count, kind + " en el estado " + v);
                     for (int i = 0; i < proposal.Count; i++)

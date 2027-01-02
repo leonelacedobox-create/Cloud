@@ -48,6 +48,13 @@ namespace Retaguardia.Core.Persistence
                 participants.Set(participant.SaveKey, participant.CaptureState() ?? new JsonObject());
             }
 
+            // Datos sin destinatario conservados de un archivo de una versión posterior (0.0.93): se reescriben tal cual.
+            IReadOnlyList<KeyValuePair<string, JsonObject>> retained = game.RetainedParticipants;
+            for (int i = 0; i < retained.Count; i++)
+            {
+                if (!participants.Has(retained[i].Key)) participants.Set(retained[i].Key, retained[i].Value);
+            }
+
             root.Set("participants", participants);
 
             var log = new JsonArray();
@@ -107,13 +114,14 @@ namespace Retaguardia.Core.Persistence
                 JsonValue data;
                 if (!participants.TryGet(participant.SaveKey, out data) || data.Type != JsonType.Object)
                 {
-                    context.Warn("SIN DATOS GUARDADOS PARA " + participant.SaveKey + ": ESTADO INICIAL");
+                    context.NoteFresh(participant.SaveKey, "SIN DATOS GUARDADOS PARA " + participant.SaveKey + ": ESTADO INICIAL");
                     continue;
                 }
 
                 try
                 {
                     participant.RestoreState((JsonObject)data, context);
+                    context.NoteRestored(participant.SaveKey);
                 }
                 catch (JsonException ex)
                 {
@@ -123,7 +131,17 @@ namespace Retaguardia.Core.Persistence
 
             foreach (string key in participants.Keys)
             {
-                if (!seen.Contains(key)) context.Warn("DATOS SIN DESTINATARIO DESCARTADOS: " + key);
+                if (seen.Contains(key)) continue;
+                JsonValue orphan;
+                if (context.RetainOrphans && participants.TryGet(key, out orphan) && orphan.Type == JsonType.Object)
+                {
+                    game.Retain(key, (JsonObject)orphan);
+                    context.NoteRetained(key, "DATOS SIN DESTINATARIO CONSERVADOS: " + key);
+                }
+                else
+                {
+                    context.NoteDiscarded(key, "DATOS SIN DESTINATARIO DESCARTADOS: " + key);
+                }
             }
 
             IReadOnlyList<ISimulationSystem> systems = game.Systems.Systems;

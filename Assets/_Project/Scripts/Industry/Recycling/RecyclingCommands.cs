@@ -52,7 +52,7 @@ namespace Retaguardia.Industry.Recycling
             return (minutes / 60) + " H " + (minutes % 60).ToString("00") + " MIN";
         }
 
-        /// <summary>El mismo texto que <see cref="Minutes"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
+        /// <summary>El mismo texto que <see cref="Minutes"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
         public static TextComposer AddMinutes(TextComposer into, double seconds)
         {
             int minutes = (int)System.Math.Ceiling(seconds - 1e-9);

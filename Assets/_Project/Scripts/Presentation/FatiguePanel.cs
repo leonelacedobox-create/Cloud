@@ -171,7 +171,7 @@ namespace Retaguardia.Presentation
 
         internal string Shape() => Visible ? "T" + _squads.Count + "." + _reliefs.Count + "." + _front.Count + "." + _history.Count : "-";
 
-        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.93).</summary>
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.94).</summary>
         internal TextComposer AddShape(TextComposer into) => Visible ? into.Add('T').Add(_squads.Count).Add('.').Add(_reliefs.Count).Add('.').Add(_front.Count).Add('.').Add(_history.Count) : into.Add('-');
 
         internal void Refresh(GameManager game, FrontSector front)
@@ -194,7 +194,7 @@ namespace Retaguardia.Presentation
             _marks[0] = state.FloorOf(FatigueLevel.Tired) / GarrisonState.MaxFatigue;
             _marks[1] = state.FloorOf(FatigueLevel.Exhausted) / GarrisonState.MaxFatigue;
             _marks[2] = state.FloorOf(FatigueLevel.Spent) / GarrisonState.MaxFatigue;
-            // 0.0.93: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            // 0.0.94: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
             TextComposer t = _text;
             BindHeader(t, state, front);
             BindSquads(t, state, front, running);
