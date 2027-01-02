@@ -10,7 +10,7 @@ namespace Retaguardia.UI
     /// en dos pasos (0.0.60) y contratos en la columna izquierda; estado del archivo de campaña con el guardado manual,
     /// hoja de servicios, diario del Alto Mando, último arranque y parte de ausencia en la derecha. REGISTRO DE CAMPAÑA
     /// (0.0.80): cifras, marcas, rachas, diario de jornadas y hoja histórica de campañas. Desde 0.0.83, bajo el archivo de
-    /// campaña, el panel EXPORTACIÓN E IMPORTACIÓN.
+    /// campaña, el panel EXPORTACIÓN E IMPORTACIÓN. Desde 0.0.93, el PARTE DE MIGRACIÓN con la auditoría de la última carga.
     /// </summary>
     internal sealed class ArchivePageView
     {
@@ -19,6 +19,9 @@ namespace Retaguardia.UI
         private readonly List<KeyValueView> _rows = new List<KeyValueView>();
         private readonly Label _lastLoad;
         private readonly Label _offline;
+        private readonly VisualElement _auditTable;
+        private readonly List<KeyValueView> _auditRows = new List<KeyValueView>();
+        private readonly Label _auditText;
         private readonly Button _showAbsence;
         private readonly Button _save;
         private readonly PrestigePanelView _prestige;
@@ -73,6 +76,10 @@ namespace Retaguardia.UI
             side.Add(Ui.Panel("ÚLTIMO ARRANQUE", out body));
             _lastLoad = Ui.Text(string.Empty, "cc-wrap");
             body.Add(_lastLoad);
+            side.Add(Ui.Panel("PARTE DE MIGRACIÓN", out _auditTable));
+            hints.Attach(_auditTable, () => "AUDITORÍA DE LA ÚLTIMA CARGA: VERSIÓN DEL ARCHIVO, REGISTROS RESTAURADOS Y NUEVOS, CAMPOS COTEJADOS, RECARGA DE COMPROBACIÓN Y LEGADO DE CAMPAÑA.");
+            _auditText = Ui.Text(string.Empty, "cc-wrap");
+            _auditTable.parent.Add(_auditText);
             side.Add(Ui.Panel("PARTE DE AUSENCIA", out body));
             _offline = Ui.Text(string.Empty, "cc-wrap");
             body.Add(_offline);
@@ -129,6 +136,9 @@ namespace Retaguardia.UI
                 if (visible) _rows[i].Bind(rows[i]);
             }
 
+            Bind(_auditTable, _auditRows, _model.AuditRows);
+            Ui.SetText(_auditText, _model.AuditText);
+            Ui.Toggle(_auditText, "archive__audit--damaged", _model.AuditDamaged);
             Ui.SetText(_lastLoad, _model.LastLoadText);
             Ui.SetText(_offline, _model.OfflineText);
             if (_showAbsence != null) _showAbsence.SetEnabled(_model.HasAbsenceReport);
@@ -136,6 +146,23 @@ namespace Retaguardia.UI
             _transfer.Refresh();
             _prestige.Refresh();
             _contracts.Refresh();
+        }
+
+        private static void Bind(VisualElement table, List<KeyValueView> views, IReadOnlyList<KeyValuePair<string, string>> rows)
+        {
+            while (views.Count < rows.Count)
+            {
+                var view = new KeyValueView();
+                views.Add(view);
+                table.Add(view.Root);
+            }
+
+            for (int i = 0; i < views.Count; i++)
+            {
+                bool visible = i < rows.Count;
+                views[i].Root.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+                if (visible) views[i].Bind(rows[i]);
+            }
         }
 
         private sealed class KeyValueView

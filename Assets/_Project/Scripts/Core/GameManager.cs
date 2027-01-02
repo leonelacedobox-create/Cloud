@@ -30,6 +30,7 @@ namespace Retaguardia.Core
         private readonly SystemScheduler _scheduler = new SystemScheduler();
         private readonly CommandQueue _commands = new CommandQueue();
         private readonly List<string> _modules = new List<string>();
+        private readonly List<KeyValuePair<string, JsonObject>> _retained = new List<KeyValuePair<string, JsonObject>>();
         private SimSpeed _lastActiveSpeed;
         private GameState _state = GameState.Created;
         private bool _closing;
@@ -101,6 +102,22 @@ namespace Retaguardia.Core
         /// <summary>Módulos instalados, en orden de instalación.</summary>
         public IReadOnlyList<string> InstalledModules => _modules;
 
+        /// <summary>
+        /// Datos de participantes que esta versión no conoce, conservados de un archivo de una versión posterior (0.0.93):
+        /// la instantánea los reescribe tal cual para no perderlos.
+        /// </summary>
+        public IReadOnlyList<KeyValuePair<string, JsonObject>> RetainedParticipants => _retained;
+
+        internal void Retain(string key, JsonObject data)
+        {
+            for (int i = 0; i < _retained.Count; i++)
+            {
+                if (_retained[i].Key == key) return;
+            }
+
+            _retained.Add(new KeyValuePair<string, JsonObject>(key, data));
+        }
+
         /// <summary>Última falla crítica (null si no ha habido).</summary>
         public SimulationFaultException LastFault { get; private set; }
 
@@ -152,13 +169,19 @@ namespace Retaguardia.Core
         /// Lanza <see cref="SaveDataException"/> si la instantánea no es compatible; en ese caso el
         /// núcleo queda inutilizable y debe crearse uno nuevo.
         /// </summary>
-        public RestoreContext StartFromSnapshot(JsonObject snapshot)
+        public RestoreContext StartFromSnapshot(JsonObject snapshot) => StartFromSnapshot(snapshot, false);
+
+        /// <summary>
+        /// Como <see cref="StartFromSnapshot(JsonObject)"/>; con <paramref name="retainOrphans"/> conserva los datos sin
+        /// destinatario (archivo de una versión posterior) para reescribirlos al archivar (0.0.93).
+        /// </summary>
+        public RestoreContext StartFromSnapshot(JsonObject snapshot, bool retainOrphans)
         {
             Guard.NotNull(snapshot, nameof(snapshot));
-            return Begin(snapshot);
+            return Begin(snapshot, retainOrphans);
         }
 
-        private RestoreContext Begin(JsonObject snapshot)
+        private RestoreContext Begin(JsonObject snapshot, bool retainOrphans = false)
         {
             RequireState(GameState.Created, "iniciar operaciones");
 
@@ -180,7 +203,7 @@ namespace Retaguardia.Core
             RestoreContext restore = null;
             if (snapshot != null)
             {
-                restore = new RestoreContext(Context);
+                restore = new RestoreContext(Context) { RetainOrphans = retainOrphans };
                 try
                 {
                     GameSnapshot.Restore(this, snapshot, restore);
@@ -211,9 +234,16 @@ namespace Retaguardia.Core
             }
             else
             {
-                for (int i = 0; i < restore.Warnings.Count; i++)
+                // Un parte por aviso; los subsistemas sin datos (archivo de una versión anterior) en uno solo (0.0.93).
+                if (restore.Fresh.Count > 0)
                 {
-                    Log.Priority(LogChannel.System, Callsigns.Kernel, "RESTAURACIÓN: " + restore.Warnings[i]);
+                    Log.Routine(LogChannel.System, Callsigns.Kernel, string.Format(CultureInfo.InvariantCulture,
+                        "RESTAURACIÓN: {0} SUBSISTEMA(S) SIN DATOS EN EL ARCHIVO: ARRANCAN CON SU ESTADO INICIAL", restore.Fresh.Count));
+                }
+
+                for (int i = 0; i < restore.Notices.Count; i++)
+                {
+                    Log.Priority(LogChannel.System, Callsigns.Kernel, "RESTAURACIÓN: " + restore.Notices[i]);
                 }
 
                 Log.Routine(LogChannel.Command, Callsigns.Command, string.Format(CultureInfo.InvariantCulture,
@@ -357,6 +387,48 @@ namespace Retaguardia.Core
 
             Context.Modifiers.WriteStateHash(hasher);
             return hasher.Value;
+        }
+
+        /// <summary>
+        /// Huella de estado desglosada por componente (0.0.93): ciclo, cada subsistema y servicio que contribuye, cada flujo
+        /// de azar y los modificadores. Sirve para localizar qué componente difiere cuando dos núcleos que deberían ser
+        /// idénticos (una partida y su recarga) no dan la misma huella.
+        /// </summary>
+        public IReadOnlyList<KeyValuePair<string, ulong>> ComputeStateHashParts()
+        {
+            var parts = new List<KeyValuePair<string, ulong>>();
+            parts.Add(new KeyValuePair<string, ulong>("CICLO", new StateHasher().Add(_engine.CompletedTicks).Add(Config.Seed).Value));
+            IReadOnlyList<ISimulationSystem> systems = _scheduler.Systems;
+            for (int i = 0; i < systems.Count; i++)
+            {
+                if (systems[i] is IStateHashContributor contributor)
+                {
+                    var h = new StateHasher();
+                    contributor.WriteStateHash(h);
+                    parts.Add(new KeyValuePair<string, ulong>("SUBSISTEMA " + systems[i].Id, h.Value));
+                }
+            }
+
+            foreach (KeyValuePair<string, DeterministicRandom> stream in Context.RandomStreams)
+            {
+                parts.Add(new KeyValuePair<string, ulong>("AZAR " + stream.Key, new StateHasher().Add(stream.Value.GetState()).Value));
+            }
+
+            IReadOnlyList<object> services = Context.Services.All;
+            for (int i = 0; i < services.Count; i++)
+            {
+                if (services[i] is IStateHashContributor serviceContributor)
+                {
+                    var h = new StateHasher();
+                    serviceContributor.WriteStateHash(h);
+                    parts.Add(new KeyValuePair<string, ulong>("SERVICIO " + services[i].GetType().Name, h.Value));
+                }
+            }
+
+            var m = new StateHasher();
+            Context.Modifiers.WriteStateHash(m);
+            parts.Add(new KeyValuePair<string, ulong>("MODIFICADORES", m.Value));
+            return parts;
         }
 
         /// <summary>Detiene subsistemas (orden inverso) y cierra operaciones. Idempotente.</summary>

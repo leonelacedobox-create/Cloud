@@ -169,7 +169,10 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Parte de ausencia (0.0.92): secciones, renglones y reglas de alto del cómputo fuera de línea.</summary>
         public const string Absence = "absence";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends, Glossary, Instruction, Notices, Palette, Records, Weather, Display, Inspection, Opening, Absence };
+        /// <summary>Registros de la partida guardada (0.0.93): clave, sección, versión de alta y legado; y los retirados.</summary>
+        public const string Persistence = "persistence";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends, Glossary, Instruction, Notices, Palette, Records, Weather, Display, Inspection, Opening, Absence, Persistence };
     }
 
     /// <summary>
@@ -424,6 +427,13 @@ namespace Retaguardia.Data.Catalog
             AbsenceValidator.Validate(reader, absence, itemCatalog, sectors, calibers, settings);
             reader.ThrowIfErrors();
 
+            var persistence = reader.ParseAll(CatalogDocuments.Persistence, true, o => ParsePersistence(o));
+            persistence.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind)
+                : a.Kind == PersistenceKind.Record && a.Section != b.Section ? string.CompareOrdinal(a.Section, b.Section)
+                : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            PersistenceValidator.Validate(reader, persistence);
+            reader.ThrowIfErrors();
+
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             vehicles.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             sectors.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -521,7 +531,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<DisplayDefinition>(display, "Pantalla y ventana"),
                 new DefinitionTable<InspectionDefinition>(inspection, "Ficha técnica"),
                 new DefinitionTable<OpeningDefinition>(opening, "Plan de apertura"),
-                new DefinitionTable<AbsenceDefinition>(absence, "Parte de ausencia"));
+                new DefinitionTable<AbsenceDefinition>(absence, "Parte de ausencia"),
+                new DefinitionTable<PersistenceDefinition>(persistence, "Registro de partida"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -1063,6 +1074,26 @@ namespace Retaguardia.Data.Catalog
                 d.Critical = CatalogReader.Number(o, "critical", -1e9, 1e9);
             }
 
+            return d;
+        }
+
+        private static PersistenceDefinition ParsePersistence(JsonObject o)
+        {
+            PersistenceKind kind = o.GetEnum<PersistenceKind>("kind");
+            var d = new PersistenceDefinition
+            {
+                Id = CatalogReader.Id(o, "per."),
+                Kind = kind,
+                Name = CatalogReader.Label(o, "name"),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty).Trim(),
+            };
+            if (kind == PersistenceKind.Section) return d;
+            d.Key = o.GetString("key").Trim();
+            d.Since = o.GetString("since").Trim();
+            d.Until = o.GetString("until", string.Empty).Trim();
+            d.Legacy = o.GetBool("legacy", false);
+            if (kind == PersistenceKind.Record) d.Section = o.GetString("section").Trim();
             return d;
         }
 

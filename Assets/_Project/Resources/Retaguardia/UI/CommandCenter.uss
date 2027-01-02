@@ -8474,6 +8474,11 @@
     margin: 0 0 4px 0;
 }
 
+/* Parte de migración (0.0.93): hallazgos de una carga con daños. */
+.archive__audit--damaged {
+    color: var(--c-red);
+}
+
 .record__column {
     flex-basis: 0;
 }

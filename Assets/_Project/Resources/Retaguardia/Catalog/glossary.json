@@ -1576,6 +1576,32 @@
       ]
     },
     {
+      "id": "glo.migration",
+      "kind": "Term",
+      "section": "glo.sec.archive",
+      "name": "PARTE DE MIGRACIÓN",
+      "aliases": [
+        "AUDITORÍA DE CARGA"
+      ],
+      "order": 80,
+      "description": "Cotejo de cada carga: registro a registro y campo a campo, el archivo frente a la partida restaurada. Da los registros nuevos con su estado inicial, los campos perdidos o alterados, el legado de campaña y, para archivos de otra versión, una recarga de comprobación de la huella.",
+      "seeAlso": [
+        "glo.origincopy",
+        "glo.absence"
+      ]
+    },
+    {
+      "id": "glo.origincopy",
+      "kind": "Term",
+      "section": "glo.sec.archive",
+      "name": "COPIA DE ORIGEN",
+      "order": 90,
+      "description": "Al cargar un archivo escrito por otra versión, el original se guarda tal cual en la ranura SAVE-ORIGEN antes de que el primer archivado lo reescriba en el formato en curso. Una carga posterior de la misma versión no la toca.",
+      "seeAlso": [
+        "glo.migration"
+      ]
+    },
+    {
       "id": "glo.resolution",
       "kind": "Term",
       "section": "glo.sec.trends",

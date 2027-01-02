@@ -1,0 +1,641 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "per.sec.core",
+      "kind": "Section",
+      "name": "NÚCLEO Y REGISTROS",
+      "order": 10,
+      "description": "Calendario, contadores, libro de guardia, tendencias, registro de campaña y tiempo."
+    },
+    {
+      "id": "per.sec.economy",
+      "kind": "Section",
+      "name": "ECONOMÍA Y PERSONAL",
+      "order": 20,
+      "description": "Existencias, almacenes, cuentas de recursos y personal de retaguardia."
+    },
+    {
+      "id": "per.sec.industry",
+      "kind": "Section",
+      "name": "INDUSTRIA",
+      "order": 30,
+      "description": "Producción manual, cadenas, líneas, plantas, energía, combustible, reciclaje y servicio técnico."
+    },
+    {
+      "id": "per.sec.logistics",
+      "kind": "Section",
+      "name": "LOGÍSTICA",
+      "order": 40,
+      "description": "Rutas, parque móvil, convoyes, depósitos, puestos, puente aéreo, taller, obras y radio de tránsito."
+    },
+    {
+      "id": "per.sec.front",
+      "kind": "Section",
+      "name": "FRENTE",
+      "order": 50,
+      "description": "Perímetro, guarniciones, amenaza, munición, integridad, fuegos, moral, veteranos y condecoraciones."
+    },
+    {
+      "id": "per.sec.command",
+      "kind": "Section",
+      "name": "MANDO Y DOCTRINA",
+      "order": 60,
+      "description": "Mejoras, autorizaciones, investigación, repliegue, doctrina, órdenes, contratos y Estado Mayor."
+    },
+    {
+      "id": "per.prog.upgrades",
+      "kind": "Record",
+      "key": "prog.upgrades",
+      "section": "per.sec.command",
+      "name": "MEJORAS",
+      "since": "0.0.4",
+      "order": 10
+    },
+    {
+      "id": "per.prog.unlocks",
+      "kind": "Record",
+      "key": "prog.unlocks",
+      "section": "per.sec.command",
+      "name": "AUTORIZACIONES",
+      "since": "0.0.5",
+      "order": 20
+    },
+    {
+      "id": "per.prog.research",
+      "kind": "Record",
+      "key": "prog.research",
+      "section": "per.sec.command",
+      "name": "SECCIÓN TÉCNICA DE INVESTIGACIÓN",
+      "since": "0.0.59",
+      "order": 30
+    },
+    {
+      "id": "per.prog.prestige",
+      "kind": "Record",
+      "key": "prog.prestige",
+      "section": "per.sec.command",
+      "name": "REPLIEGUE Y MÉRITOS",
+      "since": "0.0.60",
+      "order": 40,
+      "legacy": true
+    },
+    {
+      "id": "per.prog.doctrine",
+      "kind": "Record",
+      "key": "prog.doctrine",
+      "section": "per.sec.command",
+      "name": "EXPEDIENTES DE DOCTRINA",
+      "since": "0.0.61",
+      "order": 50,
+      "legacy": true
+    },
+    {
+      "id": "per.prog.tree",
+      "kind": "Record",
+      "key": "prog.tree",
+      "section": "per.sec.command",
+      "name": "ÁRBOL PERMANENTE DE DOCTRINA",
+      "since": "0.0.62",
+      "order": 60,
+      "legacy": true
+    },
+    {
+      "id": "per.prog.executive",
+      "kind": "Record",
+      "key": "prog.executive",
+      "section": "per.sec.command",
+      "name": "ÓRDENES EJECUTIVAS",
+      "since": "0.0.65",
+      "order": 70
+    },
+    {
+      "id": "per.prog.incidents",
+      "kind": "Record",
+      "key": "prog.incidents",
+      "section": "per.sec.command",
+      "name": "INCIDENTES TÁCTICOS",
+      "since": "0.0.66",
+      "order": 80
+    },
+    {
+      "id": "per.prog.board",
+      "kind": "Record",
+      "key": "prog.board",
+      "section": "per.sec.command",
+      "name": "CUADRO DE MANDO DOCTRINAL",
+      "since": "0.0.68",
+      "order": 90,
+      "legacy": true
+    },
+    {
+      "id": "per.prog.contracts",
+      "kind": "Record",
+      "key": "prog.contracts",
+      "section": "per.sec.command",
+      "name": "CONTRATOS DEL ALTO MANDO",
+      "since": "0.0.69",
+      "order": 100,
+      "legacy": true
+    },
+    {
+      "id": "per.prog.staff",
+      "kind": "Record",
+      "key": "prog.staff",
+      "section": "per.sec.command",
+      "name": "JEFATURA DE ESTADO MAYOR",
+      "since": "0.0.70",
+      "order": 110,
+      "legacy": true
+    },
+    {
+      "id": "per.prog.opening",
+      "kind": "Record",
+      "key": "prog.opening",
+      "section": "per.sec.command",
+      "name": "PLAN DE APERTURA",
+      "since": "0.0.86",
+      "order": 120
+    },
+    {
+      "id": "per.sim.calendar",
+      "kind": "Record",
+      "key": "sim.calendar",
+      "section": "per.sec.core",
+      "name": "CALENDARIO DE CAMPAÑA",
+      "since": "0.0.1",
+      "order": 10
+    },
+    {
+      "id": "per.core.counters",
+      "kind": "Record",
+      "key": "core.counters",
+      "section": "per.sec.core",
+      "name": "CONTADORES DE CAMPAÑA",
+      "since": "0.0.5",
+      "order": 20
+    },
+    {
+      "id": "per.core.watchbook",
+      "kind": "Record",
+      "key": "core.watchbook",
+      "section": "per.sec.core",
+      "name": "LIBRO DE GUARDIA",
+      "since": "0.0.73",
+      "order": 30
+    },
+    {
+      "id": "per.sim.trends",
+      "kind": "Record",
+      "key": "sim.trends",
+      "section": "per.sec.core",
+      "name": "REGISTRO DE TENDENCIAS",
+      "since": "0.0.74",
+      "order": 40
+    },
+    {
+      "id": "per.sim.records",
+      "kind": "Record",
+      "key": "sim.records",
+      "section": "per.sec.core",
+      "name": "REGISTRO DE CAMPAÑA",
+      "since": "0.0.80",
+      "order": 50,
+      "legacy": true
+    },
+    {
+      "id": "per.sim.weather",
+      "kind": "Record",
+      "key": "sim.weather",
+      "section": "per.sec.core",
+      "name": "PARTE METEOROLÓGICO",
+      "since": "0.0.81",
+      "order": 60
+    },
+    {
+      "id": "per.eco.ledger",
+      "kind": "Record",
+      "key": "eco.ledger",
+      "section": "per.sec.economy",
+      "name": "CUENTAS DE RECURSOS",
+      "since": "0.0.2",
+      "order": 10
+    },
+    {
+      "id": "per.eco.state",
+      "kind": "Record",
+      "key": "eco.state",
+      "section": "per.sec.economy",
+      "name": "EXISTENCIAS DE RECURSOS",
+      "since": "0.0.4",
+      "order": 20
+    },
+    {
+      "id": "per.eco.storage",
+      "kind": "Record",
+      "key": "eco.storage",
+      "section": "per.sec.economy",
+      "name": "ALMACENES",
+      "since": "0.0.8",
+      "order": 30
+    },
+    {
+      "id": "per.eco.rear",
+      "kind": "Record",
+      "key": "eco.rear",
+      "section": "per.sec.economy",
+      "name": "PERSONAL DE RETAGUARDIA",
+      "since": "0.0.56",
+      "order": 40
+    },
+    {
+      "id": "per.cmb.perimeter",
+      "kind": "Record",
+      "key": "cmb.perimeter",
+      "section": "per.sec.front",
+      "name": "PERÍMETRO",
+      "since": "0.0.41",
+      "order": 10
+    },
+    {
+      "id": "per.cmb.garrison",
+      "kind": "Record",
+      "key": "cmb.garrison",
+      "section": "per.sec.front",
+      "name": "GUARNICIONES",
+      "since": "0.0.42",
+      "order": 20
+    },
+    {
+      "id": "per.cmb.threat",
+      "kind": "Record",
+      "key": "cmb.threat",
+      "section": "per.sec.front",
+      "name": "AMENAZA",
+      "since": "0.0.44",
+      "order": 30
+    },
+    {
+      "id": "per.cmb.ammo",
+      "kind": "Record",
+      "key": "cmb.ammo",
+      "section": "per.sec.front",
+      "name": "MUNICIÓN DE SECTOR",
+      "since": "0.0.45",
+      "order": 40
+    },
+    {
+      "id": "per.cmb.integrity",
+      "kind": "Record",
+      "key": "cmb.integrity",
+      "section": "per.sec.front",
+      "name": "INTEGRIDAD DE SECTOR",
+      "since": "0.0.46",
+      "order": 50
+    },
+    {
+      "id": "per.cmb.recovery",
+      "kind": "Record",
+      "key": "cmb.recovery",
+      "section": "per.sec.front",
+      "name": "CAÍDA Y RECUPERACIÓN",
+      "since": "0.0.47",
+      "order": 60
+    },
+    {
+      "id": "per.cmb.endurance",
+      "kind": "Record",
+      "key": "cmb.endurance",
+      "section": "per.sec.front",
+      "name": "TIEMPO RESTANTE DE COMBATE",
+      "since": "0.0.48",
+      "order": 70
+    },
+    {
+      "id": "per.cmb.fires",
+      "kind": "Record",
+      "key": "cmb.fires",
+      "section": "per.sec.front",
+      "name": "APOYO DE FUEGOS",
+      "since": "0.0.49",
+      "order": 80
+    },
+    {
+      "id": "per.cmb.fatigue",
+      "kind": "Record",
+      "key": "cmb.fatigue",
+      "section": "per.sec.front",
+      "name": "FATIGA Y ROTACIÓN",
+      "since": "0.0.50",
+      "order": 90
+    },
+    {
+      "id": "per.cmb.strategic",
+      "kind": "Record",
+      "key": "cmb.strategic",
+      "section": "per.sec.front",
+      "name": "SECTORES SOSTENIDOS",
+      "since": "0.0.51",
+      "order": 100
+    },
+    {
+      "id": "per.cmb.alerts",
+      "kind": "Record",
+      "key": "cmb.alerts",
+      "section": "per.sec.front",
+      "name": "ALERTAS CRÍTICAS",
+      "since": "0.0.53",
+      "order": 110
+    },
+    {
+      "id": "per.cmb.evacuation",
+      "kind": "Record",
+      "key": "cmb.evacuation",
+      "section": "per.sec.front",
+      "name": "EVACUACIÓN",
+      "since": "0.0.54",
+      "order": 120
+    },
+    {
+      "id": "per.cmb.operations",
+      "kind": "Record",
+      "key": "cmb.operations",
+      "section": "per.sec.front",
+      "name": "ESTADO MAYOR DEL FRENTE",
+      "since": "0.0.55",
+      "order": 130
+    },
+    {
+      "id": "per.cmb.morale",
+      "kind": "Record",
+      "key": "cmb.morale",
+      "section": "per.sec.front",
+      "name": "MORAL OPERATIVA",
+      "since": "0.0.58",
+      "order": 140
+    },
+    {
+      "id": "per.cmb.cadre",
+      "kind": "Record",
+      "key": "cmb.cadre",
+      "section": "per.sec.front",
+      "name": "CUADRO DE VETERANOS",
+      "since": "0.0.63",
+      "order": 150,
+      "legacy": true
+    },
+    {
+      "id": "per.cmb.honours",
+      "kind": "Record",
+      "key": "cmb.honours",
+      "section": "per.sec.front",
+      "name": "HITOS Y CONDECORACIONES",
+      "since": "0.0.64",
+      "order": 160,
+      "legacy": true
+    },
+    {
+      "id": "per.cmb.recon",
+      "kind": "Record",
+      "key": "cmb.recon",
+      "section": "per.sec.front",
+      "name": "RECONOCIMIENTO",
+      "since": "0.0.67",
+      "order": 170
+    },
+    {
+      "id": "per.ind.manual",
+      "kind": "Record",
+      "key": "ind.manual",
+      "section": "per.sec.industry",
+      "name": "PRODUCCIÓN MANUAL",
+      "since": "0.0.7",
+      "order": 10
+    },
+    {
+      "id": "per.ind.chains",
+      "kind": "Record",
+      "key": "ind.chains",
+      "section": "per.sec.industry",
+      "name": "ÓRDENES DE CADENA",
+      "since": "0.0.9",
+      "order": 20
+    },
+    {
+      "id": "per.ind.lines",
+      "kind": "Record",
+      "key": "ind.lines",
+      "section": "per.sec.industry",
+      "name": "LÍNEAS AUTOMÁTICAS",
+      "since": "0.0.11",
+      "order": 30
+    },
+    {
+      "id": "per.ind.power",
+      "kind": "Record",
+      "key": "ind.power",
+      "section": "per.sec.industry",
+      "name": "RED ELÉCTRICA",
+      "since": "0.0.15",
+      "order": 40
+    },
+    {
+      "id": "per.ind.recycling",
+      "kind": "Record",
+      "key": "ind.recycling",
+      "section": "per.sec.industry",
+      "name": "RECICLAJE",
+      "since": "0.0.18",
+      "order": 50
+    },
+    {
+      "id": "per.ind.plants",
+      "kind": "Record",
+      "key": "ind.plants",
+      "section": "per.sec.industry",
+      "name": "PLANTAS INDUSTRIALES",
+      "since": "0.0.21",
+      "order": 60
+    },
+    {
+      "id": "per.ind.fuel",
+      "kind": "Record",
+      "key": "ind.fuel",
+      "section": "per.sec.industry",
+      "name": "COMBUSTIBLE",
+      "since": "0.0.22",
+      "order": 70
+    },
+    {
+      "id": "per.ind.service",
+      "kind": "Record",
+      "key": "ind.service",
+      "section": "per.sec.industry",
+      "name": "SERVICIO TÉCNICO",
+      "since": "0.0.23",
+      "order": 80
+    },
+    {
+      "id": "per.ind.diagnostics",
+      "kind": "Record",
+      "key": "ind.diagnostics",
+      "section": "per.sec.industry",
+      "name": "DIAGNÓSTICO DE PRODUCCIÓN",
+      "since": "0.0.24",
+      "order": 90
+    },
+    {
+      "id": "per.ind.directorate",
+      "kind": "Record",
+      "key": "ind.directorate",
+      "section": "per.sec.industry",
+      "name": "DIRECCIÓN DE PRODUCCIÓN",
+      "since": "0.0.25",
+      "order": 100
+    },
+    {
+      "id": "per.log.dock",
+      "kind": "Record",
+      "key": "log.dock",
+      "section": "per.sec.logistics",
+      "name": "MUELLE DE CARGA",
+      "since": "0.0.19",
+      "order": 10
+    },
+    {
+      "id": "per.log.routes",
+      "kind": "Record",
+      "key": "log.routes",
+      "section": "per.sec.logistics",
+      "name": "RED DE RUTAS",
+      "since": "0.0.26",
+      "order": 20
+    },
+    {
+      "id": "per.log.fleet",
+      "kind": "Record",
+      "key": "log.fleet",
+      "section": "per.sec.logistics",
+      "name": "PARQUE MÓVIL",
+      "since": "0.0.27",
+      "order": 30
+    },
+    {
+      "id": "per.log.convoys",
+      "kind": "Record",
+      "key": "log.convoys",
+      "section": "per.sec.logistics",
+      "name": "CONVOYES",
+      "since": "0.0.28",
+      "order": 40
+    },
+    {
+      "id": "per.log.depots",
+      "kind": "Record",
+      "key": "log.depots",
+      "section": "per.sec.logistics",
+      "name": "DEPÓSITOS AVANZADOS",
+      "since": "0.0.32",
+      "order": 50
+    },
+    {
+      "id": "per.log.orders",
+      "kind": "Record",
+      "key": "log.orders",
+      "section": "per.sec.logistics",
+      "name": "ÓRDENES PERMANENTES",
+      "since": "0.0.33",
+      "order": 60
+    },
+    {
+      "id": "per.log.outposts",
+      "kind": "Record",
+      "key": "log.outposts",
+      "section": "per.sec.logistics",
+      "name": "PUESTOS AVANZADOS",
+      "since": "0.0.33",
+      "order": 70
+    },
+    {
+      "id": "per.log.air",
+      "kind": "Record",
+      "key": "log.air",
+      "section": "per.sec.logistics",
+      "name": "PUENTE AÉREO",
+      "since": "0.0.34",
+      "order": 80
+    },
+    {
+      "id": "per.log.repair",
+      "kind": "Record",
+      "key": "log.repair",
+      "section": "per.sec.logistics",
+      "name": "TALLER DEL PARQUE MÓVIL",
+      "since": "0.0.35",
+      "order": 90
+    },
+    {
+      "id": "per.log.map",
+      "kind": "Record",
+      "key": "log.map",
+      "section": "per.sec.logistics",
+      "name": "INCIDENCIAS DEL MAPA",
+      "since": "0.0.36",
+      "order": 100
+    },
+    {
+      "id": "per.log.roadworks",
+      "kind": "Record",
+      "key": "log.roadworks",
+      "section": "per.sec.logistics",
+      "name": "OBRAS DE VÍAS",
+      "since": "0.0.37",
+      "order": 110
+    },
+    {
+      "id": "per.log.salvage",
+      "kind": "Record",
+      "key": "log.salvage",
+      "section": "per.sec.logistics",
+      "name": "SALVAMENTO EN RUTA",
+      "since": "0.0.38",
+      "order": 120
+    },
+    {
+      "id": "per.log.radio",
+      "kind": "Record",
+      "key": "log.radio",
+      "section": "per.sec.logistics",
+      "name": "RED DE RADIO DE TRÁNSITO",
+      "since": "0.0.39",
+      "order": 130
+    },
+    {
+      "id": "per.log.chain",
+      "kind": "Record",
+      "key": "log.chain",
+      "section": "per.sec.logistics",
+      "name": "CADENA DE SUMINISTRO",
+      "since": "0.0.40",
+      "order": 140
+    },
+    {
+      "id": "per.log.staff",
+      "kind": "Record",
+      "key": "log.staff",
+      "section": "per.sec.logistics",
+      "name": "JEFATURA DE LOGÍSTICA",
+      "since": "0.0.40",
+      "order": 150
+    },
+    {
+      "id": "per.diag.probe",
+      "kind": "Retired",
+      "key": "diag.probe",
+      "name": "SONDA DE BANCO DE PRUEBAS",
+      "since": "0.0.1",
+      "order": 10,
+      "description": "Registro del banco de pruebas sin cabeza. No forma parte de la partida: sus datos se descartan al cargar sin aviso de pérdida."
+    }
+  ]
+}

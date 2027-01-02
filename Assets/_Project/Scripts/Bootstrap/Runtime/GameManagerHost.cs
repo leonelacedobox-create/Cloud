@@ -214,6 +214,9 @@ namespace Retaguardia.Bootstrap
 
             // 0.0.92: la pausa por pérdida de foco no es una orden del mando; se archiva la velocidad anterior a ella.
             _saves.SpeedProbe = g => _focusPaused && g.Speed == SimSpeed.Paused ? _speedBeforeFocus : g.Speed;
+
+            // Recarga de comprobación de la auditoría de carga (0.0.93): núcleo gemelo sin consola, transcripción ni sondas.
+            _saves.AuditFactory = cfg => GameComposition.CreateGame(cfg, null, _catalog);
             Exports = new CampaignFileStore(Path.Combine(Application.persistentDataPath, ExportFolder));
 
             if (loadOnStart)

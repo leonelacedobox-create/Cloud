@@ -84,7 +84,8 @@ namespace Retaguardia.Data
             DefinitionTable<DisplayDefinition> display = null,
             DefinitionTable<InspectionDefinition> inspection = null,
             DefinitionTable<OpeningDefinition> opening = null,
-            DefinitionTable<AbsenceDefinition> absence = null)
+            DefinitionTable<AbsenceDefinition> absence = null,
+            DefinitionTable<PersistenceDefinition> persistence = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -304,6 +305,8 @@ namespace Retaguardia.Data
             Opening = new OpeningCatalog(OpeningDefinitions);
             AbsenceDefinitions = absence ?? DefinitionTable<AbsenceDefinition>.Empty("Parte de ausencia");
             Absence = new AbsenceCatalog(AbsenceDefinitions);
+            PersistenceDefinitions = persistence ?? DefinitionTable<PersistenceDefinition>.Empty("Registro de partida");
+            Persistence = new PersistenceCatalog(PersistenceDefinitions);
             foreach (CadreDefinition d in Cadres)
             {
                 if (d.Kind == CadreKind.Front) CadreFront = d;
@@ -819,6 +822,14 @@ namespace Retaguardia.Data
         public AbsenceCatalog Absence { get; }
 
         public bool HasAbsence => !Absence.IsEmpty;
+
+        /// <summary>Registros de la partida guardada (0.0.93): qué guarda cada subsistema, desde qué versión y si pasa al legado.</summary>
+        public DefinitionTable<PersistenceDefinition> PersistenceDefinitions { get; }
+
+        /// <summary>Lectura de persistence.json.</summary>
+        public PersistenceCatalog Persistence { get; }
+
+        public bool HasPersistence => !Persistence.IsEmpty;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience

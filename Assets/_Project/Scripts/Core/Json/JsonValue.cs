@@ -65,16 +65,38 @@ namespace Retaguardia.Core.Json
             throw new JsonException(Path + ": se esperaba número, hay " + Type + ".");
         }
 
+        /// <summary>
+        /// Entero de 64 bits. Los números JSON son dobles: <see cref="long.MaxValue"/> (centinela de «sin plazo») se escribe
+        /// como 2^63, que no cabe en un entero de 64 bits, y la conversión directa de ese doble no da el mismo resultado en
+        /// todos los entornos de ejecución (.NET 8 da <see cref="long.MinValue"/>). Desde 0.0.93 los extremos se saturan de forma
+        /// determinista: 2^63 vuelve a ser <see cref="long.MaxValue"/> y -2^63 <see cref="long.MinValue"/>; lo que queda fuera
+        /// de esos extremos es un error de datos.
+        /// </summary>
         public long AsLong()
         {
             double d = AsDouble();
-            if (d != Math.Floor(d) || d < long.MinValue || d > long.MaxValue)
+            if (d != Math.Floor(d) || d < TwoTo63Negative || d > TwoTo63)
             {
                 throw new JsonException(Path + ": se esperaba entero, hay " + d.ToString("R", CultureInfo.InvariantCulture) + ".");
             }
 
+            if (d == TwoTo63) return long.MaxValue;
+            if (d == TwoTo63Negative) return long.MinValue;
             return (long)d;
         }
+
+        /// <summary>2^63: el doble más próximo a <see cref="long.MaxValue"/>, que lo excede en uno.</summary>
+        public const double TwoTo63 = 9223372036854775808.0;
+
+        /// <summary>-2^63: exactamente <see cref="long.MinValue"/>.</summary>
+        public const double TwoTo63Negative = -9223372036854775808.0;
+
+        /// <summary>
+        /// Mayor entero que un doble representa sin pérdida (2^53). Un entero de estado por encima de este valor que no sea
+        /// una potencia de dos (los centinelas de 64 bits lo son) perdería precisión en el archivo: la auditoría de carga lo
+        /// señala (0.0.93).
+        /// </summary>
+        public const double ExactIntegerLimit = 9007199254740992.0;
 
         public int AsInt()
         {

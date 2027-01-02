@@ -1027,6 +1027,55 @@ Reglas:
   hace aparecer y desvanecerse en 0,6 s y cambia los tonos de ruta y la trama del tiempo en 0,8 s; la vista
   da un paso por cuadro solo mientras algo se mueve. Trama fija del tiempo sobre el plano (velo, lluvia,
   niebla, temporal, escarcha, rachas). Ajuste TRANSICIONES SUAVES (`set.display.motion`).
+- AUDITORÍA DE PERSISTENCIA Y MIGRACIÓN (0.0.93, `Data.PersistenceCatalog` desde `persistence.json`;
+  `SaveSystem.SaveAudit`, `SaveAuditReport`, `SaveCorpus`; `RestoreContext` con el desglose de la restauración;
+  `GameVersion.Compare`; `JsonValue.AsLong` saturado; `Presentation.ArchiveModel.AuditRows`; panel PARTE DE MIGRACIÓN;
+  corpus `Tests/SaveCorpus`; escenario `Persistence`): cada carga coteja, registro a registro y campo a campo, el
+  archivo con la partida restaurada; el veredicto, el legado y la recarga de comprobación salen por radio y en ARCHIVO,
+  y un corpus de partidas de diecisiete versiones publicadas queda como prueba de no regresión.
+  - Catálogo: seis secciones (NÚCLEO Y REGISTROS, ECONOMÍA Y PERSONAL, INDUSTRIA, LOGÍSTICA, FRENTE, MANDO Y DOCTRINA),
+    64 registros con su clave de participante, su nombre para el mando, la versión de alta y la marca de legado (los
+    nueve que pasan a la campaña siguiente: los ocho `ILegacyParticipant` y `prog.prestige`), y los registros retirados
+    con su versión de baja (`diag.probe`, la sonda del banco de pruebas). El validador exige claves bien formadas y
+    únicas, alta no posterior a la versión en curso, secciones usadas, baja posterior al alta y ningún retirado con
+    legado.
+  - Restauración: `RestoreContext` separa restaurados, registros sin datos (estado inicial), descartados y conservados.
+    Con `StartFromSnapshot(snapshot, retainOrphans)` los datos sin destinatario de un archivo de una versión posterior
+    se conservan (`GameManager.RetainedParticipants`) y `GameSnapshot.Capture` los reescribe tal cual; en otro caso se
+    descartan con aviso. El parte de restauración pasa de un parte PRIORITARIO por registro nuevo a un solo parte de
+    rutina con la cuenta. `ComputeStateHashParts` da la huella por partes (ciclo, subsistema, azar, servicio,
+    modificadores) para localizar una divergencia.
+  - Auditoría: `SaveAudit.Inspect` clasifica cada clave (RESTAURADO, NUEVO si su alta es posterior al archivo, AUSENTE
+    si el archivo ya debía llevarlo, DESCARTADO, CONSERVADO, RETIRADO, SIN CATALOGAR), vuelve a capturar la partida y
+    compara cada registro con el del archivo: listas por la primera clave única (`id`, `key`, `n`, `k`, `sector`,
+    `item`, `node`, `name`, `s`) o como multiconjunto, números con tolerancia relativa 1e-9; un campo que falta con
+    valor por defecto es recorte, con valor es pérdida. Avisa de enteros entre 2^53 y 2^63 que no son potencia de dos
+    (pérdida de precisión en coma flotante). Veredicto: PARTIDA CON DAÑOS (ausentes, perdidos, alterados, legado roto o
+    recarga inestable), ÍNTEGRA CON RESERVAS (descartados, sin catalogar, riesgo de precisión) o PARTIDA ÍNTEGRA.
+  - Recarga de comprobación: `VerifyReload` serializa la partida restaurada, arranca un gemelo desde ese texto con la
+    fábrica del anfitrión (`SaveGameService.AuditFactory`, sin destinos de consola) y compara huella, huella por partes
+    y la captura de legado. Por defecto solo para archivos de otra versión (`SaveOptions.ReloadCheck`).
+  - Copia de origen: al cargar un archivo de otra versión, el texto original se guarda en la ranura `save-origen` antes
+    de que el primer archivado lo reescriba en el formato en curso (`SaveOptions.PreserveOrigin`, `TryReadOrigin`). Una
+    carga de la misma versión no la toca; la importación no la escribe.
+  - Centinelas de 64 bits: `JsonValue.AsLong` satura en ±2^63. El plazo «sin cambio» del parte meteorológico
+    (`long.MaxValue`) se escribe como 9.223372036854776E18 y volvía como `long.MinValue` en .NET 8: los archivos
+    anteriores a 0.0.81 daban otra huella al recargarse. `GameVersion.Compare`, `IsNewer` e `IsOlder` ordenan versiones
+    por componentes; una versión ilegible cuenta como anterior.
+  - Consola: panel PARTE DE MIGRACIÓN en ARCHIVO con ORIGEN, REGISTROS, CAMPOS COTEJADOS, RECARGA, LEGADO DE CAMPAÑA
+    (campaña, méritos, expedientes codificados, rangos del árbol, veteranos y condecoraciones), COPIA DE ORIGEN y
+    VEREDICTO; debajo, los registros nuevos por versión de alta y los hallazgos, en rojo si hay daños. Por radio, el
+    resumen de la auditoría sale PRIORITARIO para archivos de otra versión o con reservas, de rutina en otro caso.
+    Glosario: PARTE DE MIGRACIÓN y COPIA DE ORIGEN.
+  - Corpus: 38 partidas (1.1 MB, gzip) de 0.0.4 a 0.0.91, elegidas por versión entre 797 archivos generados con cada
+    versión publicada: la más avanzada, la de más expedientes codificados y la de más repliegues, nodos del árbol y
+    veteranos. `SaveCorpus.Load` las lee de `Assets/_Project/Tests/SaveCorpus`; cada versión nueva añade las suyas.
+  - Escenario `Persistence` (10 verificaciones) y `SaveCorpusTests` (15): las 38 partidas cargan sin campos perdidos ni
+    alterados ni registros ausentes, con el legado íntegro y la misma huella en la recarga; las 17 más avanzadas siguen
+    6 h junto a su recarga idénticas y con la inspección de integridad limpia; el legado de las 19 con doctrina
+    codificada entra entero en una campaña nueva; el catálogo coincide con las claves de cada versión; copia de origen,
+    archivo de una versión posterior, seis archivos dañados (truncado, byte cambiado, esquema futuro, tipo cambiado, sin
+    participantes, vacío) y el coste: unos 10 ms de auditoría y 16 ms de recarga por partida.
 - PROGRESO FUERA DE LÍNEA (0.0.92, `Data.AbsenceCatalog` desde `absence.json`; `SaveSystem.OfflineCatchUp`,
   `OfflineLedger`, `OfflineReport`; `SaveDocument` con la velocidad del mando; `Presentation.AbsenceModel`,
   `UI.AbsenceOverlayView`; ajustes RÉGIMEN y LÍMITE DE AUSENCIA; escenario `Absence`): el tiempo real desde el último
