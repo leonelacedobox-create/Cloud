@@ -85,7 +85,8 @@ namespace Retaguardia.Data
             DefinitionTable<InspectionDefinition> inspection = null,
             DefinitionTable<OpeningDefinition> opening = null,
             DefinitionTable<AbsenceDefinition> absence = null,
-            DefinitionTable<PersistenceDefinition> persistence = null)
+            DefinitionTable<PersistenceDefinition> persistence = null,
+            StyleCatalog style = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -307,6 +308,7 @@ namespace Retaguardia.Data
             Absence = new AbsenceCatalog(AbsenceDefinitions);
             PersistenceDefinitions = persistence ?? DefinitionTable<PersistenceDefinition>.Empty("Registro de partida");
             Persistence = new PersistenceCatalog(PersistenceDefinitions);
+            Style = style ?? StyleCatalog.Empty;
             foreach (CadreDefinition d in Cadres)
             {
                 if (d.Kind == CadreKind.Front) CadreFront = d;
@@ -830,6 +832,11 @@ namespace Retaguardia.Data
         public PersistenceCatalog Persistence { get; }
 
         public bool HasPersistence => !Persistence.IsEmpty;
+
+        /// <summary>Norma de redacción (0.0.94): reglas de texto, homógrafos, familias de abreviaturas y cuadro de abreviaturas.</summary>
+        public StyleCatalog Style { get; }
+
+        public bool HasStyle => !Style.IsEmpty;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience

@@ -162,7 +162,7 @@ namespace Retaguardia.Presentation
             r.QueueLimit = limit;
             r.CompletedSerial = s.CyclesCompleted;
             r.CycleText = "CICLO " + s.EffectiveCycleSeconds.ToString("0.0", CultureInfo.InvariantCulture) + " S"
-                + (s.SpeedFactor > 1 + 1e-9 ? " (+" + ((s.SpeedFactor - 1) * 100).ToString("0", CultureInfo.InvariantCulture) + "%)" : string.Empty);
+                + (s.SpeedFactor > 1 + 1e-9 ? " (+" + ((s.SpeedFactor - 1) * 100).ToString("0", CultureInfo.InvariantCulture) + " %)" : string.Empty);
             r.QueueText = "COLA " + s.Pending + "/" + limit;
             r.CanOrder = s.Unlocked && s.Pending < limit;
             r.CanCancel = s.Queued > 0;

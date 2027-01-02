@@ -53,11 +53,11 @@ namespace Retaguardia.Headless
 
             double wastedAtStop = b.LifetimeWasted(scrap);
             Line(string.Format(CultureInfo.InvariantCulture,
-                "RECUPERACIÓN CONTINUA: CHATARRA AL 80% EN EL MINUTO {0}, AL 100% EN EL {1}, PATIO SOBRE EL 80% EN EL {2}, PUESTO DETENIDO EN EL {3}",
+                "RECUPERACIÓN CONTINUA: CHATARRA AL 80 % EN EL MINUTO {0}, AL 100 % EN EL {1}, PATIO SOBRE EL 80 % EN EL {2}, PUESTO DETENIDO EN EL {3}",
                 warnAt, fullAt, yardWarnAt, stopAt));
             Line("  PATIO: " + F(yard.Used) + "/" + F(yard.Capacity) + " KG · CHATARRA " + F(b.Get(scrap)) + " · LATÓN " + F(b.Get(brass))
                 + " · PUESTO: " + collector.BlockDetail);
-            LogEntry fullLog = game.Log.FindLatestContaining("CHATARRA AL 100% DE SU CAPACIDAD");
+            LogEntry fullLog = game.Log.FindLatestContaining("CHATARRA AL 100 % DE SU CAPACIDAD");
             LogEntry warnLog = game.Log.FindLatestContaining("CHATARRA AL 8");
             report.Check("Almacenes: aviso al 80% antes que al 100% y patio en aviso",
                 warnAt > 0 && fullAt > warnAt && yardWarnAt > 0 && warnLog.IsValid && fullLog.IsValid
@@ -69,7 +69,7 @@ namespace Retaguardia.Headless
             game.Enqueue(new SetStockLimitCommand(EconomyState.BaseLocationId, ItemKeys.Scrap, 300));
             game.Enqueue(new SetFillPriorityCommand(EconomyState.BaseLocationId, ItemKeys.Brass, FillPriority.Low));
             game.Step(game.Config.TicksPerSecond);
-            bool limitHolds = b.Get(scrap) > 300 && b.NoRoomReason(scrap) == RoomLimit.StockLimit && collector.BlockDetail.Contains("LÍMITE DE STOCK");
+            bool limitHolds = b.Get(scrap) > 300 && b.NoRoomReason(scrap) == RoomLimit.StockLimit && collector.BlockDetail.Contains("LÍMITE DE EXISTENCIAS");
             bool lowWaits = b.Free(brass) <= 0 && b.NoRoomReason(brass) == RoomLimit.Facility;
             Line("  LÍMITE 300 KG: CHATARRA " + F(b.Get(scrap)) + " CONSERVADA · LATÓN EN PRIORIDAD BAJA: HUECO " + F(b.Free(brass)) + " KG");
             report.Check("Almacenes: el límite detiene entradas sin destruir existencias; prioridad baja espera", limitHolds && lowWaits);

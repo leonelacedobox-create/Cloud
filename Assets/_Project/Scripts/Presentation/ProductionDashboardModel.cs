@@ -374,7 +374,7 @@ namespace Retaguardia.Presentation
                     StorageAlert = true;
                     if (_sb.Length > 0) _sb.Append(" · ");
                     _sb.Append(f.Name).Append(alert == FillAlert.Full ? " COMPLETO" : " AL ")
-                       .Append(alert == FillAlert.Full ? string.Empty : (f.Fill * 100).ToString("0", CultureInfo.InvariantCulture) + "%");
+                       .Append(alert == FillAlert.Full ? string.Empty : (f.Fill * 100).ToString("0", CultureInfo.InvariantCulture) + " %");
                 }
             }
 

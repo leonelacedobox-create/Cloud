@@ -207,7 +207,7 @@ namespace Retaguardia.Tests
             TransitMessage departure = From(c).First();
             Assert.AreEqual(TransitReportKind.Departure, departure.Kind);
             StringAssert.StartsWith("SALIDA DE BC HACIA PN CON ", departure.Text);
-            StringAssert.Contains(". ETA ", departure.Text);
+            StringAssert.Contains(". LLEGADA ", departure.Text);
             Assert.LessOrEqual(departure.Delivered - departure.Created, 2, "Cursado en el acto: un operador libre.");
             TransitTrack t = _radio.ConvoyTrack(c.Number);
             Assert.AreEqual(TransitContact.Contact, t.Contact);
@@ -535,7 +535,7 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("ÚLTIMO PARTE ", unit.LastText);
             StringAssert.Contains("SALIDA DE BC HACIA PN", unit.LastText);
             StringAssert.Contains("DESTINO PN", unit.KnownText);
-            StringAssert.StartsWith("ETA ", unit.EtaText);
+            StringAssert.StartsWith("LLEGADA ", unit.EtaText);
             Assert.IsTrue(unit.CanRequest);
             TransitTrafficRow line = model.Traffic.First(r => !r.Outbound);
             StringAssert.Contains(" ← " + c.Label + " · SALIDA: SALIDA DE BC HACIA PN", line.Text);

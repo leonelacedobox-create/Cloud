@@ -283,7 +283,7 @@ namespace Retaguardia.Tests
             Until(() => mg.Ammo == AmmoStatus.Normal, AmmunitionState.ResupplyMinutes + 1, "Repuesta desde el depósito.");
             StringAssert.Contains("RECUPERAN EL FUEGO: " + mg.Callsign, Latest("MUNICIÓN REPUESTA DESDE EL DEPÓSITO DEL PUESTO").Message);
             Assert.AreEqual(baseFire, mg.Effective, 1e-9);
-            Assert.GreaterOrEqual(Caliber("cal.762").Drawn - drawn, 3, "Tres cajas de 400 para la dotación de 1.200.");
+            Assert.GreaterOrEqual(Caliber("cal.762").Drawn - drawn, 3, "Tres cajas de 400 para la dotación de 1 200.");
             Assert.AreEqual(_outposts.TotalBoxes, _game.Context.Counters.Get(LogisticsCounters.OutpostBoxes), 1e-6, "Las cajas de las escuadras cuentan como consumo del puesto.");
         }
 
@@ -474,7 +474,7 @@ namespace Retaguardia.Tests
             GarrisonSquadRow mgRow = model.Garrison.Squads.First(r => r.Callsign.StartsWith("AMT-", StringComparison.Ordinal));
             StringAssert.StartsWith("MUNICIÓN: 7.62 ", mgRow.AmmoText);
             StringAssert.Contains("ARMA PERSONAL 9MM", mgRow.AmmoText);
-            StringAssert.Contains("DOTACIÓN 1.200 DE 7.62, RÁFAGAS DE 15", model.Garrison.Forms.First(f => f.Id == "sqd.mg").FireText);
+            StringAssert.Contains("DOTACIÓN 1 200 DE 7.62, RÁFAGAS DE 15", model.Garrison.Forms.First(f => f.Id == "sqd.mg").FireText);
             Assert.AreEqual(string.Empty, model.Sectors.First(s => s.Id == Pn).AmmoText);
 
             OutpostOf(Pn).Stock.SetAmount(Item("box.762"), 0);

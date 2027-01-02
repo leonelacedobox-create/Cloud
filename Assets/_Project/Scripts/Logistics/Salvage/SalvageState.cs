@@ -152,7 +152,7 @@ namespace Retaguardia.Logistics.Salvage
 
         public long Expires => Created + (long)Math.Round(Kind.LifetimeHours * 60);
 
-        public string Title => SalvageSources.Label(Kind.Source) + " Nº " + Number;
+        public string Title => SalvageSources.Label(Kind.Source) + " N.º " + Number;
     }
 
     /// <summary>Equipo de recuperación: camión grúa y escuadra.</summary>
@@ -554,7 +554,7 @@ namespace Retaguardia.Logistics.Salvage
                 RouteEdgeState edge = _network != null ? _network.Edge(o.GetString("edge", string.Empty)) : null;
                 if (!_catalog.SalvageKinds.TryGet(o.GetString("kind", string.Empty), out kind) || edge == null)
                 {
-                    context.Warn("RESTOS EN RUTA DESCARTADOS (CLASE O RUTA RETIRADA DEL CATÁLOGO): Nº " + o.GetInt("n", 0));
+                    context.Warn("RESTOS EN RUTA DESCARTADOS (CLASE O RUTA RETIRADA DEL CATÁLOGO): N.º " + o.GetInt("n", 0));
                     continue;
                 }
 

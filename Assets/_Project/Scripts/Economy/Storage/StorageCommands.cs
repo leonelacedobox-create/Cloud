@@ -24,7 +24,7 @@ namespace Retaguardia.Economy.Storage
         /// <summary>Límite pedido; negativo o +∞ lo retira.</summary>
         public double LimitValue { get; }
 
-        public string Name => "LÍMITE DE STOCK";
+        public string Name => "LÍMITE DE EXISTENCIAS";
 
         public bool Succeeded { get; private set; }
 
@@ -39,8 +39,8 @@ namespace Retaguardia.Economy.Storage
             ItemDefinition def = economy.Catalog[item];
             string unit = def.Unit.Length > 0 ? " " + def.Unit.ToUpperInvariant() : string.Empty;
             context.Log.Routine(LogChannel.Logistics, EconomySystem.QuartermasterCallsign, stock.HasLimit(item)
-                ? "LÍMITE DE STOCK DE " + def.Name + " FIJADO EN " + NumberFormatter.Format(stock.Limit(item)) + unit + " (" + stock.DisplayName + ")"
-                : "LÍMITE DE STOCK DE " + def.Name + " RETIRADO (" + stock.DisplayName + ")");
+                ? "LÍMITE DE EXISTENCIAS DE " + def.Name + " FIJADO EN " + NumberFormatter.Format(stock.Limit(item)) + unit + " (" + stock.DisplayName + ")"
+                : "LÍMITE DE EXISTENCIAS DE " + def.Name + " RETIRADO (" + stock.DisplayName + ")");
         }
     }
 
@@ -79,7 +79,7 @@ namespace Retaguardia.Economy.Storage
             layout.SetPriority(item, Priority);
             Succeeded = true;
             context.Log.Routine(LogChannel.Logistics, EconomySystem.QuartermasterCallsign, "PRIORIDAD DE LLENADO DE " + layout.Stock.Catalog[item].Name
-                + ": " + Priority.ToLabel() + " (" + layout.FacilityOf(item).Name + ", HASTA EL " + (Priority.Ceiling() * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + "%)");
+                + ": " + Priority.ToLabel() + " (" + layout.FacilityOf(item).Name + ", HASTA EL " + (Priority.Ceiling() * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " %)");
         }
     }
 
@@ -170,6 +170,6 @@ namespace Retaguardia.Economy.Storage
             context.Log.Routine(LogChannel.Logistics, EconomySystem.QuartermasterCallsign, text.TrimEnd('.'));
         }
 
-        private static string Pct(double fraction) => (fraction * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + "%";
+        private static string Pct(double fraction) => (fraction * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " %";
     }
 }

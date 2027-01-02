@@ -320,7 +320,7 @@ namespace Retaguardia.Presentation
                 row.Raised = state.CoverageOf(item) > state.CoverageHours + 1e-9;
                 row.TargetText = "TOPE " + Num(l.TargetStock) + unit + (demand > 1e-9 ? " · " + (l.TargetStock / demand).ToString("0.0", CultureInfo.InvariantCulture) + " H DE CONSUMO" : string.Empty)
                                  + (row.Raised ? " · COBERTURA ELEVADA A " + Hours(state.CoverageOf(item)) : string.Empty);
-                row.StockText = "EXISTENCIAS " + Num(have) + unit + " (" + Math.Round(row.Fill * 100).ToString(CultureInfo.InvariantCulture) + "% DEL TOPE)";
+                row.StockText = "EXISTENCIAS " + Num(have) + unit + " (" + Math.Round(row.Fill * 100).ToString(CultureInfo.InvariantCulture) + " % DEL TOPE)";
                 row.FlowText = "FABRICACIÓN " + Num(diag.Supply(item)) + "/H · CONSUMO " + Num(demand) + "/H";
             }
 
@@ -345,7 +345,7 @@ namespace Retaguardia.Presentation
             DashboardText = delegated == 0
                 ? "DIRECCIÓN: SIN COMPETENCIAS DELEGADAS"
                 : "DIRECCIÓN: " + names + " · " + Count(state.OrdersApplied, "ORDEN", "ÓRDENES") + " · " + Count(state.WorksDone, "OBRA", "OBRAS")
-                  + (AcopioActive ? " · ACOPIO PARA " + state.AcopioText + " (" + Math.Round(AcopioProgress * 100).ToString(CultureInfo.InvariantCulture) + "%)" : string.Empty);
+                  + (AcopioActive ? " · ACOPIO PARA " + state.AcopioText + " (" + Math.Round(AcopioProgress * 100).ToString(CultureInfo.InvariantCulture) + " %)" : string.Empty);
         }
 
         private void Sig(double value)

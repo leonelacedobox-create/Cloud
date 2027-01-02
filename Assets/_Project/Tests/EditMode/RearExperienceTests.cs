@@ -387,8 +387,8 @@ namespace Retaguardia.Tests
             PersonnelTradeRow arm = p.Trades[0];
             Assert.AreEqual("0 BIS · 6 TIT · 0 VET · 0 DEC · PERICIA 100 %", arm.VeteranText);
             Assert.AreEqual("PERICIA NEUTRA: TODOS TITULARES", arm.ProficiencyText);
-            StringAssert.Contains("TODOS BISOÑOS: RENDIMIENTO DE PRENSA MANUAL −10%", arm.ProficiencyRange);
-            StringAssert.Contains("TODOS DECANOS: RENDIMIENTO DE PRENSA MANUAL +5%", arm.ProficiencyRange);
+            StringAssert.Contains("TODOS BISOÑOS: RENDIMIENTO DE PRENSA MANUAL −10 %", arm.ProficiencyRange);
+            StringAssert.Contains("TODOS DECANOS: RENDIMIENTO DE PRENSA MANUAL +5 %", arm.ProficiencyRange);
             StringAssert.StartsWith("PRÓXIMO ASCENSO: ", arm.NextPromotion);
             StringAssert.Contains(" A VETERANO EN ", arm.NextPromotion);
             Assert.AreEqual("INSTRUCCIÓN INTENSIVA", arm.InstructionLabel);

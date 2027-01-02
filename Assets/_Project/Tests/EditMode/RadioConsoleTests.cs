@@ -42,7 +42,7 @@ namespace Retaguardia.Tests.EditMode
             var log = new MilitaryLog(256, 0);
             log.Routine(LogChannel.Logistics, "CONVOY 3", "SALIDA HACIA EL DEPÓSITO DE LAS DUNAS");
             log.Priority(LogChannel.Logistics, "CONVOY 3", "AVERÍA EN RUTA, KM 14");
-            log.Routine(LogChannel.Industry, "LÍNEA 2", "LOTE DE MUNICIÓN 9 MM TERMINADO");
+            log.Routine(LogChannel.Industry, "LÍNEA 2", "LOTE DE MUNICIÓN 9MM TERMINADO");
             log.Immediate(LogChannel.Combat, "SECTOR NORTE", "CONTACTO EN EL PERÍMETRO EXTERIOR");
             log.Routine(LogChannel.Combat, "SECTOR SUR", "SIN NOVEDAD EN EL PERÍMETRO");
             log.Routine(LogChannel.Intel, "RECONOCIMIENTO", "MOVIMIENTO HACIA EL SECTOR NORTE");

@@ -452,7 +452,7 @@ namespace Retaguardia.Combat.Ammunition
             }
         }
 
-        public static string Num(double value) => Math.Round(value).ToString("#,0", CultureInfo.InvariantCulture).Replace(",", ".");
+        public static string Num(double value) => Math.Round(value).ToString("#,0", CultureInfo.InvariantCulture).Replace(",", " ");
 
         /// <summary>Cláusula del parte de situación: escuadras cortas de munición y gasto de 24 h.</summary>
         public string SitrepClause()

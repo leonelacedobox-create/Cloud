@@ -193,7 +193,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(1.05, o.ContractMargin, 1e-12);
             Assert.AreEqual(0.6, o.RegroupRatio, 1e-12);
             Assert.AreEqual(7, o.SeriesDays);
-            CollectionAssert.AreEqual(new[] { "EST", "DOC", "CTR", "REP" }, c.StaffDelegations.Select(d => d.Abbr).ToArray());
+            CollectionAssert.AreEqual(new[] { "EST", "DOC", "CTR", "RPL" }, c.StaffDelegations.Select(d => d.Abbr).ToArray());
             CollectionAssert.AreEqual(new[] { StaffArea.Research, StaffArea.Doctrine, StaffArea.Contracts, StaffArea.Regroup }, c.StaffDelegations.Select(d => d.Area).ToArray());
             Assert.IsTrue(c.StaffDelegations.All(d => !d.Default && d.Description.Length > 0), "Todo empieza en manos del mando.");
         }
@@ -405,12 +405,12 @@ namespace Retaguardia.Tests
             Count("test.rounds", 100);
             NextReview();
             Assert.AreEqual(380, _s.Now);
-            Assert.AreEqual(2, c.Active.Count, "PMU por el ritmo medido y SPA porque su contador no sube.");
+            Assert.AreEqual(2, c.Active.Count, "PMU por el ritmo medido y PSP porque su contador no sube.");
             Assert.AreEqual(0, _s.PliegoSeen);
             Assert.AreEqual(380, _s.SnapshotAt, "Tras el pliego, foto nueva para el siguiente.");
             Assert.AreEqual(2, _s.ActionsOf(StaffArea.Contracts));
             string done = LastLog(_game, "CONTRATOS POR DELEGACIÓN");
-            StringAssert.Contains("ACEPTADOS PMU, SPA", done);
+            StringAssert.Contains("ACEPTADOS PMU, PSP", done);
             StringAssert.Contains("PMU: PREVISTOS", done);
         }
 
@@ -423,13 +423,13 @@ namespace Retaguardia.Tests
             To(370);
             ContractOffer pmu = c.FindOffer("hcc.ind.rounds");
             Assert.IsFalse(_s.Feasible(pmu, out string why));
-            StringAssert.Contains("PMU: PREVISTOS 0 DE 4.000", why);
+            StringAssert.Contains("PMU: PREVISTOS 0 DE 4 000", why);
             To(380);
             HqProposal p = _s.OpenProposal(StaffArea.Contracts);
             Assert.IsNotNull(p);
             Assert.AreEqual(HqStaffState.AcceptAction, p.Action);
             Assert.AreEqual("hcc.ind.machines", p.Target, "PMU sin ritmo de cartuchos queda fuera.");
-            Assert.AreEqual("ACEPTAR SPA", p.Text);
+            Assert.AreEqual("ACEPTAR PSP", p.Text);
             Assert.IsFalse(_s.Feasible(pmu, out why), "Con la foto recién tomada no hay ritmo que medir.");
             StringAssert.Contains("PMU: SIN RITMO MEDIDO", why);
             Assert.AreEqual(HqResult.Ok, Run(new ApproveHqProposalCommand(p.Number)).Result);

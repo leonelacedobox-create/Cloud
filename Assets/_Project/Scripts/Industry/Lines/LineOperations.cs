@@ -436,7 +436,7 @@ namespace Retaguardia.Industry.Lines
             context.Log.Routine(LogChannel.Industry, Callsign, line.Callsign + ": MANTENIMIENTO PREVENTIVO CONCLUIDO. MAQUINARIA A PUNTO");
         }
 
-        public static string Percent(double fraction) => (100 * fraction).ToString("0", CultureInfo.InvariantCulture) + "%";
+        public static string Percent(double fraction) => (100 * fraction).ToString("0", CultureInfo.InvariantCulture) + " %";
 
         private static void Finish(ProductionLine line, SimulationContext context)
         {

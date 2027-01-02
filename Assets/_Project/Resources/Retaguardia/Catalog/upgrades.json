@@ -22,7 +22,7 @@
       ],
       "unlock": "unl.storage.works",
       "order": 10,
-      "description": "Más superficie cercada para chatarra y lingote. +25% de capacidad a granel por nivel."
+      "description": "Más superficie cercada para chatarra y lingote. +25 % de capacidad a granel por nivel."
     },
     {
       "id": "upg.tanks.liquid",
@@ -49,7 +49,7 @@
       ],
       "unlock": "unl.storage.works",
       "order": 20,
-      "description": "Depósitos soldados para reactivos químicos. +25% de capacidad de líquidos por nivel."
+      "description": "Depósitos soldados para reactivos químicos. +25 % de capacidad de líquidos por nivel."
     },
     {
       "id": "upg.tanks.fuel",
@@ -76,7 +76,7 @@
       ],
       "unlock": "unl.storage.works",
       "order": 21,
-      "description": "Cisternas recuperadas enterradas en cubeto estanco para crudo y gasóleo. +25% de capacidad del parque de combustibles por nivel."
+      "description": "Cisternas recuperadas enterradas en cubeto estanco para crudo y gasóleo. +25 % de capacidad del parque de combustibles por nivel."
     },
     {
       "id": "upg.magazine",
@@ -103,7 +103,7 @@
       ],
       "unlock": "unl.storage.works",
       "order": 30,
-      "description": "Celdas de munición con muros de contención. +25% de capacidad de munición por nivel."
+      "description": "Celdas de munición con muros de contención. +25 % de capacidad de munición por nivel."
     },
     {
       "id": "upg.shelving",
@@ -130,7 +130,7 @@
       ],
       "unlock": "unl.storage.works",
       "order": 40,
-      "description": "Estanterías metálicas para repuestos y componentes. +25% de capacidad de bultos por nivel."
+      "description": "Estanterías metálicas para repuestos y componentes. +25 % de capacidad de bultos por nivel."
     },
     {
       "id": "upg.salvage.crews",
@@ -153,7 +153,7 @@
       ],
       "unlock": "unl.salvage.crews",
       "order": 50,
-      "description": "Herramienta de corte y carretillas. +15% de chatarra por salida manual y nivel."
+      "description": "Herramienta de corte y carretillas. +15 % de chatarra por salida manual y nivel."
     },
     {
       "id": "upg.manual.press",
@@ -185,7 +185,7 @@
         }
       ],
       "order": 60,
-      "description": "Palancas y matrices endurecidas. +10% de cadencia en puestos manuales por nivel."
+      "description": "Palancas y matrices endurecidas. +10 % de cadencia en puestos manuales por nivel."
     },
     {
       "id": "upg.work.shifts",
@@ -239,7 +239,7 @@
       ],
       "unlock": "unl.lines.press",
       "order": 70,
-      "description": "Matrices y punzones de acero templado en las líneas de prensa. +10% de cadencia por nivel."
+      "description": "Matrices y punzones de acero templado en las líneas de prensa. +10 % de cadencia por nivel."
     },
     {
       "id": "upg.foundry.refractory",
@@ -266,7 +266,7 @@
       ],
       "unlock": "unl.lines.foundry",
       "order": 80,
-      "description": "Revestimiento de crisoles y cucharas. +10% de cadencia de fundición por nivel."
+      "description": "Revestimiento de crisoles y cucharas. +10 % de cadencia de fundición por nivel."
     },
     {
       "id": "upg.refinery.catalyst",
@@ -293,7 +293,7 @@
       ],
       "unlock": "unl.lines.refinery",
       "order": 90,
-      "description": "Lechos catalíticos regenerados en columnas y reactores. +8% de rendimiento de refinería por nivel."
+      "description": "Lechos catalíticos regenerados en columnas y reactores. +8 % de rendimiento de refinería por nivel."
     },
     {
       "id": "upg.heavy.proof",
@@ -324,7 +324,7 @@
       ],
       "unlock": "unl.lines.heavy",
       "order": 100,
-      "description": "Calibres de control y cronógrafo en cada línea pesada. −15% de rechazo en banco por nivel."
+      "description": "Calibres de control y cronógrafo en cada línea pesada. −15 % de rechazo en banco por nivel."
     },
     {
       "id": "upg.explosives.safety",
@@ -355,7 +355,7 @@
       ],
       "unlock": "unl.lines.explosives",
       "order": 110,
-      "description": "Merlones, puestas a tierra y procedimientos de dos operarios. −20% de riesgo de accidente por nivel."
+      "description": "Merlones, puestas a tierra y procedimientos de dos operarios. −20 % de riesgo de accidente por nivel."
     },
     {
       "id": "upg.explosives.mixers",
@@ -382,7 +382,7 @@
       ],
       "unlock": "unl.lines.explosives",
       "order": 120,
-      "description": "Calderas de fusión con agitación continua. +10% de cadencia de la planta de explosivos por nivel."
+      "description": "Calderas de fusión con agitación continua. +10 % de cadencia de la planta de explosivos por nivel."
     },
     {
       "id": "upg.power.shedding",
@@ -436,7 +436,7 @@
       ],
       "unlock": "unl.power.grid",
       "order": 140,
-      "description": "Calibrado de bombas e inyectores de los grupos electrógenos. −8% de consumo de gasóleo por nivel."
+      "description": "Calibrado de bombas e inyectores de los grupos electrógenos. −8 % de consumo de gasóleo por nivel."
     },
     {
       "id": "upg.maintenance.lube",
@@ -463,7 +463,7 @@
       ],
       "unlock": "unl.lines.press",
       "order": 150,
-      "description": "Engrase centralizado y cambio de aceite por turno en todas las líneas. −10% de desgaste por ciclo y nivel."
+      "description": "Engrase centralizado y cambio de aceite por turno en todas las líneas. −10 % de desgaste por ciclo y nivel."
     },
     {
       "id": "upg.maintenance.workshop",
@@ -490,7 +490,7 @@
       ],
       "unlock": "unl.lines.press",
       "order": 160,
-      "description": "Banco de ajuste, polipastos y utillaje de desmontaje junto a las líneas. −15% del tiempo de mantenimiento y reparación por nivel."
+      "description": "Banco de ajuste, polipastos y utillaje de desmontaje junto a las líneas. −15 % del tiempo de mantenimiento y reparación por nivel."
     },
     {
       "id": "upg.recycling.sorting",
@@ -517,7 +517,7 @@
       ],
       "unlock": "unl.recycling",
       "order": 170,
-      "description": "Clasificación por lote y calibre antes del tambor: menos descarte en el recalibrado. +5% de vainas recuperadas por nivel."
+      "description": "Clasificación por lote y calibre antes del tambor: menos descarte en el recalibrado. +5 % de vainas recuperadas por nivel."
     },
     {
       "id": "upg.recycling.liaison",
@@ -544,7 +544,7 @@
       ],
       "unlock": "unl.recycling",
       "order": 175,
-      "description": "Oficial de enlace en los puestos de mando de sector: la recogida de vainas se organiza por turno. +25% por remesa y nivel."
+      "description": "Oficial de enlace en los puestos de mando de sector: la recogida de vainas se organiza por turno. +25 % por remesa y nivel."
     },
     {
       "id": "upg.storage.dock",
@@ -571,7 +571,7 @@
       ],
       "unlock": "unl.palletizing",
       "order": 45,
-      "description": "Andén ampliado con cubierta de chapa. +25% de posiciones de palé por nivel."
+      "description": "Andén ampliado con cubierta de chapa. +25 % de posiciones de palé por nivel."
     },
     {
       "id": "upg.dock.crew",
@@ -625,7 +625,7 @@
       ],
       "unlock": "unl.palletizing",
       "order": 185,
-      "description": "Carretillas recuperadas y puestas a punto en taller. +20% de cadencia de muelle por nivel."
+      "description": "Carretillas recuperadas y puestas a punto en taller. +20 % de cadencia de muelle por nivel."
     },
     {
       "id": "upg.fleet.yard",
@@ -706,7 +706,7 @@
       ],
       "unlock": "unl.routes",
       "order": 194,
-      "description": "Bomba y mangueras recuperadas de una estación de servicio. +50% de caudal de repostaje por nivel."
+      "description": "Bomba y mangueras recuperadas de una estación de servicio. +50 % de caudal de repostaje por nivel."
     },
     {
       "id": "upg.fleet.repair",
@@ -760,7 +760,7 @@
       ],
       "unlock": "unl.routes",
       "order": 198,
-      "description": "Gato hidráulico, soldadura y llaves de impacto recuperadas. +25% de ritmo de reparación y revisión por nivel."
+      "description": "Gato hidráulico, soldadura y llaves de impacto recuperadas. +25 % de ritmo de reparación y revisión por nivel."
     },
     {
       "id": "upg.roads.sappers",
@@ -818,7 +818,7 @@
       ],
       "unlock": "unl.roadworks",
       "order": 202,
-      "description": "Motoniveladora y rodillo recuperados del parque de obras públicas. +25% de ritmo en obras de vías por nivel."
+      "description": "Motoniveladora y rodillo recuperados del parque de obras públicas. +25 % de ritmo en obras de vías por nivel."
     },
     {
       "id": "upg.salvage.team",
@@ -876,7 +876,7 @@
       ],
       "unlock": "unl.salvage",
       "order": 212,
-      "description": "Pluma telescópica y plataforma de arrastre. +50% de carga y de ritmo de carga de los equipos por nivel."
+      "description": "Pluma telescópica y plataforma de arrastre. +50 % de carga y de ritmo de carga de los equipos por nivel."
     },
     {
       "id": "upg.salvage.eod",
@@ -907,7 +907,7 @@
       ],
       "unlock": "unl.salvage",
       "order": 214,
-      "description": "Detectores, ganchos y cargas de contraminado para cada equipo. Localizar una trampa antes de tocar los restos pasa del 40% al 80%."
+      "description": "Detectores, ganchos y cargas de contraminado para cada equipo. Localizar una trampa antes de tocar los restos pasa del 40 % al 80 %."
     },
     {
       "id": "upg.radio.operators",
@@ -961,7 +961,7 @@
       ],
       "unlock": "unl.transit",
       "order": 222,
-      "description": "Equipos de mayor potencia y antenas de mástil en estaciones y vehículos. +20% de alcance de toda la red por nivel."
+      "description": "Equipos de mayor potencia y antenas de mástil en estaciones y vehículos. +20 % de alcance de toda la red por nivel."
     },
     {
       "id": "upg.radio.signals",
@@ -1019,7 +1019,7 @@
       ],
       "unlock": "unl.tab.front",
       "order": 300,
-      "description": "Martillos neumáticos, motosierras y un grupo electrógeno por sector. +25% de ritmo en reparación y construcción de posiciones por nivel."
+      "description": "Martillos neumáticos, motosierras y un grupo electrógeno por sector. +25 % de ritmo en reparación y construcción de posiciones por nivel."
     },
     {
       "id": "upg.front.optics",
@@ -1046,7 +1046,7 @@
       ],
       "unlock": "unl.tab.front",
       "order": 302,
-      "description": "Visores de intensificación de luz recuperados y prismáticos de campaña para los puestos de vigilancia. +12% de vigilancia en todos los accesos por nivel."
+      "description": "Visores de intensificación de luz recuperados y prismáticos de campaña para los puestos de vigilancia. +12 % de vigilancia en todos los accesos por nivel."
     },
     {
       "id": "upg.front.engineers",
@@ -1140,7 +1140,7 @@
       ],
       "unlock": "unl.tab.front",
       "order": 308,
-      "description": "Un sanitario con material de cura por sector y una ambulancia de evacuación. Heridos de alta un 30% antes y un 10% menos de bajas por nivel."
+      "description": "Un sanitario con material de cura por sector y una ambulancia de evacuación. Heridos de alta un 30 % antes y un 10 % menos de bajas por nivel."
     },
     {
       "id": "upg.front.barracks",

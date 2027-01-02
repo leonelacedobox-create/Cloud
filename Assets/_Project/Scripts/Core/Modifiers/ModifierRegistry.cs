@@ -56,7 +56,7 @@ namespace Retaguardia.Core.Modifiers
                 case ModifierKind.Add:
                     return Stat + " " + (Value >= 0 ? "+" : string.Empty) + Value.ToString("0.##", CultureInfo.InvariantCulture);
                 case ModifierKind.Percent:
-                    return Stat + " " + (Value >= 0 ? "+" : string.Empty) + (Value * 100).ToString("0.#", CultureInfo.InvariantCulture) + "%";
+                    return Stat + " " + (Value >= 0 ? "+" : string.Empty) + (Value * 100).ToString("0.#", CultureInfo.InvariantCulture) + " %";
                 default:
                     return Stat + " x" + Value.ToString("0.###", CultureInfo.InvariantCulture);
             }

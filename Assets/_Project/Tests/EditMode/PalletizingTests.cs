@@ -132,7 +132,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(SectionResult.Done, cmd.Result);
             Assert.AreEqual(0.30, Magazine.SectionOf(Id(ItemKeys.Box9)), 1e-12);
             Assert.AreEqual(840, Magazine.CommonCapacity, 1e-9, "1200 kg − 30 % reservado.");
-            Assert.IsTrue(Logged("POLVORÍN: SECCIÓN RESERVADA PARA CAJAS 9MM AL 30% (360 KG). ZONA COMÚN 70%"));
+            Assert.IsTrue(Logged("POLVORÍN: SECCIÓN RESERVADA PARA CAJAS 9MM AL 30 % (360 KG). ZONA COMÚN 70 %"));
 
             // Munición suelta hasta llenar la zona común (840 kg).
             SetAmount(ItemKeys.Ammo9, 30000);
@@ -156,10 +156,10 @@ namespace Retaguardia.Tests
             model.Refresh(_game);
             FacilityPanel panel = model.Facilities.Single(f => f.Id == "fac.base.magazine");
             Assert.AreEqual(0.30, panel.Reserved, 1e-12);
-            StringAssert.StartsWith("SECCIONES 30% · ZONA COMÚN 840 KG, 100% OCUPADA", panel.SectionsText);
+            StringAssert.StartsWith("SECCIONES 30 % · ZONA COMÚN 840 KG, 100 % OCUPADA", panel.SectionsText);
             Assert.AreEqual(FillState.Full, panel.CommonState);
             StoredItemRow box = panel.Items.Single(r => r.ItemKey == ItemKeys.Box9);
-            Assert.AreEqual("SECCIÓN 30% · 360 KG", box.SectionText);
+            Assert.AreEqual("SECCIÓN 30 % · 360 KG", box.SectionText);
             Assert.AreEqual(270 / 360.0, box.SectionFill, 1e-9);
             Assert.AreEqual(0.35, WarehouseModel.SteppedSection(box, +1), 1e-12);
             StoredItemRow ammo = panel.Items.Single(r => r.ItemKey == ItemKeys.Ammo762);
@@ -177,12 +177,12 @@ namespace Retaguardia.Tests
             Assert.AreEqual(SectionResult.Clipped, clipped.Result);
             Assert.AreEqual(0.60, clipped.Granted, 1e-12);
             Assert.AreEqual(0.90, Magazine.TotalReserved, 1e-12);
-            Assert.IsTrue(Logged("RECORTADA: EL 10% DEL DEPÓSITO QUEDA COMO ZONA COMÚN"));
+            Assert.IsTrue(Logged("RECORTADA: EL 10 % DEL DEPÓSITO QUEDA COMO ZONA COMÚN"));
             Assert.AreEqual(0, Magazine.MaxSectionFor(Id(ItemKeys.Primer)), 1e-12);
             Assert.AreEqual(SectionResult.NoChange, Run(new SetStorageSectionCommand(Base, ItemKeys.Box9, 0.30)).Result);
             Assert.AreEqual(SectionResult.Invalid, Run(new SetStorageSectionCommand(Base, ItemKeys.Dossiers, 0.2)).Result, "El archivo no tiene capacidad compartida.");
             Assert.AreEqual(SectionResult.Done, Run(new SetStorageSectionCommand(Base, ItemKeys.Box9, 0)).Result);
-            Assert.IsTrue(Logged("POLVORÍN: SECCIÓN DE CAJAS 9MM SUPRIMIDA. ZONA COMÚN 40%"));
+            Assert.IsTrue(Logged("POLVORÍN: SECCIÓN DE CAJAS 9MM SUPRIMIDA. ZONA COMÚN 40 %"));
             Assert.AreEqual(0.60, Magazine.TotalReserved, 1e-12);
         }
 
@@ -381,7 +381,7 @@ namespace Retaguardia.Tests
             Assert.IsTrue(model.Visible);
             Assert.AreEqual("CARGA LISTA: 13 PALÉS · 4.4 T · 312 CAJAS", model.ManifestText);
             Assert.AreEqual("EXPEDICIÓN: CAMIÓN 6X6 ×2 (12 PALÉS POR VEHÍCULO) O CAMIONETA 4X4 ×6 (2 PALÉS POR VEHÍCULO)", model.VehiclesText);
-            Assert.AreEqual("MUELLE 13 / 16 POSICIONES (81%)", model.PositionsText);
+            Assert.AreEqual("MUELLE 13 / 16 POSICIONES (81 %)", model.PositionsText);
             Assert.AreEqual("EN ESPERA DE CARGA · 0/1 EQUIPOS OCUPADOS", model.StatusText);
             Assert.AreEqual(6, model.Rules.Count);
             PalletRuleRow nine = model.Rules[0];

@@ -136,7 +136,7 @@ namespace Retaguardia.Industry.Diagnostics
                     switch (d.RootRoom)
                     {
                         case RoomLimit.StockLimit:
-                            return "LÍMITE DE STOCK DE " + item + " ALCANZADO";
+                            return "LÍMITE DE EXISTENCIAS DE " + item + " ALCANZADO";
                         case RoomLimit.Facility:
                             return (d.RootPlace ?? "DEPÓSITO") + " AL " + Percent(d.RootFill) + " (TOPE DE PRIORIDAD " + d.RootPriority.ToLabel() + "): SIN ESPACIO PARA " + item;
                         default:
@@ -200,7 +200,7 @@ namespace Retaguardia.Industry.Diagnostics
                     switch (d.RootRoom)
                     {
                         case RoomLimit.StockLimit:
-                            return "ELEVAR O RETIRAR EL LÍMITE DE STOCK DE " + item;
+                            return "ELEVAR O RETIRAR EL LÍMITE DE EXISTENCIAS DE " + item;
                         case RoomLimit.Facility:
                             return "DESPEJAR O AMPLIAR " + (d.RootPlace ?? "EL DEPÓSITO");
                         default:

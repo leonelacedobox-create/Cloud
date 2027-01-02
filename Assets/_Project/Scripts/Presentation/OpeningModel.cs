@@ -153,7 +153,7 @@ namespace Retaguardia.Presentation
             for (int i = 0; i < total; i++)
             {
                 OpeningDefinition d = plan.Stages[i];
-                string mark = !s.Linked ? "·" : i < s.Stage ? "✓" : i == s.Stage ? "▶" : "·";
+                string mark = !s.Linked ? "·" : i < s.Stage ? "■" : i == s.Stage ? "▶" : "·";
                 string when = s.Linked ? "DESDE " + RearPersonnelState.When(s.DueAt(d)) : "ENLACE + " + Elapsed(d.After);
                 _stages.Add(mark + " " + d.Name + " · " + when + " · " + (d.Effects.Count > 0 ? d.Legend : "SIN APOYO") + (d.Conditions.Count > 0 ? " · CON " + d.Requirement : string.Empty));
             }

@@ -435,7 +435,7 @@ namespace Retaguardia.Tests.EditMode
             Assert.AreEqual(c.Y(c.Count - 1), c.FitY1, 1e-5f, "La recta pasa por los puntos de una serie lineal.");
             Assert.That(c.ValueTicks.Select(t => t.Label), Is.EqualTo(new[] { "0", "250", "500", "750", "1000" }));
             Assert.AreEqual(m.Chart.ValueTicks.Count, 5);
-            StringAssert.StartsWith("MÍN 700 · MÁX 810", m.StatsText);
+            StringAssert.StartsWith("MÍN. 700 · MÁX. 810", m.StatsText);
 
             m.HoverAt(1f);
             Assert.AreEqual(c.Count - 1, m.Hover);

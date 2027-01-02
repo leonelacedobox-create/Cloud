@@ -217,7 +217,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual("OEJ", _board.OriginOf("exo:exo.night").Abbr);
             Assert.AreEqual("PER", _board.OriginOf("per.mechanic").Abbr);
             Assert.AreEqual("CMB", _board.OriginOf("fuel:perimeter").Abbr);
-            Assert.AreEqual("PRS", _board.OriginOf("prs:archive").Abbr);
+            Assert.AreEqual("AAM", _board.OriginOf("prs:archive").Abbr);
             Assert.AreEqual("OTR", _board.OriginOf("zz.unknown").Abbr, "Sin origen catalogado, a la recogida.");
             BoardIndicator speed = _board.FindIndicator("ind.speed"), watch = _board.FindIndicator("combat.watch");
             BoardIndicator casualties = _board.FindIndicator("combat.casualties"), morale = _board.FindIndicator("personnel.morale");
@@ -345,7 +345,7 @@ namespace Retaguardia.Tests
             StringAssert.EndsWith(": ÁRBOL PERMANENTE +3.0 %", _board.Changes[0].Text);
             Assert.AreEqual(100 * 1.5 * 0.25 / 6, _board.FindArea("dbd.area.fre").Score, 1e-9);
             BoardArea fre = _board.FindArea("dbd.area.fre"), ret = _board.FindArea("dbd.area.ret");
-            Assert.Greater(_board.FindIndicator("research.speed").ByOrigin[OriginAt("PRS")], 0, "El archivo bonifica la investigación del Alto Mando.");
+            Assert.Greater(_board.FindIndicator("research.speed").ByOrigin[OriginAt("AAM")], 0, "El archivo bonifica la investigación del Alto Mando.");
             Assert.Greater(ret.Score, fre.Score, "Con esa bonificación permanente, Mando y Retaguardia puntúa por encima del Frente.");
             Assert.AreEqual("tre.fre.watch", _board.RecommendationId, "Sostenimiento no tiene medida útil al alcance: el Frente sigue siendo el más débil que puede corregirse.");
             Assert.AreEqual("ADOPTAR INSTRUCCIÓN DE CENTINELAS R2 POR 6 EXD", _board.RecommendationTitle());

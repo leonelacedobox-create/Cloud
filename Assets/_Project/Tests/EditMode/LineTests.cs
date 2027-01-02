@@ -297,9 +297,9 @@ namespace Retaguardia.Tests
             Assert.AreEqual(100, Amount(ItemKeys.Ammo9), 1e-9);
             Assert.AreEqual(100, _game.Context.Counters.Get(ProductionCounters.Wasted), 1e-9, "El ciclo cargado se pierde por encima del límite.");
             Assert.AreEqual(LineStatus.OutputBlocked, line.Status);
-            Assert.AreEqual("LÍMITE DE STOCK ALCANZADO EN CARTUCHOS 9MM", line.Detail);
+            Assert.AreEqual("LÍMITE DE EXISTENCIAS ALCANZADO EN CARTUCHOS 9MM", line.Detail);
             Seconds(ProductionLine.StallReportSeconds + 1);
-            Assert.IsTrue(_game.Log.FindLatestContaining("PRN-1 (PRENSA AUTOMÁTICA 9MM) DETENIDA: LÍMITE DE STOCK ALCANZADO EN CARTUCHOS 9MM").IsValid);
+            Assert.IsTrue(_game.Log.FindLatestContaining("PRN-1 (PRENSA AUTOMÁTICA 9MM) DETENIDA: LÍMITE DE EXISTENCIAS ALCANZADO EN CARTUCHOS 9MM").IsValid);
         }
 
         [Test]
@@ -489,7 +489,7 @@ namespace Retaguardia.Tests
             Seconds(1);
             var dashboard = new ProductionDashboardModel();
             dashboard.Refresh(_game);
-            Assert.AreEqual("LÍNEAS: 0 EN MARCHA · 1 DETENIDA · 0 EN TOPE · 1 MÁQUINAS · DESGASTE MEDIO 0%", dashboard.LinesText);
+            Assert.AreEqual("LÍNEAS: 0 EN MARCHA · 1 DETENIDA · 0 EN TOPE · 1 MÁQUINAS · DESGASTE MEDIO 0 %", dashboard.LinesText);
             StringAssert.StartsWith("CUELLO DE BOTELLA: FULMINANTES", dashboard.BottleneckText);
         }
     }

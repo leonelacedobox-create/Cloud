@@ -311,7 +311,7 @@ namespace Retaguardia.UI
                     StoredItemRow r = row();
                     if (r != null) stepSection(r, +1);
                 }, "stored__step"));
-                hints.Attach(_sectionControls, () => "SECCIÓN: PARTE DEL DEPÓSITO RESERVADA A ESTE ARTÍCULO (PASOS DEL 5%, HASTA EL 90% ENTRE TODAS). LO QUE OCUPA DENTRO NO COMPITE CON LA ZONA COMÚN.");
+                hints.Attach(_sectionControls, () => "SECCIÓN: PARTE DEL DEPÓSITO RESERVADA A ESTE ARTÍCULO (PASOS DEL 5 %, HASTA EL 90 % ENTRE TODAS). LO QUE OCUPA DENTRO NO COMPITE CON LA ZONA COMÚN.");
                 controls.Add(_sectionControls);
                 Root.Add(controls);
             }

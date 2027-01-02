@@ -141,7 +141,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(14, c.IncidentBoard.Mean, 1e-9);
             Assert.AreEqual(6, c.IncidentBoard.Gap);
             Assert.AreEqual(2, c.IncidentBoard.MaxOpen);
-            CollectionAssert.AreEqual(new[] { "CIV", "FUE", "SUB", "LOT", "PTE", "DEP", "ENL", "MOV", "BRE", "FIE", "VIV" }, c.IncidentKinds.Select(d => d.Abbr).ToArray());
+            CollectionAssert.AreEqual(new[] { "CIV", "CNI", "SUB", "LOT", "PTE", "DEP", "ENL", "MOV", "BRE", "FIE", "VIV" }, c.IncidentKinds.Select(d => d.Abbr).ToArray());
             foreach (IncidentDefinition d in c.IncidentKinds)
             {
                 Assert.IsTrue(d.Options.Count >= 2 && d.Options.Count <= 3, d.Id);

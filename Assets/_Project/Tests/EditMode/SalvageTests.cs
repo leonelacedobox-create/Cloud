@@ -182,7 +182,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(0.3, site.At, 1e-9);
             Assert.AreEqual("APARTADOS AL DESPEJAR EL CORTE", site.Origin);
             Assert.GreaterOrEqual(site.InitialKg, 180);
-            Assert.IsTrue(Logged("RESTOS EN RUTA Nº " + site.Number + ": RESTOS CALCINADOS DE CONVOY EN AUTOVÍA A-3") || Logged("RESTOS EN RUTA Nº " + site.Number));
+            Assert.IsTrue(Logged("RESTOS EN RUTA N.º " + site.Number + ": RESTOS CALCINADOS DE CONVOY EN AUTOVÍA A-3") || Logged("RESTOS EN RUTA N.º " + site.Number));
             MapIncident mark = _game.Context.Services.Get<MapIncidentLog>().Incidents.Last(i => i.Kind == MapIncidentKind.Salvage);
             Assert.AreEqual("rt.a3", mark.EdgeId);
             Assert.AreEqual("RESTOS EN RUTA", MapIncidents.Label(MapIncidentKind.Salvage));
@@ -549,7 +549,7 @@ namespace Retaguardia.Tests
             Assert.AreNotEqual(revision, model.StructureRevision, "Restos nuevos: se reconstruye el panel.");
             SalvageSiteRow row = model.Sites.Single();
             Assert.AreEqual(site.Number, row.Number);
-            StringAssert.StartsWith("RESTOS CALCINADOS Nº " + site.Number, row.Title);
+            StringAssert.StartsWith("RESTOS CALCINADOS N.º " + site.Number, row.Title);
             StringAssert.Contains("(DIN–PN) A 4 KM DE DIN · PRUEBA", row.WhereText);
             StringAssert.StartsWith("14 KM POR DIN · ", row.TripText);
             StringAssert.Contains("DE CARGA", row.TripText);
@@ -565,7 +565,7 @@ namespace Retaguardia.Tests
             Assert.IsFalse(model.Sites.Single().CanDiscard);
             SalvageTeamRow team = model.Teams.Single();
             Assert.AreEqual(SalvageTeamPhase.Outbound, team.Phase);
-            StringAssert.StartsWith("HACIA RESTOS CALCINADOS Nº", team.DetailText);
+            StringAssert.StartsWith("HACIA RESTOS CALCINADOS N.º", team.DetailText);
             Assert.IsTrue(team.CanRecall);
             Minutes(10);
             model.Refresh(_game);

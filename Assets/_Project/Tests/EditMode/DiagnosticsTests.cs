@@ -351,7 +351,7 @@ namespace Retaguardia.Tests
                 Assert.AreEqual(RootCause.Storage, d.Root, d.Line.Callsign);
                 Assert.AreEqual(RoomLimit.Facility, d.RootRoom);
                 Assert.AreEqual(FillPriority.Normal, d.RootPriority);
-                StringAssert.StartsWith("PATIO DE ACOPIO AL 100% (TOPE DE PRIORIDAD NORMAL): SIN ESPACIO PARA LATÓN", DiagnosisText.Root(d, _eco.Catalog));
+                StringAssert.StartsWith("PATIO DE ACOPIO AL 100 % (TOPE DE PRIORIDAD NORMAL): SIN ESPACIO PARA LATÓN", DiagnosisText.Root(d, _eco.Catalog));
                 Assert.AreEqual(RemedyKind.FillPriority, d.Remedy, "Con prioridad ALTA el latón gana el tramo final del patio.");
                 Assert.AreEqual("PRIORIDAD DE LLENADO ALTA PARA LATÓN EN PATIO DE ACOPIO", DiagnosisText.Remedy(d, _eco.Catalog));
                 Assert.IsTrue(d.Executable);
@@ -386,8 +386,8 @@ namespace Retaguardia.Tests
             Minutes(2);
             Assert.AreEqual(RoomLimit.StockLimit, _eco.Base.NoRoomReason(brass));
             Assert.AreEqual(RoomLimit.StockLimit, _diag.Of(press).RootRoom);
-            Assert.AreEqual("LÍMITE DE STOCK DE LATÓN ALCANZADO", DiagnosisText.Root(_diag.Of(press), _eco.Catalog));
-            Assert.AreEqual("ELEVAR O RETIRAR EL LÍMITE DE STOCK DE LATÓN", DiagnosisText.Remedy(_diag.Of(foundry), _eco.Catalog));
+            Assert.AreEqual("LÍMITE DE EXISTENCIAS DE LATÓN ALCANZADO", DiagnosisText.Root(_diag.Of(press), _eco.Catalog));
+            Assert.AreEqual("ELEVAR O RETIRAR EL LÍMITE DE EXISTENCIAS DE LATÓN", DiagnosisText.Remedy(_diag.Of(foundry), _eco.Catalog));
         }
 
         [Test]

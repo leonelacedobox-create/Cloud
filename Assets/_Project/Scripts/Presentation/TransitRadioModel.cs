@@ -26,13 +26,13 @@ namespace Retaguardia.Presentation
         /// <summary>"EN CONTACTO · SEÑAL 74 %" / "SIN CONTACTO DESDE LAS 0814 (22 MIN) · 3 PARTES RETENIDOS".</summary>
         public string ContactText { get; internal set; } = string.Empty;
 
-        /// <summary>"ÚLTIMO PARTE 0814 (HACE 12 MIN): PASO POR DIN. ETA 0832".</summary>
+        /// <summary>"ÚLTIMO PARTE 0814 (HACE 12 MIN): PASO POR DIN. LLEGADA 0832".</summary>
         public string LastText { get; internal set; } = string.Empty;
 
         /// <summary>"POSICIÓN CONOCIDA: NACIONAL N-1 (SIN NOVEDAD) · DESTINO PN".</summary>
         public string KnownText { get; internal set; } = string.Empty;
 
-        /// <summary>"ETA 0832 · +20 MIN SOBRE LO PREVISTO".</summary>
+        /// <summary>"LLEGADA 0832 · +20 MIN SOBRE LO PREVISTO".</summary>
         public string EtaText { get; internal set; } = string.Empty;
 
         /// <summary>Minutos desde el último parte cursado.</summary>
@@ -50,7 +50,7 @@ namespace Retaguardia.Presentation
         public string RequestBlock { get; internal set; } = string.Empty;
     }
 
-    /// <summary>Línea del tráfico de la red: "0814 ← CONVOY-3 · PASO: PASO POR DIN. ETA 0832".</summary>
+    /// <summary>Línea del tráfico de la red: "0814 ← CONVOY-3 · PASO: PASO POR DIN. LLEGADA 0832".</summary>
     public sealed class TransitTrafficRow
     {
         public int Number { get; internal set; }
@@ -278,7 +278,7 @@ namespace Retaguardia.Presentation
                 long late = t.EtaReported >= 0 && t.EtaPlanned >= 0 ? t.EtaReported - t.EtaPlanned : 0;
                 row.Delayed = late >= TransitRadioState.DelayMinutes;
                 row.EtaText = t.KnownEta >= 0
-                    ? "ETA " + TransitRadio.Clock(context, t.KnownEta) + (late > 0 ? " · +" + late + " MIN SOBRE LO PREVISTO" : string.Empty)
+                    ? "LLEGADA " + TransitRadio.Clock(context, t.KnownEta) + (late > 0 ? " · +" + late + " MIN SOBRE LO PREVISTO" : string.Empty)
                     : string.Empty;
                 string block = string.Empty;
                 if (t.Requested) block = "PETICIÓN EN CURSO";
@@ -305,7 +305,7 @@ namespace Retaguardia.Presentation
             }
         }
 
-        /// <summary>"0814 ← CONVOY-3 · PASO: PASO POR DIN. ETA 0832" (← parte recibido; → mensaje de RETAGUARDIA).</summary>
+        /// <summary>"0814 ← CONVOY-3 · PASO: PASO POR DIN. LLEGADA 0832" (← parte recibido; → mensaje de RETAGUARDIA).</summary>
         public static string TrafficLine(SimulationContext context, TransitMessage m)
         {
             var sb = new StringBuilder(TransitRadio.Clock(context, m.Delivered >= 0 ? m.Delivered : m.Created)).Append(m.Outbound ? " → " : " ← ").Append(m.Unit)

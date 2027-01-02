@@ -1,5 +1,79 @@
 # Registro de cambios
 
+## 0.0.94: Pulido final de textos militares
+
+- **Norma de redacción** (`style.json`, `Data.StyleCatalog`, `StyleValidator`):
+  - Cinco secciones: TONO, ORTOGRAFÍA, VOCABULARIO, CIFRAS Y UNIDADES, y ABREVIATURAS Y CÓDIGOS.
+  - 70 formas vetadas, cada una con la forma que se usa en su lugar:
+    - anglicismos y jerga de videojuego: STOCK, ITEM, SLOT, TICK, BONUS, UPGRADE, COOLDOWN, WAVE, LOOT, SPAWN, ETA y otros;
+    - palabras escritas sin su tilde: LOGISTICA, VEHICULO, MUNICION, LINEA, DEBIL y otras.
+  - Diez patrones:
+    - -CIÓN sin tilde;
+    - millares con coma;
+    - calibre separado de la cifra;
+    - % pegado a la cifra;
+    - HRS;
+    - MÍN. y MÁX. sin punto;
+    - Nº;
+    - espacio antes de la puntuación;
+    - tres puntos.
+  - 16 homógrafos que difieren solo en la tilde y son correctos los dos: PERDIDA y PÉRDIDA, CAMBIO y CAMBIÓ, MIN y MÍN, entre otros.
+  - Literales exentos: el identificador del formato de archivo y los archivos que enumeran las propias formas vetadas.
+  - El validador rechaza:
+    - una expresión que no compila;
+    - un homógrafo que difiere en algo más que la tilde;
+    - una forma vetada y admitida a la vez;
+    - una familia sobre un campo que no existe;
+    - secciones sin reglas.
+- **Cuadro de abreviaturas**:
+  - Once familias leen 285 abreviaturas de los documentos que citan: material, indicativos, unidades, niveles, órdenes, áreas, renglones del registro, series de tendencia, resumen de ausencia, ficha técnica y empleos.
+  - Regla de los códigos: empiezan por la inicial de una palabra significativa del nombre, y el resto de sus letras siguen en orden (CMB en COMBUSTIBLE, PSP en PRODUCCIÓN SIN PARADAS).
+  - Regla de los truncamientos: la palabra se corta y se conserva su tilde (MÁQ., INTEG.). Cada palabra se abrevia de una sola manera.
+  - La misma abreviatura no nombra dos conceptos, salvo que el cuadro lo respalde.
+  - 32 entradas de cuadro para unidades, redes de radio, eslabones de la cadena, teclas y siglas compartidas.
+- **Renombrados en el catálogo** (cada código antiguo incumplía la regla o chocaba con otro):
+  - Cajas: B09/B55/B76/B12/BAT/BMO pasan a CJ09/CJ55/CJ76/CJ12/CJAT/CJMO.
+  - Cámara de víveres VIV, patio de acopio PAC y polvorín PVN: dejan de chocar con los palés AT y la pólvora.
+  - Conato de incendio CNI; PRODUCCIÓN SIN PARADAS PSP; vigilancia VRC; patrulla motorizada PTM.
+  - Archivo del Alto Mando AAM, contratos CAM y reconocimiento RCN en el cuadro de mando.
+  - Helada HLD, ALERTA MÁXIMA AMX, repliegue RPL, CRUZ AL MÉRITO MILITAR CMM.
+  - Diecisiete abreviaturas del Registro y otras tantas de TENDENCIAS pasan a truncamientos con punto: MUN., MÁQ., INTEG., M.RET., etc.
+  - Renglones de ausencia CAÍDOS, y COMB., DETENC., PERD. e INTEG. en la ficha técnica.
+- **Textos corregidos en toda la consola**:
+  - Tanto por ciento separado de la cifra en 25 formatos de código y en cuatro catálogos («76 %»).
+  - Millares con espacio en todos los formatos (1 200, 52 800), antes con punto en cinco estados y con coma en la notación completa.
+  - LÍMITE DE STOCK pasa a LÍMITE DE EXISTENCIAS. ETA pasa a LLEGADA en la red de tránsito.
+  - Calibre unido a la cifra (9MM, 81MM, 7.62MM).
+  - N.º, MÍN. y MÁX. con punto; infinito como MÁX.
+  - × en lugar de ✕ y ■ en lugar de ✓.
+  - Pestañas compactas como truncamientos: IND., LOG., PERS., INV., DOCT., ARCH., HON., TEND.
+  - Red de combate CBT y eslabón FAB en la cadena de suministro.
+  - La ranura de origen se nombra RANURA DE ORIGEN, no SAVE-ORIGEN.
+  - Fuentes del glosario con nombre en castellano: SECTORES, EMPLEOS, ARTÍCULOS y las demás.
+- **Ayuda: ABREVIATURAS Y CÓDIGOS**:
+  - Sección general del glosario, sin pestaña.
+  - Términos NORMA DE REDACCIÓN y CUADRO DE ABREVIATURAS.
+  - 135 fichas derivadas del cuadro. Cada una da el significado y qué nombra: «Orden ejecutiva del mando.», «Columna del Registro de campaña.».
+  - Solo reclaman el código: el significado sigue siendo prosa.
+  - Cada ficha cuelga del término CUADRO DE ABREVIATURAS, y la sección remite a FICHA TÉCNICA y TRC: el glosario sigue siendo un solo grupo de 401 fichas.
+  - Un código con término o ficha propia (TRC, indicativos de sector) no se repite.
+- **Censo de textos** (`Presentation.StyleGuide`, `TextCensus`):
+  - La guía aplica el tono y la norma a un texto completo o a un fragmento de código.
+  - El censo recorre:
+    - los catálogos, campo a campo;
+    - los literales de las 580 fuentes de Scripts, con cadenas literales e interpoladas y sin comentarios;
+    - los modelos de la consola, por reflexión;
+    - el diario.
+  - Informa de faltas, de parejas de formas que difieren en la tilde sin declarar y de códigos cortos sin cuadro.
+- **Pruebas**:
+  - `StyleTests`: norma y cuadro cargados, cada falta con su regla y su corrección, textos militares que pasan, fragmentos y extractor de literales, reglas de códigos y truncamientos, validador con siete mutaciones, y censo de catálogos y fuentes sin faltas.
+  - Glosario: diez secciones, 113 términos y 288 fichas.
+  - Las pruebas existentes, ajustadas a los nuevos textos y códigos.
+- **Escenario `Wording`**:
+  - Censo estático: 2 990 textos de catálogo y 8 008 literales, con cero faltas, cero variantes y cero códigos sin cuadro. Ninguna falta en las abreviaturas.
+  - 145 códigos explicados en la ayuda.
+  - Campaña de tres jornadas con 72 recorridos de la consola por las 11 pestañas, 1 644 fichas de ayuda, la paleta y 36 fichas técnicas. Se censan 12 961 textos de consola y diario, sin una falta.
+
 ## 0.0.93: Auditoría completa de persistencia y migración
 
 - **Catálogo de persistencia** (`persistence.json`, `Data.PersistenceCatalog`, `PersistenceValidator`):

@@ -150,7 +150,7 @@ namespace Retaguardia.Presentation
                 }
 
                 r.Progress = r.Granted ? 1 : progress;
-                r.ConditionText = r.Granted ? "CONCEDIDA" : sb.ToString() + " (" + (progress * 100).ToString("0", CultureInfo.InvariantCulture) + "%)";
+                r.ConditionText = r.Granted ? "CONCEDIDA" : sb.ToString() + " (" + (progress * 100).ToString("0", CultureInfo.InvariantCulture) + " %)";
             }
 
             if (_unlocks.Count > row) _unlocks.RemoveRange(row, _unlocks.Count - row);

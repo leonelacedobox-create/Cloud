@@ -20,7 +20,7 @@ namespace Retaguardia.UI
     {
         private static readonly RadioFilter[] Filters = { RadioFilter.All, RadioFilter.Priority, RadioFilter.Critical };
         private static readonly string[] FilterLabels = { "TODO", "PRIORITARIOS", "CRÍTICOS" };
-        private static readonly string[] NetLabels = { "SIS", "MDO", "IND", "LOG", "CMB", "INT", "DOC" };
+        private static readonly string[] NetLabels = { "SIS", "MDO", "IND", "LOG", "CBT", "INT", "DOC" };
 
         /// <summary>Anotaciones del libro a la vista sobre el tráfico en vivo.</summary>
         private const int PinnedShown = 3;
@@ -305,7 +305,7 @@ namespace Retaguardia.UI
             Ui.Toggle(_allNets, "cc-button--selected", _model.Channels == LogChannelMask.All);
             _clearSearch.style.display = _model.Query.IsEmpty ? DisplayStyle.None : DisplayStyle.Flex;
             _origin.style.display = _model.Origin.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-            if (_model.Origin.Length > 0) _origin.text = "ORIGEN: " + _model.Origin + " ✕";
+            if (_model.Origin.Length > 0) _origin.text = "ORIGEN: " + _model.Origin + " ×";
             if (!_typing && _search.value != _model.Search) _search.SetValueWithoutNotify(_model.Search);
             RefreshPins();
             RefreshDetail();

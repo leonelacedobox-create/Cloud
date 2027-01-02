@@ -43,6 +43,12 @@ namespace Retaguardia.Data.Definitions
 
         /// <summary>Instalaciones de almacenamiento de Base Central (storage.json).</summary>
         Facilities = 20,
+
+        /// <summary>
+        /// Cuadro de abreviaturas de la norma de redacción (style.json, 0.0.94): las entradas del cuadro y los códigos de
+        /// las familias marcadas para la ayuda que no tienen ya ficha o término propio.
+        /// </summary>
+        Abbreviations = 21,
     }
 
     public sealed class GlossaryDefinition : IDefinition
@@ -61,6 +67,9 @@ namespace Retaguardia.Data.Definitions
 
         /// <summary>Sección: pestañas de las que es ayuda (las claves de los atajos set.key.tab.*).</summary>
         public string[] Tabs { get; set; } = Array.Empty<string>();
+
+        /// <summary>Sección general (0.0.94): no es ayuda de ninguna pestaña y se abre desde el índice (ABREVIATURAS Y CÓDIGOS).</summary>
+        public bool General { get; set; }
 
         /// <summary>Término y fuente: sección a la que pertenecen.</summary>
         public string Section { get; set; } = string.Empty;
@@ -136,6 +145,10 @@ namespace Retaguardia.Data.Definitions
         public string Name { get; internal set; } = string.Empty;
         public string Description { get; internal set; } = string.Empty;
         public IReadOnlyList<string> Tabs { get; internal set; } = Array.Empty<string>();
+
+        /// <summary>No es ayuda de ninguna pestaña (0.0.94).</summary>
+        public bool General => Tabs.Count == 0;
+
         public IReadOnlyList<GlossaryEntry> Entries => EntryList;
         public int Terms { get; internal set; }
         public int Cards { get; internal set; }

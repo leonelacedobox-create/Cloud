@@ -94,6 +94,14 @@
       "description": "Registrador de tendencias: resoluciones, series, umbrales de reglamento, ajuste lineal y pronóstico de cruce."
     },
     {
+      "id": "glo.sec.abbr",
+      "kind": "Section",
+      "name": "ABREVIATURAS Y CÓDIGOS",
+      "order": 100,
+      "general": true,
+      "description": "Norma de redacción de la consola y cuadro de abreviaturas: unidades, códigos de órdenes, niveles y áreas, redes de radio y eslabones de la cadena de suministro."
+    },
+    {
       "id": "glo.flash",
       "kind": "Term",
       "section": "glo.sec.command",
@@ -1596,7 +1604,7 @@
       "section": "glo.sec.archive",
       "name": "COPIA DE ORIGEN",
       "order": 90,
-      "description": "Al cargar un archivo escrito por otra versión, el original se guarda tal cual en la ranura SAVE-ORIGEN antes de que el primer archivado lo reescriba en el formato en curso. Una carga posterior de la misma versión no la toca.",
+      "description": "Al cargar un archivo escrito por otra versión, el original se guarda tal cual en la ranura de origen antes de que el primer archivado lo reescriba en el formato en curso. Una carga posterior de la misma versión no la toca.",
       "seeAlso": [
         "glo.migration"
       ]
@@ -1678,10 +1686,37 @@
       ]
     },
     {
+      "id": "glo.stylenorm",
+      "kind": "Term",
+      "section": "glo.sec.abbr",
+      "name": "NORMA DE REDACCIÓN",
+      "order": 10,
+      "description": "Reglas de redacción de la consola, del diario y de los catálogos: tono seco, rótulos en mayúsculas, ortografía con tildes, cifras con espacio de millares y tanto por ciento separado, calibre unido a la cifra y abreviaturas del cuadro.",
+      "seeAlso": [
+        "glo.abbrtable",
+        "glo.inspection"
+      ]
+    },
+    {
+      "id": "glo.abbrtable",
+      "kind": "Term",
+      "section": "glo.sec.abbr",
+      "name": "CUADRO DE ABREVIATURAS",
+      "aliases": [
+        "ABREVIATURA"
+      ],
+      "order": 20,
+      "description": "Relación de las abreviaturas y códigos de la consola con su significado. Un código se forma con letras de su nombre en orden (CMB, COMBUSTIBLE); una abreviatura con punto trunca la palabra (INTEG., INTEGRIDAD).",
+      "seeAlso": [
+        "glo.stylenorm",
+        "glo.trc"
+      ]
+    },
+    {
       "id": "glo.src.sectors",
       "kind": "Source",
       "section": "glo.sec.front",
-      "name": "SECTORS",
+      "name": "SECTORES",
       "table": "Sectors",
       "parent": "glo.perimeter",
       "order": 10
@@ -1690,7 +1725,7 @@
       "id": "glo.src.status",
       "kind": "Source",
       "section": "glo.sec.front",
-      "name": "SECTORSTATUS",
+      "name": "ESTADOS DE SECTOR",
       "table": "SectorStatus",
       "parent": "glo.status",
       "order": 20
@@ -1699,7 +1734,7 @@
       "id": "glo.src.endurance",
       "kind": "Source",
       "section": "glo.sec.front",
-      "name": "ENDURANCE",
+      "name": "TIEMPO RESTANTE DE COMBATE",
       "table": "Endurance",
       "qualifier": "TRC",
       "bare": false,
@@ -1710,7 +1745,7 @@
       "id": "glo.src.bands",
       "kind": "Source",
       "section": "glo.sec.front",
-      "name": "THREATBANDS",
+      "name": "BANDAS DE AMENAZA",
       "table": "ThreatBands",
       "qualifier": "AMENAZA",
       "bare": false,
@@ -1721,7 +1756,7 @@
       "id": "glo.src.stages",
       "kind": "Source",
       "section": "glo.sec.front",
-      "name": "THREATSTAGES",
+      "name": "FASES DE LA AMENAZA",
       "table": "ThreatStages",
       "parent": "glo.stage",
       "order": 50
@@ -1730,7 +1765,7 @@
       "id": "glo.src.infected",
       "kind": "Source",
       "section": "glo.sec.front",
-      "name": "INFECTED",
+      "name": "INFECTADOS",
       "table": "Infected",
       "parent": "glo.infected",
       "order": 60
@@ -1739,7 +1774,7 @@
       "id": "glo.src.squads",
       "kind": "Source",
       "section": "glo.sec.front",
-      "name": "SQUADS",
+      "name": "ESCUADRAS",
       "table": "Squads",
       "parent": "glo.squad",
       "order": 70
@@ -1748,7 +1783,7 @@
       "id": "glo.src.ranks",
       "kind": "Source",
       "section": "glo.sec.front",
-      "name": "RANKS",
+      "name": "EMPLEOS",
       "table": "Ranks",
       "parent": "glo.rank",
       "order": 80
@@ -1757,7 +1792,7 @@
       "id": "glo.src.fatigue",
       "kind": "Source",
       "section": "glo.sec.front",
-      "name": "FATIGUE",
+      "name": "FATIGA",
       "table": "Fatigue",
       "qualifier": "FATIGA",
       "bare": false,
@@ -1768,7 +1803,7 @@
       "id": "glo.src.exploitation",
       "kind": "Source",
       "section": "glo.sec.front",
-      "name": "EXPLOITATION",
+      "name": "EXPLOTACIÓN",
       "table": "Exploitation",
       "qualifier": "EXPLOTACIÓN",
       "bare": false,
@@ -1779,7 +1814,7 @@
       "id": "glo.src.hold",
       "kind": "Source",
       "section": "glo.sec.front",
-      "name": "HOLDGRADES",
+      "name": "GRADOS DE SOSTENIMIENTO",
       "table": "HoldGrades",
       "qualifier": "SECTOR",
       "bare": false,
@@ -1790,7 +1825,7 @@
       "id": "glo.src.recon",
       "kind": "Source",
       "section": "glo.sec.front",
-      "name": "RECON",
+      "name": "RECONOCIMIENTO",
       "table": "Recon",
       "parent": "glo.recon",
       "order": 120
@@ -1799,7 +1834,7 @@
       "id": "glo.src.lines",
       "kind": "Source",
       "section": "glo.sec.industry",
-      "name": "LINES",
+      "name": "LÍNEAS",
       "table": "Lines",
       "parent": "glo.line",
       "order": 200
@@ -1808,7 +1843,7 @@
       "id": "glo.src.generators",
       "kind": "Source",
       "section": "glo.sec.industry",
-      "name": "GENERATORS",
+      "name": "GRUPOS ELECTRÓGENOS",
       "table": "Generators",
       "parent": "glo.grid",
       "order": 210
@@ -1817,7 +1852,7 @@
       "id": "glo.src.items",
       "kind": "Source",
       "section": "glo.sec.industry",
-      "name": "ITEMS",
+      "name": "ARTÍCULOS",
       "table": "Items",
       "parent": "glo.stock",
       "order": 220
@@ -1826,7 +1861,7 @@
       "id": "glo.src.facilities",
       "kind": "Source",
       "section": "glo.sec.logistics",
-      "name": "FACILITIES",
+      "name": "DEPENDENCIAS",
       "table": "Facilities",
       "parent": "glo.facility",
       "order": 320
@@ -1835,7 +1870,7 @@
       "id": "glo.src.nodes",
       "kind": "Source",
       "section": "glo.sec.logistics",
-      "name": "ROUTENODES",
+      "name": "PUESTOS DE LA RED",
       "table": "RouteNodes",
       "parent": "glo.routenet",
       "order": 300
@@ -1844,7 +1879,7 @@
       "id": "glo.src.vehicles",
       "kind": "Source",
       "section": "glo.sec.logistics",
-      "name": "VEHICLES",
+      "name": "VEHÍCULOS",
       "table": "Vehicles",
       "parent": "glo.motorpool",
       "order": 310
@@ -1853,7 +1888,7 @@
       "id": "glo.src.trades",
       "kind": "Source",
       "section": "glo.sec.personnel",
-      "name": "TRADES",
+      "name": "OFICIOS",
       "table": "Trades",
       "parent": "glo.trade",
       "order": 400
@@ -1862,7 +1897,7 @@
       "id": "glo.src.morale",
       "kind": "Source",
       "section": "glo.sec.personnel",
-      "name": "MORALE",
+      "name": "MORAL",
       "table": "Morale",
       "qualifier": "MORAL",
       "bare": false,
@@ -1873,10 +1908,19 @@
       "id": "glo.src.experience",
       "kind": "Source",
       "section": "glo.sec.personnel",
-      "name": "EXPERIENCE",
+      "name": "VETERANÍA",
       "table": "Experience",
       "parent": "glo.veterancy",
       "order": 420
+    },
+    {
+      "id": "glo.src.abbr",
+      "kind": "Source",
+      "section": "glo.sec.abbr",
+      "name": "CUADRO DE ABREVIATURAS",
+      "table": "Abbreviations",
+      "parent": "glo.abbrtable",
+      "order": 430
     }
   ]
 }

@@ -163,7 +163,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(0.15, s.Watch, 1e-12);
             Assert.AreEqual(17, s.ReportHour);
             CollectionAssert.AreEqual(new[] { "rcn.foot", "rcn.motor", "rcn.listen", "rcn.post", "rcn.air" }, c.ReconMissions.Select(m => m.Id).ToArray());
-            CollectionAssert.AreEqual(new[] { "PAP", "PMO", "PNE", "OBA", "VRA" }, c.ReconMissions.Select(m => m.Abbr).ToArray());
+            CollectionAssert.AreEqual(new[] { "PAP", "PTM", "PNE", "OBA", "VRC" }, c.ReconMissions.Select(m => m.Abbr).ToArray());
             ReconDefinition pne = c.Recon.Require("rcn.listen"), air = c.Recon.Require("rcn.air"), pmo = c.Recon.Require("rcn.motor"), oba = c.Recon.Require("rcn.post");
             Assert.IsTrue(pne.Detect);
             Assert.AreEqual(ReconWindow.Night, pne.Window);
@@ -400,7 +400,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(ReconResult.Ok, c.Result, c.Detail);
             Minutes(61);
             Assert.IsTrue(_recon.Intel.All(i => Math.Abs(i.Quality - 0.5) < 1e-9), "El vuelo observa todo el frente.");
-            Assert.AreEqual(1, CountLog("VRA-1 SOBRE TODO EL FRENTE CUMPLIDA: "));
+            Assert.AreEqual(1, CountLog("VRC-1 SOBRE TODO EL FRENTE CUMPLIDA: "));
             Until(() => _threat.Horde != null, 120, "La horda se decide a las 1800.");
             Horde h = _threat.Horde;
             double extra = _threat.SectorWarning(h.Sector);
@@ -414,7 +414,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(1, _recon.TotalForewarned);
             Assert.AreEqual(plain - h.WarnAt, _recon.TotalLeadMinutes);
             Assert.AreEqual(0, _recon.TotalDetected);
-            Assert.AreEqual(1, CountLog("POR EL RECONOCIMIENTO DEL SECTOR (VRA-1). RECUENTO DE LA SECCIÓN: " + h.Total + " INFECTADOS"));
+            Assert.AreEqual(1, CountLog("POR EL RECONOCIMIENTO DEL SECTOR (VRC-1). RECUENTO DE LA SECCIÓN: " + h.Total + " INFECTADOS"));
         }
 
         [Test]

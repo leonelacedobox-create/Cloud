@@ -354,7 +354,7 @@ namespace Retaguardia.Combat.Strategic
             return Math.Floor(hours + 1e-9).ToString("0", CultureInfo.InvariantCulture) + " H";
         }
 
-        public static string Amount(double v) => Math.Round(Math.Max(0, v), MidpointRounding.AwayFromZero).ToString("#,0", CultureInfo.InvariantCulture).Replace(",", ".");
+        public static string Amount(double v) => Math.Round(Math.Max(0, v), MidpointRounding.AwayFromZero).ToString("#,0", CultureInfo.InvariantCulture).Replace(",", " ");
 
         /// <summary>Unidad del artículo en los partes ("KG", "L").</summary>
         public static string Unit(ItemDefinition d) => (d.Unit ?? string.Empty).ToUpperInvariant();

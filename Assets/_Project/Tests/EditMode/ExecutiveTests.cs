@@ -135,7 +135,7 @@ namespace Retaguardia.Tests
             GameCatalog c = _game.Context.Services.Get<GameCatalog>();
             Assert.IsTrue(c.HasExecutive);
             Assert.AreEqual(2, c.ExecutiveCabinet.Slots);
-            CollectionAssert.AreEqual(new[] { "JIL", "REC", "PVC", "AMP", "FLB", "ECM", "TFU", "LER", "REX", "PET" }, c.ExecutiveOrders.Select(o => o.Abbr).ToArray());
+            CollectionAssert.AreEqual(new[] { "JIL", "REC", "PVC", "AMX", "FLB", "ECM", "TFU", "LER", "REX", "PET" }, c.ExecutiveOrders.Select(o => o.Abbr).ToArray());
             foreach (ExecutiveOrderDefinition d in c.ExecutiveOrders)
             {
                 Assert.Greater(d.Effects.Count, 0, d.Id);
@@ -256,7 +256,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(ExecutiveResult.Exclusive, rec.Result);
             StringAssert.StartsWith("EXCLUYENTE CON JIL EN VIGOR HASTA", rec.Detail);
             Assert.AreEqual(ExecutiveResult.Ok, Order("PET").Result);
-            ExecutiveOrderCommand amp = Order("AMP");
+            ExecutiveOrderCommand amp = Order("AMX");
             Assert.AreEqual(ExecutiveResult.NoSlot, amp.Result);
             Assert.AreEqual("SIN PLAZA EN EL GABINETE: 2 DE 2 ÓRDENES EN VIGOR", amp.Detail);
             _game.Context.Modifiers.SetSource("test.cabinet", new[]
@@ -265,9 +265,9 @@ namespace Retaguardia.Tests
                 new StatModifier(StatKeys.ExecutiveCooldown, ModifierKind.Percent, -0.5),
             });
             Assert.AreEqual(3, _exo.Slots);
-            Assert.AreEqual(ExecutiveResult.Ok, Order("AMP").Result);
+            Assert.AreEqual(ExecutiveResult.Ok, Order("AMX").Result);
             Assert.AreEqual(3, _exo.ActiveCount);
-            Assert.AreEqual(540, _exo.CooldownMinutes(Find("AMP")), "Enfriamiento de 18 h a la mitad.");
+            Assert.AreEqual(540, _exo.CooldownMinutes(Find("AMX")), "Enfriamiento de 18 h a la mitad.");
             Assert.AreEqual(ExecutiveResult.NoSlot, Order("FLB").Result, "Tres de tres plazas en uso.");
         }
 
@@ -296,9 +296,9 @@ namespace Retaguardia.Tests
         {
             Authorize("unl.tab.front");
             Stock("res.fuel", 7);
-            ExecutiveOrder amp = Find("AMP");
+            ExecutiveOrder amp = Find("AMX");
             MoraleState morale = _game.Context.Services.Get<MoraleState>();
-            Assert.AreEqual(ExecutiveResult.Ok, Order("AMP").Result);
+            Assert.AreEqual(ExecutiveResult.Ok, Order("AMX").Result);
             Assert.AreEqual(1.25, Factor(StatKeys.CombatWatch), 1e-9);
             Assert.AreEqual(1, Added(StatKeys.ThreatWarning), 1e-9);
             long issued = amp.IssuedAt;
@@ -312,7 +312,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(1, Factor(StatKeys.CombatWatch), 1e-9);
             Assert.AreEqual(-3, morale.FrontOrders, 1e-9, "La secuela rige también al caducar.");
             Assert.AreEqual(issued + 120 + 1080, amp.ReadyAt);
-            LogEntry e = _game.Log.FindLatestContaining("AMP CADUCADA");
+            LogEntry e = _game.Log.FindLatestContaining("AMX CADUCADA");
             Assert.AreEqual(Precedence.Priority, e.Precedence);
             StringAssert.Contains("2 DE 5 L DE COMBUSTIBLE", e.Message);
         }
@@ -348,9 +348,9 @@ namespace Retaguardia.Tests
             Stock("res.rations", 400);
             Stock("res.fuel", 400);
             Order("JIL");
-            Order("AMP");
-            Minutes(Find("AMP").Until - _exo.Now + 30);
-            Assert.AreEqual(ExecutiveStatus.Aftermath, _exo.StatusOf(Find("AMP")));
+            Order("AMX");
+            Minutes(Find("AMX").Until - _exo.Now + 30);
+            Assert.AreEqual(ExecutiveStatus.Aftermath, _exo.StatusOf(Find("AMX")));
             Assert.IsTrue(Find("JIL").Active);
             var saves = new SaveGameService(new MemorySaveStorage(), new SaveOptions { ApplyOfflineProgress = false });
             Assert.IsTrue(saves.Save(_game, SaveReason.Manual));

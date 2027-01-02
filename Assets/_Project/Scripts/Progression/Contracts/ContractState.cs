@@ -692,7 +692,7 @@ namespace Retaguardia.Progression.Contracts
         {
             double r = Math.Round(v);
             if (Math.Abs(v - r) > 1e-9) return v.ToString("0.#", CultureInfo.InvariantCulture);
-            return r.ToString("#,0", CultureInfo.InvariantCulture).Replace(",", ".");
+            return r.ToString("#,0", CultureInfo.InvariantCulture).Replace(",", " ");
         }
 
         /// <summary>"6.000 CARTUCHOS FABRICADOS EN 48 H", "NINGUNA AVERÍA DE MAQUINARIA EN 48 H".</summary>

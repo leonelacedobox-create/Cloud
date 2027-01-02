@@ -178,7 +178,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(20, line.ServiceTotal, 1e-9);
             Assert.IsFalse(line.Running);
             Assert.AreEqual(0, line.LoadKw, 1e-12, "En mantenimiento no carga la red.");
-            Assert.IsTrue(Logged("FUN-1: MANTENIMIENTO PREVENTIVO CON DESGASTE 72%: 2 REPUESTOS, 20 MIN"));
+            Assert.IsTrue(Logged("FUN-1: MANTENIMIENTO PREVENTIVO CON DESGASTE 72 %: 2 REPUESTOS, 20 MIN"));
             double cycles = line.CyclesCompleted;
             _game.Step(19 * _tps);
             Assert.AreEqual(LineStatus.Maintenance, line.Status);
@@ -246,7 +246,7 @@ namespace Retaguardia.Tests
             _game.Step(_tps + 1);
             Assert.IsFalse(line.Broken);
             Assert.AreEqual(LineDefinition.RepairWear, line.Wear, 1e-12, "La reparación deja la máquina con desgaste del 35 %.");
-            Assert.IsTrue(Logged("FUN-1: REPARACIÓN CONCLUIDA. LÍNEA EN SERVICIO CON DESGASTE 35%"));
+            Assert.IsTrue(Logged("FUN-1: REPARACIÓN CONCLUIDA. LÍNEA EN SERVICIO CON DESGASTE 35 %"));
             Assert.AreEqual(0, line.Maintenances, "Una reparación no cuenta como mantenimiento.");
         }
 
@@ -284,7 +284,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(LineOrderStatus.NoChange, Run(new SetMaintenancePolicyCommand(line.Key, 0.5)).Status);
             Assert.AreEqual(LineOrderStatus.Invalid, Run(new SetMaintenancePolicyCommand(line.Key, 0.6)).Status);
             Assert.AreEqual(LineOrderStatus.Invalid, Run(new MaintainLineCommand("line.none#1")).Status);
-            Assert.IsTrue(Logged("FUN-1: MANTENIMIENTO AUTOMÁTICO AL 50% DE DESGASTE"));
+            Assert.IsTrue(Logged("FUN-1: MANTENIMIENTO AUTOMÁTICO AL 50 % DE DESGASTE"));
             Assert.AreEqual(0.7, SetMaintenancePolicyCommand.Next(0.5), 1e-12);
             Assert.AreEqual(0, SetMaintenancePolicyCommand.Next(0.9), 1e-12);
             Assert.AreEqual(0.5, SetMaintenancePolicyCommand.Next(0), 1e-12);
@@ -292,7 +292,7 @@ namespace Retaguardia.Tests
             Assert.IsTrue(line.Running);
             Assert.AreEqual(LineOrderStatus.Done, Run(new MaintainLineCommand(line.Key)).Status);
             Assert.AreEqual(LineOrderStatus.NoChange, Run(new MaintainLineCommand(line.Key)).Status);
-            Assert.IsTrue(Logged("FUN-1: MANTENIMIENTO PREVENTIVO ORDENADO CON DESGASTE 0%. SE INICIA AL TÉRMINO DEL CICLO"));
+            Assert.IsTrue(Logged("FUN-1: MANTENIMIENTO PREVENTIVO ORDENADO CON DESGASTE 0 %. SE INICIA AL TÉRMINO DEL CICLO"));
             Assert.IsTrue(line.MaintenanceOrdered);
             Until(() => line.Status == LineStatus.Maintenance, 60);
             Assert.IsFalse(line.MaintenanceOrdered);

@@ -434,7 +434,7 @@
     {
       "id": "box.9mm",
       "name": "CAJAS 9MM",
-      "abbr": "B09",
+      "abbr": "CJ09",
       "unit": "",
       "category": "Supply",
       "storage": "Munitions",
@@ -447,7 +447,7 @@
     {
       "id": "box.556",
       "name": "CAJAS 5.56MM",
-      "abbr": "B55",
+      "abbr": "CJ55",
       "unit": "",
       "category": "Supply",
       "storage": "Munitions",
@@ -460,7 +460,7 @@
     {
       "id": "box.762",
       "name": "CAJAS 7.62MM",
-      "abbr": "B76",
+      "abbr": "CJ76",
       "unit": "",
       "category": "Supply",
       "storage": "Munitions",
@@ -473,7 +473,7 @@
     {
       "id": "box.127",
       "name": "CAJAS 12.7MM",
-      "abbr": "B12",
+      "abbr": "CJ12",
       "unit": "",
       "category": "Supply",
       "storage": "Munitions",
@@ -485,7 +485,7 @@
     {
       "id": "box.at",
       "name": "CAJAS COHETES AT",
-      "abbr": "BAT",
+      "abbr": "CJAT",
       "unit": "",
       "category": "Supply",
       "storage": "Munitions",
@@ -497,7 +497,7 @@
     {
       "id": "box.mortar",
       "name": "CAJAS MORTERO 81MM",
-      "abbr": "BMO",
+      "abbr": "CJMO",
       "unit": "",
       "category": "Supply",
       "storage": "Munitions",

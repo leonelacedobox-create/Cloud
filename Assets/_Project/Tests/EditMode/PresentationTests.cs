@@ -178,7 +178,7 @@ namespace Retaguardia.Tests
             UnlockRow works = panel.Unlocks.Single(u => u.Id == "unl.storage.works");
             Assert.IsFalse(works.Granted);
             Assert.AreEqual(40.0 / 60.0, works.Progress, 1e-9, "40 de 60 kg de chatarra.");
-            StringAssert.Contains("(67%)", works.ConditionText);
+            StringAssert.Contains("(67 %)", works.ConditionText);
             StringAssert.StartsWith("CHATARRA EN BASE: 60 KG", works.ConditionText);
             StringAssert.StartsWith("NOCHES RESISTIDAS: 1", panel.Unlocks.Single(u => u.Id == "unl.night.watch").ConditionText);
 
@@ -313,7 +313,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(8, w.Facilities.Count, "Incluye el muelle de expedición (0.0.19), el parque de combustibles (0.0.22) y la cámara de víveres (0.0.56).");
             FacilityPanel yard = w.Facilities[0];
             Assert.AreEqual("PATIO DE ACOPIO", yard.Name);
-            Assert.AreEqual("70 / 600 KG (12%)", yard.FillText, "60 kg chatarra + 10 kg latón.");
+            Assert.AreEqual("70 / 600 KG (12 %)", yard.FillText, "60 kg chatarra + 10 kg latón.");
             Assert.AreEqual("OPERATIVO", yard.StatusText);
             StoredItemRow row = yard.Items.Single(r => r.ItemKey == ItemKeys.Scrap);
             Assert.AreEqual("PRIORIDAD NORMAL", row.PriorityText);
@@ -338,7 +338,7 @@ namespace Retaguardia.Tests
             _eco.Base.SetAmount(scrap, 450);
             _model.RefreshSlow(_game, null, null);
             Assert.AreEqual(FillState.Full, row.State);
-            Assert.AreEqual("LÍMITE DE STOCK ALCANZADO", row.BlockText);
+            Assert.AreEqual("LÍMITE DE EXISTENCIAS ALCANZADO", row.BlockText);
             Assert.AreEqual("450", Chip(ItemKeys.Scrap).CapacityText, "La barra superior muestra el techo real (límite).");
             Assert.AreEqual(FillState.Full, Chip(ItemKeys.Scrap).State);
 
@@ -347,7 +347,7 @@ namespace Retaguardia.Tests
             _game.Step(_game.Config.TicksPerSecond);
             _model.RefreshSlow(_game, null, null);
             Assert.AreEqual(FillState.Warning, yard.State, "550/600 kg: patio sobre el 80%.");
-            Assert.AreEqual("SOBRE EL 80% · PRIORIDAD BAJA EN ESPERA", yard.StatusText);
+            Assert.AreEqual("SOBRE EL 80 % · PRIORIDAD BAJA EN ESPERA", yard.StatusText);
             Assert.AreEqual("500", Chip(ItemKeys.Scrap).CapacityText, "Prioridad alta: el patio aún admite chatarra hasta su cubeta.");
             StringAssert.Contains("MERMA POR FALTA DE ESPACIO 0 KG", w.SummaryText);
         }

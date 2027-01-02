@@ -114,7 +114,7 @@
       "id": "inc.fuelfire",
       "kind": "Incident",
       "name": "CONATO DE INCENDIO EN EL PARQUE DE COMBUSTIBLE",
-      "abbr": "FUE",
+      "abbr": "CNI",
       "branch": "Industry",
       "weight": 8,
       "cooldown": 96,
@@ -237,7 +237,7 @@
     {
       "id": "inc.ammolot",
       "kind": "Incident",
-      "name": "LOTE DE MUNICIÓN 9 MM DEFECTUOSO",
+      "name": "LOTE DE MUNICIÓN 9MM DEFECTUOSO",
       "abbr": "LOT",
       "branch": "Industry",
       "unlock": "unl.tab.front",
@@ -247,7 +247,7 @@
       "requireItem": "box.9mm",
       "requireAmount": 2,
       "order": 40,
-      "report": "CONTROL DE CALIDAD: CASQUILLOS ABIERTOS EN TRES CAJAS DEL ÚLTIMO LOTE DE 9 MM. RIESGO DE ENCASQUILLAMIENTO EN EL FRENTE.",
+      "report": "CONTROL DE CALIDAD: CASQUILLOS ABIERTOS EN TRES CAJAS DEL ÚLTIMO LOTE DE 9MM. RIESGO DE ENCASQUILLAMIENTO EN EL FRENTE.",
       "default": 2,
       "options": [
         {

@@ -1027,6 +1027,26 @@ Reglas:
   hace aparecer y desvanecerse en 0,6 s y cambia los tonos de ruta y la trama del tiempo en 0,8 s; la vista
   da un paso por cuadro solo mientras algo se mueve. Trama fija del tiempo sobre el plano (velo, lluvia,
   niebla, temporal, escarcha, rachas). Ajuste TRANSICIONES SUAVES (`set.display.motion`).
+- NORMA DE REDACCIÓN Y CUADRO DE ABREVIATURAS (0.0.94, `Data.StyleCatalog` desde `style.json`; `StyleValidator`;
+  `AbbreviationRules`; `Presentation.StyleGuide`, `TextCensus`; `GlossaryTable.Abbreviations` y sección general
+  ABREVIATURAS Y CÓDIGOS; escenario `Wording`): la norma fija tono, ortografía, vocabulario, cifras y abreviaturas de la
+  consola, del diario y de los catálogos como datos, no como listas en el código. Cada forma vetada lleva la forma que
+  se usa en su lugar; cada patrón, su nombre y un ejemplo correcto; los homógrafos que difieren solo en la tilde se
+  declaran. Las familias de códigos citan los campos del catálogo de los que se leen las abreviaturas (285), y el
+  cargador rechaza el catálogo si un código no sale de las letras de su nombre, si un truncamiento pierde la tilde o
+  abrevia una palabra de dos maneras, o si una abreviatura nombra dos conceptos sin respaldo del cuadro.
+  - Regla de código: empieza por la inicial de una palabra significativa del nombre y sigue en orden (PSP en PRODUCCIÓN
+    SIN PARADAS, PRN en LÍNEA DE PRENSA AUTOMÁTICA); las cifras no cuentan. Una entrada del cuadro sin desarrollos (KM,
+    H) respalda cualquier magnitud; con desarrollos, solo los que nombra.
+  - La guía de estilo aplica primero `ToneAudit` y después la norma; a un fragmento de código (literal unido en
+    ejecución a cifras y nombres) solo le aplica las reglas que no dependen del texto completo.
+  - El censo recorre catálogos campo a campo, literales de las fuentes de Scripts (cadenas normales, literales e
+    interpoladas, sin comentarios ni caracteres; huecos de interpolación como X), modelos de la consola por reflexión
+    (solo textos con mayúsculas: identificadores, ubicaciones y la consulta de la paleta quedan fuera) y el diario.
+    Informa de faltas, de variantes de tilde sin homógrafo declarado y de códigos cortos del código sin cuadro.
+  - La ayuda deriva del cuadro una ficha por entrada y por código de las familias marcadas que no tenga término o ficha
+    propia; cada ficha reclama solo el código y lleva por definición lo que nombra su campo (`kinds` de la familia). Los
+    significados siguen siendo prosa y no se reconocen como voces.
 - AUDITORÍA DE PERSISTENCIA Y MIGRACIÓN (0.0.93, `Data.PersistenceCatalog` desde `persistence.json`;
   `SaveSystem.SaveAudit`, `SaveAuditReport`, `SaveCorpus`; `RestoreContext` con el desglose de la restauración;
   `GameVersion.Compare`; `JsonValue.AsLong` saturado; `Presentation.ArchiveModel.AuditRows`; panel PARTE DE MIGRACIÓN;

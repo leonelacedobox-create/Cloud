@@ -394,7 +394,7 @@ namespace Retaguardia.Combat.Integrity
             return sb.Length > 0 ? sb.ToString() : "VACÍO";
         }
 
-        private static string Num(double v) => Math.Round(v).ToString("#,0", CultureInfo.InvariantCulture).Replace(",", ".");
+        private static string Num(double v) => Math.Round(v).ToString("#,0", CultureInfo.InvariantCulture).Replace(",", " ");
 
         private static string Hours(double hours)
         {

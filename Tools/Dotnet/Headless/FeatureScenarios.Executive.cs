@@ -107,7 +107,7 @@ namespace Retaguardia.Headless
             twin?.Dispose();
 
             ExecutiveState sa = a.Context.Services.Get<ExecutiveState>(), sc = c.Context.Services.Get<ExecutiveState>();
-            ExecutiveOrder rex = Exo(sa, "REX"), pet = Exo(sa, "PET"), jil = Exo(sa, "JIL"), flb = Exo(sa, "FLB"), ler = Exo(sa, "LER"), amp = Exo(sa, "AMP"), pvc = Exo(sa, "PVC");
+            ExecutiveOrder rex = Exo(sa, "REX"), pet = Exo(sa, "PET"), jil = Exo(sa, "JIL"), flb = Exo(sa, "FLB"), ler = Exo(sa, "LER"), amp = Exo(sa, "AMX"), pvc = Exo(sa, "PVC");
             ExecutiveOrder tfu = Exo(sa, "TFU");
             ExecutiveOrderCommand first = Issued(la, "REX"), second = Issued(la, "PET"), shift = Issued(la, "JIL"), fire = Issued(la, "FLB");
 
@@ -307,7 +307,7 @@ namespace Retaguardia.Headless
                 }
 
                 if (cmd.Action == ExecutiveAction.Issue && cmd.Result == ExecutiveResult.Ok && p.Abbr == "REX" && o.Issued == 2) l.RexAgain = true;
-                if (cmd.Action == ExecutiveAction.Issue && cmd.Result == ExecutiveResult.Ok && p.Abbr == "AMP" && minute == ExoLapse) l.LapseIssued = o.IssuedAt;
+                if (cmd.Action == ExecutiveAction.Issue && cmd.Result == ExecutiveResult.Ok && p.Abbr == "AMX" && minute == ExoLapse) l.LapseIssued = o.IssuedAt;
             }
 
             // Coste exacto de lo cursado (nada más mueve esos artículos en el minuto de la orden salvo el consumo, igual en CONTROL).
@@ -519,7 +519,7 @@ namespace Retaguardia.Headless
             {
                 Issue("REX");
                 Issue("PET");
-                Issue("AMP");
+                Issue("AMX");
                 return;
             }
 
@@ -543,7 +543,7 @@ namespace Retaguardia.Headless
                 Issue("PVC");
                 Issue("LER");
                 Issue("TFU");
-                Issue("AMP");
+                Issue("AMX");
                 return;
             }
 
@@ -555,7 +555,7 @@ namespace Retaguardia.Headless
 
             if (minute == ExoLapse)
             {
-                Issue("AMP");
+                Issue("AMX");
                 return;
             }
 

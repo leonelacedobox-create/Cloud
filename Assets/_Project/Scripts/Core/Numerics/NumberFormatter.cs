@@ -34,7 +34,7 @@ namespace Retaguardia.Core.Numerics
 
             if (double.IsInfinity(value))
             {
-                return value > 0 ? "MÁX" : "-MÁX";
+                return value > 0 ? "MÁX." : "−MÁX.";
             }
 
             decimals = decimals < 0 ? 0 : (decimals > 6 ? 6 : decimals);
@@ -47,7 +47,7 @@ namespace Retaguardia.Core.Numerics
                     return abs < 10000 ? sign + FormatSmall(abs, decimals) : sign + Scientific(abs, decimals);
                 case NotationStyle.Full:
                     return abs < 1e15
-                        ? sign + Math.Floor(abs).ToString("#,0", CultureInfo.InvariantCulture)
+                        ? sign + Math.Floor(abs).ToString("#,0", CultureInfo.InvariantCulture).Replace(',', ' ')
                         : sign + Scientific(abs, decimals);
                 default:
                     if (abs < 1000)
@@ -84,15 +84,15 @@ namespace Retaguardia.Core.Numerics
             return (perSecond > 0 ? "+" : "-") + body + "/s";
         }
 
-        /// <summary>Fracción [0,1] como porcentaje entero: "35%".</summary>
+        /// <summary>Fracción [0,1] como porcentaje entero: "35 %".</summary>
         public static string FormatPercent(double fraction, int decimals = 0)
         {
             if (!SafeNumber.IsUsable(fraction))
             {
-                return "---%";
+                return "--- %";
             }
 
-            return (fraction * 100).ToString("F" + decimals, CultureInfo.InvariantCulture) + "%";
+            return (fraction * 100).ToString("F" + decimals, CultureInfo.InvariantCulture) + " %";
         }
 
         /// <summary>Duración en segundos como "2H 05M", "4M 30S", "12S" o "&gt;99H".</summary>

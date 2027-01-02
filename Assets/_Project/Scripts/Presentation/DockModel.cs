@@ -134,7 +134,7 @@ namespace Retaguardia.Presentation
             }
 
             PositionsFill = manifest.Capacity > 0 ? Math.Min(1, manifest.Positions / manifest.Capacity) : 0;
-            PositionsText = "MUELLE " + manifest.Positions.ToString("0.#", CultureInfo.InvariantCulture) + " / " + F0(manifest.Capacity) + " POSICIONES (" + F0(PositionsFill * 100) + "%)";
+            PositionsText = "MUELLE " + manifest.Positions.ToString("0.#", CultureInfo.InvariantCulture) + " / " + F0(manifest.Capacity) + " POSICIONES (" + F0(PositionsFill * 100) + " %)";
             ManifestText = manifest.Pallets == 0
                 ? "CARGA LISTA: NINGÚN PALÉ EN MUELLE"
                 : "CARGA LISTA: " + manifest.Pallets + " PALÉS · " + DockManifest.Tonnes(manifest.MassKg) + " T · " + F0(manifest.Boxes) + " CAJAS";

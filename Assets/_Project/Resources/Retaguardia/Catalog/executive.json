@@ -72,7 +72,7 @@
       "id": "exo.alert",
       "kind": "Order",
       "name": "ALERTA MÁXIMA EN EL PERÍMETRO",
-      "abbr": "AMP",
+      "abbr": "AMX",
       "branch": "Front",
       "unlock": "unl.tab.front",
       "duration": 360,

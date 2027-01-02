@@ -341,7 +341,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(4, card.Marks.Count);
             Assert.IsTrue(card.Marks.All(m => m.Mark == MilestoneMark.Pending));
             Assert.AreEqual("REFORMA NV 10 · MATRICES DE CARBURO", card.ReformTitle);
-            Assert.AreEqual("CADENCIA DE PRENSA +15%", card.ReformEffects);
+            Assert.AreEqual("CADENCIA DE PRENSA +15 %", card.ReformEffects);
             StringAssert.StartsWith("REQUIERE NIVEL 10 · FALTAN 23.0 H-MÁQUINA", card.ReformStatus);
             StringAssert.Contains("30 MIN CON LAS LÍNEAS PRN PARADAS", card.ReformCost);
             Assert.AreEqual("SIN REFORMAS", card.AppliedText);
@@ -383,7 +383,7 @@ namespace Retaguardia.Tests
             Seconds(25);
             model.Refresh(_game);
             Assert.AreEqual(MilestoneMark.Done, card.Marks[0].Mark);
-            Assert.AreEqual("VIGENTE: CADENCIA DE PRENSA +15%", card.AppliedText);
+            Assert.AreEqual("VIGENTE: CADENCIA DE PRENSA +15 %", card.AppliedText);
             Assert.AreEqual("REFORMA NV 25 · ALIMENTADOR DE DOBLE CARRIL", card.ReformTitle);
             Assert.AreEqual("UTILLAJE 9MM BM, 5.56 BM", card.ReformEffects);
             Assert.IsFalse(card.ReformDue);
@@ -392,11 +392,11 @@ namespace Retaguardia.Tests
         [Test]
         public void EffectsReadAsNetChangesInCommandLanguage()
         {
-            Assert.AreEqual("CONSUMO ELÉCTRICO DE PRENSA −15%", StatLabels.DescribeEffect(new StatModifier("ind.press.power", ModifierKind.Multiply, 0.85)));
+            Assert.AreEqual("CONSUMO ELÉCTRICO DE PRENSA −15 %", StatLabels.DescribeEffect(new StatModifier("ind.press.power", ModifierKind.Multiply, 0.85)));
             Assert.AreEqual("PLAZAS DE MÁQUINA DE PRENSA +2", StatLabels.DescribeEffect(new StatModifier("ind.press.machines", ModifierKind.Add, 2)));
-            Assert.AreEqual("RECHAZO EN BANCO DE CALIBRE PESADO −30%", StatLabels.DescribeEffect(new StatModifier("ind.heavy.reject", ModifierKind.Multiply, 0.7)));
-            Assert.AreEqual("RENDIMIENTO DE RECALIBRADO +5%", StatLabels.DescribeEffect(new StatModifier("ind.recycling.yield", ModifierKind.Percent, 0.05)));
-            Assert.AreEqual("CADENCIA DE RECICLAJE +15%", StatLabels.DescribeEffect(new StatModifier("ind.recycling.speed", ModifierKind.Percent, 0.15)));
+            Assert.AreEqual("RECHAZO EN BANCO DE CALIBRE PESADO −30 %", StatLabels.DescribeEffect(new StatModifier("ind.heavy.reject", ModifierKind.Multiply, 0.7)));
+            Assert.AreEqual("RENDIMIENTO DE RECALIBRADO +5 %", StatLabels.DescribeEffect(new StatModifier("ind.recycling.yield", ModifierKind.Percent, 0.05)));
+            Assert.AreEqual("CADENCIA DE RECICLAJE +15 %", StatLabels.DescribeEffect(new StatModifier("ind.recycling.speed", ModifierKind.Percent, 0.15)));
         }
     }
 }

@@ -67,7 +67,7 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>Campos de catálogo con prosa.</summary>
-        public static bool IsProseField(string key) => key == "description";
+        public static bool IsProseField(string key) => key == "description" || key == "kinds";
 
         /// <summary>Falta del texto o null si es conforme. Los catálogos admiten marcadores {nombre}; los mensajes, no.</summary>
         public static string Fault(string text, ToneStyle style)

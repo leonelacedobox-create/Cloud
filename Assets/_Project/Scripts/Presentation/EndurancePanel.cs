@@ -18,7 +18,7 @@ namespace Retaguardia.Presentation
         /// <summary>"7.62 MM · 2 ESCUADRAS" o "9 MM · ARMA PERSONAL · 3 ESCUADRAS".</summary>
         public string Title { get; internal set; } = string.Empty;
 
-        /// <summary>"A MANO 1.480 · DEPÓSITO 6.000 · EN CAMINO 4.800 (EL CONVOY 14, LLEGADA EN 1 H 40 MIN)".</summary>
+        /// <summary>"A MANO 1 480 · DEPÓSITO 6 000 · EN CAMINO 4 800 (EL CONVOY 14, LLEGADA EN 1 H 40 MIN)".</summary>
         public string StockText { get; internal set; } = string.Empty;
 
         /// <summary>"CONSUMO 188 DISPAROS/H (ÚLTIMAS 3 H) · ÚLTIMA HORA 240 · FUEGO DE POSICIÓN 80/H".</summary>

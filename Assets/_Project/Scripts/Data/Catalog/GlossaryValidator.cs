@@ -41,7 +41,8 @@ namespace Retaguardia.Data.Catalog
                     case GlossaryKind.Section:
                         sections++;
                         if (d.Description.Length == 0) r.Error(at + "falta la descripción.");
-                        if (d.Tabs.Length == 0) r.Error(at + "la sección no es ayuda de ninguna pestaña.");
+                        if (d.General && d.Tabs.Length > 0) r.Error(at + "una sección general no es ayuda de ninguna pestaña.");
+                        else if (!d.General && d.Tabs.Length == 0) r.Error(at + "la sección no es ayuda de ninguna pestaña.");
                         foreach (string tab in d.Tabs)
                         {
                             if (!tabs.Contains(tab)) r.Error(at + "pestaña desconocida '" + tab + "' (sin atajo " + TabKeyPrefix + tab + ").");

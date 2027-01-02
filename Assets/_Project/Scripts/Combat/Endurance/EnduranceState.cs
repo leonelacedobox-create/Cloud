@@ -571,12 +571,12 @@ namespace Retaguardia.Combat.Endurance
         public static string ForecastText(double hours)
             => double.IsPositiveInfinity(hours) ? "MÁS DE " + HorizonHours + " H" : Duration(hours);
 
-        /// <summary>Disparos con separador de millares ("1.480").</summary>
+        /// <summary>Disparos con separador de millares ("1 480").</summary>
         public static string Rounds(double value) => double.IsInfinity(value) ? "SIN LÍMITE" : AmmunitionState.Num(value);
 
-        /// <summary>"7.62 MM" a partir del nombre corto; el mortero y el contracarro, por su nombre.</summary>
+        /// <summary>"7.62MM" a partir del nombre corto; el mortero y el contracarro, por su nombre.</summary>
         public static string CaliberText(CaliberDefinition c)
-            => c.ShortName.Length > 0 && char.IsDigit(c.ShortName[0]) ? (c.ShortName.EndsWith("MM", StringComparison.Ordinal) ? c.ShortName.Substring(0, c.ShortName.Length - 2) : c.ShortName) + " MM" : c.Name;
+            => c.ShortName.Length > 0 && char.IsDigit(c.ShortName[0]) ? (c.ShortName.EndsWith("MM", StringComparison.Ordinal) ? c.ShortName : c.ShortName + "MM") : c.Name;
 
         /// <summary>"DISPAROS", "GRANADAS", "COHETES".</summary>
         public static string RoundsWord(CaliberDefinition c)
@@ -593,7 +593,7 @@ namespace Retaguardia.Combat.Endurance
         public static string CarrierText(EnduranceLine l) => (l.FirstAir ? "EL VUELO " : "EL CONVOY ") + l.FirstNumber.ToString(CultureInfo.InvariantCulture);
 
         /// <summary>
-        /// Detalle del calibre que limita: "LIMITA 7.62 MM: 1.480 DISPAROS A MANO Y 800 EN EL DEPÓSITO
+        /// Detalle del calibre que limita: "LIMITA 7.62MM: 1 480 DISPAROS A MANO Y 800 EN EL DEPÓSITO
         /// DEL PUESTO, 290 DISPAROS/H EN LAS ÚLTIMAS 3 H. EN CAMINO: 4.800 EN EL CONVOY 14, LLEGADA EN 1 H 40 MIN".
         /// </summary>
         public string DetailText(SectorEndurance e)

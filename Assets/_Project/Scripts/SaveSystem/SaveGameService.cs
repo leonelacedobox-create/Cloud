@@ -195,6 +195,19 @@ namespace Retaguardia.SaveSystem
         /// <summary>Ranura de origen: copia del último archivo cargado de otra versión.</summary>
         public string OriginSlot => Options.Slot + OriginSuffix;
 
+        /// <summary>
+        /// Rótulo de una ranura para el operador (0.0.94): «RANURA DE ORIGEN» para la copia del archivo de otra versión,
+        /// «RANURA PRINCIPAL» para la de la partida en curso y el nombre de la ranura en las demás. El nombre del archivo
+        /// en disco no cambia.
+        /// </summary>
+        public static string SlotLabel(string slot)
+        {
+            if (string.IsNullOrEmpty(slot)) return "RANURA SIN NOMBRE";
+            if (slot.EndsWith(OriginSuffix, StringComparison.Ordinal)) return "RANURA DE ORIGEN";
+            if (slot == new SaveOptions().Slot) return "RANURA PRINCIPAL";
+            return "RANURA " + slot.ToUpperInvariant();
+        }
+
         public bool TryReadOrigin(out string text) => _storage.TryRead(OriginSlot, out text);
 
         /// <summary>
@@ -509,8 +522,8 @@ namespace Retaguardia.SaveSystem
             {
                 _storage.Write(OriginSlot, text);
                 audit.PreservedAs = OriginSlot;
-                game.Log.Routine(LogChannel.System, Callsign, "ARCHIVO ORIGINAL DE LA VERSIÓN " + header.GameVersion + " CONSERVADO EN LA RANURA "
-                    + OriginSlot.ToUpperInvariant() + " ANTES DE LA PRIMERA REESCRITURA");
+                game.Log.Routine(LogChannel.System, Callsign, "ARCHIVO ORIGINAL DE LA VERSIÓN " + header.GameVersion + " CONSERVADO EN LA "
+                    + SlotLabel(OriginSlot) + " ANTES DE LA PRIMERA REESCRITURA");
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
             {

@@ -154,7 +154,7 @@ namespace Retaguardia.Presentation
 
         private static string Signed(double fraction)
         {
-            return (fraction >= 0 ? "+" : "−") + (System.Math.Abs(fraction) * 100).ToString("0.#", CultureInfo.InvariantCulture) + "%";
+            return (fraction >= 0 ? "+" : "−") + (System.Math.Abs(fraction) * 100).ToString("0.#", CultureInfo.InvariantCulture) + " %";
         }
 
         public static string Describe(StatModifier m)
@@ -165,7 +165,7 @@ namespace Retaguardia.Presentation
                 case ModifierKind.Add:
                     return name + " " + (m.Value >= 0 ? "+" : string.Empty) + m.Value.ToString("0.##", CultureInfo.InvariantCulture);
                 case ModifierKind.Percent:
-                    return name + " " + (m.Value >= 0 ? "+" : string.Empty) + (m.Value * 100).ToString("0.#", CultureInfo.InvariantCulture) + "%";
+                    return name + " " + (m.Value >= 0 ? "+" : string.Empty) + (m.Value * 100).ToString("0.#", CultureInfo.InvariantCulture) + " %";
                 default:
                     return name + " X" + m.Value.ToString("0.###", CultureInfo.InvariantCulture);
             }

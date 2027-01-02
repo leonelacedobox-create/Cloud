@@ -544,7 +544,7 @@ namespace Retaguardia.Presentation
 
             StatsText = valid == 0
                 ? "SIN DATOS EN LA VENTANA"
-                : "MÍN " + TrendFormat.Value(d, min, false) + " · MÁX " + TrendFormat.Value(d, max, false) + " · MEDIA " + TrendFormat.Value(d, c.Mean, false) + " " + d.Unit;
+                : "MÍN. " + TrendFormat.Value(d, min, false) + " · MÁX. " + TrendFormat.Value(d, max, false) + " · MEDIA " + TrendFormat.Value(d, c.Mean, false) + " " + d.Unit;
 
             int from = Math.Max(0, n - fit);
             if (!TrendMath.Fit(track, s, from, n, out double slope, out double intercept, out int used))

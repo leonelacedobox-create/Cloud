@@ -194,7 +194,7 @@ namespace Retaguardia.Presentation
             SummaryText = LocationName + " · DEPÓSITOS " + layout.Facilities.Count
                 + " · EN ALERTA " + warning
                 + " · COMPLETOS " + full
-                + " · LÍMITES DE STOCK " + limits
+                + " · LÍMITES DE EXISTENCIAS " + limits
                 + " · SECCIONES " + sections
                 + " · MERMA POR FALTA DE ESPACIO " + NumberFormatter.Format(WastedMass(stock), Notation) + " KG";
         }
@@ -284,14 +284,14 @@ namespace Retaguardia.Presentation
                 : alert == FillAlert.Warning ? FillState.Warning
                 : used <= 0 ? FillState.Empty
                 : FillState.Normal;
-            panel.FillText = F0(used) + " / " + F0(capacity) + " " + unit + " (" + F0(panel.Fill * 100) + "%)";
+            panel.FillText = F0(used) + " / " + F0(capacity) + " " + unit + " (" + F0(panel.Fill * 100) + " %)";
             switch (alert)
             {
                 case FillAlert.Full:
                     panel.StatusText = "COMPLETO · SOLO ADMITE SALIDAS";
                     break;
                 case FillAlert.Warning:
-                    panel.StatusText = "SOBRE EL 80% · PRIORIDAD BAJA EN ESPERA";
+                    panel.StatusText = "SOBRE EL 80 % · PRIORIDAD BAJA EN ESPERA";
                     break;
                 default:
                     panel.StatusText = "OPERATIVO";
@@ -301,8 +301,8 @@ namespace Retaguardia.Presentation
             if (!facility.HasSections) return;
             double commonFill = facility.CommonFill;
             panel.CommonState = commonAlert == FillAlert.Full ? FillState.Full : commonAlert == FillAlert.Warning ? FillState.Warning : FillState.Normal;
-            panel.SectionsText = "SECCIONES " + F0(facility.TotalReserved * 100) + "% · ZONA COMÚN " + F0(facility.CommonCapacity) + " " + unit
-                + ", " + F0(Math.Min(999, commonFill * 100)) + "% OCUPADA";
+            panel.SectionsText = "SECCIONES " + F0(facility.TotalReserved * 100) + " % · ZONA COMÚN " + F0(facility.CommonCapacity) + " " + unit
+                + ", " + F0(Math.Min(999, commonFill * 100)) + " % OCUPADA";
             if (alert == FillAlert.Clear && commonAlert == FillAlert.Full) panel.StatusText = "ZONA COMÚN COMPLETA · SOLO ENTRAN ARTÍCULOS CON SECCIÓN";
         }
 
@@ -345,7 +345,7 @@ namespace Retaguardia.Presentation
             row.SectionFill = facility != null ? facility.SectionFill(item) : 0;
             row.SectionText = !row.CanSection ? string.Empty
                 : row.Section <= 0 ? "SIN SECCIÓN"
-                : "SECCIÓN " + F0(row.Section * 100) + "% · " + F0(row.Section * facility.Capacity) + " " + facility.Definition.MeasureUnit.ToUpperInvariant();
+                : "SECCIÓN " + F0(row.Section * 100) + " % · " + F0(row.Section * facility.Capacity) + " " + facility.Definition.MeasureUnit.ToUpperInvariant();
         }
 
         private static string BlockText(Stockpile stock, StorageLayout layout, ItemId item)
@@ -353,7 +353,7 @@ namespace Retaguardia.Presentation
             switch (stock.NoRoomReason(item))
             {
                 case RoomLimit.StockLimit:
-                    return "LÍMITE DE STOCK ALCANZADO";
+                    return "LÍMITE DE EXISTENCIAS ALCANZADO";
                 case RoomLimit.Facility:
                     return layout.FacilityBlockText(item);
                 case RoomLimit.Capacity:

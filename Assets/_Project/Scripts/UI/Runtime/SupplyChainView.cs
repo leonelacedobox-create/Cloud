@@ -22,7 +22,7 @@ namespace Retaguardia.UI
     /// </summary>
     internal sealed class SupplyChainView
     {
-        private static readonly string[] StageNames = { "FÁB", "MUE", "CNV", "SEC" };
+        private static readonly string[] StageNames = { "FAB", "MUE", "CNV", "SEC" };
 
         private readonly SupplyChainModel _model;
         private readonly HintLine _hints;

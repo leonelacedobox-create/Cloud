@@ -107,7 +107,7 @@ namespace Retaguardia.Logistics.Salvage
             bool cargo = state.HasCargo(site);
             Precedence precedence = cargo ? Precedence.Priority : Precedence.Routine;
             string where = Where(site);
-            Log(context, precedence, "RESTOS EN RUTA Nº " + site.Number + ": " + kind.Name + " EN " + where + (site.Origin.Length > 0 ? " (" + site.Origin + ")" : string.Empty)
+            Log(context, precedence, "RESTOS EN RUTA N.º " + site.Number + ": " + kind.Name + " EN " + where + (site.Origin.Length > 0 ? " (" + site.Origin + ")" : string.Empty)
                 + ". APROVECHABLE: " + state.Describe(site.Contents) + ", " + FleetSystem.Tonnes(kg) + ". SAQUEADOS POR COMPLETO EN "
                 + RouteNetworkSystem.Hours(kind.LifetimeHours * 60) + " COMO MUCHO");
             MapIncidents.Record(context, MapIncidentKind.Salvage, site.Point, d.Id, string.Empty, kind.Name + " EN " + d.Name + ": " + FleetSystem.Tonnes(kg), precedence);
@@ -125,7 +125,7 @@ namespace Retaguardia.Logistics.Salvage
                 sites.RemoveAt(i);
                 state.TotalExpired++;
                 state.Touch();
-                Log(context, Precedence.Routine, "RESTOS EN RUTA Nº " + old.Number + " SE DAN POR PERDIDOS: REGISTRO COMPLETO (" + SalvageState.MaxSites + " PUNTOS)");
+                Log(context, Precedence.Routine, "RESTOS EN RUTA N.º " + old.Number + " SE DAN POR PERDIDOS: REGISTRO COMPLETO (" + SalvageState.MaxSites + " PUNTOS)");
                 return true;
             }
 

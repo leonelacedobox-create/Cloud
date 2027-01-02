@@ -113,7 +113,7 @@ namespace Retaguardia.Presentation
             _auditRows.Add(Row("CAMPOS COTEJADOS", SaveAuditReport.Thousands(audit.Compared) + " · " + audit.Lost + " PERDIDOS · " + audit.Altered + " ALTERADOS"));
             _auditRows.Add(Row("RECARGA", audit.ReloadName + (audit.ReloadChecked ? " (" + Math.Round(audit.ReloadMilliseconds).ToString(CultureInfo.InvariantCulture) + " MS)" : string.Empty)));
             _auditRows.Add(Row("LEGADO DE CAMPAÑA", LegacyLine(game, audit)));
-            _auditRows.Add(Row("COPIA DE ORIGEN", audit.PreservedAs.Length > 0 ? "RANURA " + audit.PreservedAs.ToUpperInvariant()
+            _auditRows.Add(Row("COPIA DE ORIGEN", audit.PreservedAs.Length > 0 ? SaveGameService.SlotLabel(audit.PreservedAs)
                 : audit.FromOtherVersion ? "NO CONSERVADA" : "NO NECESARIA: MISMA VERSIÓN"));
             _auditRows.Add(Row("VEREDICTO", audit.VerdictName));
             AuditVerdict = audit.VerdictName;

@@ -1377,7 +1377,7 @@ namespace Retaguardia.Combat.Honours
 
         public static string When(long minute) => RearPersonnelState.When(minute);
 
-        public static string Number(double v) => v.ToString("#,0", CultureInfo.InvariantCulture).Replace(",", ".");
+        public static string Number(double v) => v.ToString("#,0", CultureInfo.InvariantCulture).Replace(",", " ");
 
         public static string Roman(int n)
         {

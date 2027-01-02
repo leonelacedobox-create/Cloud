@@ -121,7 +121,7 @@
       "defaultRecipe": "rec.auto.salvage",
       "unlock": "unl.lines.foundry",
       "order": 30,
-      "description": "Nave de hornos de inducción y desguace mecanizado. Los hornos arrancan en frío al 25% de cadencia y alcanzan régimen tras 40 min de marcha; se enfrían si la línea para."
+      "description": "Nave de hornos de inducción y desguace mecanizado. Los hornos arrancan en frío al 25 % de cadencia y alcanzan régimen tras 40 min de marcha; se enfrían si la línea para."
     },
     {
       "id": "line.refinery",
@@ -298,7 +298,7 @@
       "defaultRecipe": "rec.auto.press.762",
       "unlock": "unl.lines.heavy",
       "order": 50,
-      "description": "Prensas de embutición profunda para calibres de ametralladora. Cada lote pasa por banco de pruebas: el 3% se rechaza y el metal vuelve a chatarra."
+      "description": "Prensas de embutición profunda para calibres de ametralladora. Cada lote pasa por banco de pruebas: el 3 % se rechaza y el metal vuelve a chatarra."
     },
     {
       "id": "line.explosives",

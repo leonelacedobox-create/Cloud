@@ -102,7 +102,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(0.25, line.HeatFactor, 1e-9);
             Seconds(15);
             Assert.AreEqual(100, Amount(ItemKeys.Scrap), 1e-9, "En frío el primer ciclo de 10 min no ha terminado a los 15.");
-            StringAssert.StartsWith("PRECALENTANDO · HORNOS AL 38%", LinesModel.StatusText(line));
+            StringAssert.StartsWith("PRECALENTANDO · HORNOS AL 38 %", LinesModel.StatusText(line));
 
             // ∫(0.25 + 0.75·t/40) dt = 10  →  t ≈ 21.9 min.
             Seconds(7.5);

@@ -201,7 +201,7 @@ namespace Retaguardia.Presentation
 
             _header.Add(Pair("CAMPAÑA", r.FromTime + " → " + r.ToTime));
             _header.Add(Pair("COMPUTADO", NumberFormatter.FormatDuration(r.SimulatedSeconds) + " · " + CampaignSpan(r.SimulatedSeconds) + " DE CAMPAÑA · "
-                + r.Ticks.ToString("#,0", CultureInfo.InvariantCulture) + " CICLOS"));
+                + r.Ticks.ToString("#,0", CultureInfo.InvariantCulture).Replace(',', ' ') + " CICLOS"));
             if (r.NotComputedSeconds >= 1) _header.Add(Pair("NO COMPUTADO", NumberFormatter.FormatDuration(r.NotComputedSeconds) + (r.Capped ? " (LÍMITE DE AUSENCIA)" : string.Empty)));
             if (r.Halted)
             {
@@ -243,7 +243,7 @@ namespace Retaguardia.Presentation
                 for (int i = 0; i < r.Changes.Count; i++)
                 {
                     double d = r.Changes[i].Value;
-                    stock.Lines.Add(new AbsenceLine(r.Changes[i].Key, (d >= 0 ? "+" : "-") + Math.Abs(d).ToString("#,0.##", CultureInfo.InvariantCulture), false, true));
+                    stock.Lines.Add(new AbsenceLine(r.Changes[i].Key, (d >= 0 ? "+" : "-") + Math.Abs(d).ToString("#,0.##", CultureInfo.InvariantCulture).Replace(',', ' '), false, true));
                 }
 
                 _blocks.Add(stock);

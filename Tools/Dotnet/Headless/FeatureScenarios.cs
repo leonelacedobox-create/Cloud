@@ -115,6 +115,7 @@ namespace Retaguardia.Headless
                 (nameof(Calibers), Calibers),
                 (nameof(Absence), Absence),
                 (nameof(Persistence), Persistence),
+                (nameof(Wording), Wording),
             };
             foreach (var s in scenarios)
             {
