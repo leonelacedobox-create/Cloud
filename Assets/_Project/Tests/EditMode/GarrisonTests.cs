@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Linq;
 using NUnit.Framework;
 using Retaguardia.Combat;
@@ -9,6 +10,7 @@ using Retaguardia.Core;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Modifiers;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
@@ -336,7 +338,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(Math.Min(reserve, vacancies), cover.Sent);
             Assert.AreEqual(reserve - cover.Sent, _garrison.ReserveCount);
             Assert.AreEqual(cover.Sent, _garrison.InTransitCount);
-            StringAssert.Contains("REEMPLAZOS EN MARCHA: " + cover.Sent + " A " + target.Callsign, Latest("REEMPLAZOS EN MARCHA").Message);
+            Assert.AreEqual("REEMPLAZOS EN MARCHA: 1 A DF (LLEGADA EN 52 MIN). RESERVA: 11 HOMBRES.", Latest("REEMPLAZOS EN MARCHA").Message);
             foreach (Soldier m in _garrison.Soldiers.Where(x => x.Status == SoldierStatus.InTransit)) Assert.AreSame(target, m.Squad.Sector, "Solo a ese sector.");
 
             Until(() => _garrison.InTransitCount == 0, (int)GarrisonState.TransitMinutes(target) + 2, "Reemplazos incorporados.");
@@ -375,7 +377,8 @@ namespace Retaguardia.Tests
             Until(() => _garrison.TotalReceived + _garrison.TotalTurnedAway > 0, 1500, "Llegada de reemplazos.");
             Assert.AreEqual(14, _garrison.ReserveCount, "Reserva al tope.");
             Assert.AreEqual(2, _garrison.TotalTurnedAway);
-            StringAssert.Contains("2 DESVIADOS A OTRAS UNIDADES", Latest("DEL ALTO MANDO A BASE CENTRAL").Message);
+            Assert.AreEqual("LLEGAN 2 REEMPLAZOS DEL ALTO MANDO A BASE CENTRAL (1 CABO); 2 DESVIADOS A OTRAS UNIDADES POR TENER LA RESERVA COMPLETA. RESERVA: 14 DE 14 HOMBRES. "
+                + "PLAZAS SIN CUBRIR EN EL PERÍMETRO: 0.", Latest("DEL ALTO MANDO A BASE CENTRAL").Message);
             _game.Context.Modifiers.ClearSource("test.cap");
 
             SetAmount(ItemKeys.Fuel, 1000);
@@ -417,9 +420,377 @@ namespace Retaguardia.Tests
             Assert.AreEqual(SoldierStatus.Fit, back.Status);
             Assert.AreSame(back, home.MemberAt(slot), "El herido recupera su plaza.");
             Assert.IsTrue(Latest("ALTA EN EL PUESTO DE SOCORRO").IsValid);
+            // 0.0.96: el alta, el regreso y la incorporación dicen palabra por palabra lo que decía su concatenación.
+            Assert.AreEqual("ALTA EN EL PUESTO DE SOCORRO: SDO. AGUILAR CALVO, J. (FUSILERO DE FUS-2/AD) VUELVE A SU ESCUADRA, LLEGADA EN 110 MIN.",
+                Latest(" VUELVE A SU ESCUADRA, LLEGADA EN ").Message);
+            Assert.AreEqual("AD: INCORPORADOS A FUS-2/AD 1 HERIDO RECUPERADO (SDO. AGUILAR CALVO, J., FUSILERO). 8 DE 8 HOMBRES, PLANTILLA COMPLETA.",
+                Latest(" HERIDO RECUPERADO (").Message);
+            Assert.AreEqual("ALTA EN EL PUESTO DE SOCORRO: 1 HERIDO RECUPERADO PASA A LA RESERVA; SU PLAZA YA ESTABA CUBIERTA. RESERVA: 20 HOMBRES.",
+                Latest(" PASA A LA RESERVA; SU PLAZA YA ESTABA CUBIERTA").Message);
             Soldier again = _garrison.Soldiers.First(x => x.Serial == serial);
             Assert.AreEqual(SoldierStatus.Reserve, again.Status);
             Assert.GreaterOrEqual(_garrison.TotalRecovered, 2);
+        }
+
+        /// <summary>Los partes propios de la jefatura de personal (no los de fatiga, descanso o puestos, que firma también).</summary>
+        private static bool Own(string m) =>
+            m.StartsWith("ESTADILLO DE LA GUARNICIÓN", StringComparison.Ordinal) || m.StartsWith("REEMPLAZOS EN MARCHA: ", StringComparison.Ordinal)
+            || m.Contains(": INCORPORADOS A ") || m.Contains(") FORMADA E INSTRUIDA EN BASE CENTRAL") || m.Contains(" REPLEGADA EN BASE CENTRAL Y DISUELTA: ")
+            || m.StartsWith("ALTA EN EL PUESTO DE SOCORRO: ", StringComparison.Ordinal) || m.StartsWith("RELACIÓN DE BAJAS DE LAS ÚLTIMAS 24 H: ", StringComparison.Ordinal)
+            || m.StartsWith("ASCENSOS EN CAMPAÑA (", StringComparison.Ordinal) || m.StartsWith("LLEGAN ", StringComparison.Ordinal)
+            || (m.Contains(" EN POSICIÓN EN ") && m.EndsWith(" HOMBRES.", StringComparison.Ordinal) && !m.Contains("("));
+
+        /// <summary>
+        /// 0.0.96: los partes de la jefatura de personal se componen en el búfer del sistema y dicen palabra por palabra lo
+        /// que decía su concatenación: el estadillo, una escuadra formada y en posición, la cobertura por orden y la
+        /// automática con uno o varios sectores, las incorporaciones de uno o dos reemplazos con y sin plantilla completa,
+        /// las juntas de ascensos con más de doce, las relaciones de bajas (con muertos, evacuados y leves, solo con leves y
+        /// sin bajas), los reemplazos del Alto Mando con sus cabos, un repliegue y las altas que pasan a la reserva.
+        /// </summary>
+        [Test]
+        public void TheGarrisonsPartsSayWordForWordWhatTheirConcatenationSaid()
+        {
+            var sink = new ListLogSink();
+            _game.Log.AddSink(sink);
+            Link();
+            Stock();
+            Assert.AreEqual(GarrisonResult.Done, Run(new FormSquadCommand(Hc, "sqd.mg")).Result);
+            Run(new SetAutoReplaceCommand(false));
+            Threat(12);
+            Until(() => _perimeter.Sectors.Sum(s => GarrisonState.Vacancies(s)) >= 3 && _garrison.WoundedCount >= 2, 4 * 1440, "Plazas vacantes y heridos leves.");
+            FrontSector target = _perimeter.Sectors.First(s => GarrisonState.Vacancies(s) > 0);
+            Assert.AreEqual(GarrisonResult.Done, Run(new ReplaceCasualtiesCommand(target.Sector.Id)).Result);
+            Threat(3);
+            Run(new SetAutoReplaceCommand(true));
+            Minutes(2 * 1440);
+            Squad mg = _garrison.Squads.First(q => q.Status == SquadStatus.Posted && q.Definition.Id == "sqd.mg");
+            Assert.AreEqual(GarrisonResult.Done, Run(new WithdrawSquadCommand(mg.Id)).Result);
+            Threat(0);
+            Minutes(2 * 1440);
+
+            string[] expected =
+            {
+                "Routine · ESTADILLO DE LA GUARNICIÓN DEL PERÍMETRO: 26 ESCUADRAS, 152 HOMBRES EN POSICIÓN, 56 DE ELLOS CABOS Y SUBOFICIALES; 79 VETERANOS Y 18 NOVATOS. RESERVA DE REEMPLAZOS EN BASE CENTRAL: 12 HOMBRES. EL ALTO MANDO ENVÍA 4 REEMPLAZOS DIARIOS A LAS 06:00.",
+                "Routine · REEMPLAZOS EN MARCHA: 1 A DF (LLEGADA EN 52 MIN). RESERVA: 7 HOMBRES.",
+                "Routine · REEMPLAZOS EN MARCHA: 1 A AD (LLEGADA EN 110 MIN), 1 A CE (LLEGADA EN 2.3 H). RESERVA: 5 HOMBRES.",
+                "Routine · DF: INCORPORADOS A FUS-3/DF 1 REEMPLAZO (SDO. SEGURA CANO, L., FUSILERO). 8 DE 8 HOMBRES, PLANTILLA COMPLETA.",
+                "Routine · AD: INCORPORADOS A FUS-2/AD 1 REEMPLAZO (SDO. LUQUE GIMÉNEZ, Ó., FUSILERO). 8 DE 8 HOMBRES, PLANTILLA COMPLETA.",
+                "Routine · CE: INCORPORADOS A FUS-4/CE 1 REEMPLAZO (SDO. PASTOR ARIAS, S., TIRADOR SELECTO). 8 DE 8 HOMBRES, PLANTILLA COMPLETA.",
+                "Routine · REEMPLAZOS EN MARCHA: 1 A DF (LLEGADA EN 52 MIN). RESERVA: 4 HOMBRES.",
+                "Routine · AMT-4/HC (EQUIPO DE AMETRALLADORA MEDIA) FORMADA E INSTRUIDA EN BASE CENTRAL. EN MARCHA HACIA HC, LLEGADA EN 64 MIN.",
+                "Routine · DF: INCORPORADOS A FUS-4/DF 1 REEMPLAZO (SDO. CRUZ ÁLVAREZ, J., JEFE DE EQUIPO). 8 DE 8 HOMBRES, PLANTILLA COMPLETA.",
+                "Routine · HC: AMT-4/HC EN POSICIÓN EN PARQUE DEL PABELLÓN ESTE. 4 DE 4 HOMBRES.",
+                "Routine · ASCENSOS EN CAMPAÑA (20): SDO. 1.º RIVAS VIDAL, R. (FUS-3/PN) A CABO; SDO. CABRERA MARÍN, J. (FUS-3/PN) A SOLDADO DE PRIMERA; SDO. ARIAS CORTÉS, M. (FUS-3/PN) A SOLDADO DE PRIMERA; SDO. VÁZQUEZ PARRA, A. (AMT-1/DF) A SOLDADO DE PRIMERA; SDO. NAVARRO ESPINOSA, E. (FUS-2/DF) A SOLDADO DE PRIMERA; SDO. PASCUAL HERRERO, R. (FUS-2/DF) A SOLDADO DE PRIMERA; SDO. CAMPOS IGLESIAS, R. (FUS-4/DF) A SOLDADO DE PRIMERA; SDO. MOYA BRAVO, C. (FUS-1/HC) A SOLDADO DE PRIMERA; SDO. VIDAL HERNÁNDEZ, J. (FUS-2/ZI) A SOLDADO DE PRIMERA; SDO. MÁRQUEZ MONTES, S. (FUS-2/ZI) A SOLDADO DE PRIMERA; SDO. SORIANO RAMOS, E. (FUS-2/ZI) A SOLDADO DE PRIMERA; SDO. MARTÍNEZ CASTILLO, M. (FUS-3/ZI) A SOLDADO DE PRIMERA; Y 8 MÁS.",
+                "Routine · REEMPLAZOS EN MARCHA: 2 A CE (LLEGADA EN 2.3 H). RESERVA: 2 HOMBRES.",
+                "Routine · REEMPLAZOS EN MARCHA: 1 A HC (LLEGADA EN 64 MIN), 1 A AD (LLEGADA EN 110 MIN). RESERVA: 0 HOMBRES.",
+                "Routine · CE: INCORPORADOS A FUS-4/CE 1 REEMPLAZO (SDO. FRANCO LEÓN, E., FUSILERO). 8 DE 8 HOMBRES, PLANTILLA COMPLETA.",
+                "Routine · CE: INCORPORADOS A FUS-5/CE 1 REEMPLAZO (SDO. ORTEGA RODRÍGUEZ, H., TIRADOR SELECTO). 8 DE 8 HOMBRES, PLANTILLA COMPLETA.",
+                "Routine · HC: INCORPORADOS A FUS-3/HC 1 REEMPLAZO (SDO. NAVARRO GALLEGO, M., JEFE DE ESCUADRA). 8 DE 8 HOMBRES, PLANTILLA COMPLETA.",
+                "Routine · AD: INCORPORADOS A FUS-2/AD 1 REEMPLAZO (SDO. RAMOS VERA, J., FUSILERO). 8 DE 8 HOMBRES, PLANTILLA COMPLETA.",
+                "Priority · RELACIÓN DE BAJAS DE LAS ÚLTIMAS 24 H: 3 MUERTOS: CBO. MONTERO BENÍTEZ, J., FUS-4/DF; SDO. 1.º CALVO PRIETO, M., FUS-5/ZI; CBO. DOMÍNGUEZ MENDOZA, T., ACC-3/CE. 4 HERIDOS GRAVES EVACUADOS: SDO. 1.º CANO CASTILLO, M., FUS-3/DF; SDO. 1.º IBÁÑEZ ARROYO, M., FUS-4/CE; CBO. GARCÍA VELASCO, I., AMT-2/HC; SDO. 1.º FLORES GALLARDO, E., FUS-5/CE. 9 HERIDOS LEVES EN EL PUESTO DE SOCORRO.",
+                "Routine · LLEGAN 4 REEMPLAZOS DEL ALTO MANDO A BASE CENTRAL (1 CABO). RESERVA: 4 DE 40 HOMBRES. PLAZAS SIN CUBRIR EN EL PERÍMETRO: 8.",
+                "Routine · REEMPLAZOS EN MARCHA: 1 A PN (LLEGADA EN 36 MIN), 1 A HC (LLEGADA EN 64 MIN), 2 A CE (LLEGADA EN 2.3 H). RESERVA: 0 HOMBRES.",
+                "Routine · PN: INCORPORADOS A FUS-3/PN 1 REEMPLAZO (SDO. VEGA MOYA, J., JEFE DE ESCUADRA). 8 DE 8 HOMBRES, PLANTILLA COMPLETA.",
+                "Routine · HC: INCORPORADOS A AMT-2/HC 1 REEMPLAZO (CBO. FERNÁNDEZ MARTÍN, A., TIRADOR). 4 DE 4 HOMBRES, PLANTILLA COMPLETA.",
+                "Routine · CE: INCORPORADOS A ACC-3/CE 1 REEMPLAZO (SDO. AGUILAR MORALES, L., TIRADOR). 3 DE 3 HOMBRES, PLANTILLA COMPLETA.",
+                "Routine · CE: INCORPORADOS A FUS-5/CE 1 REEMPLAZO (SDO. GÓMEZ NAVARRO, B., TIRADOR SELECTO). 7 DE 8 HOMBRES.",
+                "Routine · ASCENSOS EN CAMPAÑA (23): SDO. 1.º ROMERO TORRES, I. (AMP-1/PN) A CABO; SDO. ESTEBAN ALONSO, E. (AMT-2/PN) A SOLDADO DE PRIMERA; CBO. MARTÍ MENDOZA, E. (FUS-4/PN) A CABO PRIMERO; SDO. CRUZ GARRIDO, M. (AMT-1/DF) A SOLDADO DE PRIMERA; SDO. MÉNDEZ SUÁREZ, R. (FUS-4/DF) A SOLDADO DE PRIMERA; SDO. GUTIÉRREZ SILVA, S. (FUS-1/HC) A SOLDADO DE PRIMERA; SDO. 1.º MOYA BRAVO, C. (FUS-1/HC) A CABO; CBO. SANTANA PEÑA, R. (AMT-2/HC) A CABO PRIMERO; CBO. 1.º MORENO SÁEZ, P. (FUS-3/ZI) A SARGENTO; SDO. 1.º MARTÍNEZ CASTILLO, M. (FUS-3/ZI) A CABO; CBO. CANO NÚÑEZ, S. (FUS-2/AD) A CABO PRIMERO; SDO. VICENTE SOTO, A. (FUS-2/AD) A SOLDADO DE PRIMERA; Y 11 MÁS.",
+                "Priority · RELACIÓN DE BAJAS DE LAS ÚLTIMAS 24 H: 5 MUERTOS: SDO. 1.º CABRERA VELASCO, C., FUS-4/CE; SDO. 1.º SOTO PRIETO, R., ACC-3/CE; CBO. 1.º CRUZ GUTIÉRREZ, R., FUS-4/AD; CBO. 1.º LÓPEZ MARTÍN, A., FUS-5/ZI; CBO. ROJAS HIDALGO, J., FUS-2/AD. 2 HERIDOS GRAVES EVACUADOS: SDO. 1.º RÍOS VELASCO, G., FUS-3/ZI; CBO. PRIETO CRESPO, E., AMT-1/ZI. 9 HERIDOS LEVES EN EL PUESTO DE SOCORRO.",
+                "Routine · LLEGAN 4 REEMPLAZOS DEL ALTO MANDO A BASE CENTRAL (1 CABO). RESERVA: 4 DE 40 HOMBRES. PLAZAS SIN CUBRIR EN EL PERÍMETRO: 20.",
+                "Routine · REEMPLAZOS EN MARCHA: 1 A ZI (LLEGADA EN 82 MIN), 1 A AD (LLEGADA EN 110 MIN), 2 A CE (LLEGADA EN 2.3 H). RESERVA: 0 HOMBRES.",
+                "Routine · ZI: INCORPORADOS A AMT-1/ZI 1 REEMPLAZO (CBO. GUTIÉRREZ NAVARRO, G., TIRADOR). 4 DE 4 HOMBRES, PLANTILLA COMPLETA.",
+                "Routine · AD: INCORPORADOS A AMP-1/AD 1 REEMPLAZO (SDO. MOYA VEGA, M., TIRADOR). 2 DE 2 HOMBRES, PLANTILLA COMPLETA.",
+                "Routine · CE: INCORPORADOS A ACC-3/CE 2 REEMPLAZOS (SDO. PRIETO MÁRQUEZ, A., TIRADOR; SDO. CARMONA ROJAS, B., CARGADOR). 3 DE 3 HOMBRES, PLANTILLA COMPLETA.",
+                "Routine · AMT-2/PN REPLEGADA EN BASE CENTRAL Y DISUELTA: 4 HOMBRES PASAN A LA RESERVA; AMETRALLADORA MEDIA 7.62 SOBRE TRÍPODE DE VUELTA AL PARQUE.",
+                "Routine · REEMPLAZOS EN MARCHA: 1 A HC (LLEGADA EN 64 MIN), 2 A AD (LLEGADA EN 110 MIN), 1 A CE (LLEGADA EN 2.3 H). RESERVA: 0 HOMBRES.",
+                "Routine · HC: INCORPORADOS A FUS-1/HC 1 REEMPLAZO (SDO. 1.º PASTOR PEÑA, J., TIRADOR SELECTO). 8 DE 8 HOMBRES, PLANTILLA COMPLETA.",
+                "Routine · AD: INCORPORADOS A FUS-2/AD 1 REEMPLAZO (SDO. 1.º ESTEBAN ALONSO, E., TIRADOR SELECTO). 8 DE 8 HOMBRES, PLANTILLA COMPLETA.",
+                "Routine · AD: INCORPORADOS A AMT-3/AD 1 REEMPLAZO (CBO. 1.º PASTOR RUBIO, N., JEFE DE EQUIPO). 3 DE 4 HOMBRES.",
+                "Routine · CE: INCORPORADOS A FUS-5/CE 1 REEMPLAZO (CBO. MORENO MARTÍN, L., JEFE DE ESCUADRA). 7 DE 8 HOMBRES.",
+                "Routine · ASCENSOS EN CAMPAÑA (8): CBO. MORENO MARTÍN, L. (FUS-5/CE) A CABO PRIMERO; SDO. 1.º PASTOR PEÑA, J. (FUS-1/HC) A CABO; SDO. 1.º BLANCO JIMÉNEZ, A. (FUS-4/PN) A CABO; SDO. 1.º NAVARRO ESPINOSA, E. (FUS-2/DF) A CABO; SDO. 1.º GUTIÉRREZ SILVA, S. (FUS-1/HC) A CABO; CBO. 1.º MORA VICENTE, R. (FUS-4/AD) A SARGENTO; CBO. MOLINA SUÁREZ, M. (AMT-4/HC) A CABO PRIMERO; SDO. RAMOS VERA, J. (FUS-2/AD) A SOLDADO DE PRIMERA.",
+                "Routine · ALTA EN EL PUESTO DE SOCORRO: 1 HERIDO RECUPERADO PASA A LA RESERVA; SU PLAZA YA ESTABA CUBIERTA. RESERVA: 1 HOMBRES.",
+                "Routine · REEMPLAZOS EN MARCHA: 1 A PN (LLEGADA EN 36 MIN). RESERVA: 0 HOMBRES.",
+                "Routine · PN: INCORPORADOS A FUS-3/PN 1 REEMPLAZO (SDO. AGUILAR CALVO, J., FUSILERO). 8 DE 8 HOMBRES, PLANTILLA COMPLETA.",
+                "Routine · ALTA EN EL PUESTO DE SOCORRO: 1 HERIDO RECUPERADO PASA A LA RESERVA; SU PLAZA YA ESTABA CUBIERTA. RESERVA: 1 HOMBRES.",
+                "Routine · REEMPLAZOS EN MARCHA: 1 A DF (LLEGADA EN 52 MIN). RESERVA: 0 HOMBRES.",
+                "Routine · DF: INCORPORADOS A FUS-2/DF 1 REEMPLAZO (CBO. GUERRERO AGUILAR, S., FUSILERO). 7 DE 8 HOMBRES.",
+                "Routine · RELACIÓN DE BAJAS DE LAS ÚLTIMAS 24 H: 2 HERIDOS LEVES EN EL PUESTO DE SOCORRO.",
+                "Routine · LLEGAN 4 REEMPLAZOS DEL ALTO MANDO A BASE CENTRAL (1 CABO). RESERVA: 4 DE 40 HOMBRES. PLAZAS SIN CUBRIR EN EL PERÍMETRO: 12.",
+                "Routine · REEMPLAZOS EN MARCHA: 2 A DF (LLEGADA EN 52 MIN), 2 A ZI (LLEGADA EN 82 MIN). RESERVA: 0 HOMBRES.",
+                "Routine · DF: INCORPORADOS A FUS-2/DF 1 REEMPLAZO (SDO. RUIZ MEDINA, C., FUSILERO). 8 DE 8 HOMBRES, PLANTILLA COMPLETA.",
+                "Routine · DF: INCORPORADOS A FUS-4/DF 1 REEMPLAZO (SDO. ÁLVAREZ DIEZ, J., FUSILERO). 8 DE 8 HOMBRES, PLANTILLA COMPLETA.",
+                "Routine · ZI: INCORPORADOS A FUS-3/ZI 2 REEMPLAZOS (CBO. LORENZO SERRANO, P., JEFE DE EQUIPO; SDO. CARRASCO RAMÍREZ, I., FUSILERO). 8 DE 8 HOMBRES, PLANTILLA COMPLETA.",
+                "Routine · ALTA EN EL PUESTO DE SOCORRO: 1 HERIDO RECUPERADO PASA A LA RESERVA; SU PLAZA YA ESTABA CUBIERTA. RESERVA: 1 HOMBRES.",
+                "Routine · REEMPLAZOS EN MARCHA: 1 A ZI (LLEGADA EN 82 MIN). RESERVA: 0 HOMBRES.",
+                "Routine · ALTA EN EL PUESTO DE SOCORRO: 1 HERIDO RECUPERADO PASA A LA RESERVA; SU PLAZA YA ESTABA CUBIERTA. RESERVA: 1 HOMBRES.",
+                "Routine · ZI: INCORPORADOS A FUS-5/ZI 1 REEMPLAZO (CBO. RUBIO MARTÍ, P., JEFE DE EQUIPO). 6 DE 8 HOMBRES.",
+                "Routine · ALTA EN EL PUESTO DE SOCORRO: 1 HERIDO RECUPERADO PASA A LA RESERVA; SU PLAZA YA ESTABA CUBIERTA. RESERVA: 2 HOMBRES.",
+                "Routine · REEMPLAZOS EN MARCHA: 2 A ZI (LLEGADA EN 82 MIN). RESERVA: 0 HOMBRES.",
+                "Routine · ALTA EN EL PUESTO DE SOCORRO: 1 HERIDO RECUPERADO PASA A LA RESERVA; SU PLAZA YA ESTABA CUBIERTA. RESERVA: 1 HOMBRES.",
+                "Routine · REEMPLAZOS EN MARCHA: 1 A AD (LLEGADA EN 110 MIN). RESERVA: 0 HOMBRES.",
+                "Routine · ZI: INCORPORADOS A FUS-5/ZI 2 REEMPLAZOS (SDO. 1.º SERRANO VICENTE, F., FUSILERO; SGTO. HERRERO NÚÑEZ, M., FUSILERO). 8 DE 8 HOMBRES, PLANTILLA COMPLETA.",
+                "Routine · AD: INCORPORADOS A FUS-4/AD 1 REEMPLAZO (SDO. 1.º GALLEGO GALÁN, G., JEFE DE EQUIPO). 7 DE 8 HOMBRES.",
+                "Routine · ALTA EN EL PUESTO DE SOCORRO: 1 HERIDO RECUPERADO PASA A LA RESERVA; SU PLAZA YA ESTABA CUBIERTA. RESERVA: 1 HOMBRES.",
+                "Routine · REEMPLAZOS EN MARCHA: 1 A AD (LLEGADA EN 110 MIN). RESERVA: 0 HOMBRES.",
+                "Routine · ALTA EN EL PUESTO DE SOCORRO: 1 HERIDO RECUPERADO PASA A LA RESERVA; SU PLAZA YA ESTABA CUBIERTA. RESERVA: 1 HOMBRES.",
+                "Routine · REEMPLAZOS EN MARCHA: 1 A CE (LLEGADA EN 2.3 H). RESERVA: 0 HOMBRES.",
+                "Routine · ALTA EN EL PUESTO DE SOCORRO: 1 HERIDO RECUPERADO PASA A LA RESERVA; SU PLAZA YA ESTABA CUBIERTA. RESERVA: 1 HOMBRES.",
+                "Routine · REEMPLAZOS EN MARCHA: 1 A CE (LLEGADA EN 2.3 H). RESERVA: 0 HOMBRES.",
+                "Routine · AD: INCORPORADOS A FUS-4/AD 1 REEMPLAZO (SGTO. LUQUE MÉNDEZ, J., FUSILERO). 8 DE 8 HOMBRES, PLANTILLA COMPLETA.",
+                "Routine · CE: INCORPORADOS A FUS-4/CE 1 REEMPLAZO (SDO. ORTEGA RODRÍGUEZ, H., FUSILERO). 8 DE 8 HOMBRES, PLANTILLA COMPLETA.",
+                "Routine · CE: INCORPORADOS A FUS-5/CE 1 REEMPLAZO (SDO. 1.º AGUILAR CABRERA, S., FUSILERO). 8 DE 8 HOMBRES, PLANTILLA COMPLETA.",
+                "Routine · ASCENSOS EN CAMPAÑA (4): CBO. 1.º MORENO MARTÍN, L. (FUS-5/CE) A SARGENTO; SDO. 1.º GALLEGO GALÁN, G. (FUS-4/AD) A CABO; CBO. GUTIÉRREZ SILVA, S. (FUS-1/HC) A CABO PRIMERO; CBO. RUBIO MARTÍ, P. (FUS-5/ZI) A CABO PRIMERO.",
+                "Routine · ALTA EN EL PUESTO DE SOCORRO: 1 HERIDO RECUPERADO PASA A LA RESERVA; SU PLAZA YA ESTABA CUBIERTA. RESERVA: 1 HOMBRES.",
+                "Routine · REEMPLAZOS EN MARCHA: 1 A AD (LLEGADA EN 110 MIN). RESERVA: 0 HOMBRES.",
+                "Routine · ALTA EN EL PUESTO DE SOCORRO: 1 HERIDO RECUPERADO PASA A LA RESERVA; SU PLAZA YA ESTABA CUBIERTA. RESERVA: 1 HOMBRES.",
+                "Routine · AD: INCORPORADOS A AMT-3/AD 1 REEMPLAZO (SDO. 1.º MARTÍN TORRES, A., PROVEEDOR). 4 DE 4 HOMBRES, PLANTILLA COMPLETA.",
+                "Routine · ALTA EN EL PUESTO DE SOCORRO: 1 HERIDO RECUPERADO PASA A LA RESERVA; SU PLAZA YA ESTABA CUBIERTA. RESERVA: 2 HOMBRES.",
+                "Routine · RELACIÓN DE BAJAS DE LAS ÚLTIMAS 24 H: SIN BAJAS.",
+                "Routine · LLEGAN 4 REEMPLAZOS DEL ALTO MANDO A BASE CENTRAL (1 CABO). RESERVA: 6 DE 40 HOMBRES. PLAZAS SIN CUBRIR EN EL PERÍMETRO: 0.",
+                "Routine · ALTA EN EL PUESTO DE SOCORRO: 1 HERIDO RECUPERADO PASA A LA RESERVA; SU PLAZA YA ESTABA CUBIERTA. RESERVA: 7 HOMBRES.",
+                "Routine · ALTA EN EL PUESTO DE SOCORRO: 1 HERIDO RECUPERADO PASA A LA RESERVA; SU PLAZA YA ESTABA CUBIERTA. RESERVA: 8 HOMBRES.",
+                "Routine · ALTA EN EL PUESTO DE SOCORRO: 1 HERIDO RECUPERADO PASA A LA RESERVA; SU PLAZA YA ESTABA CUBIERTA. RESERVA: 9 HOMBRES.",
+                "Routine · ALTA EN EL PUESTO DE SOCORRO: 1 HERIDO RECUPERADO PASA A LA RESERVA; SU PLAZA YA ESTABA CUBIERTA. RESERVA: 10 HOMBRES.",
+            };
+            string[] said = sink.Entries.Where(e => e.Origin == GarrisonState.Callsign && Own(e.Message)).Select(e => e.Precedence + " · " + e.Message).ToArray();
+            CollectionAssert.AreEqual(expected, said);
+        }
+
+        /// <summary>
+        /// 0.0.96: una escuadra a la que llegan en el mismo minuto reemplazos y heridos recuperados lo dice palabra por
+        /// palabra como su concatenación, con cada parte en singular o en plural, y también la que solo recibe heridos
+        /// recuperados; dos hombres de la reserva heridos con la misma alta vuelven a ella en plural (la partida se guarda
+        /// y se carga con esos hombres en camino o heridos y la misma hora).
+        /// </summary>
+        [Test]
+        public void ReplacementsAndRecoveredWoundedArrivingTogetherSayWordForWordWhatTheirConcatenationSaid()
+        {
+            Link();
+            Squad[] full = _garrison.Squads.Where(q => q.Status == SquadStatus.Posted && q.IsComplete && q.Definition.Men >= 3).Take(3).ToArray();
+            Assert.AreEqual(3, full.Length);
+            long due = _perimeter.Minute + 3;
+
+            // Por escuadra y plaza: herido recuperado (true) o reemplazo (false).
+            bool[][] arriving = { new[] { false, true, true }, new[] { false, false, true }, new[] { true, true } };
+            var storage = new MemorySaveStorage();
+            var saves = new SaveGameService(storage, new SaveOptions { ApplyOfflineProgress = false });
+            Assert.IsTrue(saves.Save(_game, SaveReason.Manual));
+            string text;
+            Assert.IsTrue(storage.TryRead("save", out text));
+            JsonObject doc = JsonReader.ParseObject(text);
+            JsonObject g = doc.GetObject("game");
+            JsonArray soldiers = g.GetObject("participants").GetObject("cmb.garrison").GetArray("soldiers");
+            int changed = 0;
+            for (int i = 0; i < soldiers.Count; i++)
+            {
+                JsonObject o = soldiers[i].AsObject();
+                int q = Array.FindIndex(full, x => x.Id == o.GetInt("q", 0));
+                int k = o.GetInt("k", -1);
+                if (q < 0 || k < 0 || k >= arriving[q].Length) continue;
+                o.Set("s", (int)SoldierStatus.InTransit).Set("d", due).Set("r", arriving[q][k]);
+                changed++;
+            }
+
+            Assert.AreEqual(8, changed);
+
+            // Dos hombres de la reserva, heridos con la misma alta: su plaza ya está cubierta y vuelven a la reserva.
+            int wounded = 0;
+            for (int i = 0; i < soldiers.Count && wounded < 2; i++)
+            {
+                JsonObject o = soldiers[i].AsObject();
+                if (o.GetInt("s", -1) != (int)SoldierStatus.Reserve) continue;
+                o.Set("s", (int)SoldierStatus.Wounded).Set("d", due);
+                wounded++;
+            }
+
+            Assert.AreEqual(2, wounded);
+            doc.Set("checksum", SaveDocument.Checksum(g));
+            storage.Overwrite("save", JsonWriter.Write(doc));
+            LoadOutcome load = saves.Load(cfg => GameComposition.CreateGame(cfg), TestGames.Config());
+            try
+            {
+                Assert.AreEqual(LoadStatus.Loaded, load.Status, load.Error);
+                var sink = new ListLogSink();
+                load.Game.Log.AddSink(sink);
+                load.Game.Step(5L * _tps);
+                string[] expected =
+                {
+                    "Routine · PN: INCORPORADOS A AMT-2/PN 1 REEMPLAZO Y 2 HERIDOS RECUPERADOS (CBO. 1.º PASTOR RUBIO, N., JEFE DE EQUIPO; CBO. MORENO MARTÍN, L., TIRADOR; SDO. ESTEBAN ALONSO, E., CARGADOR). 4 DE 4 HOMBRES, PLANTILLA COMPLETA.",
+                    "Routine · PN: INCORPORADOS A FUS-3/PN 2 REEMPLAZOS Y 1 HERIDO RECUPERADO (SGTO. LUQUE MÉNDEZ, J., JEFE DE ESCUADRA; SDO. 1.º RIVAS VIDAL, R., JEFE DE EQUIPO; SDO. 1.º CANO GUTIÉRREZ, R., FUSILERO). 8 DE 8 HOMBRES, PLANTILLA COMPLETA.",
+                    "Routine · PN: INCORPORADOS A FUS-4/PN 2 HERIDOS RECUPERADOS (CBO. MARTÍ MENDOZA, E., JEFE DE ESCUADRA; SDO. 1.º BLANCO JIMÉNEZ, A., JEFE DE EQUIPO). 8 DE 8 HOMBRES, PLANTILLA COMPLETA.",
+                };
+                string[] said = sink.Entries.Where(e => e.Origin == GarrisonState.Callsign && e.Message.Contains(": INCORPORADOS A ")).Select(e => e.Precedence + " · " + e.Message).ToArray();
+                CollectionAssert.AreEqual(expected, said);
+                said = sink.Entries.Where(e => e.Origin == GarrisonState.Callsign && e.Message.StartsWith("ALTA EN EL PUESTO DE SOCORRO: ", StringComparison.Ordinal)).Select(e => e.Precedence + " · " + e.Message).ToArray();
+                CollectionAssert.AreEqual(new[] { "Routine · ALTA EN EL PUESTO DE SOCORRO: 2 HERIDOS RECUPERADOS PASAN A LA RESERVA; SU PLAZA YA ESTABA CUBIERTA. RESERVA: 12 HOMBRES." }, said);
+            }
+            finally
+            {
+                load.Game?.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// 0.0.96: una escuadra que se repliega con un solo hombre lo dice en singular, palabra por palabra como su
+        /// concatenación (la partida se guarda y se carga con los demás fuera de la escuadra).
+        /// </summary>
+        [Test]
+        public void ASquadWithdrawnWithASingleManSaysItWordForWord()
+        {
+            Link();
+            Run(new SetAutoReplaceCommand(false));
+            Squad alone = _garrison.Squads.First(q => q.Status == SquadStatus.Posted && q.Post != null && q.IsComplete && q.Definition.Men >= 3 && _garrison.Squads.Count(x => x.Sector == q.Sector) > 1);
+            var storage = new MemorySaveStorage();
+            var saves = new SaveGameService(storage, new SaveOptions { ApplyOfflineProgress = false });
+            Assert.IsTrue(saves.Save(_game, SaveReason.Manual));
+            string text;
+            Assert.IsTrue(storage.TryRead("save", out text));
+            JsonObject doc = JsonReader.ParseObject(text);
+            JsonObject g = doc.GetObject("game");
+            JsonObject garrison = g.GetObject("participants").GetObject("cmb.garrison");
+            JsonArray soldiers = garrison.GetArray("soldiers");
+            var kept = new JsonArray();
+            for (int i = 0; i < soldiers.Count; i++)
+            {
+                JsonObject o = soldiers[i].AsObject();
+                if (o.GetInt("q", 0) != alone.Id || o.GetInt("k", -1) == 0) kept.Add(soldiers[i]);
+            }
+
+            Assert.AreEqual(soldiers.Count - (alone.Definition.Men - 1), kept.Count);
+            garrison.Set("soldiers", kept);
+            doc.Set("checksum", SaveDocument.Checksum(g));
+            storage.Overwrite("save", JsonWriter.Write(doc));
+            LoadOutcome load = saves.Load(cfg => GameComposition.CreateGame(cfg), TestGames.Config());
+            try
+            {
+                Assert.AreEqual(LoadStatus.Loaded, load.Status, load.Error);
+                var sink = new ListLogSink();
+                load.Game.Log.AddSink(sink);
+                var withdraw = new WithdrawSquadCommand(alone.Id);
+                load.Game.Enqueue(withdraw);
+                load.Game.Step(1);
+                Assert.AreEqual(GarrisonResult.Done, withdraw.Result);
+                for (int i = 0; i < 600 && !sink.Entries.Any(e => e.Message.Contains(" REPLEGADA EN BASE CENTRAL")); i++) load.Game.Step(_tps);
+                string[] said = sink.Entries.Where(e => e.Origin == GarrisonState.Callsign && e.Message.Contains(" REPLEGADA EN BASE CENTRAL")).Select(e => e.Precedence + " · " + e.Message).ToArray();
+                CollectionAssert.AreEqual(new[] { "Routine · AMT-2/PN REPLEGADA EN BASE CENTRAL Y DISUELTA: 1 HOMBRE PASA A LA RESERVA; AMETRALLADORA MEDIA 7.62 SOBRE TRÍPODE DE VUELTA AL PARQUE." }, said);
+            }
+            finally
+            {
+                load.Game?.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// 0.0.96: la relación de bajas dice palabra por palabra lo que decía su concatenación con un solo muerto, dos
+        /// evacuados y un herido leve, y sin muertos, con un evacuado y dos heridos leves: cada clase en singular o en
+        /// plural, y el punto entre clases aunque no haya muertos (la partida se guarda y se carga con esas bajas en la
+        /// relación de las últimas 24 h).
+        /// </summary>
+        [Test]
+        public void ACasualtyListWithEachKindInTheSingularOrThePluralSaysItWordForWord()
+        {
+            Link();
+            CollectionAssert.AreEqual(new[]
+            {
+                "Priority · RELACIÓN DE BAJAS DE LAS ÚLTIMAS 24 H: 1 MUERTO: SDO. ROMERO GIL, A., FUS-1/HC. 2 HERIDOS GRAVES EVACUADOS: CBO. VIDAL SANZ, B., FUS-1/HC; "
+                + "SDO. 1.º MORA PAZ, C., FUS-1/HC. 1 HERIDO LEVE EN EL PUESTO DE SOCORRO.",
+            }, CasualtyList(CasualtyKind.Killed, CasualtyKind.Evacuated, CasualtyKind.Evacuated, CasualtyKind.Wounded));
+            CollectionAssert.AreEqual(new[]
+            {
+                "Routine · RELACIÓN DE BAJAS DE LAS ÚLTIMAS 24 H: 1 HERIDO GRAVE EVACUADO: SDO. ROMERO GIL, A., FUS-1/HC. 2 HERIDOS LEVES EN EL PUESTO DE SOCORRO.",
+            }, CasualtyList(CasualtyKind.Evacuated, CasualtyKind.Wounded, CasualtyKind.Wounded));
+        }
+
+        /// <summary>
+        /// Guarda la partida, ya enlazada, pone en la relación de la copia una baja de cada clase dada y devuelve la relación
+        /// que da la copia al día siguiente, sin amenaza; la partida no cambia.
+        /// </summary>
+        private string[] CasualtyList(params CasualtyKind[] kinds)
+        {
+            long now = _game.CurrentTime.TotalSeconds;
+            var storage = new MemorySaveStorage();
+            var saves = new SaveGameService(storage, new SaveOptions { ApplyOfflineProgress = false });
+            Assert.IsTrue(saves.Save(_game, SaveReason.Manual));
+            string text;
+            Assert.IsTrue(storage.TryRead("save", out text));
+            JsonObject doc = JsonReader.ParseObject(text);
+            JsonObject g = doc.GetObject("game");
+            JsonArray register = g.GetObject("participants").GetObject("cmb.garrison").GetArray("register");
+            Assert.AreEqual(0, register.Count);
+            string[] names = { "SDO. ROMERO GIL, A.", "CBO. VIDAL SANZ, B.", "SDO. 1.º MORA PAZ, C.", "SDO. LARA RÍOS, D." };
+            for (int i = 0; i < kinds.Length; i++)
+                register.Add(new JsonObject().Set("n", 90001 + i).Set("w", names[i]).Set("f", "FUSILERO").Set("q", "FUS-1/HC").Set("s", "HC").Set("p", "COLECTOR DEL SÓTANO")
+                    .Set("t", now).Set("k", (int)kinds[i]).Set("v", (int)Veterancy.Veteran));
+            doc.Set("checksum", SaveDocument.Checksum(g));
+            storage.Overwrite("save", JsonWriter.Write(doc));
+            LoadOutcome load = saves.Load(cfg => GameComposition.CreateGame(cfg), TestGames.Config());
+            try
+            {
+                Assert.AreEqual(LoadStatus.Loaded, load.Status, load.Error);
+                load.Game.Context.Modifiers.SetSource("test.threat", new[] { new StatModifier(StatKeys.CombatThreat, ModifierKind.Multiply, 0) });
+                var sink = new ListLogSink();
+                load.Game.Log.AddSink(sink);
+                for (int i = 0; i < 1440 && !sink.Entries.Any(e => e.Message.StartsWith("RELACIÓN DE BAJAS", StringComparison.Ordinal)); i++) load.Game.Step(_tps);
+                return sink.Entries.Where(e => e.Origin == GarrisonState.Callsign && e.Message.StartsWith("RELACIÓN DE BAJAS", StringComparison.Ordinal)).Select(e => e.Precedence + " · " + e.Message).ToArray();
+            }
+            finally
+            {
+                load.Game?.Dispose();
+            }
+        }
+
+        /// <summary>0.0.96: los reemplazos del Alto Mando con más de un cabo lo dicen en plural, palabra por palabra como su concatenación.</summary>
+        [Test]
+        public void TheHighCommandsReplacementsWithSeveralCorporalsSayItWordForWord()
+        {
+            var sink = new ListLogSink();
+            _game.Log.AddSink(sink);
+            Link();
+            _game.Context.Modifiers.SetSource("test.ncos", new[] { new StatModifier(StatKeys.ReplacementNcos, ModifierKind.Add, 1) });
+            Assert.AreEqual(2, _garrison.DailyNcos);
+            Until(() => sink.Entries.Any(e => e.Message.Contains(" DEL ALTO MANDO A BASE CENTRAL")), 1440, "Los reemplazos del Alto Mando.");
+            string[] said = sink.Entries.Where(e => e.Origin == GarrisonState.Callsign && e.Message.StartsWith("LLEGAN ", StringComparison.Ordinal)).Select(e => e.Precedence + " · " + e.Message).ToArray();
+            CollectionAssert.AreEqual(new[] { "Routine · LLEGAN 4 REEMPLAZOS DEL ALTO MANDO A BASE CENTRAL (2 CABOS). RESERVA: 12 DE 40 HOMBRES. PLAZAS SIN CUBRIR EN EL PERÍMETRO: 0." }, said);
+        }
+
+        /// <summary>0.0.96: una pieza de mortero formada dice palabra por palabra su marcha y su asentamiento.</summary>
+        [Test]
+        public void AFormedMortarPieceSaysWordForWordItsMarchAndItsEmplacement()
+        {
+            var sink = new ListLogSink();
+            _game.Log.AddSink(sink);
+            Link();
+            Stock();
+            Run(new SetAutoReplaceCommand(false));
+            Assert.AreEqual(GarrisonResult.Done, Run(new FormSquadCommand(Hc, "sqd.mortar")).Result);
+            Until(() => _garrison.Squads.Any(q => q.Definition.Id == "sqd.mortar" && q.Sector.Sector.Id == Hc && q.Status == SquadStatus.Posted), 2 * 1440, "La pieza en posición.");
+            Minutes(1);
+            string[] expected =
+            {
+                "Routine · ESTADILLO DE LA GUARNICIÓN DEL PERÍMETRO: 26 ESCUADRAS, 152 HOMBRES EN POSICIÓN, 56 DE ELLOS CABOS Y SUBOFICIALES; 79 VETERANOS Y 18 NOVATOS. RESERVA DE REEMPLAZOS EN BASE CENTRAL: 12 HOMBRES. EL ALTO MANDO ENVÍA 4 REEMPLAZOS DIARIOS A LAS 06:00.",
+                "Routine · ASCENSOS EN CAMPAÑA (2): SDO. SORIANO RAMOS, E. (FUS-2/ZI) A SOLDADO DE PRIMERA; SDO. DELGADO HIDALGO, C. (FUS-3/ZI) A SOLDADO DE PRIMERA.",
+                "Routine · MRT-4/HC (PIEZA DE MORTERO DE 81MM) FORMADA E INSTRUIDA EN BASE CENTRAL. EN MARCHA HACIA HC, LLEGADA EN 64 MIN.",
+                "Routine · HC: MRT-4/HC EN POSICIÓN EN EL ASENTAMIENTO DE MORTEROS DEL SECTOR. 4 DE 4 HOMBRES.",
+            };
+            string[] said = sink.Entries.Where(e => e.Origin == GarrisonState.Callsign && Own(e.Message)).Select(e => e.Precedence + " · " + e.Message).ToArray();
+            CollectionAssert.AreEqual(expected, said);
+        }
+
+        /// <summary>
+        /// 0.0.96: la hora de llegada y el puesto compuestos en el búfer dicen lo mismo que las cadenas que sustituyen: en
+        /// minutos, en horas con decimal y en horas redondeadas, y en un puesto del sector o en el asentamiento de morteros.
+        /// </summary>
+        [Test]
+        public void TheComposedArrivalTimeAndPostSayTheSameAsTheirStrings()
+        {
+            var t = new TextComposer();
+            double[] minutes = { -5, 0, 0.2, 1, 59.5, 119, 119.2, 120, 137, 150, 599, 599.5, 600, 601, 629, 630, 631, 750, 1440, 10000 };
+            foreach (double m in minutes) Assert.AreEqual(GarrisonState.Minutes(m), GarrisonState.AddMinutes(t.Begin(), m).ToString(), m.ToString(CultureInfo.InvariantCulture));
+
+            Link();
+            Assert.IsTrue(_garrison.Squads.Any(q => q.Post == null), "Hay una pieza de mortero.");
+            Assert.IsTrue(_garrison.Squads.Any(q => q.Post != null));
+            foreach (Squad q in _garrison.Squads) Assert.AreEqual(GarrisonSystem.PostText(q), GarrisonSystem.AddPostText(t.Begin(), q).ToString(), q.Callsign);
         }
 
         // ---------------------------------------------------------------- Formación, puesto y repliegue

@@ -1,7 +1,7 @@
-using System.Text;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Economy;
 
@@ -15,7 +15,8 @@ namespace Retaguardia.Combat.Garrison
     /// escuadra; altas del puesto de socorro; cada 15 min, con la cobertura automática, envío de la
     /// reserva a las plazas sin cubrir por orden de criticidad; a las 06:00, reemplazos del Alto
     /// Mando, jornada en línea y relación de bajas de las últimas 24 h; a las 18:00, junta de
-    /// ascensos en campaña (0.0.43). Sin asignaciones en el ciclo salvo los partes.
+    /// ascensos en campaña (0.0.43). Sin asignaciones en el ciclo salvo los partes, que se componen en
+    /// el búfer del sistema y crean una sola cadena cada uno (0.0.96).
     /// </summary>
     public sealed class GarrisonSystem : SimulationSystemBase
     {
@@ -86,9 +87,9 @@ namespace Retaguardia.Combat.Garrison
                 else if (m.Veterancy == Veterancy.Novice) novices++;
             }
 
-            Report(LogChannel.Combat, Precedence.Routine, "ESTADILLO DE LA GUARNICIÓN DEL PERÍMETRO: " + squads + " ESCUADRAS, " + men + " HOMBRES EN POSICIÓN, " + ncos
-                + " DE ELLOS CABOS Y SUBOFICIALES; " + veterans + " VETERANOS Y " + novices + " NOVATOS. RESERVA DE REEMPLAZOS EN BASE CENTRAL: "
-                + _state.ReserveCount + " HOMBRES. EL ALTO MANDO ENVÍA " + _state.DailyReplacements + " REEMPLAZOS DIARIOS A LAS 06:00");
+            Report(LogChannel.Combat, Precedence.Routine, Draft().Add("ESTADILLO DE LA GUARNICIÓN DEL PERÍMETRO: ").Add(squads).Add(" ESCUADRAS, ").Add(men).Add(" HOMBRES EN POSICIÓN, ")
+                .Add(ncos).Add(" DE ELLOS CABOS Y SUBOFICIALES; ").Add(veterans).Add(" VETERANOS Y ").Add(novices).Add(" NOVATOS. RESERVA DE REEMPLAZOS EN BASE CENTRAL: ")
+                .Add(_state.ReserveCount).Add(" HOMBRES. EL ALTO MANDO ENVÍA ").Add(_state.DailyReplacements).Add(" REEMPLAZOS DIARIOS A LAS 06:00"));
         }
 
         // ---------------------------------------------------------------- Escuadras
@@ -111,14 +112,15 @@ namespace Retaguardia.Combat.Garrison
                     case SquadStatus.Forming:
                         q.Status = SquadStatus.Moving;
                         q.Remaining = GarrisonState.TransitMinutes(q.Sector);
-                        Report(LogChannel.Combat, Precedence.Routine, q.Callsign + " (" + q.Definition.Name + ") FORMADA E INSTRUIDA EN BASE CENTRAL. EN MARCHA HACIA " + q.Sector.Callsign
-                            + ", LLEGADA EN " + GarrisonState.Minutes(q.Remaining));
+                        Report(LogChannel.Combat, Precedence.Routine, GarrisonState.AddMinutes(Draft().Add(q.Callsign).Add(" (").Add(q.Definition.Name)
+                            .Add(") FORMADA E INSTRUIDA EN BASE CENTRAL. EN MARCHA HACIA ").Add(q.Sector.Callsign).Add(", LLEGADA EN "), q.Remaining));
                         break;
                     case SquadStatus.Moving:
                         q.Status = SquadStatus.Posted;
                         q.Remaining = 0;
                         q.Evaluate();
-                        Report(LogChannel.Combat, Precedence.Routine, q.Sector.Callsign + ": " + q.Callsign + " EN POSICIÓN " + PostText(q) + ". " + q.Present + " DE " + q.Definition.Men + " HOMBRES");
+                        Report(LogChannel.Combat, Precedence.Routine, AddPostText(Draft().Add(q.Sector.Callsign).Add(": ").Add(q.Callsign).Add(" EN POSICIÓN "), q)
+                            .Add(". ").Add(q.Present).Add(" DE ").Add(q.Definition.Men).Add(" HOMBRES"));
                         break;
                     case SquadStatus.Withdrawing:
                         int men = q.Present;
@@ -127,8 +129,8 @@ namespace Retaguardia.Combat.Garrison
                         _state.TotalWithdrawn++;
                         // Tras la caída del sector (0.0.46) el arma de dotación y el material quedaron atrás.
                         if (_economy != null && !abandoned) _economy.Base.AddAll(q.Definition.FormCost);
-                        Report(LogChannel.Combat, Precedence.Routine, q.Callsign + " REPLEGADA EN BASE CENTRAL Y DISUELTA: " + men + (men == 1 ? " HOMBRE PASA" : " HOMBRES PASAN")
-                            + " A LA RESERVA; " + q.Definition.Weapon + (abandoned ? " ABANDONADA EN EL SECTOR CAÍDO" : " DE VUELTA AL PARQUE"));
+                        Report(LogChannel.Combat, Precedence.Routine, Draft().Add(q.Callsign).Add(" REPLEGADA EN BASE CENTRAL Y DISUELTA: ").Add(men).Add(men == 1 ? " HOMBRE PASA" : " HOMBRES PASAN")
+                            .Add(" A LA RESERVA; ").Add(q.Definition.Weapon).Add(abandoned ? " ABANDONADA EN EL SECTOR CAÍDO" : " DE VUELTA AL PARQUE"));
                         break;
                 }
             }
@@ -141,6 +143,10 @@ namespace Retaguardia.Combat.Garrison
             return q.Post != null ? "EN " + q.Post.Name : "EN EL ASENTAMIENTO DE MORTEROS DEL SECTOR";
         }
 
+        /// <summary>El mismo texto que <see cref="PostText"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddPostText(TextComposer into, Squad q) =>
+            q.Post != null ? into.Add("EN ").Add(q.Post.Name) : into.Add("EN EL ASENTAMIENTO DE MORTEROS DEL SECTOR");
+
         // ---------------------------------------------------------------- Llegadas y altas
 
         private bool Arrivals(long minute)
@@ -149,32 +155,39 @@ namespace Retaguardia.Combat.Garrison
             for (int i = 0; i < _state.Squads.Count; i++)
             {
                 Squad q = _state.Squads[i];
-                StringBuilder text = null;
                 int replacements = 0, returned = 0;
                 for (int k = 0; k < q.Definition.Men; k++)
                 {
                     Soldier m = q.MemberAt(k);
                     if (m == null || m.Status != SoldierStatus.InTransit || m.Due > minute) continue;
-                    bool back = m.Returning;
+                    if (m.Returning) returned++;
+                    else replacements++;
+                }
+
+                if (replacements + returned == 0) continue;
+                changed = true;
+                TextComposer text = Draft().Add(q.Sector.Callsign).Add(": INCORPORADOS A ").Add(q.Callsign).Add(' ');
+                if (replacements > 0) text.Add(replacements).Add(replacements == 1 ? " REEMPLAZO" : " REEMPLAZOS");
+                if (replacements > 0 && returned > 0) text.Add(" Y ");
+                if (returned > 0) text.Add(returned).Add(returned == 1 ? " HERIDO RECUPERADO" : " HERIDOS RECUPERADOS");
+                text.Add(" (");
+                bool lead = true;
+                for (int k = 0; k < q.Definition.Men; k++)
+                {
+                    Soldier m = q.MemberAt(k);
+                    if (m == null || m.Status != SoldierStatus.InTransit || m.Due > minute) continue;
                     m.Status = SoldierStatus.Fit;
                     m.Returning = false;
                     m.Due = 0;
-                    if (back) returned++;
-                    else replacements++;
-                    if (text == null) text = new StringBuilder();
-                    else text.Append("; ");
-                    text.Append(m.Name).Append(", ").Append(q.Definition.Slots[k].Name);
+                    if (!lead) text.Add("; ");
+                    lead = false;
+                    text.Add(m.Name).Add(", ").Add(q.Definition.Slots[k].Name);
                 }
 
-                if (text == null) continue;
-                changed = true;
                 q.Evaluate();
-                string who = replacements > 0 && returned > 0
-                    ? replacements + (replacements == 1 ? " REEMPLAZO" : " REEMPLAZOS") + " Y " + returned + (returned == 1 ? " HERIDO RECUPERADO" : " HERIDOS RECUPERADOS")
-                    : replacements > 0 ? replacements + (replacements == 1 ? " REEMPLAZO" : " REEMPLAZOS")
-                    : returned + (returned == 1 ? " HERIDO RECUPERADO" : " HERIDOS RECUPERADOS");
-                Report(LogChannel.Combat, Precedence.Routine, q.Sector.Callsign + ": INCORPORADOS A " + q.Callsign + " " + who + " (" + text + "). " + q.Present + " DE " + q.Definition.Men
-                    + " HOMBRES" + (q.IsComplete ? ", PLANTILLA COMPLETA" : string.Empty));
+                text.Add("). ").Add(q.Present).Add(" DE ").Add(q.Definition.Men).Add(" HOMBRES");
+                if (q.IsComplete) text.Add(", PLANTILLA COMPLETA");
+                Report(LogChannel.Combat, Precedence.Routine, text);
             }
 
             return changed;
@@ -198,8 +211,8 @@ namespace Retaguardia.Combat.Garrison
                     m.Returning = true;
                     m.Due = minute + (long)GarrisonState.TransitMinutes(q.Sector);
                     q.Evaluate();
-                    Report(LogChannel.Combat, Precedence.Routine, "ALTA EN EL PUESTO DE SOCORRO: " + m.Name + " (" + m.Post.Name + " DE " + q.Callsign + ") VUELVE A SU ESCUADRA, LLEGADA EN "
-                        + GarrisonState.Minutes(m.Due - minute));
+                    Report(LogChannel.Combat, Precedence.Routine, GarrisonState.AddMinutes(Draft().Add("ALTA EN EL PUESTO DE SOCORRO: ").Add(m.Name).Add(" (").Add(m.Post.Name).Add(" DE ")
+                        .Add(q.Callsign).Add(") VUELVE A SU ESCUADRA, LLEGADA EN "), m.Due - minute));
                 }
                 else
                 {
@@ -210,8 +223,8 @@ namespace Retaguardia.Combat.Garrison
 
             if (toReserve > 0)
             {
-                Report(LogChannel.Combat, Precedence.Routine, "ALTA EN EL PUESTO DE SOCORRO: " + toReserve + (toReserve == 1 ? " HERIDO RECUPERADO PASA" : " HERIDOS RECUPERADOS PASAN")
-                    + " A LA RESERVA; SU PLAZA YA ESTABA CUBIERTA. RESERVA: " + _state.ReserveCount + " HOMBRES");
+                Report(LogChannel.Combat, Precedence.Routine, Draft().Add("ALTA EN EL PUESTO DE SOCORRO: ").Add(toReserve).Add(toReserve == 1 ? " HERIDO RECUPERADO PASA" : " HERIDOS RECUPERADOS PASAN")
+                    .Add(" A LA RESERVA; SU PLAZA YA ESTABA CUBIERTA. RESERVA: ").Add(_state.ReserveCount).Add(" HOMBRES"));
             }
 
             return changed;
@@ -221,33 +234,28 @@ namespace Retaguardia.Combat.Garrison
 
         private bool Replace(long minute)
         {
-            var text = _scratch;
-            text.Length = 0;
+            TextComposer text = Draft();
             int sent = _state.Allocate(null, minute, text);
             if (sent == 0) return false;
             Context.Counters.Add(CombatCounters.Dispatched, sent);
-            Report(LogChannel.Combat, Precedence.Routine, text.ToString());
+            Report(LogChannel.Combat, Precedence.Routine, text);
             return true;
         }
 
-        private readonly StringBuilder _scratch = new StringBuilder(256);
-
         private void Casualties(CampaignTime now)
         {
-            var text = _scratch;
-            text.Length = 0;
+            TextComposer text = Draft();
             int killed = _state.DailyCasualties(now.TotalSeconds, text);
-            Report(LogChannel.Combat, killed > 0 ? Precedence.Priority : Precedence.Routine, text.ToString());
+            Report(LogChannel.Combat, killed > 0 ? Precedence.Priority : Precedence.Routine, text);
         }
 
         private bool Promote()
         {
-            var text = _scratch;
-            text.Length = 0;
+            TextComposer text = Draft();
             int promoted = _state.Promote(text);
             if (promoted == 0) return false;
             Context.Counters.Add(CombatCounters.Promotions, promoted);
-            Report(LogChannel.Combat, Precedence.Routine, "ASCENSOS EN CAMPAÑA (" + promoted + "): " + text);
+            Report(LogChannel.Combat, Precedence.Routine, text);
             return true;
         }
 
@@ -265,10 +273,11 @@ namespace Retaguardia.Combat.Garrison
                 if (i >= 0 && _state.Soldiers[i].Rank != null && _state.Soldiers[i].Rank.Command) ncos++;
             }
 
-            Report(LogChannel.Combat, Precedence.Routine, "LLEGAN " + received + (received == 1 ? " REEMPLAZO" : " REEMPLAZOS") + " DEL ALTO MANDO A BASE CENTRAL"
-                + (ncos > 0 ? " (" + ncos + (ncos == 1 ? " CABO" : " CABOS") + ")" : string.Empty)
-                + (turned > 0 ? "; " + turned + " DESVIADOS A OTRAS UNIDADES POR TENER LA RESERVA COMPLETA" : string.Empty) + ". RESERVA: " + _state.ReserveCount + " DE "
-                + _state.ReserveCap + " HOMBRES. PLAZAS SIN CUBRIR EN EL PERÍMETRO: " + vacancies);
+            TextComposer text = Draft().Add("LLEGAN ").Add(received).Add(received == 1 ? " REEMPLAZO" : " REEMPLAZOS").Add(" DEL ALTO MANDO A BASE CENTRAL");
+            if (ncos > 0) text.Add(" (").Add(ncos).Add(ncos == 1 ? " CABO" : " CABOS").Add(')');
+            if (turned > 0) text.Add("; ").Add(turned).Add(" DESVIADOS A OTRAS UNIDADES POR TENER LA RESERVA COMPLETA");
+            Report(LogChannel.Combat, Precedence.Routine, text.Add(". RESERVA: ").Add(_state.ReserveCount).Add(" DE ").Add(_state.ReserveCap).Add(" HOMBRES. PLAZAS SIN CUBRIR EN EL PERÍMETRO: ")
+                .Add(vacancies));
             return true;
         }
     }

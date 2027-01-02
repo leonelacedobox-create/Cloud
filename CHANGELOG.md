@@ -908,6 +908,27 @@ anterior, el panel conserva lo que ya mostraba.
   partes, el del deslastre con siete o diez líneas pasa de unos 2,2 KB a 824 B, el de la sobrecarga
   de 1.176 a 632 B, el de su fin de 328 a 192 B, el del cupo de 688 a 344 B y la red entera, de
   25,3 KB a 11,6; la línea de coste de la partida completa pasa de 48,9 a 46,6 B por ciclo.
+- **Guarnición: incorporaciones, altas, reemplazos, bajas y ascensos compuestos en un búfer**
+  (`GarrisonSystem` y `GarrisonState`): el parte de cada incorporación concatenaba cuántos
+  reemplazos y heridos recuperados llegaban y escribía en un `StringBuilder` nuevo la lista de
+  hombres con su plaza; los reemplazos en marcha, la relación de bajas y la junta de ascensos se
+  escribían en un `StringBuilder` del sistema y se copiaban al publicarse, y el estadillo, la
+  formación, la puesta en posición, el repliegue, las altas del puesto de socorro y la llegada de los
+  reemplazos del Alto Mando se concatenaban, con la hora de llegada en su propia cadena
+  (`Minutes`). Ahora cada parte se compone en el búfer del sistema y crea una sola cadena: la
+  incorporación cuenta primero a los que llegan y después los incorpora nombrándolos, la junta de
+  ascensos cuenta primero a los que ascienden (un ascenso no cambia que otro hombre pueda ascender)
+  para escribir la cabecera antes de la lista, y `AddMinutes` y `AddPostText` sustituyen a `Minutes`
+  y `PostText` en los partes. La orden de cubrir las bajas de un sector, que no corre cada minuto,
+  compone el suyo en un `TextComposer` propio en lugar de un `StringBuilder`. Los textos son los
+  mismos, letra a letra: no entran en la huella, y el registro entero de la suite sin cabeza
+  (618.814 partes, 51.950 de la guarnición) y el de las pruebas (264.679, 7.347 de la guarnición)
+  son los de antes, parte a parte. En los 600 minutos medidos de la partida completa de la suite,
+  con los mismos 22 partes, el de cada incorporación pasa de 1,3–1,5 KB a 552–600 B, el del alta
+  que pasa a la reserva de 912 a 584 B, el de los reemplazos en marcha de unos 624 a 392–400 B (con
+  dos sectores, de 1.336 a 728 B) y la guarnición entera, de 22,8 KB a 12,0; la línea de coste de
+  la partida completa pasa de 46,6 a 44,8 B por ciclo, la de la filiación con amenaza ×2 de 23,1 a
+  19,9 y la de la guarnición gestionada de 28,5 a 25,6; las demás bajan hasta 2,3 B y ninguna sube.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1270,65 +1291,65 @@ cambio de al menos 5 B:
 
 | Línea de coste | 0.0.95 | 0.0.96 |
 |---|---|---|
-| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 182,9 | 46,6 |
-| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,7 | 22,8 |
-| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 92,9 | 22,3 |
-| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,4 | 23,6 |
-| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 56,4 | 14,2 |
-| CON LA SECCIÓN TÉCNICA | 50,6 | 14,6 |
-| EN OFENSIVA GENERAL | 56,8 | 23,5 |
-| CON CONVOYES MIXTOS EN MARCHA | 62,6 | 30,8 |
-| CON RIESGO EN RUTA | 50,4 | 19,0 |
-| CON MUNICIONAMIENTO | 53,5 | 22,3 |
-| CON LA SECCIÓN DE RECONOCIMIENTO | 51,5 | 22,0 |
-| CON CONVOYES EN MARCHA | 45,7 | 17,0 |
-| CON EL ESTADO DE LOS SECTORES | 53,6 | 25,0 |
-| CON ESCOLTAS | 46,4 | 18,9 |
-| CON MORAL Y RANCHO | 41,3 | 14,1 |
-| CON DEPÓSITO AVANZADO | 48,8 | 23,3 |
-| CON EL CUADRO DE MANDO | 39,8 | 14,5 |
-| CON SECTORES CAÍDOS Y RECAPTURAS | 45,7 | 22,1 |
-| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,9 | 28,5 |
-| CON EL ENLACE DEL ALTO MANDO | 42,7 | 19,5 |
-| CON LA JUNTA DE RECOMPENSAS | 35,0 | 13,2 |
-| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 39,4 | 18,0 |
-| CON EL MONITOR | 35,6 | 14,6 |
-| CON 17 LÍNEAS CON DESGASTE | 55,4 | 35,3 |
-| CON 17 LÍNEAS Y 3 COLAS | 50,8 | 30,7 |
-| DURANTE LA EVACUACIÓN TOTAL | 81,1 | 61,7 |
-| CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 27,1 | 9,2 |
-| CON LA FILIACIÓN Y AMENAZA ×2 | 40,1 | 23,1 |
-| CON LA JEFATURA DE ESTADO MAYOR | 34,4 | 17,9 |
-| CON MUELLE DE EXPEDICIÓN | 61,0 | 45,9 |
-| CON 17 LÍNEAS | 54,5 | 40,0 |
-| CON EL GABINETE DEL MANDO | 30,6 | 16,2 |
-| CON FATIGA Y ROTACIÓN AUTOMÁTICA | 24,0 | 10,2 |
-| CON 11 LÍNEAS | 52,3 | 38,5 |
-| CON 18 LÍNEAS Y PROGRAMA DE RECICLAJE | 47,6 | 34,1 |
+| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 182,9 | 44,8 |
+| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,7 | 21,6 |
+| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 92,9 | 21,2 |
+| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,4 | 22,2 |
+| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 56,4 | 12,3 |
+| CON LA SECCIÓN TÉCNICA | 50,6 | 13,8 |
+| EN OFENSIVA GENERAL | 56,8 | 22,7 |
+| CON RIESGO EN RUTA | 50,4 | 17,5 |
+| CON CONVOYES MIXTOS EN MARCHA | 62,6 | 30,1 |
+| CON MUNICIONAMIENTO | 53,5 | 21,3 |
+| CON LA SECCIÓN DE RECONOCIMIENTO | 51,5 | 20,5 |
+| CON EL ESTADO DE LOS SECTORES | 53,6 | 22,8 |
+| CON CONVOYES EN MARCHA | 45,7 | 16,1 |
+| CON MORAL Y RANCHO | 41,3 | 11,9 |
+| CON ESCOLTAS | 46,4 | 17,4 |
+| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,9 | 25,6 |
+| CON DEPÓSITO AVANZADO | 48,8 | 22,9 |
+| CON EL CUADRO DE MANDO | 39,8 | 14,1 |
+| CON SECTORES CAÍDOS Y RECAPTURAS | 45,7 | 20,8 |
+| CON EL ENLACE DEL ALTO MANDO | 42,7 | 19,1 |
+| CON EL MONITOR | 35,6 | 13,2 |
+| CON LA JUNTA DE RECOMPENSAS | 35,0 | 12,6 |
+| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 39,4 | 17,2 |
+| CON 17 LÍNEAS CON DESGASTE | 55,4 | 34,9 |
+| DURANTE LA EVACUACIÓN TOTAL | 81,1 | 60,6 |
+| CON LA FILIACIÓN Y AMENAZA ×2 | 40,1 | 19,9 |
+| CON 17 LÍNEAS Y 3 COLAS | 50,8 | 30,6 |
+| CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 27,1 | 8,6 |
+| CON LA JEFATURA DE ESTADO MAYOR | 34,4 | 16,8 |
+| CON MUELLE DE EXPEDICIÓN | 61,0 | 43,6 |
+| CON 17 LÍNEAS | 54,5 | 38,0 |
+| CON 11 LÍNEAS | 52,3 | 36,2 |
+| CON EL GABINETE DEL MANDO | 30,6 | 15,4 |
+| CON 18 LÍNEAS Y PROGRAMA DE RECICLAJE | 47,6 | 33,5 |
+| CON FATIGA Y ROTACIÓN AUTOMÁTICA | 24,0 | 10,0 |
+| CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 26,6 | 13,3 |
+| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,8 | 19,7 |
+| DE LA CAMPAÑA (JEFATURA) | 39,0 | 26,0 |
 | CON RED DE RUTAS | 18,8 | 6,0 |
-| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,8 | 20,8 |
-| DE LA CAMPAÑA (JEFATURA) | 39,0 | 27,1 |
-| CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 26,6 | 14,9 |
-| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 20,9 | 9,3 |
-| CON SECTORES SOSTENIDOS | 24,5 | 14,2 |
-| CON EL CENTRO DE OPERACIONES TÁCTICAS | 23,5 | 13,6 |
-| CON LÍNEAS | 35,6 | 25,8 |
-| CON EL CUADRO DE VETERANOS | 18,5 | 9,9 |
-| CON LA CENTRAL DE FUEGOS Y EL PLAN AUTOMÁTICO | 23,7 | 15,2 |
-| CON PARQUE MÓVIL | 24,6 | 16,5 |
+| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 20,9 | 8,6 |
+| CON SECTORES SOSTENIDOS | 24,5 | 13,5 |
+| CON EL CENTRO DE OPERACIONES TÁCTICAS | 23,5 | 12,9 |
+| CON LÍNEAS | 35,6 | 25,6 |
+| CON LA CENTRAL DE FUEGOS Y EL PLAN AUTOMÁTICO | 23,7 | 13,9 |
+| CON PARQUE MÓVIL | 24,6 | 15,0 |
+| CON EL CUADRO DE VETERANOS | 18,5 | 9,7 |
 | `RearVeterancy` (ESTABLE) | 10,1 | 2,2 |
+| CON ALERTAS ABIERTAS | 17,6 | 10,3 |
 | CON 17 LÍNEAS Y 3 FUENTES | 24,8 | 17,7 |
-| CON ALERTAS ABIERTAS | 17,6 | 11,6 |
 | CON 7 LÍNEAS | 21,6 | 16,0 |
 
 Otras 4 líneas bajan entre 2,1 y 3,4 B; ninguna sube.
 
 En el escenario de estrés de la 0.0.95 (diez horas de juego a x100, sin sondas), la simulación pasa
-de 59–227 B por ciclo según la hora a 35–84, y la consola entera, de 6,7–18,3 KB por cuadro a
+de 59–227 B por ciclo según la hora a 31–69, y la consola entera, de 6,7–18,3 KB por cuadro a
 1,0–1,6; el refresco rápido (el reloj, la radio y las alertas) pasa de 1,0–8,0 KB a 0,3–0,5. El
-parte de rendimiento del juego pasa de 1.188 a 269 KB/s asignados, y el pico de un cuadro, de 271 a
-49 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
-guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 5.899 a 6.530 KB, sin
+parte de rendimiento del juego pasa de 1.188 a 256 KB/s asignados, y el pico de un cuadro, de 271 a
+42 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
+guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 5.899 a 6.485 KB, sin
 deriva (vigilancia estable).
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
@@ -1344,7 +1365,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.95 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1486/1486, de ellas 250 nuevas:
+**Pruebas:** 1493/1493, de ellas 257 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -2216,11 +2237,30 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   orden, y con bajas sin cubrir la Jefatura propone cubrirlas con la reserva, con las plazas y los
   hombres en posición, y los partes de los dos días siguientes, con la amenaza multiplicada por 12,
   nombran sus sectores como la concatenación de antes. Las tres pruebas pasan también con el código
-  anterior.
+  anterior;
+- los partes de la guarnición dicen palabra por palabra lo que decía su concatenación: en cuatro días
+  con la amenaza multiplicada por 12 y después por 3, el estadillo, una ametralladora media formada,
+  en posición y replegada, la cobertura de un sector por orden y dieciocho de la automática con uno a
+  tres sectores (con la llegada en minutos y en horas), treinta y una incorporaciones de uno o dos
+  reemplazos, con y sin la plantilla completa, cuatro juntas de ascensos (dos con más de doce), cuatro
+  relaciones de bajas (dos con muertos, evacuados y leves, una solo con leves y otra sin bajas),
+  cuatro llegadas de los reemplazos del Alto Mando con su cabo y las altas que pasan a la reserva;
+  una pieza de mortero formada dice su marcha y su asentamiento; tres escuadras a las que llegan en
+  el mismo minuto reemplazos y heridos recuperados (de una partida guardada con esos hombres en
+  camino) dicen «1 REEMPLAZO Y 2 HERIDOS RECUPERADOS», «2 REEMPLAZOS Y 1 HERIDO RECUPERADO» y «2
+  HERIDOS RECUPERADOS», y dos hombres de la reserva con la misma alta, «2 HERIDOS RECUPERADOS
+  PASAN»; una escuadra que se repliega con un solo hombre dice «1 HOMBRE PASA», y los reemplazos del
+  Alto Mando con dos cabos, «(2 CABOS)»; dos relaciones de bajas de una partida guardada con esas
+  bajas dicen «1 MUERTO», «2 HERIDOS GRAVES EVACUADOS» y «1 HERIDO LEVE», y, sin muertos, «1 HERIDO
+  GRAVE EVACUADO» y «2 HERIDOS LEVES», con el punto entre clases. Las seis pruebas pasan también con
+  el código anterior, y una séptima comprueba que `AddMinutes` y `AddPostText` dan el mismo texto
+  que `Minutes` y `PostText`, en un barrido de minutos con los límites de cada forma (también en la
+  media hora que el redondeo y el formato resolverían distinto) y en todas las escuadras del
+  perímetro, la pieza de mortero incluida.
 
 En las cuatro de investigación y doctrina, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
 
-Además, treinta y ocho pruebas existentes comprueban algo más: los paneles de industria dicen con la otra
+Además, cuarenta y una pruebas existentes comprueban algo más: los paneles de industria dicen con la otra
 notación lo mismo que uno recién creado y conservan la cadena tras un ciclo si no cambia; el tablero
 conserva tras un ciclo el resumen de puestos que no cambia y recompone con una orden; sus líneas de
 la red y del reciclaje dicen ciclo a ciclo lo mismo que la concatenación de siempre, con sobrecarga,
@@ -2247,7 +2287,10 @@ el parte entero de la sobrecarga, el rearme, el deslastre y su fin, la subestaci
 grupos parados sin gasóleo o en la reserva de la flota, el gasóleo repuesto y el cupo del Alto Mando
 (con el enlace y con litros perdidos), los de la red con su precedencia y el cupo con su canal,
 donde antes buscaban un trozo; la del deslastre desconecta además dos líneas, que el parte nombra en
-el orden en que se construyeron.
+el orden en que se construyeron. Tres de la guarnición comparan el parte entero del alta que devuelve
+un herido a su escuadra, el de su incorporación y el del alta que pasa a la reserva, el de la llegada
+de los reemplazos del Alto Mando con los desviados y el de la cobertura de un sector por orden, donde
+antes buscaban un trozo.
 
 En la suite sin cabeza, las fases 3, 4 y 5 (campaña 2) comprueban que refrescar sin cambios un panel ya
 compuesto no asigna memoria ni altera la partida, el reloj incluido. Los de líneas, salvamento,

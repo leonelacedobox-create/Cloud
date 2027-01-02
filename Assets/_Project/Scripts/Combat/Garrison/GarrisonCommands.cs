@@ -1,8 +1,8 @@
-using System.Text;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Core.Commands;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy;
 
@@ -364,7 +364,7 @@ namespace Retaguardia.Combat.Garrison
                 return;
             }
 
-            var text = new StringBuilder();
+            var text = new TextComposer();
             Sent = state.Allocate(sector, state.Perimeter.Minute, text);
             state.Perimeter.Evaluate();
             context.Counters.Add(CombatCounters.Dispatched, Sent);
