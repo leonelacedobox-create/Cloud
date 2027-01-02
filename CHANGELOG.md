@@ -1,5 +1,2493 @@
 # Registro de cambios
 
+## 0.0.97: Tema Core
+
+El Puesto de Mando cambia de aspecto. Pasa del panel de radio oliva y ámbar a un tablero azul
+marino oscuro, con tarjetas redondeadas de borde fino, acento cian y una orden principal en lima,
+como en la referencia de diseño. No cambia nada de lo que muestra ni de la simulación: las huellas
+de la suite sin cabeza son las de la 0.0.96.
+
+- **Paleta** (`CommandCenter.uss`, variables de `.cc-root`): fondo, paneles, líneas y texto en
+  azules fríos. El ámbar que hacía de acento (títulos, botones elegidos, barras de progreso,
+  nombres destacados, búsquedas, ayuda, instrucción inicial, paleta de órdenes) pasa a cian
+  (`--c-accent`). El ámbar, el rojo y el verde quedan solo para avisos y estados, con tonos más
+  vivos para leerse sobre el azul. Las escalas que eran verde oliva (grados del personal, moral,
+  doctrina) pasan a verdes azulados, y los neutros oliva sueltos (consola de radio, capas del
+  plano, superposiciones, campos de texto, filas elegidas) a sus equivalentes azules.
+- **Forma**: botones con esquinas de 6 px; paneles, tarjetas de línea, fichas de existencias,
+  nodos y ventanas (ajustes, ayuda, avisos, paleta, instrucción) redondeados; barras finas con los
+  extremos redondeados.
+- **Orden principal** (`cc-button--primary`: GUARDAR AHORA y AUTORIZAR OBRA en cada obra del
+  panel de mando): rellena de lima con tinta oscura, y más clara al pasar el puntero. Mientras no
+  se puede pagar, se apaga como los demás botones, con el borde gris.
+- **Pestañas**: sin caja, como una barra de navegación. La elegida va en cian sobre un tinte con
+  una franja a la izquierda, y la que señala la instrucción inicial se enmarca en lima.
+- **Tipografía**: títulos, pestañas, nombre del puesto, reloj, cifras de las existencias y
+  nombres de los puestos y las líneas en Rajdhani (OFL 1.1, de Indian Type Foundry). El resto
+  sigue en IBM Plex Mono, que tiene las flechas y los símbolos que usan los textos y conserva las
+  columnas.
+- **Dibujo**: la cuadrícula de fondo (`GridBackground`) y los colores de las mallas del plano, la
+  red de rutas, el flujo de fábrica y las tendencias siguen la paleta nueva. Lo que trajo la 0.0.81
+  al plano también: los tintes de nublado y niebla pasan de gris oliva a gris pizarra, y la franja
+  del tiempo se redondea como las demás tarjetas. Lo que traen la 0.0.82 a la 0.0.86 (el pulso de
+  emergencia, la pestaña ARCHIVO con la exportación de la partida, la disposición compacta por
+  pantalla, la FICHA TÉCNICA y el PLAN DE APERTURA de MANDO) ya pinta con las variables de la
+  paleta: el plan de apertura usa las clases del frente y la barra de progreso. La ficha técnica
+  lleva además las esquinas del tema: 12 px la ventana y 8 px sus dos bloques.
+- **Contraste**: la paleta nueva pasa la comprobación de la 0.0.85. Todo texto alcanza 4,5:1 sobre
+  el fondo y los paneles (mínimo 4,93) y 3:1 sobre el panel más claro. En alto contraste supera
+  7:1 sobre el fondo (mínimo 7,56). Las 58 reglas con color y fondo propios llegan al menos a 5,41,
+  y los 314 pares de elemento sobre el fondo de su bloque, a 4,85. Los colores sueltos que la 0.0.85
+  aclaró para leerse (nodos aislados y críticos, cifras de la banda de alerta, banda fija) se quedan
+  como los dejó.
+
+La hoja no se puede validar fuera del Editor de Unity. Se revisó con una maqueta que traduce la
+hoja real a CSS y pinta la barra superior, las pestañas, un panel de líneas, autorizaciones y la
+consola de radio. Al abrir el proyecto conviene mirar la consola por si Unity avisa de alguna
+propiedad.
+
+## 0.0.96: Simulación y paneles sin asignaciones de rutina
+
+Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 623
+partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.95,
+y la salida solo cambia en los tiempos y bytes medidos. Los paneles del puesto de mando muestran lo
+mismo que antes, pero ya no recomponen lo que no ha cambiado.
+
+Se midió cada subsistema en toda la suite: cuánta memoria asigna, en qué parte de sus minutos, con
+qué tamaños y si en ese ciclo publicó algún parte. Lo que asigna sin publicar nada es el primer
+sospechoso. Así se separa el trabajo de rutina que asigna sin necesidad de los hechos reales (partes,
+despachos, cambios de estado). Se corrigió el trabajo de rutina. Las cifras en MB de cada punto se
+midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.95; la tabla de
+memoria por ciclo de más abajo compara ya con la 0.0.95.
+
+- **Mesa de movimientos** (`log.orders`): una orden en espera o con el despacho rechazado ya no
+  asigna memoria cada minuto ni en sus reintentos.
+  - Los motivos (riesgo de contacto, escolta, sin palés, sin repuestos, gasóleo bajo la reserva,
+    sin hueco) se componen en un búfer reutilizado. Solo se crea la cadena si el texto no es el que
+    la orden ya tiene. Los porcentajes y litros salen con el mismo formato invariante que antes.
+  - Los reintentos reutilizan una sola orden rápida (`QuickConvoyCommand.Reset`, interno), el cupo
+    de palés (`Gauge.PalletQuota` con tabla reutilizable) y la carga suelta de repuestos.
+    `QuickConvoyCommand` reutiliza sus listas de trabajo: la composición las vacía y el despacho
+    copia su contenido.
+  - Con el muelle sin palés, `ConvoyPlanner.ComposePallets` sale antes de crear sus listas (168 B
+    por intento). Sin carga suelta, solo hay convoy si hay al menos un palé y una posición de carga.
+- **Red de radio de tránsito** (`log.radio`):
+  - `TransitRadioState.ConvoyTrack` y el nuevo `TeamTrack` buscan el seguimiento sin componer la
+    clave ("C12", "R0"). Lo aprovechan también los convoyes en marcha (`log.convoys`) y los equipos
+    de salvamento al consultar el aviso de amenaza de su tramo.
+  - La cobertura, el barrido de unidades, las alarmas sin noticias y las caídas de repetidores
+    recorren sus listas por índice.
+  - "EN CARGA EN …" se compone una vez por nudo.
+- **Cadena de suministro** (`log.chain`): el motivo del estado logístico ("PN CON 2.3 DÍAS DE
+  AUTONOMÍA", "AUTONOMÍA MÍNIMA …; CADENA CUBIERTA") se recalcula cada 10 minutos. Ahora se compone
+  en un búfer y solo se crea la cadena si cambia. Para ello hay versiones compuestas de
+  `OutpostSystem.Days` (`AddDays`) y de `SupplyChainSystem.WeakText` (`AddWeakText`).
+- **Junta de recompensas** (`cmb.honours`): la revisión horaria de méritos componía el puesto y la
+  cita de cada hombre por encima del umbral y después la descartaba si ya estaba condecorado,
+  propuesto o desestimado. Ahora comprueba antes si la propuesta cabe (`CanPropose`, la misma
+  condición que aplica `Propose`). En los escenarios `Honours` y `Morale` la revisión pasa de 6,25 MB
+  a 84 KB.
+- **Registro de modificadores** (`Core.Modifiers.ModifierRegistry`), del que leen casi todos los
+  sistemas:
+  - Al cambiar un modificador se vacía la caché, y cada estadística que se pide después se suma de
+    nuevo. La suma recorría el diccionario ordenado de fuentes, y cada recorrido asignaba su pila.
+    Ahora el registro guarda junto al diccionario una lista de fuentes en el mismo orden ordinal, y
+    la suma la recorre por índice. Es el mismo orden, así que los resultados en coma flotante son
+    idénticos.
+  - Volver a aplicar a una fuente los mismos modificadores ya no copia la lista antes de compararla.
+  - `ClearSourcesWithPrefix` ya no crea una lista para las fuentes que borra.
+  - `CopySourcesTo`, que el tablero de doctrina de la 0.0.68 usa en cada corte, copia las fuentes de
+    esa misma lista: ya no recorre el diccionario, como prometía su descripción.
+  - Lo que asignaban sin publicar nada los demás sistemas baja de 49,0 a 34,6 MB en toda la suite.
+    Casi desaparece en los puestos avanzados, la jefatura estratégica, las operaciones manuales, la
+    flota, la red eléctrica, la investigación, la doctrina y la amenaza.
+- **Economía de Base Central** (`eco.ledger`): al cambiar los modificadores recalcula la capacidad de
+  cada artículo del catálogo, y para cada uno componía la clave `storage.cap.<familia>` con tres
+  cadenas. `StatKeys.StorageCapacity` compone ahora una sola vez la clave de cada familia. En toda la
+  suite, `eco.ledger` pasa de 31,8 a 5,3 MB.
+- **Taller del parque** (`log.repair`):
+  - Cada 5 minutos la política automática componía el plan completo (material incluido) de cada
+    unidad bajo el umbral. Lo hacía también con las que después descarta: daño por debajo del
+    mínimo y revisión al día, o solo revisión sin material en Base Central.
+  - Ahora `RepairOps.Needs` y `RepairOps.Covers` deciden lo mismo sin componer nada, con el mismo
+    redondeo del material que el plan.
+  - Lo mismo pasa con el aplazamiento de la revisión de un trabajo sin material, que se miraba cada
+    minuto.
+  - Los motivos de espera ("EN COLA, 2.º PARA FOSO", "SIN MATERIAL: FALTAN …") se componen en un
+    búfer y solo crean la cadena si cambian. Lo que falta se compone con
+    `BuildDepotCommand.AddMissing`, versión compuesta de `Missing`. Con la firma de la 0.0.90, que
+    solo los rehace cuando cambian el puesto o lo que falta, el búfer compone esa recomposición sin
+    concatenar el puesto ni crear aparte el texto de lo que falta.
+  - En toda la suite, `log.repair` pasa de 14,4 a 1,1 MB.
+- **Red de rutas** (`log.routes`): el aislamiento de los puestos se comprueba en cada cambio de la
+  red, y las órdenes permanentes recalculan entonces su itinerario. Cada comprobación
+  (`RoutePlanner.Connected`) creaba su tabla de visitados y su cola, y cada itinerario
+  (`RoutePlanner.Plan`), sus tablas de coste, visitados y tramo de llegada. Ahora los dos recorren
+  con búferes de la red, uno por nodo del catálogo: mismo recorrido, sin crearlos. Un itinerario
+  sin ruta usa la tabla vacía común. En toda la suite, `log.routes` pasa de 42,9 a 31,8 MB. También
+  bajan quienes piden itinerarios: la mesa de movimientos (de 19,6 a 18,1 MB), los convoyes (de 37,6
+  a 36,2 MB), las obras de vías (de 1,3 MB a nada) y el salvamento (de 6,1 a 5,3 MB).
+- **Líneas automáticas** (`ind.lines.ops`): el texto «FALTA …» de una línea sin material se
+  recomponía cada vez que cambiaba lo que faltaba, al llegar unas entradas y agotarse otras, y tras
+  cada invalidación de textos (tope, cola). Ahora se compone una vez por receta y por entradas que
+  faltan, y queda guardado en la línea, ligado a la receta. En toda la suite, `ind.lines.ops` pasa
+  de 32,9 a 30,2 MB; 0,7 MB de la bajada son del suscriptor del escenario `Fuel` (ver abajo).
+- **Salvamento en ruta** (`log.salvage`): con un equipo libre, la salida automática compone cada
+  10 minutos el itinerario completo de cada resto (dos itinerarios de la red, tramos y objetos)
+  solo para puntuarlo, y casi siempre termina sin salida. Ahora `SalvageSites.Estimate` da las
+  mismas horas y el mismo riesgo sin componer nada, con las mismas sumas en el mismo orden. Recorre
+  los tramos que deja `RoutePlanner.Legs` en un búfer de la red. Solo se compone el itinerario del
+  resto elegido, al salir. En toda la suite, `log.salvage` pasa de 6,1 a 3,8 MB.
+- **Tiempo restante de combate** (`cmb.endurance`): al mejorar un sector entre sostenido y
+  ajustado, el nivel cambia sin parte, pero antes se componía el comienzo del parte (584 B) y se
+  tiraba. Ahora se mira antes. En toda la suite, `cmb.endurance` pasa de 25,3 a 23,6 MB, y lo que
+  asignaba sin parte, de 1,72 MB a 20 KB.
+- **Jefatura logística** (`log.staff`): en cada pasada de sostenimiento componía la clave
+  «destino|clase» de cada servicio dos veces por orden permanente y una por puesto. También
+  componía el motivo del ajuste («PN CON 2.3 DÍAS») de cada orden propia aunque no hubiera ajuste.
+  Ahora la clave se compone una vez por destino y clase, y el motivo solo si hay ajuste. En toda la
+  suite, `log.staff` pasa de 2,26 a 0,15 MB.
+- **Puente aéreo automático** (`log.air`): mientras un puesto espera, cada evaluación componía el
+  motivo del vuelo y el de la espera, iguales a los de la anterior. Ahora se componen en un búfer y
+  solo crean la cadena si cambian. En toda la suite, `log.air` pasa de 1,44 a 0,71 MB.
+- **Claves de líneas y grupos electrógenos**: `ProductionLine.Key` y `Generator.Key` se componían
+  en cada lectura. Tipo y número no cambian, así que ahora se componen una vez. La dirección de
+  producción guarda en cada ficha de diagnóstico la clave de enfriamiento de su orden, y solo la
+  recompone si cambian el remedio, la línea a la que se aplica o el artículo.
+- **Obras de la dirección de producción**: sin material y con el acopio en enfriamiento, cada
+  evaluación componía el texto de la obra, con su grupo electrógeno previo («CONSTRUIR GRUPO
+  ELECTRÓGENO 60 KW ANTES DE …»), y lo tiraba. Lo mismo pasaba con los encargos del mando. Ahora la
+  obra guarda de qué se compone el texto, y el texto se compone al cursarla, acopiarla o aplazarla,
+  antes de ninguna orden, porque cada orden rehace el análisis del que sale. Con lo anterior,
+  `ind.directorate` pasa de 3,23 a 2,25 MB en toda la suite.
+- **Repostaje del parque móvil** (`log.fleet` y `log.depots`): la cola de repostaje se ordenaba con
+  `List.Sort(IComparer)`, y .NET envuelve el comparador en un delegado en cada llamada (64 B por
+  minuto mientras algún vehículo reposta). Ahora la ordena `FleetState.SortForRefuel` por inserción
+  con el mismo criterio. El número de unidad es único, así que el orden es total y sale el mismo.
+  El aviso de falta de munición de las escoltas compone su texto solo al darse. Lo que `log.fleet`
+  asignaba sin parte baja de 0,10 MB a 20 KB en toda la suite.
+- **Parte del taller** (`log.repair`): cada 12 horas creaba la lista de unidades fuera de servicio
+  (104 B) antes de saber si había parte, y casi nunca lo había. Ahora se crea con la primera unidad
+  parada. Lo que `log.repair` asignaba sin parte baja de 0,37 a 0,16 MB en toda la suite.
+- **Compositor común** `Core.Text.TextComposer`: compone en un búfer reutilizado, escribe los números
+  como `ToString` (`int` como en la concatenación y `double` con formato e `InvariantCulture`) y
+  devuelve la cadena que ya se tenía si el texto no cambia. Lo usan la mesa de movimientos, la
+  cadena de suministro y el taller. Cada sistema conserva su aritmética: `Math.Round` y
+  `ToString("0")` no redondean igual los medios.
+
+**Paneles del puesto de mando.** La interfaz refresca la pestaña abierta diez veces por segundo, y
+cada refresco recomponía todos sus textos aunque nada hubiera cambiado. Medido en la partida de la
+fase 3 sin ciclos entre refrescos: 249 KB el frente, 136 KB el plano logístico, 134 KB las líneas,
+108 KB el personal y 104 KB el panel de mando. Ahora cada panel lleva una puerta de refresco
+(`Presentation.RefreshGate`, interna): una firma de todo lo que lee. Si coincide con la del refresco
+anterior, el panel conserva lo que ya mostraba.
+- La firma común cubre lo que cambia en el minuto (los sistemas de minuto corren cada 10 ciclos) y
+  lo que cambia por una orden (las órdenes solo se ejecutan dentro de un ciclo y cada una cuenta).
+  Lleva también el minuto de campaña, el estado de la partida y los modificadores. Medido en los
+  escenarios de las fases 3, 4 y 5, en el frente y en las colas: entre minutos, sin orden, solo
+  cambian las existencias de Base Central y los estados de industria (líneas, plantas, combustible y
+  servicio). El panel que los lee los añade con su revisión.
+- Cada panel firma también las revisiones de los estados que lee, por si alguien los cambia fuera
+  de un ciclo (las pruebas y los escenarios lo hacen), y las elecciones del jugador.
+- Con líneas o grupos electrógenos en marcha, las existencias de Base Central cambian en casi cada
+  ciclo (los grupos queman gasóleo), y con ellas el contador del gasóleo quemado. A cadencia ×1 la
+  interfaz refresca más o menos tan a menudo como corre la simulación. Por eso la firma no cuenta
+  Base ni los contadores enteros, sino lo que cada panel leyó de ellos al componer (abajo, **Base
+  Central por artículo**).
+- Para comprobar las firmas, un arnés temporal refrescó cada panel en cada ciclo de los escenarios.
+  Cada 7 ciclos tomó lo que dejó la puerta, olvidó la firma, recompuso en el mismo ciclo y comparó
+  todas las propiedades públicas y la forma que leen las vistas.
+- **Frente** (`PerimeterModel` y sus 13 subpaneles): un refresco sin cambios pasa de 249 KB a 0 B.
+  Recompone en el minuto, con cada orden y cuando cambian las existencias de Base (el material de
+  obras, formación, recuperación y evacuación) o el depósito de un sector. Las elecciones de
+  recuperación (plan y fuerza) y de apoyo de fuegos (misión y sección) llevan un contador propio,
+  y entran la selección y el orden del monitor. El monitor y la jefatura de operaciones guardan
+  la forma que leen sus vistas hasta el siguiente refresco (el monitor, también hasta la siguiente
+  ordenación). El arnés hizo 1.192.354 comparaciones en los 17 escenarios del frente y de las fases 3 a 5, sin
+  ninguna diferencia.
+
+  Dentro del frente, la jefatura de operaciones, la inteligencia y el reconocimiento llevan además su
+  propia puerta (`RefreshGate.BeginPart`, que no firma el minuto ni los modificadores): cuando el
+  frente recompone y ellos no muestran nada nuevo, conservan lo compuesto. Firman lo que muestran
+  por su valor, y el minuto solo mientras lo muestran:
+  - la jefatura: su revisión, la valoración, el índice y el de hace 24 h, la tensión y los factores
+    de cada sector, la postura, los vetos en vigor, las delegaciones, las propuestas, los partes, el
+    diario, los totales y el tiempo en cada valoración en porcentaje entero, como se escribe. El
+    minuto, solo con una propuesta abierta, por su edad.
+  - la inteligencia, que no lleva revisión: la fase, el día, los factores, el pico y la horda con sus
+    cifras, la próxima horda, los preavisos, el plan, los sectores elevados, los totales, los
+    abatidos por clase y los partes ya escritos. El minuto, solo mientras un pico o una horda
+    anunciados cuentan hacia atrás.
+  - el reconocimiento: su revisión, el sector elegido, la hora (las ventanas de las misiones), el
+    valor en vigor de cada información, que se pone cada hora, las esperas, las autorizaciones, las
+    caídas y lo que leyó de Base. El minuto, solo con información que aún vale o una misión en curso.
+
+  Las demás partes muestran en el minuto algo que cambia sin revisión (las horas sostenido y su
+  barra, la fatiga, el aguante, la guarnición, los depósitos) o leen demasiados estados para
+  firmarlos aparte, y siguen con la firma del frente. Con un ciclo de por medio, el frente pasa de
+  23,6 KB por refresco a 21,7 KB en la fase 3, de 23,0 KB a 18,3 KB en la fase 4 y de 21,2 KB a
+  19,9 KB en la campaña 2. El arnés comparó el frente cada siete ciclos con el mismo panel
+  recompuesto a la fuerza y con uno recién creado, en 17 escenarios (las fases 3, 4 y 5, y los del
+  perímetro, la guarnición, la amenaza, la munición, el estado de los sectores, la recuperación, el
+  aguante, los fuegos, la fatiga, el estado estratégico, el monitor, las alertas, la evacuación y el
+  reconocimiento). Frente al recompuesto hizo 1.148.212 comparaciones sin ninguna diferencia. Frente
+  al recién creado, 1.236.496, con solo 6.953 diferencias, todas en el escenario del estado
+  estratégico y en la propuesta de fuerzas de la recuperación: el panel la calcula una vez al elegir
+  el sector, y uno nuevo la vuelve a calcular con las fuerzas de ese momento.
+
+  Cuando el frente recompone, sus partes componen sus textos en un búfer reutilizado y conservan
+  la cadena que dice lo mismo (`TextComposer`, que suma enteros largos con y sin formato y
+  sustituye un tramo ya escrito). Las cifras y frases de cada estado (perímetro, guarnición,
+  munición, fatiga, aguante, integridad, estado estratégico, moral, recuperación, amenaza,
+  jefatura de operaciones, reabastecimiento urgente y evacuación) tienen su versión `Add…` junto a
+  la de siempre, y la hora de campaña la suya (`CampaignTime.AddTo`). Las convierten la
+  guarnición, el monitor, la jefatura, la amenaza, el aguante, el perímetro, la fatiga, el estado
+  estratégico, el estado de los sectores, la munición, los fuegos y la evacuación. El perímetro
+  cuenta sus recomposiciones (`PerimeterModel.Compositions`), que es lo que ahora comprueban las
+  pruebas que antes comparaban cadenas. En la fase 3, con un ciclo de por medio, cada
+  recomposición del frente pasa de 216 KB a 11,4 KB, de modo que el refresco queda en 1,1 KB de
+  media. Ya no asignan nada el detalle del sector, la amenaza, el estado, los fuegos, el estado
+  estratégico, la evacuación, el reconocimiento ni la forma; lo que queda son sobre todo las
+  listas de contactos y del combate.
+- **Personal y moral al recomponer** (`PersonnelModel` y `MoraleModel`): reutilizan sus filas
+  (órdenes de racionamiento, oficios, peticiones, filiación, sectores y escuadras) y componen sus
+  textos, también el diario, el historial de partes, los cambios de moral y las formas, con la
+  misma cadena en lo que dice lo mismo. El rango de efectos de cada oficio y el de su pericia solo
+  dependen de la definición del oficio, así que se componen cuando la fila pasa a otra definición
+  (otro oficio u otra partida). Sin veteranía en el catálogo, una fila reutilizada queda como una
+  nueva. Las raciones, los días, las horas y las plantillas del personal, y los puntos con signo y
+  los factores de la moral, tienen su versión `Add…` (`RearPersonnelState` y `MoraleState`). En la
+  fase 3, con un ciclo de por medio, el personal con su moral pasa de 10,5 KB a 0,2 KB de media por
+  refresco (recompone en 6 de cada 60), y el total del Puesto de Mando, de 92,4 a 82,1 KB; en la
+  fase 4 y la campaña 2, de 9,9 y 8,7 KB a 0,2 KB.
+- **Salvamento al recomponer** (`SalvageModel`): cada fila componía el itinerario completo de sus
+  restos (dos itinerarios de la red, tramos y objetos) solo para escribir km, horas, acceso y riesgo.
+  Ahora los toma de `SalvageSites.Estimate`, la estimación de la salida automática, que también da
+  los km y el acceso con las mismas sumas en el mismo orden. Sus textos se componen en un búfer y
+  conservan la cadena que dice lo mismo; el indicativo de cada equipo se compone una vez, y la pista
+  de la política solo al cambiar de política. Las toneladas, los km, las horas y el riesgo de la red,
+  la etiqueta de una ruta, el lugar y el título de los restos, su contenido y las cantidades de cada
+  artículo tienen su versión `Add…`. En la fase 3, con un ciclo de por medio, el salvamento pasa de
+  3,7 KB a 0,2 KB de media por refresco, el plano (que lo refresca dentro) de 15,3 a 11,7 KB, y el
+  total del Puesto de Mando, de 82,1 a 74,9 KB. En la fase 4 y la campaña 2 el salvamento no está a
+  la vista.
+- **Convoyes al recomponer** (`ConvoyModel`): componía cada texto concatenando, creaba en cada
+  refresco la lista de escoltas listas (ordenada con `List.Sort`) y, para el riesgo restante de cada
+  convoy fuera de Base, un itinerario completo de la red. Ahora compone sus textos en un búfer y
+  conserva la cadena que dice lo mismo. Las escoltas listas se escriben en una lista reutilizada con
+  la misma ordenación (`ConvoyHazards.ReadyEscorts` con lista), y el riesgo de vuelta sale de los
+  tramos que busca la red sin construir el itinerario (`ConvoyHazards.PlannedRisk`), con el mismo
+  producto en el mismo orden. Las filas de vehículos del manifiesto se reutilizan. Los litros, las
+  cuentas y las horas del parque, la política de escolta, las unidades, la carga y las incidencias
+  de un convoy, el itinerario de un plan y el motivo por el que no cabe un manifiesto tienen su
+  versión `Add…`. En la fase 3, con un ciclo de por medio, los convoyes pasan de 2,6 KB a 0,1 KB de
+  media por refresco, el plano (que los refresca dentro) de 11,7 a 9,2 KB, y el total del Puesto de
+  Mando, de 74,9 a 69,9 KB. En la fase 4 y la campaña 2 bajan de 1,1 KB a menos de 0,1 KB, y el
+  plano, de 5,6 y 5,9 KB a 4,5 y 4,8 KB.
+- **Panel MANDO al recomponer** (`CommandPanelModel`): componía la situación, el nivel, el coste,
+  los efectos y las condiciones de cada autorización concatenando, y evaluaba cada obra con
+  `UpgradeState.Evaluate`, que crea el coste escalado, la lista de lo que falta y el detalle. Ahora
+  compone sus textos y conserva la cadena que dice lo mismo. El estado y el nivel de cada obra salen
+  de `UpgradeState.Check`, que comprueba lo mismo y en el mismo orden sin crear nada; de las
+  existencias mira si alcanza cada entrada del coste, como `Evaluate`, pero no lee cuánto falta, así
+  que el panel ya no recompone por cada unidad que se gasta del material que le falta a una obra. El
+  coste se escribe sin crear el lote escalado (`AddDescribeScaled`), y el detalle de una obra previa
+  que falta, con `UpgradeState.AddRequirementText`. Los efectos de cada obra y las condiciones de
+  cada autorización se escriben una vez por fila y en cada refresco se compone el avance. Con los
+  textos conservados, la cadena ya no dice si el panel ha recompuesto: lo cuenta `Compositions`, como
+  en el frente. En la fase 3, con un ciclo de por medio, el panel pasa de 8,8 KB a menos de 0,1 KB
+  de media por refresco, y el total del Puesto de Mando, de 69,9 a 61,2 KB; en la fase 4, de 5,8 KB
+  a menos de 0,1 (total de 47,2 a 41,4 KB), y en la campaña 2, de 6,4 KB a menos de 0,1 (total de
+  52,7 a 46,3 KB).
+- **Plano logístico y mapa de rutas al recomponer** (`LogisticsMapModel` y `RouteMapModel`):
+  componían cada texto concatenando: el reloj, la carga de la red, la ayuda de cada ruta, nodo,
+  convoy, estación de radio, vuelo, restos y equipo, el parte del tiempo y su historial, las
+  incidencias, la situación y la ficha. El mapa de rutas construía además, para cada sector, un
+  itinerario completo de la red (`RoutePlan`, con su texto) solo para leer sus tramos, km, horas y
+  riesgo. Ahora componen sus textos en un búfer y conservan la cadena que dice lo mismo. Las
+  líneas de la ficha y el historial del tiempo reutilizan sus filas, y el título de una incidencia
+  se compone una vez para su marca y su fila. El itinerario de cada sector sale de
+  `RoutePlanner.PlanInto`, que escribe los nodos y los tramos en listas reutilizadas y suma km,
+  horas y riesgo en el mismo orden que `Plan`. La hora, el sello y la duración del tiempo, el
+  porcentaje, la etiqueta y los efectos de un estado del tiempo, la hora y los km de la radio de
+  tránsito y la situación de una ruta tienen su versión `Add…`. Con los textos conservados, la
+  cadena ya no dice si el plano o el mapa de rutas han recompuesto: lo cuenta `Compositions`. Medido
+  sobre la 0.0.86 fusionada, en la fase 3 con un ciclo de por medio, el plano pasa de 6,5 KB a
+  1,0 KB de media por refresco, el mapa de rutas de 2,4 a 0,1 KB, y el total del Puesto de Mando,
+  de 57,2 a 49,4 KB. En la fase 4 el plano pasa de 4,5 a 0,2 KB y el mapa de rutas de 2,2 KB a 0 B
+  (total de 41,4 a 34,9 KB); en la campaña 2, de 4,8 a 0,2 KB y de 2,2 KB a 0 B (total de 46,3 a
+  39,6 KB). Un volcado de todos los textos del plano, con cada selección posible, en cada refresco
+  de 16 escenarios de logística, da byte a byte lo mismo que la 0.0.86. El plano firma además la
+  revisión del tiempo: sin ella, un historial del tiempo cambiado fuera de un ciclo no lo
+  recomponía. Lo encontró la prueba nueva; en la partida el tiempo solo cambia en el minuto, que ya
+  firma.
+- **Órdenes permanentes al recomponer** (`RouteOrderModel`): componía cada texto concatenando, y
+  cada puesto creaba dos `StringBuilder` para sus líneas y su demanda desatendida, y otro para las
+  órdenes que lo sirven. Ahora compone sus textos en un búfer y conserva la cadena que dice lo
+  mismo. El disparo, las condiciones, el motivo de espera, el sujeto y las horas de una orden
+  (`RouteOrders`), y el consumo diario y la cantidad de una línea de un puesto
+  (`OutpostSystem`), tienen su versión `Add…`. Como la cadena ya no dice si ha recompuesto, lo
+  cuenta `Compositions`. Medido sobre la 0.0.88 fusionada, con un ciclo de por medio, el panel pasa
+  de 5,9 a 0,3 KB por refresco en la fase 3, y de 3,3 y 3,2 KB a 0 B en la fase 4 y la campaña 2; el
+  Puesto de Mando entero, de 63,4 a 57,8 KB, de 35,0 a 31,6 KB y de 39,5 a 36,3 KB.
+- **Honores y repliegue al recomponer** (`HonoursModel` y `PrestigeModel`): componían cada texto
+  concatenando, creaban sus filas en cada refresco, el repliegue rellenaba una lista con los rótulos
+  de lo que ingresan otros servicios y otra con la bonificación de cada expediente, y la relación de
+  propuestas creaba un delegado de orden cada vez (`HonoursState.InOrder`, también en la junta).
+  Ahora componen sus textos en un búfer, conservan la cadena que dice lo mismo y reutilizan sus
+  filas. Las cifras, los números romanos y las fechas de los honores (`HonoursState`), el motivo por
+  el que no se puede solicitar o confirmar el repliegue, la bonificación en vigor, los rótulos de
+  los ingresos y la hora de campaña (`PrestigeState`) y la descripción de cada efecto
+  (`PrestigeCommands`) tienen su versión `Add…`. El recuento de los que pasarían con el cuadro de
+  veteranos (`CadreState.SelectedCount`), que el repliegue lee al recomponer, componía la propuesta
+  entera con un candidato, el texto de su puesto y un delegado de orden por hombre; ahora los cuenta
+  sin ella: cuántos toma la propuesta no depende del orden de mérito, solo de las plazas y, en la
+  retaguardia, de las plazas de cada oficio. Como la cadena ya no dice si ha recompuesto, lo cuentan
+  `Compositions`. Medido sobre la 0.0.88 fusionada, con un ciclo de por medio, los honores pasan de
+  4,3, 3,7 y 2,8 KB por refresco a 0 B en la fase 3, la fase 4 y la campaña 2, y el repliegue, de
+  4,3, 3,2 y 3,2 KB a 0 B; el Puesto de Mando entero, de 57,8 a 49,2 KB, de 31,6 a 24,8 KB y de 36,3
+  a 30,3 KB.
+- **Cuadro de veteranos al recomponer** (`CadreModel`): para cada sección componía la propuesta
+  entera, con un candidato y el texto de su destino por hombre y un delegado de orden, concatenaba
+  cada texto y creaba sus filas. Además, el nombre de cada hombre de retaguardia
+  (`RearStaffMember.Name`) se concatenaba cada vez que se leía. Ahora la propuesta tiene una versión
+  con reserva (`CadreState.Proposal` con `pool`): empareja cada candidato con su hombre por
+  filiación, conserva la cadena de su destino si dice lo mismo y solo crea candidatos cuando no
+  queda ninguno libre. El panel lleva una reserva por sección, compone sus textos en un búfer,
+  conserva la cadena que dice lo mismo y reutiliza sus filas. El motivo por el que no se puede
+  designar (`CadreState.CanDesignate`), el destino de un soldado, las cifras y las campañas de
+  servicio tienen su versión compuesta. El nombre del personal de retaguardia se compone una vez, al
+  darlo de alta, porque nombre y apellido no cambian. Como la cadena ya no dice si ha recompuesto, lo
+  cuenta `Compositions`. Medido sobre la 0.0.89 fusionada, con un ciclo de por medio, el cuadro pasa
+  de 3,6, 3,1 y 3,7 KB por refresco a 0,0 KB en la fase 3, la fase 4 y la campaña 2, y el personal,
+  que también lee los nombres, de 0,2 KB a 0,0, 0,1 y 0,0 KB; el Puesto de Mando entero, de 49,2 a
+  45,5 KB, de 24,8 a 21,5 KB y de 30,3 a 26,4 KB. En una partida de prueba, de 600 refrescos
+  seguidos del cuadro, uno por minuto, solo asignan los 10 en que cambia lo que dice, cada hora.
+- **Investigación al recomponer** (`ResearchModel`): concatenaba cada texto, con el título de cada
+  expediente concatenado de nuevo cada vez que se leía, los efectos en un `StringBuilder`, el coste
+  con `Describe` y el motivo por el que no se abre con su cadena, y creaba las filas de la cola en
+  cada refresco. Ahora compone sus textos en un búfer, conserva la cadena que dice lo mismo, reutiliza
+  las filas de la cola y cuenta lo que recompone en `Compositions`. `ResearchState` tiene versiones
+  compuestas de `Number`, `Hours`, los requisitos sin cerrar y el motivo por el que no se abre un
+  expediente (`CanOpen` con un `TextComposer`), y el título del expediente (`ResearchFile.Title`) se
+  compone una vez, al crearlo, porque la signatura y el nombre no cambian. Dos arreglos más que solo
+  se ven en la memoria: los nombres de las estadísticas de línea (`StatLabels`, como «RECHAZO EN
+  BANCO DE CALIBRE PESADO») salen de una tabla compuesta una vez, sin crear subcadenas ni concatenar
+  en cada llamada; y la creación de las filas de las ramas va aparte, porque la comparación de su
+  orden captura el estado y su cierre se creaba al entrar en el método en cada recomposición, aunque
+  solo se ordena al crearlas. Medido sobre la 0.0.89 fusionada, con un ciclo de por medio, la
+  investigación pasa de 5,9, 2,9 y 3,7 KB por refresco a 0,0 KB en la fase 3, la fase 4 y la
+  campaña 2, sin ningún refresco que asigne, y el Puesto de Mando entero, de 45,5 a 39,6 KB, de 21,5
+  a 18,6 KB y de 26,4 a 22,7 KB.
+- **Obras de vías al recomponer** (`RoadWorksModel`): concatenaba cada texto, la situación en dos
+  `StringBuilder`, y en cada refresco recalculaba los puntos únicos de fallo de la red (con sus listas)
+  y concatenaba la clave que decide si recalcular el impacto de las obras; el efecto de cada obra
+  (`RoadWorkDefinition.EffectText`) y su pista se volvían a concatenar en cada lectura. Ahora compone
+  sus textos en un búfer, conserva la cadena que dice lo mismo (también la del impacto al
+  recalcularlo) y cuenta lo que recompone en `Compositions`. Los puntos únicos de fallo solo dependen
+  de qué tramos son transitables, porque los tramos, los puestos y Base Central de una red no
+  cambian: se recalculan cuando cambia alguno (`WeakComputations` los cuenta). El impacto se decide
+  con las revisiones, la velocidad y la fase, sin componer la clave. La situación de una obra, el
+  motivo por el que no se ordena y su efecto tienen versiones compuestas (`AddStateOf`, `AddBlockOf`
+  y `AddEffect`), que usa también el plano al mostrar las obras de una ruta. Medido igual, las obras
+  pasan de 5,7, 3,0 y 3,1 KB por refresco a 0,0 KB (5 de 60 refrescos asignan algo en la fase 3,
+  ninguno en la fase 4 ni en la campaña 2), y el Puesto de Mando entero, de 39,6 a 33,9 KB, de 18,6
+  a 15,5 KB y de 22,7 a 19,7 KB.
+- **Líneas automáticas al recomponer** (`LinesModel`): es el único panel del Puesto de Mando que
+  recompone en cada ciclo, porque sus líneas avanzan en cada uno, y concatenaba todos los textos de
+  cada ficha (máquinas, consumo y producción, cadencia, tope, ampliación, calor, banco de pruebas,
+  seguridad, red, desgaste, mantenimiento, situación, cola y diagnóstico), el resumen y la situación
+  de cada línea por construir. Ahora los compone en un búfer, conserva la cadena que dice lo mismo y
+  cuenta lo que recompone en `Compositions`. La situación, el calor, el banco de pruebas, la
+  seguridad, la red y el desgaste de una línea tienen versiones compuestas (`AddStatusText`,
+  `AddHeatText`, `AddQualityText`, `AddSafetyText`, `AddPowerText` y `AddWearText`), igual que los
+  topes (`LineTargets.AddFormat`). La causa raíz y la recomendación del diagnóstico se componen
+  también (`DiagnosisText.AddRoot` y `AddRemedy`), y las usan el diagnóstico de cada ficha y el
+  panel de diagnóstico, en su titular, en el resumen del tablero y en sus filas. Medido igual, las
+  líneas pasan de 4,7 KB por refresco, con los 60 refrescos asignando, a 0,7 KB (56 de 60 asignan
+  algo, lo que de verdad cambia: lo entregado, los ciclos, los porcentajes), el tablero de mando, de
+  2,2 a 2,0 KB, y el Puesto de Mando entero, de 33,9 a 29,8 KB en la fase 3. En la fase 4 y en la
+  campaña 2 no hay líneas construidas.
+- **Depósitos avanzados al recomponer** (`DepotModel`): concatenaba cada texto de cada depósito
+  (situación, ficha, puestos servidos, ruta, coste, obra, existencias, guarnición, registro y
+  alertas), los motivos de sus órdenes y de cada puesto que sirve, la situación, el abastecimiento y
+  el resumen. Para los puestos servidos creaba su lista, y para la guarnición, una lista de clases.
+  Ahora los compone en un búfer, conserva la cadena que dice lo mismo y cuenta lo que recompone en
+  `Compositions`. La capacidad, las existencias y los puestos servidos de un depósito y la
+  composición de su guarnición tienen versiones compuestas (`DepotSystem.AddCapacityText` y
+  `AddStockSummary`, `DepotState.AddServedText` y `Garrisons.AddComposition`). Medido igual, los
+  depósitos pasan de 4,5 KB por refresco a 0,3 KB en la fase 3 (14 de 60 refrescos asignan algo) y
+  de 1,8 KB a 0,0 KB en la campaña 2 (ninguno asigna). En la fase 4 no recomponen. Lo que queda en
+  la fase 3 son los itinerarios, que se recalculan cuando cambia la red, y la composición de prueba
+  del convoy de palés que dice si sale uno (`ConvoyPlanner.ComposePallets`, que comparte con las
+  órdenes). El Puesto de Mando entero pasa de 29,8 a 25,5 KB en la fase 3 y de 19,7 a 17,9 KB en la
+  campaña 2.
+- **Parque móvil al recomponer** (`FleetModel`): concatenaba la situación, el repostaje, la capacidad
+  lista, los adscritos y el resumen del parque. De cada vehículo concatenaba su situación, su
+  depósito, su registro, su dotación, su parque y lo que recupera el desguace; de cada tipo, su
+  ficha, su coste, su cuenta y su bloqueo; y de cada alta, lo que devuelve y su nave. Para el
+  desguace y la devolución creaba además el lote escalado. Ahora los compone en un búfer, conserva
+  la cadena que dice lo mismo y cuenta lo que recompone en `Compositions`. La situación de un
+  vehículo y la ficha de un tipo tienen versiones compuestas (`FleetModel.AddStatusOf` y
+  `AddSpecOf`), y el desguace y la devolución se escriben con `ItemBundle.AddDescribeScaled`, sin
+  crear el lote. Medido igual, el parque pasa de 3,0 KB por refresco a 0,0 KB en la fase 3 (9 de 60
+  refrescos asignan algo, lo que de verdad cambia) y de 1,7 KB a 0,0 KB en la fase 4 y en la campaña
+  2 (ninguno asigna). El Puesto de Mando entero pasa de 25,5 a 22,6 KB en la fase 3, de 15,5 a 13,9
+  KB en la fase 4 y de 17,9 a 16,2 KB en la campaña 2.
+- **Taller del parque al recomponer** (`RepairModel`): concatenaba la política, las revisiones, los
+  fosos, la situación y el resumen del taller; de cada trabajo, su título, su trabajo, su estado y su
+  material; y de cada vehículo, su título, su situación, su desgaste y su estimación. Para la
+  estimación volvía a calcular el plan de cada vehículo (`RepairOps.Plan`, con sus listas y su lote)
+  en cada recomposición. Ahora compone los textos en un búfer, conserva la cadena que dice lo mismo y
+  cuenta lo que recompone en `Compositions`. El trabajo, la revisión y el material tienen versiones
+  compuestas (`RepairOps.AddWorkText`, `AddServiceText` y `AddCostText`), como el desgaste
+  (`RepairModel.AddWearText`) y la situación, que comparte con el parque (`FleetModel.AddStatusOf`).
+  El plan se guarda por vehículo mientras no cambian su tipo, su chasis ni su revisión vencida, y
+  solo se calcula para los vehículos en el parque sin destacar, los únicos para los que cuenta.
+  Medido igual, el taller pasa de 1,6 KB por refresco a 0,1 KB en la fase 3 (6 de 60 refrescos
+  asignan algo, lo que de verdad cambia) y de 1,2 KB a 0,0 KB en la fase 4 y en la campaña 2
+  (ninguno asigna). El Puesto de Mando entero pasa de 22,6 a 21,0 KB en la fase 3, de 13,9 a 12,6
+  KB en la fase 4 y de 16,2 a 15,0 KB en la campaña 2.
+
+  Su prueba encontró un hueco en la firma de la logística: los kilómetros de un vehículo, que deciden
+  si su revisión está vencida, cambian sin revisión (`FleetState.Drive`), y sin desgaste no cambiaba
+  nada firmado. El taller seguía entonces sin recomponer y decía «REVISIÓN ANTICIPADA» de un vehículo
+  con la revisión ya vencida. La firma lleva ahora también los kilómetros de cada vehículo.
+- **Árbol de doctrina al recomponer** (`DoctrineTreeModel`): concatenaba el archivo, el resumen, la
+  bonificación, la campaña, el acopio entregado y los totales; de cada rama, su texto; y de cada
+  norma, su rango, lo que rige el rango en vigor y el siguiente (efectos, acopio y autorizaciones,
+  cada uno en su cadena), sus requisitos con un `StringBuilder`, el motivo por el que no se adopta,
+  el botón y su situación. Vaciaba y volvía a llenar las normas en vigor y el diario, y concatenaba
+  la forma que leen las vistas. Ahora compone todo en un búfer, conserva la cadena que dice lo mismo
+  y cuenta lo que recompone en `Compositions`. El título de una norma, lo que rige cada rango, los
+  requisitos que faltan, el motivo para no adoptar y las cifras del archivo tienen versiones
+  compuestas (`DoctrineTreeNode.AddTitle`, `DoctrineTreeState.AddMeasures`, `AddEffectText`,
+  `AddStockText`, `AddUnlockText`, `AddMissingRequirements`, `CanAdopt` con un búfer y
+  `AddNumber`). Medido igual, el árbol pasa de 2,8 KB por refresco a 0,0 KB en las fases 3 y 4 y de
+  3,3 KB a 0,0 KB en la campaña 2 (ninguno de los 60 refrescos asigna). El Puesto de Mando entero
+  pasa de 21,0 a 18,3 KB en la fase 3, de 12,6 a 9,8 KB en la fase 4 y de 15,0 a 11,7 KB en la
+  campaña 2.
+- **Cuadro de mando doctrinal al recomponer** (`DoctrineBoardModel`): concatenaba la cabecera, el
+  índice y su variación, el reparto de la ganancia, el aviso, la serie con un `StringBuilder`, el
+  título y el motivo de la recomendación, el parte, los cierres y los totales; de cada área, su
+  índice y su serie (otro `StringBuilder`); de cada indicador, su ganancia, sus tres partes, su nota
+  y sus orígenes de mayor peso (otro más); y de cada origen, su nombre y sus fuentes. Vaciaba y
+  volvía a llenar los cambios, y concatenaba la forma que leen las vistas. El título de un
+  expediente recomendado se concatenaba además en cada lectura (`DoctrineDocument.Title`). Ahora
+  compone todo en un búfer, conserva la cadena que dice lo mismo y cuenta lo que recompone en
+  `Compositions`. Los puntos, los porcentajes, las ganancias, el título y el motivo de la
+  recomendación, y las cifras y horas de la doctrina tienen versiones compuestas
+  (`DoctrineBoardState.AddPoints`, `AddPercent`, `AddGain`, `AddRecommendationTitle`,
+  `AddRecommendationReason`, `DoctrineState.AddNumber` y `AddHours`). Medido igual, el cuadro pasa
+  de 2,1 KB por refresco a 0,0 KB en la fase 3, de 2,5 KB a 0,0 KB en la fase 4 y de 2,7 KB a 0,0 KB
+  en la campaña 2 (ninguno de los 60 refrescos asigna). El Puesto de Mando entero pasa de 18,3 a
+  16,2 KB en la fase 3, de 9,8 a 7,4 KB en la fase 4 y de 11,7 a 9,1 KB en la campaña 2.
+- **Doctrina al recomponer** (`DoctrineModel`): concatenaba la oficina, el ritmo, el resumen, la
+  mesa de redacción, la campaña, el parte y los totales; de cada rama, su texto; y de cada
+  expediente, su título, sus efectos con un `StringBuilder`, su coste, sus pruebas, el motivo por el
+  que no se redacta (también con los requisitos que faltan, unidos con `string.Join`) y su
+  situación. Vaciaba y volvía a llenar las normas en vigor y el diario, y concatenaba la forma que
+  leen las vistas. Además, cada recomposición creaba el cierre de la comparación que ordena las filas
+  aunque ya estuvieran hechas (como el de investigación en la 0.0.96). Ahora compone todo en un
+  búfer, conserva la cadena que dice lo mismo, crea las ramas aparte y cuenta lo que recompone en
+  `Compositions`. El título de un expediente, los requisitos que faltan y el motivo para no
+  redactar tienen versiones compuestas (`DoctrineDocument.AddTitle`,
+  `DoctrineState.AddMissingRequirements` y `CanDraft` con un búfer). Medido igual, la doctrina pasa
+  de 1,8 KB por refresco a 0,0 KB en las fases 3 y 4 y en la campaña 2 (ninguno de los 60 refrescos
+  asigna). El Puesto de Mando entero pasa de 16,2 a 14,4 KB en la fase 3, de 7,4 a 5,5 KB en la
+  fase 4 y de 9,1 a 7,2 KB en la campaña 2.
+- **Red de tránsito al recomponer** (`TransitRadioModel`): concatenaba el estado (con un
+  `StringBuilder`), la red, la cobertura, la cadencia, el aviso y el resumen; de cada unidad en ruta,
+  su enlace, su último parte, su posición conocida y su ETA; de cada línea de tráfico, su texto
+  (otro `StringBuilder`), aunque solo hubiera bajado de fila; y de cada repetidor, su estado, su
+  coste, su ganancia y lo que le falta. Además componía en cada recomposición una clave de la red
+  para saber si recalcular la cobertura de los repetidores, y recalculaba con listas nuevas los
+  huecos de cobertura (ordenados con un cierre) y las rutas que cubre cada repetidor, que solo
+  dependen de esa misma red. Ahora compone todo en un búfer y conserva la cadena que dice lo mismo;
+  una línea de tráfico que baja de fila conserva la suya; la red se compara sin cadena (el alcance y
+  qué emplazamientos y rutas están en servicio); los huecos y el alcance de cada repetidor se
+  recalculan solo cuando cambia, y conservan su cadena si dicen lo mismo; y la forma se compone y
+  solo crea su cadena si cambia. El porcentaje y la línea de tráfico tienen versiones compuestas
+  (`TransitRadio.AddPercent` y `TransitRadioModel.AddTrafficLine`). Medido igual, la red de tránsito
+  pasa de 2,7 KB por refresco a 0,1 KB en la fase 3 (asignan los refrescos que traen tráfico nuevo)
+  y de 1,2 KB a 0,0 KB en la campaña 2 (ninguno de los 60 refrescos asigna). El Puesto de Mando
+  entero pasa de 14,4 a 11,7 KB en la fase 3 y de 7,2 a 6,1 KB en la campaña 2.
+- **Contratos al recomponer** (`ContractModel`): vaciaba y volvía a crear en cada recomposición las
+  filas de las ofertas, de los contratos en curso y de las medidas, y las líneas del libro y del
+  diario; concatenaba el crédito, su detalle, las plazas, el próximo pliego, el legado, los totales y
+  el título del pliego; de cada oferta, su título, su objetivo, su recompensa (con un
+  `StringBuilder` y un lote de artículos nuevo), su penalización, su plazo y el motivo para no
+  aceptarla; de cada contrato en curso, su título, su objetivo, su avance, su plazo, su recompensa,
+  su penalización y lo que puede entregar; y de cada medida, cada cierre del libro y cada entrada del
+  diario, su línea, aunque solo hubiera bajado de fila. Ahora compone todo en un búfer, conserva la
+  cadena que dice lo mismo, reutiliza las filas, y la línea del libro o del diario que baja de fila
+  conserva la suya; cuenta lo que recompone en `Compositions`. Las cifras, el objetivo, la
+  recompensa, la penalización, el avance, el tiempo que queda y los motivos para no aceptar ni
+  entregar tienen versiones compuestas (`ContractState.AddNumber`, `AddGoalText`, `AddRewardText`,
+  `AddPenaltyText`, `AddProgressText`, `CanAccept` y `CanDeliver` con un búfer, y
+  `ContractModel.AddSpan`). Medido igual, los contratos pasan de 1,4 KB por refresco a 0,0 KB en la
+  fase 3 y de 1,3 KB a 0,0 KB en la fase 4 (ninguno de los 60 refrescos asigna), y de 2,0 KB a
+  0,0 KB en la campaña 2 (los 6 refrescos que recomponen crean solo el tiempo que queda de los
+  contratos en curso, que cambia cada minuto). El Puesto de Mando entero pasa de 11,7 a 10,3 KB en la
+  fase 3, de 5,5 a 4,2 KB en la fase 4 y de 6,1 a 4,1 KB en la campaña 2.
+- **Cadena de suministro al recomponer** (`SupplyChainModel`): concatenaba el estado logístico, el
+  reparto de la campaña, el puesto más comprometido y el eslabón crítico; de cada artículo, su demanda,
+  su caudal (con un `StringBuilder`), su eslabón débil y sus existencias; de cada parte, su título; de
+  la Jefatura, su texto, sus totales y los vetos (con otro `StringBuilder` y dos subcadenas por veto);
+  de cada anotación del diario, su línea, aunque solo hubiera bajado de fila; y la forma que leen las
+  vistas. Ahora compone todo en un búfer y conserva la cadena que dice lo mismo; el parte y la
+  anotación que bajan de fila conservan la suya; cada veto se compone la primera vez que se ve; la
+  forma solo crea su cadena si cambia; y cuenta lo que recompone en `Compositions`. La cantidad, el
+  porcentaje, los días de demanda y la edad de una anotación tienen versiones compuestas
+  (`SupplyChainSystem.AddAmount` y `AddPercent`, `SupplyChainModel.AddDays` y `AddAge`). Medido
+  igual, la cadena pasa de 1,9 KB por refresco a 0,0 KB en la fase 3, de 1,3 KB a 0,0 KB en la fase 4
+  y de 1,4 KB a 0,0 KB en la campaña 2 (asigna solo el refresco que trae el análisis de la cadena, que
+  la recalcula cada 10 minutos). El Puesto de Mando entero pasa de 10,3 a 8,4 KB en la fase 3, de 4,2
+  a 2,9 KB en la fase 4 y de 4,1 a 2,8 KB en la campaña 2.
+- **Gabinete del Mando al recomponer** (`ExecutiveModel`): concatenaba su cabecera (con el factor de
+  enfriamiento en una cadena más), las órdenes en vigor y las secuelas (con dos `StringBuilder`) y los
+  totales; de cada orden, su secuela, sus condiciones, el motivo por el que no se puede cursar y su
+  situación; y cada línea del diario, aunque solo hubiera bajado de fila. Ahora compone todo en un
+  búfer y conserva la cadena que dice lo mismo; la línea del diario que baja de fila conserva la suya;
+  y cuenta lo que recompone en `Compositions`. La fecha, el lapso, la cifra, el coste, lo que falta en
+  Base Central y el motivo de cursar tienen versiones compuestas en `ExecutiveState` (`AddWhen`,
+  `AddSpan`, `AddNumber`, `AddDescribe`, `AddShortfall` y `CanIssue` con búfer). Medido igual, el
+  gabinete pasa de 0,9 KB por refresco a 0,0 KB en la fase 3 y de 0,7 KB a 0,0 KB en la fase 4 y en la
+  campaña 2, sin ningún refresco que asigne. El Puesto de Mando entero pasa de 8,4 a 7,6 KB en la
+  fase 3, de 2,9 a 2,2 KB en la fase 4 y de 2,8 a 2,0 KB en la campaña 2.
+- **Jefatura de Estado Mayor al recomponer** (`HqStaffModel`): creaba en cada minuto una fila por
+  competencia y otra por propuesta abierta, y concatenaba su cabecera (con las competencias delegadas
+  en un `StringBuilder`), el estado de cada competencia, el título de cada propuesta, el aviso sin
+  propuestas, el título del parte, la serie de valoración y los totales (con otros dos
+  `StringBuilder`), la asesoría de repliegue con su motivo, la herencia y cada línea del diario. Ahora
+  reutiliza las filas, compone todo en un búfer y conserva la cadena que dice lo mismo; la propuesta
+  y la línea del diario que cambian de fila conservan la suya; la línea del parte que dice lo mismo
+  que la del parte anterior conserva la de antes; y cuenta lo que recompone en `Compositions`. Las
+  competencias delegadas, el motivo del repliegue y la cifra de la valoración tienen versiones
+  compuestas en `HqStaffState` (`AddDelegatedText`, `AddRegroupReason` y `AddFixed`). Medido igual,
+  la Jefatura pasa de 0,7 KB por refresco a 0,0 KB en las tres campañas, con un solo refresco que
+  asigna en cada una. El Puesto de Mando entero pasa de 7,6 a 6,9 KB en la fase 3, de 2,2 a 1,5 KB
+  en la fase 4 y de 2,0 a 1,3 KB en la campaña 2.
+- **Dirección de producción al recomponer** (`DirectorateModel`): el tablero la resume en una línea y
+  la pestaña de industria la muestra entera. Concatenaba su resumen, la cobertura, el acopio en curso
+  (con un `StringBuilder` para lo reunido y otro para las líneas paradas), el encargo del mando, la
+  próxima obra, los tres textos de cada línea con tope de equilibrio, la edad de cada anotación del
+  diario y la línea del tablero (con otro `StringBuilder` para las competencias delegadas). Ahora lo
+  compone todo en un búfer y conserva la cadena que dice lo mismo; la edad que ya decía otra
+  anotación conserva la suya; y cuenta lo que recompone en `Compositions`. La cantidad, las horas y
+  la edad tienen versiones compuestas (`AddNumber`, `AddHours` y `AddAge`, con `Number`, `Hours` y
+  `Age` ahora públicas), y el texto del encargo, la suya en `DirectorateState`
+  (`AddCommissionText`). Medido igual, el tablero del Puesto de Mando pasa de 2,0 a 1,1 KB por
+  refresco en la fase 3, y el Puesto de Mando entero, de 6,9 a 5,9 KB; en la fase 4 y en la campaña
+  2 la dirección no recompone.
+- **Plano de fábrica: resumen y ficha** (`FactoryFlowModel`): concatenaba el resumen y la línea
+  corta del tablero, y la ficha de la unidad seleccionada entera en cada refresco: su título, el
+  estado, las máquinas con la capacidad y lo entregado, la última hora, el coste de la máquina
+  siguiente (rehecho dos veces), cada material que entra y que sale, y quién la abastece y a quién
+  abastece (con un `StringBuilder` que se convertía en cadena en cada vecino para no repetirlo).
+  Ahora lo compone todo en el búfer y conserva la cadena que dice lo mismo, también en el coste de
+  ampliación al pasar de un nodo a otro; guarda el coste de la máquina siguiente con su firma
+  (definición y máquinas), como el panel de líneas; y busca el vecino repetido en lo ya compuesto
+  con `TextComposer.IndexOf`, nuevo, que busca lo último compuesto en un tramo de lo anterior como
+  `IndexOf` ordinal. Con la ficha abierta, cada refresco reservaba 5,1 KB en una prensa, 4,2 en una
+  empaquetadora, 4,3 en el muelle, 2,1 en un puesto manual y 1,4 en las remesas; ahora, 0 B cuando
+  lo que dice no cambia. En la partida de la fase 3, donde no se abre la ficha, el resumen pasa de
+  109 a 53 B por refresco y el tablero del Puesto de Mando, de 1,1 a 1,0 KB.
+- **Taller y servicio técnico** (`WorkshopModel`): concatenaba en cada recomposición las
+  existencias de repuestos, rodamientos y filtros, la fabricación del taller, la demanda de
+  revisiones con su cobertura, el resumen y la programación, y el uso, el estado y el coste de cada
+  grupo y cada vehículo, con el uso de cada uno rehecho dos y tres veces. Ahora lo compone todo en
+  un búfer y conserva la cadena que dice lo mismo; el estado averiado y en servicio, que no lleva
+  cifras, es el fijo de siempre sin componer nada; y cuenta lo que recompone en `Compositions`. El
+  uso tiene versión compuesta en `ServiceState` (`AddUsage`, junto a `Usage`). Cada recomposición
+  reservaba 6,4 KB con un grupo con la revisión vencida y 6,3 KB con él en taller; ahora, 0 B cuando
+  lo que dice no cambia. En la partida de la fase 3, el taller del tablero pasa de 196 a 5 B por
+  refresco; el tablero del Puesto de Mando, de 1,0 a 0,8 KB; y el Puesto de Mando entero, de 5,9 a
+  5,7 KB.
+- **Recaptura de sectores** (`RecoveryPanel`): concatenaba en cada recomposición la infestación
+  del sector caído, la consolidación del recuperado, la línea de cada plan, la de cada escuadra
+  tipo con su bloqueo, la fuerza, la relación, la guía, el material, el desenlace, la orden, la
+  operación en curso (con las escuadras unidas en un `StringBuilder`), los seis últimos asientos
+  (otro `StringBuilder` cada uno, con la lista vaciada y rehecha) y los totales; y en cada refresco
+  rehacía el material de la fuerza y creaba dos listas de trabajo, y una tercera al proponer la
+  fuerza. Ahora lo compone todo en un búfer y conserva la cadena que dice lo mismo; reutiliza las
+  listas y el hueco de cada asiento; y guarda el material con su firma (el plan y cuántas escuadras
+  de cada tipo). La relación de fuerzas tiene versión compuesta en `RecoveryState` (`AddRatio`,
+  junto a `Ratio`). Cada recomposición reservaba 520 B con el sector en pie (solo los totales),
+  8,0 KB planificando la recaptura, 2,2 KB en el alistamiento, 2,4 KB en el asalto y 2,5 KB en la
+  consolidación; ahora, 0 B cuando lo que dice no cambia. En la partida de la fase 3 el frente se
+  recompone 8 veces y la recaptura reservaba 520 B en 7 de ellas; ahora, nada. El frente pasa de
+  7,7 a 7,2 KB por recomposición (1,3 a 1,2 KB por refresco) y el Puesto de Mando entero, de 5,7 a
+  5,6 KB; en la fase 4, de 1,5 a 1,4, y en la campaña 2, de 1,3 a 1,2.
+- **Inteligencia y amenaza** (`ThreatPanel`): concatenaba en cada recomposición la fase, la
+  composición (con un `StringBuilder`), la siguiente fase, el pico, la horda, el preaviso (con sus
+  horas en cadenas sueltas), el plan de alerta, los totales, los abatidos por clase (otro
+  `StringBuilder`) y cada parte y cada horda archivada con su hora. Ahora lo compone todo en un
+  búfer y conserva la cadena que dice lo mismo. Los partes y las hordas entran arriba, así que sus
+  filas se recorren de abajo arriba y cada una toma la cadena de su fila o de una de encima, que
+  todavía no se ha reescrito, si dice lo mismo: un parte nuevo no rehace los que bajan. La
+  composición de una fase tiene versión compuesta en `ThreatState` (`AddMixText`, junto a
+  `MixText`), y la estimación de una horda, en `ThreatSystem` (`AddEstimate`, junto a `Estimate`).
+  Cada recomposición reservaba de 3,3 KB (la fase 1 con un parte) a 7,1 KB (un pico en curso con
+  ocho partes y una horda archivada); ahora, 0 B cuando lo que dice no cambia. En la partida de la
+  fase 3 la amenaza se recompone una vez y reservaba 1.226 B; ahora, 27. El frente pasa de 7,2 a
+  7,1 KB por recomposición (1,2 a 1,1 KB por refresco) y el Puesto de Mando entero, de 5,6 a 5,5 KB;
+  en la fase 4 y en la campaña 2 no cambian.
+- **Composición de convoyes de palés y de cajas sueltas** (`ConvoyPlanner`): los depósitos y los
+  convoyes (también el que lleva la ficha de sector del plano) componen en cada recomposición el
+  convoy de palés que saldría de Base Central y de cada depósito avanzado. La composición creaba
+  sus listas de candidatos, de vehículos y de carga suelta y sus vectores de existencias y de lo
+  que toma de cada regla, y un plan de carga entero en cada prueba de si la carga cabe, que son
+  muchas: quita vehículos uno a uno mientras quepa. Ahora trabaja con listas y vectores de trabajo
+  de su hilo, que crecen una vez y se quedan, y mira si cabe sobre un plan de trabajo que reinicia
+  (`LoadPlan.Reuse`) en vez de crear uno; lo que devuelve se copia a las listas de quien llama,
+  como antes, y la carga suelta se añade línea a línea (`List.AddRange` puede pasar por un vector
+  temporal). Los convoyes que despacha la simulación componen igual y salen con la misma carga y
+  los mismos vehículos: las huellas no cambian. Componer 4 palés de Base Central en dos vehículos
+  reservaba 7,6 KB, y 13,3 KB con un repuesto suelto; 12 palés de DIN en uno, 1,1 KB, y 48 cajas
+  sueltas en dos, 3,4 KB; ahora, 0 B. En la partida de la fase 3, los convoyes pasan de 0,31 a 0,09
+  KB por refresco, los depósitos de 0,28 a 0,05 y el plano de 1,12 a 0,90, lo que queda son sus
+  textos nuevos, y el Puesto de Mando entero, de 5,5 a 4,8 KB; en la fase 4 y en la campaña 2 no
+  componen convoyes y no cambian.
+- **Centro de operaciones tácticas** (`IncidentModel`): concatenaba en cada recomposición la
+  cabecera, la cadencia (con sus horas en una cadena suelta), los totales, cada efecto en vigor y
+  cada asiento del diario con su hora, y en cada incidente abierto su código y su plazo y, en cada
+  opción, la etiqueta, las condiciones (con el coste y el porcentaje en cadenas sueltas), las
+  consecuencias de cada desenlace (con un `StringBuilder`) y el motivo de no poder ordenarla, que
+  componía lo que falta en Base Central con otro. Ahora lo compone todo en un búfer y conserva la
+  cadena que dice lo mismo. Los efectos entran al final y salen de cualquier sitio: se recorren de
+  arriba abajo y cada uno toma la cadena de su fila o de una de debajo, que todavía no se ha
+  reescrito, si dice lo mismo; los asientos del diario entran arriba y se recorren de abajo arriba.
+  `IncidentState` tiene versiones compuestas del porcentaje, el código, el coste, la cantidad y lo
+  que falta (`AddPercent`, `AddCode`, `AddDescribe`, `AddAmount` y `AddShortfall`, junto a las de
+  siempre), y separa el veredicto de una orden (`Judge`) de su motivo (`AddDetail`). `CanChoose`, por
+  el que pasan las órdenes del mando, se apoya en los dos y responde lo mismo: las huellas no
+  cambian. Cada recomposición reservaba de 424 B (sin incidentes) a 22 KB (cinco abiertos cuyo coste
+  no cubre Base Central); ahora, 0 B cuando lo que dice no cambia. En las partidas de la fase 3, de
+  la fase 4 y de la campaña 2 el centro se recompone en cada minuto sin que cambie lo que dice: pasa
+  de 0,04 KB por refresco a 0, y ningún refresco asigna.
+- **Moral de las escuadras** (`MoraleModel` y `MoraleState`): el panel pide el objetivo de moral
+  con sus partes para cada fila de escuadra y para la más baja de cada sector, y el objetivo
+  concatenaba en cada llamada el nombre del factor de fatiga («FATIGA » y el nivel), que tiene hasta
+  una escuadra descansada (+5). Ahora `MoraleState.FatigueTerm` compone ese nombre una vez por nivel
+  y lo guarda. La simulación pide el objetivo sin partes y no pasaba por ahí: las huellas no cambian.
+  Con 26 escuadras repartidas en los cinco niveles de fatiga, cada recomposición de la moral (12
+  filas de escuadras y 6 sectores) reservaba 728 B; ahora, 0 B. En las partidas de la fase 3, de la
+  fase 4 y de la campaña 2 el personal con su moral pasa de 0,04, 0,07 y 0,01 KB por refresco a 0, y
+  ningún refresco asigna; el Puesto de Mando entero de la fase 4, de 1,4 a 1,3 KB.
+- **Reloj** (`ClockModel`): en cada minuto nuevo escribía la hora con `CampaignTime.ToString`, que
+  pasa por `string.Format` con tres enteros encajados. Ahora la compone en un búfer con
+  `CampaignTime.AddTo`, que dice lo mismo, y solo asigna la cadena de la hora nueva: reservaba 112
+  B por minuto y ahora 40, los de la hora de nueve caracteres. En las partidas de la fase 3, de la
+  fase 4 y de la campaña 2 pasa de 0,01 KB por refresco a menos de 0,005 (los minutos nuevos
+  siguen asignando su hora), y el Puesto de Mando entero de la fase 3, de 4,8 a 4,7 KB.
+- **Plano de fábrica: disposición** (`FactoryFlowModel`): cuando cambiaba su estructura (una línea
+  nueva o reequipada, un puesto manual que aparece o se va, el muelle o las remesas), el plano se
+  redisponía con listas, un diccionario y comparaciones nuevas, y una arista nueva por flujo: con 9
+  nodos y 15 flujos, 4.616 B cada vez (528 de las columnas y 4.088 de los flujos y sus puertos).
+  Ahora reutiliza sus listas, guarda en cada nodo su baricentro, ordena con comparaciones guardadas
+  y reutiliza las aristas de la disposición anterior, que la vista lee por su índice en cada pintado
+  sin guardar ninguna: redisponer ya no reserva. En la fase 3, donde la estructura cambia, el
+  tablero de mando (M.TABLERO, que lleva el plano) pasa de 0,85 KB por refresco, 0,25 fuera de los
+  textos, a 0,62 y 0,03, y el Puesto de Mando entero, de 4,7 a 4,5 KB; en la fase 4 y en la
+  campaña 2 el plano no se redispone y nada cambia.
+- **Plantas: lo que falta para la reforma** (`PlantsModel`): el aviso «REQUIERE NIVEL 25 · FALTAN
+  64.0 H-MÁQUINA» se concatenaba cada vez que faltaba una hora menos, con la cadena de las horas y la
+  lista de la concatenación: unos 240 B cada vez, más de la mitad fuera del texto. Ahora se compone
+  en el búfer y, de mil horas arriba, donde se escriben en miles, la hora que cambia sin cambiar el
+  texto conserva su cadena. «RECURSOS INSUFICIENTES · FALTAN 1 KG LATÓN, 2 U REPUESTOS» se compone
+  sin crear el lote de lo que falta, su lista ni su descripción. En la fase 3 el tablero de mando
+  pasa de 0,62 KB por refresco, 0,03 fuera de los textos, a 0,60 y 0,01; lo que queda fuera de los
+  textos son las filas nuevas del diagnóstico y de la dirección, y el búfer del diagnóstico al
+  crecer una vez, cuando la fábrica crece.
+- **Alertas y radio en el refresco rápido** (`AlertBoardModel`, `FrontAlert`, `RadioFormatter` y
+  `CampaignTime`): el tablero de alertas, que el Puesto de Mando refresca en cada cuadro, se rehace
+  con cada minuto nuevo, y a x100 eso es casi cada cuadro. Por cada alerta abierta componía su
+  edad («HACE 12 MIN»), lo que sigue («ELEVA A Z EN 18 MIN») y la línea entera de la cola, aunque
+  la vista solo pinta la edad y lo que sigue con la cola desplegada, y la línea, nunca; concatenaba
+  además el título de la alerta («PN · SECTOR EN ROJO»), y al ordenar la cola `Enum.CompareTo`
+  encajonaba las dos precedencias de cada comparación. Ahora la fila guarda los minutos y compone
+  sus tres textos al leerlos, con lo que vio el tablero en su último refresco (una lectura tardía
+  dice lo mismo que una inmediata, y la edad que no cambia conserva su cadena); la alerta compone
+  su título una vez por regla, y la cola se ordena comparando las precedencias sin encajonarlas.
+  Sin leer la cola, un minuto nuevo solo asigna las cadenas de la banda, la cabecera y el resumen
+  que cambian. La radio escribía la hora de cada parte con `CampaignTime.ToString`, que pasa por
+  `string.Format` y encajona sus tres cifras: 112 B por parte además de su línea. Ahora la escribe
+  en el búfer de la línea (`CampaignTime.AppendTo`, nuevo, que dice lo mismo), igual que las
+  repeticiones («[x3]»): cada parte asigna solo su línea. En dos horas del escenario de estrés
+  (4.324 cuadros), el tablero de alertas pasa de 12,6 MB a 36 KB, en los 93 cuadros en que cambia
+  lo que dice, y la radio, de 2,0 MB a 1,3: 1,16 son las líneas de sus 3.107 partes nuevos y el
+  resto, el crecimiento de sus listas y tablas. El refresco rápido entero pasa de 14,8 MB a 1,5.
+- **Bandeja de avisos** (`NoticeTrayModel`): barre sus sondas con cada minuto nuevo, y a x100 eso es
+  cada refresco lento. Una obra que el almacén cubre un minuto y al siguiente no se resuelve y se
+  reabre una y otra vez; cada vuelta concatenaba «RESUELTO » y la hora (la hora, en seis piezas),
+  volvía a componer el titular reabierto, que dice lo mismo, con un `StringBuilder` nuevo y un
+  `Substring` por cada marca del titular, y rehacía el rótulo y la cabecera de la bandeja:
+  casi 2 KB por barrido. Ahora los titulares, el estado, el rótulo y la cabecera se componen en un
+  búfer del modelo y conservan la cadena que dice lo mismo; las marcas se comparan en el propio
+  titular y la hora se escribe sin concatenar (`AppendWhen`, nuevo). `Format` y `When` usan un búfer
+  reutilizado y solo asignan la cadena que devuelven. En dos horas del escenario de estrés, la
+  bandeja pasa de 526 KB a 226: lo que queda es lo que dice de nuevo (la fila, la hora y el titular
+  de sus 340 avisos nuevos, el estado de los 385 que se resuelven, la cabecera cuando cambia y las
+  novedades del bus).
+- **Reconocimiento** (`ReconPanel`): la pestaña del FRENTE recompone con cada minuto mientras hay
+  misiones en curso o información vigente. El reconocimiento, su parte que más asignaba, componía
+  su cabecera, la regla, los equipos, los sectores, las opciones, las misiones, el diario y los
+  totales concatenando o con un `StringBuilder` nuevo, y rehacía las filas de opciones y misiones.
+  Ahora los compone en un búfer y conserva la cadena que dice lo mismo. Las opciones guardan el
+  rótulo y las condiciones de su misión, y las filas de misión se reutilizan;
+  `ReconState.AddUntilText` (nuevo) compone lo mismo que `UntilText`. Solo asigna ya los motivos que
+  compone `ReconState.Check` cuando una misión no puede salir. En dos horas del escenario de estrés,
+  el reconocimiento pasa de 217 KB a 8 en sus 24 recomposiciones, y esos 8 son los de la primera,
+  que crea sus filas y sus textos.
+- **Diarios del frente** (`TextLines`, nuevo): los diarios de la jefatura y del reconocimiento
+  crecen por la cabeza. Con cada entrada nueva, la línea de cada posición pasaba a decir otra cosa
+  y se componía y asignaba otra vez el diario entero, hasta 40 líneas. Ahora cada entrada conserva
+  la línea que se compuso para ella, reconocida por su minuto y la cadena de su texto, aunque la
+  desplacen otras, y solo se componen las nuevas. En dos horas del escenario de estrés, la
+  jefatura pasa de 168 KB a 81 en sus 24 recomposiciones, y su diario de 138 KB a 51: las líneas de
+  sus entradas nuevas.
+- **Plan de apertura** (`OpeningModel`): el panel se recompone cada minuto mientras está a la
+  vista, y componía concatenando la cabecera, el apoyo, la fase siguiente con su cuenta atrás, las
+  fases, los hitos, el resumen y el diario. Ahora los compone en un búfer y conserva la cadena que
+  dice lo mismo, y el diario usa `TextLines`; `OpeningModel.AddClock` y `AddElapsed` (nuevos)
+  componen lo mismo que `Clock` y `Elapsed`. En dos horas del escenario de estrés, el panel pasa de
+  262 KB a 16 en sus 31 recomposiciones: lo que queda es la cuenta atrás, que cambia cada minuto.
+- **Resúmenes del tablero** (`ProductionDashboardModel`): para leer una línea de diagnóstico, de
+  plantas y de dirección, el tablero refrescaba un panel entero de cada uno, con sus fichas de
+  línea, sus tarjetas de planta y su diario, y un plano de fábrica entero para leer su línea corta.
+  Ahora compone esas tres líneas desde el estado con `AddDashboardText` y `DashboardAlert`
+  (nuevos), que cada panel usa también para la suya, y el plano del tablero
+  (`FactoryFlowModel(true)`, nuevo) calcula los estados de nodos, flujos y materiales y los
+  limitantes sin componer los textos de cada nodo y material, el diagnóstico, las cadenas ni la
+  ficha. En dos horas del escenario de estrés, en sus 31 recomposiciones, el diagnóstico pasa de
+  92 KB a 4, el plano de 79 KB a 36 (su disposición, cuando cambian las líneas), las plantas de
+  37 KB a 0,7 y la dirección de 27 KB a 5, y el tablero entero de 261 KB a 72. En la fase 3,
+  M.TABLERO pasa de 0,60 KB por refresco a 0,22, y asignan 19 de 60 refrescos en vez de 22; el
+  Puesto de Mando entero, de 4,5 a 4,1 KB. El avance del acopio se calcula en un solo sitio, sin el
+  tope en 1 de cada artículo, que sobraba.
+- **Tendencias** (`TrendModel`): la pestaña se reconstruye con cada muestra del registrador, y
+  concatenaba el valor y la variación de cada serie, los rótulos de las marcas de los ejes, la
+  cabecera, el lapso, las estadísticas, el ritmo, el pronóstico y la lectura del cursor. Ahora los
+  compone en un búfer y conserva la cadena que dice lo mismo, también el rótulo de cada marca en su
+  posición; `TrendFormat.AddValue`, `AddSigned`, `AddInterval` y `AddHours` (nuevos) componen lo
+  mismo que `Value`, `Signed`, `Interval` y `Hours`. En dos horas del escenario de estrés, la
+  pestaña pasa de 206 KB a 35 en sus 24 reconstrucciones: lo que queda es lo que cambia con cada
+  muestra, el último valor, la variación y la hora de la última.
+- **Planificador** (`PlannerModel`): cuando cambian las existencias de lo que pide su plan, el panel
+  rehace el plan, y cada plan creaba sus tablas de demanda, existencias y profundidad, sus pasos,
+  sus listas, el conjunto de puestos, el contexto con sus cierres y la comparación del orden; y lo
+  que falta se escribía creando el lote. Ahora el plan se recalcula en sus búferes (`PlanBuffers`,
+  nuevo), con los mismos pasos reutilizados y el mismo plan, y el contexto lee por métodos de la
+  planificación; `ItemBundle.AddDescribe` (nuevo, para una lista) escribe lo que falta sin crear
+  el lote. Las órdenes de plan siguen creando su propio plan. En dos horas del escenario de estrés,
+  el panel pasa de 153 KB a 18 en sus 32 recálculos, y lo que queda son los textos que cambian.
+- **Panel MANDO: cada obra conserva su fila** (`CommandPanelModel`): las filas de las obras iban
+  por posición. Cuando una autorización ofrecía una obra delante de otras, cada obra siguiente
+  pasaba a la fila de la anterior y volvía a escribir sus efectos y su coste. Ahora cada obra tiene
+  su fila, que conserva aunque se ofrezcan otras delante o deje de ofrecerse alguna. En dos horas
+  del escenario de estrés, las obras del panel pasan de 98 KB a 49, y el panel entero, de 149 KB a
+  99; lo que queda en las obras es la primera vez que se escribe cada una y los textos que cambian.
+- **Munición del frente: el gasto de cada escuadra pesada** (`AmmunitionPanel`): el texto de gasto de
+  la tabla de rendimiento por calibre de la 0.0.91, que se rehace cuando cambian los disparos o las
+  escuadras del sector, se concatenaba con sus cifras; ahora se compone en el búfer del panel y
+  conserva su cadena si dice lo mismo. En dos horas del escenario de estrés, el panel de munición
+  pasa de 65 KB a 53 en sus 24 recomposiciones, y lo que queda fuera del búfer, de 35 KB a 12.
+- **Archivo** (`ArchiveModel`): el panel de ARCHIVO rehacía sus filas en cada refresco con `ToString` y
+  concatenaciones: semilla, ciclo, hora, ruta del archivo, archivos en sesión, autoguardado, límite de
+  ausencia, último fallo y último arranque. Ahora cada valor se compone en el búfer del panel y conserva
+  su cadena si dice lo mismo, y la ruta del archivo y la fecha del último solo se rehacen si cambian el
+  almacén, la ranura o el archivo. La duración del autoguardado se compone con el mismo texto que
+  `NumberFormatter.FormatDuration`. En dos horas del escenario de estrés, el panel pasa de 12,8 KB a 3,8
+  en sus 24 refrescos; lo que queda es el ciclo, la hora y la fecha de cada archivo nuevo. En una
+  partida cargada, el renglón LEGADO DE CAMPAÑA del parte de migración se relee una vez por minuto de
+  campaña, y cada relectura rehacía el nombre del legado, el texto entero y su cadena: 736 B con el
+  legado íntegro y 648 con daños. Ahora se compone también en el búfer del panel y no asigna mientras
+  dice lo mismo.
+- **Convoyes: cada artículo del manifiesto y cada convoy conservan su fila** (`ConvoyModel`): el
+  manifiesto tiraba la fila de un artículo cuando bajaba de una unidad y la creaba de nuevo al volver,
+  y al desplazarse, cada fila heredaba los textos del artículo que ocupaba antes su puesto y los
+  recomponía. Con los convoyes pasaba lo mismo cuando terminaba uno de los de delante. Ahora cada
+  artículo transportable tiene su fila, y cada convoy recupera la suya por su número; las de los que
+  terminan quedan de reserva para los nuevos. En dos horas del escenario de estrés, el manifiesto de
+  los dos modelos de convoyes (el del panel y el del plano) pasa de 13,5 KB a 8,5, y sus cadenas, de
+  7,8 KB a 3,4; lo que queda es la primera vez que sale cada artículo y lo que hay en Base Central
+  cuando cambia. El panel de convoyes baja de 71,1 KB a 67,6 en sus 24 recomposiciones.
+- **Registro militar: el parte ya redactado no se copia** (`MilitaryLog`): al normalizar cada parte,
+  el registro lo copiaba dos o tres veces (la línea sin blancos de más y, con tildes o `·`, otra vez al
+  pasarlo a mayúsculas aunque ya lo estuviera), y el origen una. Ahora el texto que la normalización
+  dejaría igual (una línea sin blancos en los extremos ni seguidos, sin `!` ni `¡`, en mayúsculas y
+  sin pares sustitutos) se guarda tal cual, y solo se copia para añadirle el punto final si le falta;
+  el resto sigue el camino de siempre. Los partes y sus orígenes son los mismos. En tres horas del
+  escenario de estrés, lo que asignan los sistemas en los minutos en que dan parte baja de 7,85 MB a
+  6,25 con los mismos partes: los convoyes, de 1,60 MB a 1,29; las órdenes, de 1,06 a 0,89; las
+  líneas, de 602 KB a 458. La simulación del estrés baja un 19 % en cada hora, y la partida completa
+  de la suite, de 46,6 a 37,7 B por ciclo.
+- **Convoyes: cada parte se redacta en un búfer y se publica con una sola cadena** (`MilitaryLog`,
+  `SimulationSystemBase` y `ConvoySystem`): los partes de los convoyes se escribían concatenando el
+  indicativo, los nombres, las horas, los kilómetros y los litros, cada uno en su cadena; los de
+  descarga, transbordo, traslado y regreso usaban además de uno a tres `StringBuilder` y una cadena
+  por artículo de sus listas. Después, el registro copiaba el parte para ponerle el punto final.
+  Ahora cada sistema tiene un búfer donde redactar sus partes (`Draft`), y el registro recibe el parte
+  redactado (`Post` con un `TextComposer`): si ya está en estilo de radio, le pone ahí el punto y crea
+  la única cadena del parte; si no, lo normaliza como siempre. Las listas de los partes de los
+  convoyes se componen en dos búferes del sistema. Los partes de emboscada y de avería siguen como
+  estaban. Los partes son los mismos, letra a letra: los 22.118 de diez horas del escenario de estrés,
+  y, por origen, los de toda la suite sin cabeza y los de las pruebas. En tres horas del escenario de
+  estrés, lo que asignan los convoyes en los minutos en que dan parte baja de 1,29 MB a 534 KB, con
+  los mismos 963 partes, y lo de todos los sistemas, de 6,25 MB a 5,49. En la suite, las líneas de
+  coste con convoyes bajan de 1 a 4 B por ciclo: con obras en curso y 12 órdenes permanentes, de 30,2
+  a 26,4; con riesgo en ruta, de 22,9 a 20,6.
+- **Dirección de producción: la reserva de repuestos de la 0.0.95 compone su nota solo cuando la
+  anota** (`DirectorateOperations.SpareParts`): cada evaluación que mandaba cuadrillas componía la
+  lista de puestos en un `StringBuilder` (con una cadena entera para buscar cada nombre), el lote de
+  insumos de toda la cola, la clave de su plazo y la nota entera, aunque el plazo de 120 minutos la
+  descartara. Ahora la lista y la nota se componen en dos búferes de la dirección, la clave se
+  compone una vez, la falta de insumos de la cola se mira sin crear el lote y la nota solo se compone
+  si se anota. En los 600 minutos medidos de la partida completa de la suite, con las mismas 20
+  evaluaciones con cuadrillas y las mismas 4 notas, la reserva pasa de 25,3 KB a 2,2, y la dirección
+  entera, de 35,9 KB a 12,7; la línea de coste de la partida completa pasa de 60,6 a 56,7 B
+  por ciclo.
+- **Red de tránsito: cada parte de radio se compone en un búfer y se crea con una sola cadena**
+  (`TransitRadioSystem`): los partes de los convoyes y del equipo de salvamento (salida, paso,
+  llegada, regreso, posición, retraso e incidencias), el de enlace restablecido, el aviso de amenaza
+  y los del registro (repetidores instalados, caídos y reparados, sin noticias, contacto restablecido
+  y el parte periódico de cada 6 h) se concatenaban por trozos, y cada trozo era una cadena; el
+  periódico usaba además un `StringBuilder`. Ahora se componen en un búfer del sistema y cada parte
+  crea una sola cadena. El barrido del equipo de salvamento ya no pide cada minuto el título de los
+  restos (72 B): lo pide solo cuando da parte. Los textos son los mismos, letra a letra; entran en
+  la huella, y las 623 huellas son las de la 0.0.95. En los 600 minutos medidos de la partida
+  completa de la suite, con los mismos 77 partes, el barrido de la red pasa de 36,0 KB a 23,8 (de
+  unos 467 B por parte a 308), el parte periódico de 1,5 KB a 320 B y la red entera de 37,7 KB a
+  24,3; la línea de coste de la partida completa pasa de 56,7 a 54,5 B por ciclo. `TextComposer`
+  escribe además un número sin formato como la concatenación (`Add(double)`).
+- **Órdenes permanentes: cada salida se compone en un búfer y se publica con una sola cadena**
+  (`RouteOrderSystem` y `DispatchConvoyCommand`): el parte de la orden que forma un convoy
+  concatenaba su motivo (servicio, tiempo de combate, existencias o repuestos) y el indicativo de la
+  orden, que se concatenaba de nuevo en cada lectura; el de formación del convoy concatenaba
+  unidades, carga, salida, itinerario y escoltas, con un `StringBuilder` para cada lista, y el aviso
+  de escolta se concatenaba antes de saber si el convoy salía. Los partes de espera, servicio
+  omitido y orden vencida también se concatenaban. Ahora la orden compone su indicativo en un búfer
+  (`StandingRouteOrder.AddLabel`), el sistema compone sus partes en el suyo y el centro de convoyes
+  compone la formación y el aviso en uno propio (`ConvoySystem.AddEscortText` sustituye a
+  `EscortText`); cada parte crea una sola cadena. Los textos son los mismos, letra a letra: no entran
+  en la huella, y el registro entero de la suite sin cabeza (618.814 partes) y el de las pruebas
+  (262.615) son los de antes, parte a parte. En los 600 minutos medidos de la partida completa de la
+  suite, con las mismas 6 salidas y 327 negativas, el parte de formación de cada convoy, con su aviso
+  de escolta, pasa de unos 2,5 KB a 447 B, el parte de la orden de 1.040 B a 211, y las órdenes
+  enteras, de 43,5 KB a 20,0; la línea de coste de la partida completa pasa de 54,5 a 50,6 B por
+  ciclo, y las de obras en curso, salvamento y red básica con 12 órdenes permanentes, de 25,3, 24,6 y
+  25,1 a 22,4, 22,9 y 23,6.
+- **Jefatura de Operaciones: propuestas, medidas, valoración y partes compuestos en un búfer**
+  (`FrontOperationsSystem` y `FrontOperationsActions`): cada medida que la Jefatura estudiaba en la
+  revisión concatenaba su texto y su motivo (la tensión con su desglose, el tiempo de combate, las
+  plazas sin cubrir, el riesgo de caída y los kilos del depósito), y el parte de la propuesta o de la
+  medida los concatenaba de nuevo; la valoración del frente, el parte diario o inmediato, con un
+  `StringBuilder` para los sectores, el veto, la propuesta sin objeto y la anotación de cada parte
+  también se concatenaban. Ahora la medida compone texto y motivo en dos búferes de la Jefatura
+  (`FrontOperationsActions.Want` los recibe; al aprobar una propuesta solo se pregunta si procede y
+  con qué argumento, sin componerlos), cada parte se compone en el del sistema y crea una sola
+  cadena, que comparten el libro y el registro, y la lista de sectores del parte se escribe en el
+  mismo búfer. Los textos son los mismos, letra a letra: no entran en la huella, y el registro entero
+  de la suite sin cabeza (618.814 partes, 21.966 de la Jefatura) y el de las pruebas (263.596) son
+  los de antes, parte a parte. En los 600 minutos medidos de la partida completa de la suite, la
+  revisión con dos propuestas pasa de unos 3,7 KB a 2,7, la valoración de 1,4 KB a 648 B, la revisión
+  sin partes de 272 a 176 B y la Jefatura entera, de 34,1 KB a 23,7; la línea de coste de la partida
+  completa pasa de 50,6 a 48,9 B por ciclo, la de la evacuación total de 62,8 a 61,7 y la de la
+  campaña con la Jefatura, de 27,6 a 27,1.
+- **Red eléctrica: deslastre, sobrecarga, gasóleo y cupo compuestos en un búfer** (`PowerSystem`):
+  el parte del deslastre automático concatenaba la demanda y la capacidad, y la lista de líneas
+  desconectadas con un `StringBuilder`; el de la sobrecarga, con el apagón, el de la subestación
+  saturada, el de los grupos parados en la reserva de la flota y el del cupo del Alto Mando, con el
+  enlace y los litros perdidos, también se concatenaban, y los de rearme, gasóleo repuesto y grupos
+  sin gasóleo, fijos, se copiaban al añadirles el punto final. Ahora cada parte se compone en el
+  búfer del sistema y crea una sola cadena (`AddLiters` sustituye a `Liters`), y los fijos llevan su
+  punto. Los textos son los mismos, letra a letra: no entran en la huella, y el registro entero de la
+  suite sin cabeza (618.814 partes, 11.385 de la red) y el de las pruebas (263.605) son los de antes,
+  parte a parte. En los 600 minutos medidos de la partida completa de la suite, con los mismos 22
+  partes, el del deslastre con siete o diez líneas pasa de unos 2,2 KB a 824 B, el de la sobrecarga
+  de 1.176 a 632 B, el de su fin de 328 a 192 B, el del cupo de 688 a 344 B y la red entera, de
+  25,3 KB a 11,6; la línea de coste de la partida completa pasa de 48,9 a 46,6 B por ciclo.
+- **Guarnición: incorporaciones, altas, reemplazos, bajas y ascensos compuestos en un búfer**
+  (`GarrisonSystem` y `GarrisonState`): el parte de cada incorporación concatenaba cuántos
+  reemplazos y heridos recuperados llegaban y escribía en un `StringBuilder` nuevo la lista de
+  hombres con su plaza; los reemplazos en marcha, la relación de bajas y la junta de ascensos se
+  escribían en un `StringBuilder` del sistema y se copiaban al publicarse, y el estadillo, la
+  formación, la puesta en posición, el repliegue, las altas del puesto de socorro y la llegada de los
+  reemplazos del Alto Mando se concatenaban, con la hora de llegada en su propia cadena
+  (`Minutes`). Ahora cada parte se compone en el búfer del sistema y crea una sola cadena: la
+  incorporación cuenta primero a los que llegan y después los incorpora nombrándolos, la junta de
+  ascensos cuenta primero a los que ascienden (un ascenso no cambia que otro hombre pueda ascender)
+  para escribir la cabecera antes de la lista, y `AddMinutes` y `AddPostText` sustituyen a `Minutes`
+  y `PostText` en los partes. La orden de cubrir las bajas de un sector, que no corre cada minuto,
+  compone el suyo en un `TextComposer` propio en lugar de un `StringBuilder`. Los textos son los
+  mismos, letra a letra: no entran en la huella, y el registro entero de la suite sin cabeza
+  (618.814 partes, 51.950 de la guarnición) y el de las pruebas (264.679, 7.347 de la guarnición)
+  son los de antes, parte a parte. En los 600 minutos medidos de la partida completa de la suite,
+  con los mismos 22 partes, el de cada incorporación pasa de 1,3–1,5 KB a 552–600 B, el del alta
+  que pasa a la reserva de 912 a 584 B, el de los reemplazos en marcha de unos 624 a 392–400 B (con
+  dos sectores, de 1.336 a 728 B) y la guarnición entera, de 22,8 KB a 12,0; la línea de coste de
+  la partida completa pasa de 46,6 a 44,8 B por ciclo, la de la filiación con amenaza ×2 de 23,1 a
+  19,9 y la de la guarnición gestionada de 28,5 a 25,6; las demás bajan hasta 2,3 B y ninguna sube.
+- **Perímetro: contactos y partes compuestos en un búfer** (`PerimeterSystem`): cada contacto
+  escribía sus daños en un `StringBuilder` nuevo y creaba su cadena, componía el texto de su grupo
+  concatenando (`GroupText`) y, si tenía parte, lo concatenaba con el control del interior que dejaba
+  la infiltración en su propia cadena; el enlace, las posiciones inutilizadas, a menos de la mitad,
+  construidas y reparadas, el material recibido, la solidez perdida y recuperada y los avisos de la
+  protección final y de las escuadras se concatenaban, y el parte de situación se escribía en un
+  `StringBuilder` nuevo. Ahora los daños se escriben en un búfer del sistema y el contacto guarda su
+  cadena (sin daños, la misma siempre), el texto del grupo se crea una vez por clase y tamaño (hasta
+  127 infectados; `AddGroupText` lo compone) y los contactos del mismo grupo guardan la misma cadena,
+  el control del interior se anota como cifras y cada parte se compone en el búfer del sistema y crea
+  una sola cadena; `AddNumber` sustituye a `Number` en los partes, y `TextComposer.Add(StringBuilder)`
+  copia los avisos sin crear cadenas. Los textos son los mismos, letra a letra: no entran en la
+  huella, y el registro entero de la suite sin cabeza (618.814 partes, 66.230 del perímetro) y el de
+  las pruebas (269.090) son los de antes, parte a parte. En los 600 minutos medidos de la partida
+  completa de la suite, con los mismos 17 ciclos, el contacto sin parte pasa de 512–792 B a 144–288
+  B, el que da parte de 1,6–2,6 KB a 736–1.256 B, el de una posición reparada de 648 a 376 B y el
+  perímetro entero, de 19,7 KB a 8,8; la línea de coste de la partida completa pasa de 44,8 a 42,9 B
+  por ciclo, la del perímetro fortificado con amenaza ×2 de 19,7 a 14,9 y la de la guarnición
+  gestionada con amenaza ×2 de 25,6 a 18,3; las demás bajan hasta 0,2 B, dos quedan igual y ninguna
+  sube.
+- **Red de rutas: avistamientos, incidencias y partes compuestos en un búfer** (`RouteNetworkSystem`
+  y `RouteIncidents`): cada avistamiento creaba el nombre de la ruta y lo concatenaba en su rótulo del
+  plano; los bloqueos, los daños del firme y la alerta de actividad hostil concatenaban su parte y su
+  rótulo, con el nombre de la ruta, las horas y el porcentaje en cadenas propias; los demás partes
+  del centro de control se concatenaban, y el parte de rutas se escribía en dos `StringBuilder`
+  nuevos y creaba el plan de cada puesto avanzado, con sus listas y su camino, para quedarse con el
+  de mayor riesgo. Ahora el rótulo del avistamiento se compone una vez por ruta y lo comparten todos
+  sus avistamientos; el parte y el rótulo de cada incidencia se componen en un búfer de la red (el
+  rótulo es el principio del parte), los del centro de control en el suyo, y el parte de rutas
+  calcula cada itinerario sin crear el plan (`PlanInto`, con las mismas sumas en el mismo orden) y
+  copia el de mayor riesgo para decir su camino. Los textos son los mismos, letra a letra: las
+  huellas no cambian, y el registro entero de la suite sin cabeza (618.814 partes, 19.252 del centro
+  de control) y el de las pruebas (271.970) son los de antes, parte a parte. En los 600 minutos
+  medidos de la partida completa, con los mismos 7 ciclos, el avistamiento pasa de 328–376 B a 80 (la
+  incidencia del plano), el parte de rutas de 4,2 KB a 856–864 B y la red entera, de 14,7 KB a 6,5;
+  la línea de coste de la partida completa pasa de 42,9 a 41,5 B por ciclo, la de la red de rutas de
+  5,1 a 3,8 y la del escenario `LogisticsMap` de 14,7 a 13,4; las demás bajan hasta 0,1 B, dos quedan
+  igual y ninguna sube.
+- **Taller del parque: entradas, salidas, esperas y partes compuestos en un búfer** (`RepairSystem`
+  y `RepairOps.Enter`): cada parte del taller se escribía en un `StringBuilder` nuevo o se
+  concatenaba, con las horas, los porcentajes, los kilómetros, lo que falta y el material en cadenas
+  propias; el motivo de una entrada automática era otra cadena, y el parte del taller, con alguna
+  unidad fuera de servicio, hacía su lista en otro `StringBuilder`. Ahora cada parte se compone en
+  el búfer del sistema y la entrada en uno del estado del taller, con el motivo automático como una
+  clase y el umbral, compuesto en el mismo momento, con el chasis con que se decidió; lo que falta
+  para una revisión aplazada se dice antes de dejar solo el coste del chasis, como antes, y las
+  unidades fuera de servicio se escriben recorriendo el parque. Los textos son los mismos, letra a
+  letra: las huellas no cambian, y el registro entero de la suite sin cabeza (1.249 partes del
+  taller) y el de las pruebas (145) son los de antes, parte a parte. En los 600 minutos medidos de la
+  partida completa, con los mismos 15 ciclos, la salida del taller pasa de 1.296 B a 400, el parte
+  del taller de 3.176 a 1.104, la entrada con su aviso de espera de 7.712 a 4.048, el paso al foso de
+  3.784 a 2.616 y el taller entero de 16,9 KB a 9,1; la línea de coste de la partida completa pasa de
+  41,5 a 40,2 B por ciclo y las de los convoyes en marcha y los convoyes mixtos bajan 0,2 B; las demás
+  quedan igual.
+- **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
+  cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
+  0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
+  moral firma además la retaguardia, el perímetro, la guarnición, la fatiga, los puestos avanzados y
+  el depósito de cada sector, del que sale el factor de abastecimiento de las escuadras (el arnés lo
+  encontró: un escenario cambiaba un depósito entre minutos). El cuadro firma la guarnición y el
+  personal de retaguardia, de donde salen sus candidatos y destinos. Las formas que leen las
+  vistas se guardan hasta que el panel recompone; la del cuadro, también hasta que cambia el aviso
+  de la vista. El arnés hizo 966.777 comparaciones de cada panel en 9 escenarios (retaguardia, moral,
+  cuadro, recompensas, investigación y las fases 4 y 5), sin ninguna diferencia.
+- **Panel de mando y tablero de producción** (`CommandPanelModel` y `ProductionDashboardModel`): sin
+  cambios, el refresco del panel de mando pasa de 104 KB a 0 B, y el del tablero, de 10 KB a 0 B. El
+  panel de mando lee las existencias de Base Central y los contadores de campaña, de los que salen
+  las condiciones de las autorizaciones. Los contadores llevan ahora una revisión
+  (`CampaignCounters.Revision`) que cuenta cada escritura; no entra en la huella ni en el guardado.
+  El panel firma también las autorizaciones concedidas y las obras compradas. El tablero resume la
+  industria, que cambia en cada ciclo, así que firma el ciclo además de las existencias y los
+  contadores: deja de recomponer solo entre ciclos (en pausa, o si la interfaz refresca más deprisa
+  que la simulación). El Estado Mayor ya tenía su propia firma; el gabinete y los incidentes también,
+  y ahora usan la puerta (abajo, **Base Central por artículo**). El
+  arnés hizo 710.859 comparaciones del panel de mando en 14 escenarios (mando, obras, autorizaciones,
+  almacenes, gabinete, incidentes, investigación, prestigio, contratos y las fases 1 a 5), sin
+  ninguna diferencia. Con un ciclo de por medio el tablero seguía recomponiendo; ahora compone sus
+  líneas en un `TextComposer` y conserva la cadena de cada una mientras dice lo mismo. Las de muelle,
+  rutas, parque, convoyes, depósitos, órdenes, puente aéreo y taller salen del `AddDashboardText` de
+  cada uno de esos paneles (su `DashboardText` lo envuelve); la del cuello de botella, de
+  `ItemBundle.AddDescribeSingle`, que valida la cantidad como `Single`; la del combustible toma el
+  primer tramo de cada texto sin `Split`, y la del parque usa `FleetSystem.AddPercent` y
+  `AddComposition` (nuevas). Recorre sus listas por índice, y `ProductionPlanning.PerCycle` deja de
+  crear su filtro en cada llamada. Con un ciclo de por medio pasa de 11,6 KB a 2,7 KB por refresco en
+  la fase 3, y de 3,7 KB y 4,0 KB a 0,1 KB en la fase 4 y la campaña 2. El arnés lo comparó en cada
+  ciclo con su versión anterior en 26 escenarios: 8.902.389 comparaciones, en las que lo mostrado
+  cambió 672.010 veces, sin ninguna diferencia. Lo que quedaba en la fase 3 eran los resúmenes que
+  el tablero toma de los paneles que refresca dentro, y ahora también se componen y conservan la
+  cadena que dice lo mismo. El plano de fábrica compone el estado y la métrica de cada nodo, las
+  cinco columnas de cada material y la ficha, cuyas filas reutiliza; guarda los títulos de escalón y
+  la cuenta de reglas de su firma sin encajonarla de nuevo (`FactoryFlowModel.AddHours`). El
+  combustible compone existencias, balance, autonomía, reserva, régimen, refinería, perímetro y
+  salidas (`FuelSystem.AddHours`); el taller da su línea con `WorkshopModel.AddDashboardText`; el
+  diagnóstico compone sus filas, sus recursos, sus tramos y sus resúmenes con los
+  `DiagnosisText.Add…` nuevos (freno, freno con su parte, recurso, ritmo, cantidad, cuenta,
+  porcentaje y líneas), y las plantas, su resumen y su progreso (`PlantsModel.AddHours`). El
+  análisis de cuellos de botella ordena con un comparador fijo en vez de una lambda que cerraba
+  sobre el grafo, y no ordena una lista de uno. La dirección ya solo componía en 1 refresco de 60.
+  Con un ciclo de por medio el tablero pasa de 2,7 KB a 0,3 KB por refresco en la fase 3, y solo
+  compone en 12 de 60; en la fase 4 y la campaña 2, de 0,1 KB a 0 B. Una prueba nueva encontró un
+  fallo de la 0.0.24: el diagnóstico firmaba la decena de minutos del parte de radio vigente, pero
+  escribe el minuto («HACE 27 MIN»), así que el texto podía ir hasta nueve minutos por detrás del de
+  un panel recién creado. Ahora firma el minuto y recompone una vez por minuto mientras hay parte
+  vigente; sus filas tienen firma propia y no recomponen por ello. El arnés frente a un panel recién
+  creado encontró otro fallo, que ya estaba en la base: cada hito de una planta guardaba su nombre
+  mientras no cambiara el nivel. Si al autorizar una línea anterior la tarjeta pasaba a otra planta
+  con los mismos niveles de hito (10, 25, 50 y 100), seguía con los nombres de los hitos de la otra.
+  Ahora el nombre es siempre el del hito. El arnés comparó en cada ciclo cada panel con su versión
+  anterior en 26 escenarios: 8.902.389 comparaciones de cada uno, sin ninguna diferencia. Lo
+  mostrado cambió 4.456.210 veces en el plano de fábrica, 672.010 en el tablero, 390.167 en el
+  diagnóstico, 362.596 en las plantas, 290.232 en el combustible y 7.562 en el taller.
+
+  Algunas firmas no anotaban la cifra tal como se escribe. `Math.Round` lleva los empates al par,
+  y los formatos personalizados («0», «0.0», «#,0») redondean a 15 cifras significativas y luego
+  alejándose del cero. Así, con 12,5 litros el texto pasaba a «13» y la firma seguía en 12, y el
+  panel se quedaba con el texto de antes hasta que cambiaba otra cifra. Ahora la firma lee la
+  cifra escrita (`TextComposer.Printed`, y `NumberFormatter.Printed` para los ritmos con prefijo).
+  Lo corrige el combustible (litros, capacidad, crudo, depósito con su llenado, autonomía, consumo,
+  sifonado y rendimiento del perímetro) y el taller, que firma además sus coberturas en días, el
+  déficit y todos sus registros (antes la firma tenía tope). El diagnóstico firma con la cifra
+  escrita las pérdidas y los ritmos, y además la cuenta de líneas críticas, la causa completa de
+  cada fila y de cada recurso (raíz, hueco, artículo, prioridad, recomendación y gravedad), las
+  líneas que nombra cada recurso y los tramos de la barra en su orden. Un tramo que baja del 2 %
+  ya no sigue a la vista. Las plantas firmaban la décima de hora del progreso, que se escribe
+  redondeada y quedaba atrás desde x,x5; ahora lo componen en cada refresco. La reforma en curso
+  firmaba el minuto y escribe el porcentaje: ahora compone las dos cosas. El plano de fábrica
+  compone el freno de cada material en vez de firmarlo redondeado, y firma el precalentamiento
+  también en las líneas gastadas: un horno gastado que acababa de calentarse no decía su desgaste.
+  El arnés encontró además tres fallos que ya estaban en la base. El taller anotaba el uso de cada
+  activo sin el 1e-9 que suma el texto, y no anotaba ni el uso total ni si el activo ya tenía uso
+  ni si alcanzaba el material: las horas podían ir una por detrás, sobre todo el total tras una
+  revisión, y REVISAR no se habilitaba en el primer minuto de marcha. La clave de lo que falta para
+  una reforma contaba como una unidad una falta tan pequeña que el texto no la escribe, así que la
+  reforma podía no nombrar el kilo de latón que faltaba después. Y los huecos ocultos de la barra
+  del diagnóstico conservaban el freno y el color del tramo que habían tenido. El arnés comparó cada
+  siete ciclos los textos y estados de cada panel con los de uno recién creado, en 18 escenarios:
+  785.002 comparaciones de cada uno. Antes de estos cambios, el diagnóstico difería en 428.041, las
+  plantas en 107.372, el taller en 3.045, el combustible en 1.141 y el plano de fábrica en 97; ahora
+  no difiere ninguno, como ya no difería el tablero.
+- **Plano logístico** (`LogisticsMapModel`, con los paneles de rutas, convoyes, puente aéreo y
+  salvamento que refresca dentro): sin cambios, el refresco pasa de 136 KB a 0 B. Recompone en el
+  minuto, con cada orden y cuando cambian las existencias de Base Central (palés y material de
+  obras) o las de un puesto o un depósito. Firma además las revisiones de la red, los convoyes, los
+  vuelos, los puestos, los depósitos, las obras, el salvamento, la radio, el parque y las
+  autorizaciones, y la reserva de gasóleo del parque. De cada incidencia firma si sigue a la vista
+  (24 h) y sus minutos enteros, que es lo que escribe («HACE …», «SE RETIRA DEL PLANO EN …»). La
+  edad continua de sus marcas y sus filas, que usa el dibujo, corre con cada ciclo y se pone al día
+  sin recomponer. Las capas y la selección llevan un contador propio. El arnés hizo 807.142
+  comparaciones en 16 escenarios (el plano, la red, el parque, los convoyes, las escoltas, los
+  depósitos, las órdenes permanentes, el puente aéreo, el taller del parque, las obras, el
+  salvamento, la radio y las fases 2 y 3), sin ninguna diferencia.
+- **Panel de líneas** (`LinesModel`): en la fase 3, con 22 líneas, el refresco sin cambios pasa de
+  134 KB a 0 B, y con un ciclo de por medio, de 136 KB a 2,4 KB. Las líneas cambian en cada ciclo,
+  así que el panel firma el ciclo y las revisiones de lo que lee (líneas, existencias de Base
+  Central, contadores, autorizaciones, plantas, diagnóstico y dirección de producción). Entre ciclos
+  solo avanzan las barras. Cada texto de una ficha lleva además su propia firma (`TextKey`, nueva):
+  los datos de los que sale. Solo se recompone cuando cambian, y el coste de la máquina siguiente se
+  calcula una vez por número de máquinas. Lo mismo hacen las filas de la cola, las etiquetas de
+  utillaje, las obras de línea y el resumen. Con un ciclo de por medio queda casi solo el
+  diagnóstico de la última hora, que ya se componía una vez por análisis (cada minuto). Las firmas
+  de texto no son puertas, así que olvidarlas no basta para comprobarlas: el arnés comparó el panel
+  con uno recién creado y refrescado en el mismo ciclo. Hizo 814.459 comparaciones en 16 escenarios
+  (líneas, fundición y refinería, calibre pesado, explosivos, red eléctrica, mantenimiento, colas,
+  plantas, combustible, taller, diagnóstico, plan de fábrica, reciclaje de vainas, paletizado y las
+  fases 2 y 3), sin ninguna diferencia. Con un dato quitado a propósito de una firma (lo entregado),
+  la diferencia salió en el primer ciclo cerrado.
+- **Órdenes permanentes, obras de vías y salvamento** (`RouteOrderModel`, `RoadWorksModel` y
+  `SalvageModel`): en la fase 3, sin cambios, sus refrescos pasan de 57 KB, 30 KB y 38 KB a 0 B.
+  Los paneles de la pestaña de logística comparten ahora una firma (`LogisticsSignature`, nueva):
+  las revisiones de todos sus estados, las existencias de cada depósito de sector, puesto y depósito
+  avanzado, las de Base Central, las autorizaciones y los contadores. Tres cosas cambian sin
+  revisión por un método público y entran con su valor: el combustible, el chasis y los kilómetros
+  de cada vehículo (la revisión del parque es estructural, y de ella depende la caché del manifiesto
+  de convoyes) y la actividad enemiga de cada tramo (la revisión de la red rehace los planes de la simulación, y
+  subirla cambiaría los resultados). Los sistemas de logística corren en el minuto; el muelle avanza en cada ciclo, así
+  que no entra en esa firma y el panel que lo lea firmará el ciclo. Firmar de más solo hace
+  recomponer antes. El plano usa también esta firma, y las órdenes añaden la orden en preparación
+  (origen, destino, carga y disparo). El arnés hizo 807.142 comparaciones de cada uno de los tres
+  paneles y del plano en los 16 escenarios de logística, sin ninguna diferencia.
+- **Resto de la pestaña de logística** (`SupplyChainModel`, `RouteMapModel`, `FleetModel`,
+  `ConvoyModel`, `DepotModel`, `AirliftModel`, `RepairModel` y `TransitRadioModel`): con la misma
+  firma, en la fase 3 y sin cambios, sus refrescos pasan de 156 KB en total a 0 B (cadena 18 KB,
+  red de rutas 24 KB, parque 20 KB, convoyes 20 KB, depósitos avanzados 18 KB, puente aéreo 13 KB,
+  taller del parque 13 KB y radio de tránsito 28 KB). Del muelle solo leen las reglas de paletizado,
+  que no cambian, y del combustible, la reserva del parque. El arnés hizo 807.142 comparaciones de
+  cada uno de los ocho paneles en los 16 escenarios de logística, sin ninguna diferencia.
+- **Recompensas, repliegue y contratos** (`HonoursModel`, `PrestigeModel` y `ContractModel`): en la
+  fase 3 y sin cambios, sus refrescos pasan de 35 KB, 34 KB y 14 KB a 0 B. La junta de recompensas
+  firma su estado, la guarnición, la retaguardia y los contadores de los hitos. La oficina de
+  contratos firma su estado y Base Central, de donde salen las entregas. El estado del repliegue no
+  lleva revisión, así que el panel firma los contadores de méritos y jornadas, los expedientes en
+  archivo, el cuadro de veteranos y los datos de la solicitud, la hoja y el diario. El arnés
+  comparó cada panel con uno recién creado 707.262 veces en 9 partidas (recompensas, repliegue,
+  contratos, cuadro, moral, guarnición y las tres fases de campaña), sin ninguna diferencia.
+- **Investigación y doctrina** (`ResearchModel`, `DoctrineModel`, `DoctrineTreeModel` y
+  `DoctrineBoardModel`): comparten una firma (`Presentation.DoctrineSignature`, interna) con las
+  revisiones de los cuatro estados, que se cruzan (el cuadro recomienda expedientes y normas, el
+  árbol cuenta la bonificación del archivo). Firma también los contadores (las pruebas de cada
+  expediente), Base Central (el archivo y el material), las autorizaciones, los expedientes que
+  cuentan del archivo, el aprendizaje por la moral de la retaguardia y las salas de análisis. La
+  forma que leen las vistas se guarda hasta que el panel recompone o se oculta. En la fase 3 y sin
+  cambios, refresco y forma pasan de 30 KB, 18 KB, 28 KB y 22 KB a 0 B. El arnés comparó cada panel
+  con uno recién creado 692.265 veces en 9 partidas (investigación, doctrina, árbol, cuadro,
+  repliegue, cuadro de veteranos y las tres fases de campaña), sin ninguna diferencia.
+- **Industria, red eléctrica, vainas, muelle y reloj** (`IndustryPanelModel`, `PlannerModel`,
+  `WarehouseModel`, `PowerModel`, `RecyclingModel`, `DockModel` y `ClockModel`): estos paneles leen
+  estados que avanzan en cada ciclo (los puestos manuales, la red, la recogida de vainas, los
+  equipos del muelle, las existencias y sus flujos), así que firman también el ciclo. Cada uno añade
+  lo que puede cambiar fuera de él: la industria, los contadores de su resumen; el planificador,
+  Base Central, los contadores, las autorizaciones, las líneas, las plantas y la elección de
+  producto y multiplicador; los almacenes, sus existencias y la notación; la red, su estado, Base,
+  las líneas, las autorizaciones y el taller; la recogida de vainas, Base y los contadores; el
+  muelle, la firma de logística, por el parque que nombra la expedición. Sin ciclo de por medio, en
+  la fase 3, sus refrescos pasan de 13 KB (industria), 8 KB (planificador), 11 KB (almacenes), 5 KB
+  (red), 3 KB (vainas) y 5 KB (muelle) a 0 B; con un ciclo de por medio siguen recomponiendo. Más
+  tarde el planificador dejó de firmar el ciclo. Su plan solo lee, de los artículos que pide, lo
+  proyectado: existencias, más lo que entregarán los ciclos en cola y los que esperan turno en el
+  libro de cadenas, menos lo que retirarán los que aún no han empezado. Eso no se mueve cuando un
+  puesto empieza o termina un ciclo. Al calcular un plan guarda lo proyectado de sus artículos, y
+  firma si se movió, además del libro de cadenas, los modificadores, las autorizaciones y la
+  elección; ya no firma Base entera, los contadores, las líneas ni las plantas, que el plan no lee.
+  Compone sus textos en un `TextComposer`. Con un ciclo de por medio pasa de 8,4 KB a 0 B en la
+  fase 3 y de 12,9 KB a 0 B en la fase 4 y la campaña 2: en esas medidas no recalcula ningún plan.
+  El arnés lo comparó en cada ciclo con su versión anterior en 26 escenarios: 8.902.389
+  comparaciones, en las que lo mostrado cambió 79.185 veces, sin ninguna diferencia. La red, las
+  vainas y el muelle componen sus textos en un `TextComposer` y conservan la cadena si el texto no
+  cambia. Las cifras salen de `NumberFormatter.AddFormat` y `AddPercent`, `PowerSystem.AddKw`,
+  `CasingReturnSystem.AddCount`, `SetCasingReturnCommand.AddMinutes` y `DockManifest.AddTonnes`
+  (nuevas), que escriben lo mismo que sus versiones con cadena, y el compositor escribe además un
+  entero con formato y un texto en mayúsculas. El coste de cada obra de grupo lleva su `TextKey`.
+  Con un ciclo de por medio, en la fase 3, pasan de 5,3 KB, 2,9 KB y 5,4 KB a menos de 0,1 KB: solo
+  crean cadenas los refrescos en los que algún texto dice otra cosa (4, 6 y 6 de 60). El arnés
+  comparó cada texto de los tres paneles con el que compone el código anterior, tras cada ciclo y
+  antes de cada llamada al motor, en 27 escenarios: 9.229.981 veces por panel, sin ninguna
+  diferencia. Los puestos y los almacenes componen igual sus textos: la salida de cada puesto, con
+  `ItemBundle.AddDescribeScaled` (y `AddDescribe`), que escribe lo mismo que `Scale(f).Describe` sin
+  crear el lote escalado, y deja fuera, como él, lo que no queda en positivo; la tasa de cada
+  artículo, con `NumberFormatter.AddRate` y `TextComposer.UpperInvariant`, que pone en mayúsculas lo
+  compuesto desde una posición; el aviso de depósito lleno, con `StorageLayout.AddFacilityBlockText`
+  (nuevas). Recorren además sus listas por índice, sin el enumerador de la interfaz. Con un ciclo de
+  por medio pasan de 12,7 KB y 11,2 KB a menos de 0,1 KB en la fase 3, de 12,6 KB y 5,3 KB en la
+  fase 4 y de 13,9 KB y 5,2 KB en la campaña 2. El arnés comparó en cada ciclo los dos paneles con
+  su versión anterior en 26 escenarios: 8.902.389 comparaciones de cada uno, en las que el texto
+  cambió 3.469.744 veces en el de puestos y 2.492.999 en el de almacenes, sin ninguna diferencia. El
+  reloj, que se refresca en cada fotograma, compone la hora solo al cambiar el minuto y el estado
+  solo al cambiar la cadencia o la falla: dentro del minuto pasa de 200 B por fotograma a 0 B. La
+  0.0.79 le dio una salida temprana con el segundo de campaña; el reloj la conserva, con su recuento
+  de recomposiciones, pero firma el minuto, que es lo que muestra. Como estos paneles recomponen en
+  cada ciclo, el arnés comparó también antes de cada llamada al motor, donde corre el código del
+  escenario. Comparó cada panel con uno recién creado (o forzado, en los que llevan una revisión de
+  estructura) 783.542 veces tras los ciclos y 471.111 antes de las llamadas, en 17 escenarios de
+  industria y de las fases de campaña, sin ninguna diferencia. Con Base quitada a propósito de la
+  firma de la red, la diferencia salió en el escenario de la red eléctrica, que vacía el gasóleo
+  entre ciclos.
+- **Base Central por artículo y contadores por clave** (`Stockpile.RevisionOf`, `StockReads` y
+  `CounterReads`, nuevos): cada artículo de unas existencias guarda la revisión de su último cambio
+  (cantidad, capacidad, límite o desperdicio). Una lectura abierta con `BeginReads` anota cada
+  artículo que se consulta, por cualquier método (las instalaciones compartidas leen a sus vecinos
+  con `Get`, así que el hueco de un artículo anota también los que comparten su depósito). Comprobar
+  si hay una cantidad (`Has`, y con ella `CanAfford`) no anota el artículo, sino la comprobación: la
+  mayor cantidad pedida que había y la menor que faltaba. Ese artículo solo cuenta como cambiado si
+  alguna comprobación daría ahora otro resultado; si además se leyó su cantidad, cuenta cualquier
+  cambio. Las tasas de flujo cambian al cerrar cada segundo de simulación, que es el minuto que ya
+  firma la puerta. Las lecturas de contadores anotan cada clave con el valor que leyeron; quien los
+  recorre todos (`Values` o `Count`) los lee todos. `ChangedSince` dice si cambió algo de lo leído.
+  Las lecturas se anidan: lo que lee o comprueba un panel de dentro lo lee o comprueba también el de
+  fuera, y si el de dentro no recompone, `Replay` pasa al de fuera lo que leyó la vez anterior, con
+  las cotas de sus comprobaciones. Ni las revisiones de artículo ni las lecturas entran en la huella
+  ni en el guardado, y la simulación no las consulta. La revisión de las existencias sube ahora
+  también cuando se desperdicia algo sin que entre nada.
+- **Vistas de existencias** (`StockView` y `Stockpile.View`, nuevos): una vista es lo único que un
+  panel muestra de un artículo, en función de lo que hay de él y de dos parámetros. Hay tres
+  comunes: los litros enteros (`Stockpile.Whole`), las unidades enteras que faltan de un coste
+  (`BuildDepotCommand.Shortfall`, de la que sale «FALTAN …») y los litros enteros que cargaría una
+  cisterna por encima de la reserva (`ConvoyPlanner.TankerLoad`). Los convoyes y el puente aéreo
+  tienen además las suyas. Con cada una, el panel compone exactamente lo mismo que con la cuenta que
+  sustituye. Una lectura abierta anota la vista con sus parámetros y lo que dio, no el artículo, y
+  el artículo solo cuenta como cambiado si la vista daría ahora otro resultado, bit a bit. Las
+  vistas se anidan y `Replay` las pasa con lo que dieron.
+- Con ellas, las obras de vías, la radio de tránsito, los depósitos avanzados y el taller muestran
+  «FALTAN …»; el parque, los litros enteros de gasóleo de Base Central, y los depósitos, si sale una
+  cisterna. `UpgradeState.Evaluate` comprueba con `Has` si alcanza cada artículo de una obra y lee
+  solo la cantidad de lo que falta: es la misma cuenta, y el panel de mando, que solo dice FALTA
+  MATERIAL, no depende de cada litro. El panel de mando tampoco calcula el progreso de las
+  autorizaciones ya concedidas, que muestra como CONCEDIDA, así que no lee sus contadores.
+- Los convoyes leen así la carga de la próxima cisterna, los litros de «GASÓLEO PARA CISTERNAS» y,
+  en el manifiesto, si sale cada fila, si falta y sus unidades enteras. Los litros salen de
+  `TextComposer.PrintedWhole` (nuevo): el entero que escribe un número, leído sin crear la cadena.
+  Solo la primera línea que falta lee lo que hay exacto, porque dice cuánto falta.
+  `ManifestRow.Stock` guarda ahora las unidades enteras de «EN BASE», que son las que pone «TODO»
+  (`ManifestAll`), y no la cantidad exacta, que ningún otro código leía. El puente aéreo lee de Base
+  Central lo que lleva cada posición de bidones de gasóleo sin bajar la reserva, y no lo disponible.
+- **Contadores con tope** (`CampaignCounters.UpTo`, nuevo): el contador, como mucho un tope. Una
+  lectura abierta anota la clave, el tope y lo que dio, no el valor, y solo cuenta que dé otro
+  resultado. Se anidan y `Replay` los pasa con lo que dieron. La investigación y la doctrina leen
+  así sus pruebas, con tope en la cifra que pide cada expediente (`EvidenceUpTo`): lo que muestran,
+  la barra y si alcanzan salen igual que con el contador entero, y con las pruebas reunidas no
+  recomponen porque el contador siga subiendo. El parte de pruebas reunidas sigue con la cifra
+  entera.
+- La puerta declara Base y los contadores con `Watch`, y el panel compone dentro de `Record`. Así la
+  firma cuenta solo lo leído. Los usan el frente, el personal y su moral, el panel de mando, el
+  gabinete y los incidentes (que tenían su propia clave con la revisión de Base; el gabinete firma
+  además las autorizaciones concedidas), las recompensas, el repliegue, los contratos, la firma de
+  investigación y doctrina, y la de logística, con sus doce paneles (el muelle incluido) y el plano.
+  Los paneles que firman el ciclo (industria, líneas, almacenes, red, vainas y tablero) recomponen
+  en cada ciclo igualmente y siguen con las revisiones enteras. Si un panel
+  recompusiera sin abrir la lectura, el refresco siguiente recompone.
+- Medido en la fase 3 con un ciclo de por medio en cada uno de 60 refrescos, la suma de los paneles
+  medidos pasa de 1.118 KB por refresco a 113 KB. El personal con su moral pasa de 105 KB a 10,5 KB,
+  las órdenes permanentes de 56 KB a 5,6 KB, el salvamento de 37 KB a 3,7 KB, las recompensas de
+  35 KB a 3,5 KB, el repliegue de 34 KB a 3,4 KB, los contratos de 14 KB a 1,4 KB, el frente de
+  249 KB a 22 KB, el panel de mando de 102 KB a 8,8 KB, las obras de vías de 30 KB a 3,9 KB, la
+  investigación de 30 KB a 3,0 KB, la radio de tránsito de 27 KB a 2,7 KB, el parque de 20 KB a
+  2,7 KB, los convoyes de 20 KB a 2,6 KB, los depósitos avanzados de 18 KB a 2,4 KB y el puente
+  aéreo de 13 KB a 1,3 KB: recomponen solo en el minuto, 6 u 8 veces de 60. Antes de las
+  comprobaciones, las vistas y los topes recomponían en cada ciclo, porque los grupos electrógenos
+  queman gasóleo: el frente solo comprueba si alcanza para fortificar y para salir de
+  reconocimiento, el mando si alcanza para cada obra, la investigación cuenta el gasóleo quemado
+  hasta lo que pide un expediente, el puente aéreo lee los bidones que caben y los demás muestran
+  litros o unidades enteras. Lo que mide el panel de mando (mando, tablero de producción, gabinete,
+  incidentes y Estado Mayor) pasa de 123 KB a 22 KB, la investigación y la doctrina de 98 KB a
+  9,8 KB, la logística de 152 KB a 17 KB y el plano, que contiene los convoyes y el puente aéreo, de
+  132 KB a 15 KB. El plano recompone 8 veces de 60: en el minuto y cuando una incidencia cumple un
+  minuto más. Antes firmaba el ciclo mientras hubiera alguna incidencia reciente, porque su marca
+  envejece, y recomponía en todos. El tablero de producción firma el ciclo, pero ya solo crea las
+  cadenas que dicen otra cosa, también en los resúmenes de los paneles que refresca dentro: pasa
+  de 11,6 KB a 0,3 KB; el planificador, que firma lo proyectado de
+  lo que pide, de 8,4 KB a 0 B. En la fase 4 y en la
+  campaña 2 Base no cambia en cada ciclo: las comprobaciones, las vistas y los topes apenas cambian
+  sus cifras: el plano baja de 25 KB a 5,5 KB y de 29 KB a 5,8 KB, y la red, de 2,3 KB a 0 B en las
+  dos, el frente separado baja de 23 KB a 18 KB y de 21 KB a 20 KB, y los puestos y los almacenes,
+  de 18 KB a menos de 0,1 KB y de 19 KB a menos de 0,1 KB, el planificador, de 12,9 KB a 0 B en las
+  dos, y el tablero, de 3,7 KB y 4,0 KB a 0 B, con lo que suman 76 KB y 82 KB.
+- El arnés comparó, cada 7 ciclos y antes de cada llamada al motor, lo que dejó la puerta con lo que
+  compone el mismo panel con la firma olvidada. Hizo, de cada panel, 1.060.271 comparaciones tras
+  los ciclos y 656.330 antes de las llamadas en los 15 escenarios del frente y la moral; 1.372.816 y
+  630.329 en los 20 de la retaguardia y el mando (retaguardia, moral, cuadro, veteranía, personal,
+  recompensas, repliegue, contratos, mando, obras, autorizaciones, almacenes, Estado Mayor,
+  gabinete, incidentes y las fases 1 a 5); 692.265 y 435.907 en los 9 de investigación y doctrina, y
+  925.508 y 527.565 en los 18 de logística. Encontró una entrada que faltaba: el gabinete no firmaba
+  las autorizaciones concedidas, de las que sale si una orden está autorizada. Su clave anterior
+  tampoco las firmaba; la tapaba la revisión entera de Base, que en esos escenarios cambiaba a la
+  vez. Ya está en la firma, y con ella no queda ninguna diferencia. Quitar a propósito una revisión
+  de artículo, una anotación, la herencia de lo leído, un `Watch` o un `Record` hace fallar alguna
+  prueba en 31 de 34 casos; los otros tres son defensas que ningún panel alcanza hoy. En las
+  comprobaciones, quitar su anotación, una de sus dos cotas, su paso a las lecturas de fuera, su
+  herencia en `Replay` o su limpieza al reabrir la lectura, o anotarlas como lectura del valor, hace
+  fallar alguna prueba en 11 de 12 casos. El que queda es equivalente: saltarse la comprobación de
+  un artículo que además se leyó por su valor no cambia nada, porque su revisión ya cuenta cualquier
+  cambio. En las vistas, quitar su anotación, su recorrido, su comparación o sus parámetros, su paso
+  a las lecturas de fuera o su herencia en `Replay`, su limpieza o su crecimiento, el margen de sus
+  tres funciones o su uso en el parque, los depósitos, «FALTAN …», `Evaluate` y las autorizaciones
+  concedidas hace fallar alguna prueba en 19 de 21 casos. Los otros dos son equivalentes: el mismo
+  salto de lo leído por su valor, y la vista en `RepairOps.AddMissing`, que solo llama la
+  simulación, sin ninguna lectura abierta. En los topes de contador, quitar su anotación, su paso a
+  las lecturas de fuera, su recorrido o su comparación, su herencia en `Replay`, su limpieza o su
+  crecimiento, anotarlos como lectura del valor, o leer el contador entero en la investigación o la
+  doctrina, hace fallar alguna prueba en 14 de 16 casos. Los otros dos son el mismo salto de lo
+  leído por su valor, que es equivalente, y el suelo de 1e-9 del tope, una defensa: ningún
+  expediente pide menos. En los convoyes y el puente aéreo, leer por su valor la próxima cisterna,
+  los litros escritos, las filas del manifiesto o los bidones, quitar de sus cuentas la reserva o lo
+  ya cargado, leer los bidones disponibles en vez de los que se cargan, quitar a `PrintedWhole` el
+  signo o la lectura de lo escrito, escribir la carga en vez de los litros, cambiar el margen de lo
+  que falta o la fila de menos de una unidad, o leer entera la primera línea que falta, o mal las
+  demás, hace fallar alguna prueba en los 17 casos. En el plano, quitar la puesta al día de la edad,
+  firmar el ciclo en vez de los minutos enteros, no firmar los minutos enteros o si la incidencia
+  sigue a la vista, redondear la edad de las marcas, o no poner al día las filas o las marcas hace
+  fallar alguna prueba en 7 de 9 casos. Los otros dos no cambian nada: las incidencias retiradas son
+  las más antiguas del registro y la puesta al día acaba antes de llegar a ellas, y la clave de
+  pintado solo cambia con la edad cada dos horas, en un minuto entero, cuando el plano ya recompone.
+  En la red, las vainas y el muelle, crear de nuevo la cadena de un texto en cada refresco, quitar
+  la clave del coste o el aviso de sin gasóleo, o cambiar en las funciones nuevas un formato, el
+  signo, el cambio de prefijo, el ajuste de la notación científica, los miles, el porcentaje
+  inservible, los decimales, el margen de las cuentas o de los minutos, o las mayúsculas, hace fallar
+  alguna prueba en los 29 casos.
+  Repetido con las comprobaciones en los 62 escenarios, con las vistas en los 38 de la retaguardia,
+  el mando y la logística, con los topes en los 9 de investigación y doctrina, con los convoyes y el
+  puente aéreo en los 18 de logística, y con la edad de las incidencias del plano en esos mismos 18,
+  el arnés hizo las mismas comparaciones y tampoco encontró ninguna diferencia.
+
+**Revisados sin cambios**, porque solo asignan con hechos:
+- el perímetro, con los partes de contacto y el parte de situación de dos veces al día. Lo que
+  asigna sin dar parte son contactos a distancia sin bajas, que se anotan en su historial, y los
+  trabajos de reparación que abren los zapadores;
+- los avistamientos de la red de rutas, cada uno con su incidente en el plano, los cortes y el
+  parte de cada 6 horas;
+- la radio de tránsito, con sus partes de posición, paso, retraso y avisos;
+- la jefatura de operaciones: lo que asigna sin parte son las propuestas que caducan, que se
+  anotan en su diario;
+- la integridad de sectores, que compone el texto de riesgo solo cuando cambia su clave;
+- la guarnición (altas, llegadas y veteranía diaria), el diagnóstico de líneas (fichas de las
+  líneas nuevas) y el reconocimiento (fija sus modificadores al cambiar el valor de la información);
+- las líneas automáticas: los textos de estado pasan por su caché, y lo que se compone es la primera
+  vez que cada línea ve un estado (lo que le falta, su tope, las máquinas cargadas);
+- la mesa de movimientos, que rehace los planes de sus órdenes cuando la red cambia por un corte,
+  una reparación, un avistamiento o una orden del mando;
+- la cadena de suministro, cuyo motivo de estado solo crea la cadena al cambiar la autonomía, y la
+  ocupación estratégica, que fija sus modificadores al cambiar el factor de un sector;
+- el motivo de espera del taller por falta de material, que se rehace cuando cambian las
+  existencias de Base (entra en la huella y en el guardado), y el vigía de almacenes, que solo
+  asigna al cruzar un umbral de llenado;
+- el apoyo de fuegos, la amenaza (picos y hordas), la moral (cada hora y cada día) y la telemetría;
+- los contratos del Alto Mando y la jefatura de Estado Mayor de las versiones 0.0.69 y 0.0.70, que
+  asignan con sus partes: los contratos nada sin parte, la jefatura 0,11 MB en toda la suite.
+
+Lo que queda en las líneas de coste son hechos. En la hora medida de las colas (17 líneas), 47 de
+los 60 minutos no asignan nada. Cada uno de los otros 13 tiene su hecho: un avistamiento con la
+salida del parque, contactos del perímetro, una alerta, cambios de estado de líneas o una propuesta
+de la jefatura de operaciones. Con el desgaste son 19 de 60. Fuera de los sistemas solo asignan las
+órdenes que el operador del escenario da antes del minuto y el cronómetro de la propia medida.
+
+**Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
+cambio de al menos 5 B:
+
+| Línea de coste | 0.0.95 | 0.0.96 |
+|---|---|---|
+| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 182,9 | 40,2 |
+| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,7 | 18,4 |
+| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 92,9 | 18,0 |
+| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,4 | 19,8 |
+| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 56,4 | 9,9 |
+| CON LA SECCIÓN TÉCNICA | 50,6 | 8,8 |
+| EN OFENSIVA GENERAL | 56,8 | 15,9 |
+| CON MUNICIONAMIENTO | 53,5 | 16,0 |
+| CON EL ESTADO DE LOS SECTORES | 53,6 | 17,5 |
+| CON CONVOYES MIXTOS EN MARCHA | 62,6 | 27,0 |
+| CON LA SECCIÓN DE RECONOCIMIENTO | 51,5 | 16,1 |
+| CON RIESGO EN RUTA | 50,4 | 15,3 |
+| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,9 | 17,2 |
+| CON MORAL Y RANCHO | 41,3 | 7,7 |
+| CON CONVOYES EN MARCHA | 45,7 | 12,9 |
+| CON ESCOLTAS | 46,4 | 15,3 |
+| CON SECTORES CAÍDOS Y RECAPTURAS | 45,7 | 15,9 |
+| CON DEPÓSITO AVANZADO | 48,8 | 19,6 |
+| CON EL CUADRO DE MANDO | 39,8 | 11,1 |
+| DURANTE LA EVACUACIÓN TOTAL | 81,1 | 52,6 |
+| CON EL ENLACE DEL ALTO MANDO | 42,7 | 16,1 |
+| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 39,4 | 13,4 |
+| CON LA FILIACIÓN Y AMENAZA ×2 | 40,1 | 14,5 |
+| CON 11 LÍNEAS | 52,3 | 26,8 |
+| CON MUELLE DE EXPEDICIÓN | 61,0 | 35,7 |
+| CON LA JUNTA DE RECOMPENSAS | 35,0 | 9,9 |
+| CON 17 LÍNEAS | 54,5 | 30,0 |
+| CON EL MONITOR | 35,6 | 12,1 |
+| CON 17 LÍNEAS CON DESGASTE | 55,4 | 32,0 |
+| CON 17 LÍNEAS Y 3 COLAS | 50,8 | 27,8 |
+| CON LA JEFATURA DE ESTADO MAYOR | 34,4 | 13,9 |
+| CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 27,1 | 7,2 |
+| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,8 | 13,5 |
+| CON FATIGA Y ROTACIÓN AUTOMÁTICA | 24,0 | 5,5 |
+| CON 18 LÍNEAS Y PROGRAMA DE RECICLAJE | 47,6 | 29,2 |
+| CON EL GABINETE DEL MANDO | 30,6 | 13,0 |
+| DE LA CAMPAÑA (JEFATURA) | 39,0 | 21,6 |
+| CON RED DE RUTAS | 18,8 | 3,8 |
+| CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 26,6 | 11,9 |
+| CON SECTORES SOSTENIDOS | 24,5 | 9,9 |
+| CON PARQUE MÓVIL | 24,6 | 10,6 |
+| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 20,9 | 7,0 |
+| CON EL CENTRO DE OPERACIONES TÁCTICAS | 23,5 | 10,8 |
+| CON LÍNEAS | 35,6 | 23,2 |
+| CON LA CENTRAL DE FUEGOS Y EL PLAN AUTOMÁTICO | 23,7 | 12,8 |
+| CON 17 LÍNEAS Y 3 FUENTES | 24,8 | 14,9 |
+| CON EL CUADRO DE VETERANOS | 18,5 | 8,7 |
+| CON ALERTAS ABIERTAS | 17,6 | 9,0 |
+| `RearVeterancy` (ESTABLE) | 10,1 | 2,2 |
+| CON 7 LÍNEAS | 21,6 | 15,6 |
+
+Otras 4 líneas bajan entre 2,1 y 3,4 B; ninguna sube.
+
+En el escenario de estrés de la 0.0.95 (diez horas de juego a x100, sin sondas), la simulación pasa
+de 59–227 B por ciclo según la hora a 29–64, y la consola entera, de 6,7–18,3 KB por cuadro a
+1,0–1,6; el refresco rápido (el reloj, la radio y las alertas) pasa de 1,0–8,0 KB a 0,3–0,5. El
+parte de rendimiento del juego pasa de 1.188 a 251 KB/s asignados, y el pico de un cuadro, de 271 a
+42 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
+guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 5.899 a 6.511 KB, sin
+deriva (vigilancia estable).
+
+En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
+ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
+
+**Ajustes de escenarios:**
+- `RoadWorks` recupera su presupuesto de asignaciones de 96 B por ciclo (desde la 0.0.50 era de
+  128 B).
+- El escenario `Fuel` sigue con un suscriptor propio las entregas de cada línea, y ese suscriptor
+  corre dentro del ciclo medido. Para buscar la línea de la refinería usaba una lambda sobre la
+  receta, y C# creaba el cierre al entrar en el suscriptor, en cada entrega de cualquier línea
+  (24 B). Ahora busca con un bucle (`LineWith`), que encuentra la misma línea. La línea de coste
+  del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.95 a 21,7. No
+  entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
+
+**Pruebas:** 1507/1507, de ellas 271 nuevas:
+- el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
+- el cupo de palés se escribe en una tabla reutilizada;
+- la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
+- el motivo del estado logístico conserva su cadena mientras no cambia, y su texto coincide con la
+  concatenación de siempre;
+- `AddDays` y `AddWeakText` dan el mismo texto que `Days` y `WeakText` (barrido de valores, límites
+  de redondeo, infinitos y NaN);
+- tres de `TextComposer`: números idénticos a `ToString`, misma cadena si no cambia, crecimiento del
+  búfer;
+- el registro de modificadores suma en el orden ordinal de las fuentes tras cada alta, sustitución
+  y baja (valores en los que el orden cambia el resultado), y reaplicar lo mismo conserva la fuente
+  guardada;
+- las claves de capacidad de almacenamiento son la misma cadena en cada llamada y el texto de siempre;
+- `Needs` y `Covers` deciden igual que el plan y `CanAfford` en un barrido de chasis, revisiones y
+  existencias, y `AddMissing` da el mismo texto que `Missing`;
+- los motivos de espera del taller conservan su cadena mientras no cambian;
+- `Connected` y `Plan`, alternados para todo par de nodos y sin cada ruta, dan lo mismo que un
+  recorrido independiente, con la red entera y con rutas cerradas;
+- el texto «FALTA …» vuelve a ser la misma cadena al repetirse lo que falta y tras invalidar los
+  textos, y al cambiar de receta nombra las entradas de la nueva;
+- `Estimate` da exactamente las horas, el riesgo, los km y el acceso de `Plan` para restos en cada
+  ruta y posición, con la red entera, con cortes, firme dañado y otra marcha, y con desvíos por
+  riesgo en los que el camino más rápido y el más seguro se separan;
+- la clave de una línea es la misma cadena en cada lectura, con su forma de siempre;
+- la cola de repostaje queda en el mismo orden que con `List.Sort`, con tres vehículos empatados
+  exactamente al 62,5 % de depósito (solo desempata el número de unidad) y sin empates;
+- el parte periódico del taller nombra las unidades fuera de servicio, y no se da sin nada que contar;
+- el frente conserva sus textos (la misma cadena) sin ciclo ni orden de por medio, y recompone con la
+  selección, las existencias de Base, una orden ejecutada entre minutos y el minuto;
+- el frente sigue el depósito de un sector cambiado fuera del minuto;
+- el personal y la moral conservan sus textos y sus formas sin ciclo ni orden de por medio, rehacen la
+  forma al recomponer y siguen las raciones de Base y una orden ejecutada entre minutos;
+- el cuadro de veteranos conserva sus textos, su forma sigue el aviso de la vista y recompone con una
+  orden;
+- el panel de mando conserva sus textos sin ciclo ni orden de por medio, y sigue un contador de
+  campaña, las existencias de Base y el minuto;
+- los contadores de campaña cuentan cada escritura, salvo un récord que no se bate;
+- el tablero de producción conserva sus textos entre ciclos y sigue las existencias de Base;
+- el plano conserva sus textos sin ciclo ni orden de por medio, y entre minutos también la hora y el
+  título de una incidencia, cuya edad corre; recompone con las capas, la selección y las existencias
+  de Base;
+- el panel de líneas conserva sus textos sin ciclo de por medio. Con un ciclo, el texto cuyos datos
+  no cambiaron sigue siendo la misma cadena. Sigue las existencias de Base, una máquina más, lo
+  entregado al cerrar un ciclo y un contador escrito fuera de un ciclo;
+- las órdenes permanentes conservan sus textos sin ciclo ni orden de por medio, y siguen las
+  existencias de un puesto, un contador escrito fuera del minuto y cada elección de la orden en
+  preparación por separado;
+- las obras de vías conservan sus textos y siguen el material de Base Central;
+- el salvamento conserva sus textos entre minutos y sigue el minuto;
+- el parque conserva sus textos, y sigue el combustible de un vehículo gastado sin revisión y el
+  material de Base Central;
+- los convoyes conservan sus textos y siguen los palés en muelle;
+- el taller del parque conserva sus textos y sigue el desgaste de un chasis sin revisión;
+- la red de rutas conserva sus textos y sigue la actividad enemiga de un tramo sin revisión;
+- la cadena logística conserva sus textos y despliega la jefatura al autorizarla fuera del minuto;
+- la junta de recompensas conserva sus textos y sigue el contador de un hito;
+- el panel del repliegue conserva sus textos y sigue los expedientes en archivo, y, restaurados
+  fuera de un ciclo, el punto culminante, el máximo de la campaña, su hora y lo que la junta de
+  recompensas ingresará al repliegue;
+- la oficina de contratos conserva sus textos y sigue el combustible de Base Central en una entrega;
+- la sección de investigación conserva sus textos y su forma, sigue las pruebas y el material, y
+  rehace la forma al abrir un expediente;
+- la oficina de doctrina se abre con la autorización concedida fuera del minuto, conserva sus
+  textos y su forma, sigue las pruebas y rehace la forma al codificar;
+- la Junta del árbol conserva sus textos y su forma, sigue el archivo y rehace la forma al adoptar
+  una norma;
+- el cuadro de indicadores conserva sus textos y su forma entre minutos, recompone con el minuto y
+  rehace la forma al anotar un cambio;
+- la industria, el planificador y los almacenes conservan sus textos sin ciclo ni elección de por
+  medio, y siguen un contador, las existencias de Base, la notación, el producto y el multiplicador
+  del plan, y el avance de un puesto dentro del minuto;
+- el reloj conserva la hora y el estado dentro del minuto y cambia de hora con el minuto;
+- el reloj anuncia una falla que llega con la partida en pausa, aunque la cadencia no cambie;
+- cada artículo guarda la revisión de su último cambio: salida, capacidad, límite, cantidad fijada y
+  desperdicio (también si no entra nada), sin tocar la de los demás; fijar lo mismo no cuenta, y
+  restaurar cambia todos;
+- una lectura de existencias anota cada artículo consultado por cualquiera de los quince métodos que
+  leen un valor, y solo cuenta lo leído y en las mismas existencias; `Has` y `CanAfford` anotan la
+  comprobación;
+- una comprobación anota la mayor cantidad que había y la menor que faltaba, y solo cuenta cuando su
+  respuesta cambia (no la capacidad ni una cantidad que no la cambia); si además se lee la cantidad,
+  cuenta cualquier cambio; un coste deja de comprobar tras lo primero que falta, y una cantidad que no
+  es un número cuenta como leída;
+- las comprobaciones se anidan, y `Replay` las pasa al de fuera con sus cotas;
+- una vista anota el artículo, su función y sus parámetros con lo que dio, una sola vez, y solo
+  cuenta cuando da otro resultado (no la capacidad, ni volver a dar lo mismo); si además se lee la
+  cantidad, cuenta cualquier cambio; se anidan, y `Replay` las pasa con lo que dieron;
+- una lectura con tope anota la clave, el tope y lo que dio, una vez por tope, y solo cuenta cuando
+  da otro resultado (no por encima del tope); si además se lee el valor, cuenta cualquier cambio; se
+  anidan, y `Replay` pasa los topes con lo que dieron;
+- la investigación y la doctrina muestran con el tope lo mismo que con el contador entero en un
+  barrido alrededor de la cifra de cada expediente, y no recomponen por pruebas que pasan de lo
+  pedido;
+- «FALTAN …» da lo mismo que la cuenta de antes en un barrido con los límites del margen, y la carga
+  de una cisterna compuesta con su vista, lo mismo que con lo disponible sobre la reserva;
+- las lecturas anidadas anotan en las dos, se cierran en orden inverso, y `Replay` pasa al de fuera
+  lo que leyó el de dentro;
+- el hueco de un artículo en un depósito compartido anota a sus vecinos, y un vecino que cambia cuenta;
+- una lectura de contadores anota cada clave con su valor (también una que no existe) y solo cuenta
+  un valor distinto; recorrerlos todos cuenta cualquier escritura;
+- las lecturas de contadores se anidan y `Replay` pasa sus claves al de fuera;
+- el personal y la moral no recomponen con el gasóleo ni con su contador, ni el frente mientras el
+  gasóleo alcance para sus costes; cuando deja de alcanzar, el frente muestra lo que falta y desde
+  entonces cuenta cada litro; no recompone con el latón, y las raciones siguen contando;
+- el parque muestra los litros enteros de Base y no recompone mientras son los mismos, los depósitos
+  no recomponen por el gasóleo que sobra por encima de una cisterna, y el panel de mando no recompone
+  por el material que sigue alcanzando para una obra ni por los contadores de una autorización
+  concedida;
+- el entero que escribe un número (`PrintedWhole`) se escribe igual que el número y es, bit a bit,
+  el que se lee de su texto, en un barrido con medios, negativos, infinitos y NaN;
+- los convoyes no recomponen mientras no cambian los litros escritos sobre la reserva ni las
+  unidades enteras de «EN BASE», y en un barrido muestran lo mismo que con la cuenta exacta;
+- el manifiesto no muestra, como antes, una fila con menos de una unidad, muestra unidades enteras,
+  «TODO» pone las mismas, una línea falta con el margen de siempre, y la primera que falta dice
+  cuánto con lo que hay exacto;
+- el puente aéreo no recompone mientras caben los mismos bidones sobre la reserva, y en un barrido
+  carga y muestra lo mismo que con lo disponible;
+- el plano pone al día en cada ciclo la edad de sus marcas y sus filas, la misma que la de uno
+  recién compuesto, y recompone solo con el minuto o cuando una incidencia cumple un minuto más: 6
+  veces en tres minutos. Con una incidencia seleccionada dice lo mismo que uno recién compuesto, y
+  retira la incidencia que pasa de 24 h a mitad de minuto, en el mismo ciclo;
+- las cifras compuestas de la red, las vainas y el muelle (`AddFormat`, `AddPercent`, `AddKw`,
+  `AddCount`, `AddMinutes`, `AddTonnes`, el entero con formato y las mayúsculas) dicen lo mismo que
+  sus versiones con cadena (barrido de valores, límites de redondeo y de prefijo, negativos,
+  infinitos y NaN);
+- la red, las vainas y el muelle dicen en cada ciclo lo mismo que un panel recién creado y que la
+  concatenación de siempre, y el texto que no cambia sigue siendo la misma cadena, también el de un
+  grupo en el taller;
+- la pestaña PERSONAL con su moral dice minuto a minuto lo mismo que una recién creada y que la
+  concatenación de siempre durante cuatro días con instrucción, peticiones, traslados, bajas,
+  reconversiones, una petición cancelada, la cámara sin raciones, un sector con la moral tocada que
+  se queda sin escuadras y un repliegue general, y sigue igual al pasar a otras
+  partidas (con otros efectos de un oficio, sin veteranía y de vuelta a la primera); lo que no
+  cambia sigue siendo la misma cadena. Las raciones, los días, las
+  horas, las plantillas, los puntos con signo y los factores compuestos dicen lo mismo que sus
+  versiones con cadena (barrido de valores y de minutos, pesos iguales y más factores de los que
+  caben);
+- el salvamento dice minuto a minuto lo mismo que uno recién creado y que la concatenación de
+  siempre, con el itinerario compuesto, durante doce horas con tres equipos: salidas, una trampa
+  localizada y otra que estalla, cortes con un equipo en camino y en la ruta de los restos, ataques,
+  saqueo, restos sin origen o sin nada aprovechable, las tres políticas, un repliegue y bajas de
+  restos; se reconstruye justo cuando cambian los restos o los equipos, y lo que no cambia sigue
+  siendo la misma cadena. Las toneladas, los km, las horas, el riesgo, las etiquetas de ruta y las
+  cantidades de cada artículo compuestas dicen lo mismo que sus versiones con cadena (barrido de
+  valores, también con una unidad que es el principio del nombre sin el espacio);
+- los convoyes dicen minuto a minuto lo mismo que un panel recién creado y que la concatenación de
+  siempre durante más de 1000 refrescos: se forma el parque, se construyen la escolta, dos cisternas
+  y el depósito norte, manifiestos que caben, con faltas y que no caben (con una cisterna sin
+  carga), las tres políticas de escolta, emboscadas hasta dejar la escolta sin munición, averías con
+  repuestos y a remolque, un tramo cortado, un convoy retenido sin ruta, un transbordo al depósito,
+  el traslado y el repliegue de un camión, un convoy desde el depósito y la flota de carga agotada;
+  lo que no cambia sigue siendo la misma cadena (más de veinte textos conservados por cada uno que
+  cambia). La marcha y el riesgo de los puestos solo se comparan con la
+  concatenación de siempre, porque el panel guarda sus itinerarios mientras no cambia la red;
+- los litros, las cuentas, las horas, la política de escolta y el motivo por el que no cabe un
+  manifiesto compuestos dicen lo mismo que sus versiones con cadena (barrido de valores, límites de
+  redondeo, NaN, infinitos y negativos; cada artículo del catálogo en cantidades que no caben por
+  peso, por posiciones, por no ser carga de convoy o por no ser enteras). El itinerario compuesto y
+  el riesgo de vuelta dicen lo mismo que el plan entre cada par de nodos, con los tres criterios y
+  con la mitad de las rutas cerradas;
+- las escoltas listas en una lista reutilizada son las mismas y en el mismo orden que con
+  `List.Sort`, con distintos alcances, factores y destinos, también cuando una escolta vuelve con
+  menos munición y pasa detrás de la de número mayor; el panel las nombra en ese orden;
+- el panel MANDO dice en 842 refrescos lo mismo que la concatenación de siempre y que un panel
+  recién creado, también dentro del minuto: se conceden una a una las autorizaciones, las
+  existencias rondan el coste de cada obra (también dentro del margen de redondeo), se compran 43
+  obras y una llega al máximo; lo que no cambia sigue siendo la misma cadena (86 textos conservados
+  por cada uno que cambia). Llevado a otra partida, de un catálogo con otros nombres y umbrales,
+  dice lo mismo que uno recién creado;
+- `UpgradeState.Check` da el estado y el nivel de `Evaluate`, y el detalle y el coste compuestos
+  dicen lo mismo que los suyos, sin y con autorizaciones, cada obra en varios niveles, sus obras
+  previas por debajo y a su nivel, y cada entrada del coste por debajo, dentro del margen, justo y
+  por encima. Las pruebas del panel que miraban si recomponía por la cadena miran ahora
+  `Compositions`, y una más comprueba que una obra que sigue sin alcanzar no recompone con menos
+  material aún;
+- `PlanInto` da el itinerario de `Plan` y sus km, horas y riesgo bit a bit, entre cada par de nodos
+  y con los tres criterios, con cortes, firme dañado, avistamientos y rutas cerradas, en las listas
+  que se le dan;
+- el mapa de rutas dice lo mismo que las concatenaciones de la 0.0.86 con la red abierta, cortada,
+  dañada y cerrada, con zapadores trabajando, en cola y con prioridad, de día y de noche, con una
+  sola vía secundaria sin abrir y con todas abiertas (y sus atajos), y marca las mismas rutas en el
+  itinerario de algún sector, en 45 recomposiciones; lo que no cambia conserva su cadena (9 textos
+  conservados por cada uno que cambia);
+- la hora, el sello, la duración, el porcentaje, la etiqueta y los efectos del tiempo, y la hora y
+  los km de la radio de tránsito compuestos dicen lo mismo que sus versiones con cadena (barrido de
+  valores, límites de redondeo, negativos, minutos muy grandes, cada estadística del catálogo y
+  alguna desconocida), también detrás de otro texto;
+- el plano dice lo mismo que las concatenaciones de la 0.0.86 en 2.592 comprobaciones durante dos
+  días de sostenimiento (cajas, palés y gasóleo para cada sector, vuelos, dos obras de vías, el depósito norte en obra y
+  operativo, un corte, un daño, lluvia con previsión de tormenta y la tormenta, y PN aislado por el
+  mando), con la red, los puestos, el tiempo y su historial, los convoyes sin enlace, la radio, las
+  incidencias, la situación y la ficha de cada nodo, ruta e incidencia. También con lo que esos dos
+  días no traen: una ruta saturada y otra densa a la vez, un convoy sin enlace de una partida que no
+  guardaba desde cuándo, un historial del tiempo más corto, un depósito con más convoyes recibidos
+  que despachados y puestos sin consumo (autonomía infinita);
+- el plano dice, con cada selección posible (3.907 en esos dos días), lo mismo que uno recién creado
+  y que uno que recompone en cada refresco; lo que dice lo mismo sigue siendo la misma cadena, también
+  con la capa de amenaza apagada un rato (1.208 cadenas conservadas por cada una que se renueva), y
+  lo que se renueva es solo lo que toma de otros paneles. Las pruebas
+  del plano y del mapa de rutas que miraban si recomponía por la cadena miran ahora `Compositions`,
+  y la de la edad de las incidencias comprueba además que, con la capa de amenaza apagada, la fila
+  conserva su título al recomponer;
+- el panel de órdenes permanentes dice lo mismo que las concatenaciones de la 0.0.88 durante dos
+  días con doce órdenes: palés por existencias con límite de riesgo, solo de día y dos convoyes en
+  marcha, gasóleo por intervalo con una cisterna, gasóleo desde el depósito norte con escolta, palés
+  al depósito suspendidos y palés por tiempo de combate; con el consumo al 50 %, a cero y de vuelta,
+  PN sin cajas de 7.62MM, AD sin existencias y con consumo desatendido, el tope de órdenes y cada
+  orden en preparación posible cada pocas horas. Dice en cada comprobación lo mismo que un panel recién
+  creado, lo que dice lo mismo sigue siendo la misma cadena y, sin ciclo de por medio, no recompone;
+  sin autorizar, la cuenta de servicios cumplidos no pasa del requisito;
+- en 24 estados restaurados de cinco órdenes (cada motivo de espera, convoyes en camino, último
+  convoy, disparos, mínimos, riesgos, servicios, tiempo de combate sin seguimiento o sin límite, un
+  despacho en el minuto 0 y una sola orden activa), el disparo, las condiciones, el motivo de espera
+  y el sujeto compuestos dicen lo mismo que sus versiones con cadena, también detrás de otro texto, y
+  el panel, lo mismo que la concatenación de siempre; las horas, los porcentajes, el consumo diario
+  de cada puesto con varios factores y las cantidades de cada línea en los límites del redondeo, lo
+  mismo que con cadena;
+- el panel de honores dice lo mismo que las concatenaciones de la 0.0.88 sin campaña empezada, con
+  nueve propuestas y un maestro de retaguardia, propuestas reservadas, dos concesiones en el acto, un
+  grado de hito cumplido a la espera del repliegue y otro justo en su cifra, la junta, la reserva
+  levantada sin cupo, y en la campaña 2 con un grado ganado en ella y más jornadas que las que pide
+  la mención; y en 20 estados restaurados con cada destino de los condecorados (en servicio, muerto
+  en combate, evacuado y baja, también en el minuto 0), condecorados que ya no figuran en la
+  guarnición y uno de la reserva, sin escuadra, el libro y el diario, grados y menciones de los hitos
+  en cada punto y catorce propuestas de más, entre ellas de retaguardia de quien no está en la
+  guarnición. Dice en cada comprobación lo mismo que un panel recién creado, lo que dice lo mismo
+  sigue siendo la misma cadena, lo que cambia lo cuenta al recomponer y, sin ciclo de por medio, no
+  recompone. Las cifras, los números romanos y las fechas compuestos dicen lo mismo que con cadena;
+- el panel del repliegue dice lo mismo que las concatenaciones de la 0.0.88 sin empezar, con una
+  solicitud restaurada antes de cerrar ninguna jornada, con una jornada y un infectado que puntúa
+  «+0», con un expediente, con la valoración bajo el mínimo, en su primer máximo, autorizado, con un
+  criterio del Alto Mando con decimales y un pelo menos de tres expedientes en archivo, con lo que
+  ingresan los hitos, con un solo veterano del frente y un solo maestro en condiciones de pasar, con
+  la solicitud cursada, sin la valoración, con una hora justa y con menos de una hora de plazo y con
+  el plazo vencido; y en 16 estados restaurados con el punto culminante rebasado o no, campañas
+  cerradas con y sin mérito principal (también uno que el catálogo ya no tiene, uno a cero y dos
+  empatados), solicitudes y diarios de varias longitudes. En cada comprobación, el motivo compuesto
+  por el que no se puede solicitar o confirmar, en seis minutos distintos, los rótulos de los
+  ingresos y la bonificación de varios expedientes dicen lo mismo que con cadena, y el panel, lo
+  mismo que uno recién creado, y lo que cambia lo cuenta al recomponer. La hora de campaña, las
+  cifras, los rótulos de lo que ingresan otros servicios (ninguno, uno o varios) y la descripción de
+  cada efecto (cada clase, cinco cifras y once valores) compuestos dicen lo mismo que con cadena;
+- el recuento de los que pasarían con el cuadro de veteranos da lo mismo que los seleccionados de la
+  propuesta en 48 estados restaurados, con experiencias justo en el mínimo, un pelo por debajo dentro
+  de la tolerancia y por debajo, plazas de más y de menos, oficios repetidos, designados y un solo
+  maestro dentro de la tolerancia. En esos estados, la propuesta con reserva da los mismos candidatos
+  que la de siempre, con el nombre y el destino de siempre, y sin cambios reutiliza los mismos
+  candidatos y sus cadenas; el motivo compuesto por el que no se puede designar dice lo mismo que con cadena, detrás de
+  otro texto, para cada hombre de la guarnición y de la plantilla y para uno que no figura, con cada
+  negativa;
+- cuando un hombre deja de alcanzar el mínimo, vuelve a alcanzarlo o entra otro, los demás conservan
+  en la propuesta con reserva su candidato y la cadena de su destino, y solo se crea un candidato
+  cuando no queda ninguno libre;
+- el panel del cuadro de veteranos dice lo mismo que las concatenaciones de la 0.0.88 sin empezar, en
+  el primer minuto, con un designado fuera de plaza, con las plazas del frente designadas, con un
+  maestro designado y su oficio cubierto, y en la campaña 2; y en 20 estados restaurados con cada
+  suerte de los del cuadro (en servicio, caído con y sin lugar, evacuado y baja), hombres del cuadro
+  que ya no figuran en la guarnición ni en la plantilla, heridos con su escuadra y en la reserva,
+  personal lesionado y en instrucción, experiencias en el medio de una décima, más candidatos que
+  filas, relevos, incorporados en singular y en plural, caídos con y sin lugar y más partes que el
+  diario, y un minuto después del último. Dice en cada comprobación lo mismo que un panel recién
+  creado, lo que dice lo mismo sigue siendo la misma cadena, también cuando cambia cuántas filas hay,
+  lo que cambia lo cuenta al recomponer y, sin ciclo de por medio, no recompone;
+- al recomponer minuto a minuto, en la primera campaña y en la segunda, el panel del cuadro no asigna
+  memoria en ninguno de los refrescos en que no cambia nada de lo que dice;
+- con dos plazas por oficio en la retaguardia (catálogo de prueba), la regla, la propuesta y el
+  motivo compuesto de un oficio ya cubierto dicen lo mismo que siempre;
+- el panel de investigación dice lo mismo que las concatenaciones de siempre y que un panel recién
+  creado, conserva la cadena de lo que no cambia, cuenta lo que recompone y no recompone sin ciclo
+  de por medio. Pasa por cada situación de un expediente y cada motivo por el que no se abre: antes
+  de constituirse la sección, con uno y con varios expedientes disponibles (también con pruebas que
+  suben sin cambiar lo disponible), en estudio, en cola y priorizados, sin ritmo, a días de cerrar,
+  con un solo analista, cerrados con sus medidas, anulados, sin material, con la cola llena y con el
+  parte diario; y en 20 estados restaurados con expedientes cerrados, abiertos con y sin avance
+  (también avances que por cien quedan un pelo por debajo del entero) y anunciados, colas en otro
+  orden y con más expedientes que plazas, partes y diarios, totales con decimales, pruebas a medias,
+  exactas y de sobra, y sin material;
+- al recomponer sin que cambie lo que dice, con pruebas que suben sin cambiar su cifra y minuto a
+  minuto con expedientes en estudio y en cola, el panel de investigación no asigna memoria;
+- el ritmo del panel de investigación dice lo mismo que siempre con una moral de la retaguardia que
+  enseña con dos decimales (catálogo de prueba), con salas de análisis y con velocidades de estudio
+  con decimales, que el texto redondea al entero (al par en el medio justo); y un expediente sin
+  material lo dice en su coste;
+- las versiones compuestas de `Number`, `Hours`, los requisitos sin cerrar y el motivo por el que no
+  se abre un expediente dicen lo mismo que con cadena, también detrás de otro texto y con más
+  expedientes abiertos que plazas en la cola, y el título del expediente es siempre la misma cadena;
+- los nombres de las estadísticas de línea dicen lo mismo que la concatenación de siempre para cada
+  familia y cada clase, son siempre la misma cadena y no asignan memoria; lo que no es una
+  estadística de línea sigue cayendo en su nombre en mayúsculas;
+- el panel de obras de vías dice en cada paso lo mismo que las concatenaciones de siempre, conserva
+  la cadena de lo que no cambia y recalcula los puntos únicos de fallo solo cuando cambia algún tramo
+  transitable. Pasa por cada situación de una obra: sin autorizar, sin material, disponible,
+  pendiente de otra, sin autorización propia, con la cola llena, priorizada, en reconocimiento y en
+  obra, esperando sección, con la ruta cortada, en repliegue tras un ataque, terminada, cancelada y un
+  afirmado que cambia el firme de su ruta. Pasa también por la red sin puntos únicos de fallo, con
+  uno, con dos y de nuevo sin ellos, con un puesto sin ruta que una obra reconectaría y con obras que
+  acortan varios itinerarios; por el impacto que los cubre y el de los puestos de control, también en
+  el itinerario de dos puestos; por un
+  ritmo de obra con decimales; y por una marcha de la red que cambia sin revisión de la red ni de las
+  obras, con la que el impacto se recalcula igual;
+- sin que cambie lo que dice, el panel de obras de vías no asigna memoria, ni al recomponer con
+  material de Base Central que sube y baja sin cambiar lo que falta ni en los minutos sin obras en
+  marcha;
+- las versiones compuestas de la situación de una obra, del motivo por el que no se ordena y de su
+  efecto dicen lo mismo que con cadena, también detrás de otro texto, en cada situación de la campaña
+  y para cada clase de obra;
+- el panel de líneas dice en cada refresco de las pruebas de líneas, colas, mantenimiento, calibre
+  pesado, explosivos, plantas, red eléctrica, diagnóstico y dirección de producción lo mismo que las
+  concatenaciones de siempre, y la causa raíz y la recomendación compuestas de cada diagnóstico que
+  aparece en ellas (y en cada paso de las de diagnóstico) dicen lo mismo que con cadena, también
+  detrás de otro texto. Una prueba más lleva ocho líneas por 91 situaciones en 1.973 pasos: línea
+  por construir sin autorizar, sin material, posible y con la nave completa; a plena carga,
+  esperando material (faltan uno o varios artículos, o ninguno), con la salida llena, en su tope y
+  en el permanente, precalentando, sin energía con el ciclo congelado, parada con el ciclo en pausa,
+  en mantenimiento ordenado, automático y por orden, aplazado por falta de repuestos, averiada y en
+  reparación, en cambio de utillaje, en reforma de su planta (con minutos a medias) y detenida por
+  seguridad con uno y con varios accidentes; con rechazos en el banco, merma, cadencia reducida por
+  desgaste, cada prioridad eléctrica, una cola con lote, existencias y continua (montando, en curso,
+  bloqueada, lista, con uno y con varios cambios y un lote cumplido), un régimen permanente con
+  etiqueta propia o recortada, y diagnósticos con y sin freno, cuello de botella y cada causa y
+  remedio que se dan. En 284.372 comprobaciones, lo que no cambia sigue siendo la misma cadena (37
+  conservadas por cada una que se renueva);
+- la causa raíz y la recomendación compuestas dicen lo mismo que con cadena con una línea retenida
+  por su tope (elevarlo), con un utillaje pendiente de autorización y con un material que solo llega
+  por entregas (montar otro), y cuando ni la ampliación, ni otra línea, ni la obra del depósito caben
+  en almacén;
+- con cinco líneas en marcha y una cola, el panel de líneas recompone en cada ciclo y no asigna
+  memoria en ninguno en que no cambie lo que dice (459 de 600);
+- el panel de depósitos avanzados dice en cada comprobación lo mismo que un panel recién creado y que
+  la concatenación de siempre, en 1.413 comprobaciones por 73 situaciones de tres depósitos: sin
+  autorizar, sin material, con la obra posible, en obra y operativos; con ruta desde Base Central y
+  sin ella, y puestos sin ruta; riesgo bajo y alto, con la escolta del depósito por política y sin
+  ella; guarnición con uno y con varios listos, en traslado, completa, con dos del mismo tipo, sin
+  gasóleo, sin munición y con las dos alertas; uno y varios convoyes recibidos y expedidos, una y
+  varias cajas a las escoltas, repuestos en un puesto, uno y dos depósitos operativos; y cada motivo
+  del tronco de palés, de la cisterna, de destacar y replegar cada clase y de los palés y el gasóleo
+  a cada puesto, con doce convoyes en marcha. Lo que no cambia sigue siendo la misma cadena (24
+  conservadas por cada una que se renueva). La prueba del panel de depósitos compara también cada
+  paso con uno recién creado y con la concatenación de siempre;
+- el panel de depósitos recompone 200 veces seguidas sin asignar memoria cuando lo que dice no
+  cambia;
+- el panel del parque móvil dice en cada comprobación lo mismo que un panel recién creado y que la
+  concatenación de siempre, en 2.162 comprobaciones por 34 situaciones: oculto, con el gasóleo del
+  Alto Mando y con el propio, sin gasóleo, sin adscritos y con varios, con una nave y con dos; cada
+  bloqueo de un tipo (sin autorizar, sin material, parque y cola completos) y el alta posible; altas
+  en preparación, en la primera y la segunda nave y en espera de nave; vehículos en servicio, en el
+  taller, con el chasis fuera de servicio, listos, repostando, remunicionando y las dos cosas, con y
+  sin estar listos; una escolta con su dotación; y una y dos salidas, altas y bajas. Lo que no cambia
+  sigue siendo la misma cadena (28 conservadas por cada una que se renueva). La prueba del panel de
+  depósitos lo compara también en cada paso, con vehículos destacados listos, repostando,
+  remunicionando, las dos cosas y en reserva;
+- el panel del parque móvil recompone 200 veces seguidas sin asignar memoria cuando lo que dice no
+  cambia;
+- una escolta de dotación sin consumo no escribe su autonomía, y con cajas a medias (restaurada de una
+  partida) escribe las enteras, hacia abajo, como antes; con menos de la mitad de su única caja no
+  está lista ni remuniciona, y el panel la deja en base;
+- el panel del taller del parque dice en cada comprobación lo mismo que un panel recién creado y que
+  la concatenación de siempre, en 269 comprobaciones por 45 situaciones: oculto; las cuatro políticas
+  y las revisiones automáticas y por orden; uno y dos fosos, al ritmo normal y a otro; vehículos
+  desgastados, fuera de revisión y fuera de servicio, con la marcha y el consumo penalizados, un
+  desgaste tan leve que no se escribe y el desgaste de la revisión vencida; trabajos en cola, en espera sin material, en el foso reparando y
+  revisando, con el material consumido, automáticos y de reparación, revisión, revisión anticipada y
+  las dos cosas; estimaciones con faltas y sin ellas, y la de un vehículo fuera del parque; y el
+  resumen sin trabajos, con uno y con varios, con entradas automáticas, material consumido y
+  retiradas. Lo que no cambia sigue siendo la misma cadena (casi 4 conservadas por cada una que se
+  renueva);
+- el panel del taller recompone 200 veces seguidas sin asignar memoria cuando lo que dice no cambia,
+  con un trabajo en el foso, estimaciones con faltas y un vehículo fuera del parque cuyo chasis cambia
+  un pelo en cada ciclo, sin calcular su plan; y, con un vehículo destacado en un depósito, escribe que
+  no está disponible y tampoco calcula el suyo;
+- el panel del taller no conserva el plan de otro vehículo con el mismo número de serie (una partida
+  que le cambia el tipo);
+- un tipo sin revisión periódica y trabajos restaurados sin material (el suyo salió del catálogo) se
+  escriben como antes, y los textos compuestos del taller (el trabajo en todas sus combinaciones, la
+  revisión, los kilómetros y el material) dicen lo mismo que con cadena, también detrás de otro texto,
+  y rechazan un búfer nulo;
+- el panel del árbol de doctrina dice en cada comprobación lo mismo que un panel recién creado y que
+  la concatenación de siempre, en 31 comprobaciones por 43 situaciones a lo largo de tres campañas:
+  oculto; la oficina cerrada y abierta; el archivo con decimales, entero y un pelo por debajo del
+  entero (lo que falta se redondea como la cifra del archivo), con su bonificación; sin
+  rangos heredados, con uno y con varios; ninguna, una y varias normas adoptadas en la campaña, con
+  el acopio entregado y sin él; cada situación de una norma (adoptable, con la oficina cerrada, con
+  el archivo insuficiente, bloqueada y completa) y cada motivo para no adoptarla; uno y dos
+  requisitos que faltan, y normas con uno, con dos y sin requisitos; normas sin adoptar, en vigor y
+  heredadas; efectos que suman, en porcentaje, que multiplican y negativos; acopio de uno y de varios
+  artículos y con decimales; autorizaciones y las tres cosas en un mismo rango; una y varias normas
+  en vigor, con el diario; y una partida anterior cargada con una sola norma en vigor donde había
+  más de diez. Lo que no cambia sigue siendo la misma cadena;
+- las versiones compuestas del árbol (el título, lo que rige cada rango en todos sus rangos y fuera
+  de ellos, los requisitos que faltan, cada motivo para no adoptar, también sin norma y con el archivo
+  un pelo por debajo del coste, y las cifras del archivo en los límites del redondeo) dicen lo mismo
+  que con cadena, también detrás de otro texto, y rechazan un búfer nulo; una norma con dos efectos,
+  el segundo un factor de 1, escribe los dos, el segundo «+0 %»;
+- el panel del árbol recompone 200 veces seguidas sin asignar memoria cuando lo que dice no cambia,
+  con un pelo más de archivo en cada una, con la oficina sin constituir (normas adoptables que no se
+  pueden adoptar) y constituida;
+- el panel del cuadro de mando doctrinal dice en cada comprobación lo mismo que un panel recién
+  creado y que la concatenación de siempre, también en su forma, en 40 comprobaciones a lo largo de
+  tres campañas: oculto; la oficina sin constituir y constituida; cada recomendación (ninguna, sin
+  medida al alcance, redactar, reanudar un expediente suspendido y adoptar una norma); ganancias en
+  porcentaje y en puntos, enteras, con decimales y negativas; indicadores sin modificadores, con un
+  origen y con más de tres; el aviso de dependencia, de una pérdida, de varias y de las dos cosas;
+  la serie vacía, de un día y de varios, con variación positiva, negativa y nula; el parte; y el
+  cierre de una y de dos campañas. Lo que no cambia sigue siendo la misma cadena;
+- las versiones compuestas del cuadro (puntos, porcentajes y ganancias en los límites del redondeo,
+  del signo y del entero, cifras y horas de la doctrina, y el título y el motivo de cada
+  recomendación, también de una norma de segundo rango y de un guardado sin medida que conserva un
+  área) dicen lo mismo que con cadena, también detrás de otro texto, y rechazan un búfer nulo;
+- el panel del cuadro recompone 200 veces seguidas sin asignar memoria cuando lo que dice no cambia,
+  con una revisión más del cuadro en cada una: con la oficina sin constituir, con el primer corte y
+  un expediente al alcance, con serie, parte, cambios, pérdidas y dependencia, y con una norma al
+  alcance;
+- el panel de doctrina dice en cada comprobación lo mismo que un panel recién creado y que la
+  concatenación de siempre, también en su forma, a lo largo de tres campañas: oculto; la oficina sin
+  constituir y constituida; uno y varios oficiales, y un ritmo y una velocidad con decimales; la
+  mesa libre sin pruebas, con uno y con varios expedientes con pruebas, y un expediente en
+  redacción, con un avance con decimales y suspendido, también con un avance guardado de 13,92 de
+  24 h (0,58 por 100 da 57,999…, y el panel dice el 58 %); cada situación de un expediente y cada
+  motivo para no redactarlo, con uno y con dos requisitos que faltan; pruebas enteras y con decimales;
+  expedientes con varios efectos; el parte y el diario; ninguna, una y dos normas en vigor, sin
+  doctrina heredada, con un expediente heredado y con dos; y una partida anterior cargada en el
+  mismo panel, con una norma en vigor donde había dos. Lo que no cambia sigue siendo la misma
+  cadena;
+- las versiones compuestas de la doctrina (el título de cada expediente, los requisitos que faltan,
+  ninguno, uno y dos, y cada motivo para no redactar, también sin expediente y con un expediente
+  suspendido cuyo contador vuelve a quedar por debajo de lo pedido) dicen lo mismo que con cadena,
+  también detrás de otro texto, y rechazan un búfer nulo;
+- el panel de doctrina recompone 200 veces seguidas sin asignar memoria cuando lo que dice no
+  cambia, con una revisión más del cuadro (que la firma común también lee) en cada una: con la
+  oficina sin constituir, constituida con pruebas a medias, con un expediente en redacción,
+  suspendido y codificado, con parte y diario;
+- el panel de la red de tránsito dice en cada comprobación lo mismo que un panel recién creado y que
+  la concatenación de siempre, también en su forma, en más de 250 comprobaciones: oculto, sin
+  autorización y sin unidades; repetidores sin instalar, sin material y con él, en instalación, en
+  cola, en servicio, caídos, en reparación y con caídas; más y menos alcance; la cadencia; dos
+  convoyes en contacto, sin contacto con uno y con varios partes retenidos, con alarmas sin
+  noticias, avisados de amenaza, con retraso y con una petición de posición; el tráfico, entrante y
+  saliente, ordinario, prioritario, inmediato y diferido; un alcance que cambia una
+  diezmillonésima; los atajos que se abren; y otra partida cargada con los mismos números de parte y
+  otro texto. Lo que no cambia sigue siendo la misma cadena, y una línea de tráfico que baja de fila
+  conserva la suya;
+- las versiones compuestas de la red de tránsito (el porcentaje en sus límites y fuera de [0, 1], y
+  cada línea de tráfico, cursada y en cola, entrante y saliente, de cada precedencia y diferida)
+  dicen lo mismo que con cadena, también detrás de otro texto, y rechazan un búfer nulo;
+- el panel de la red de tránsito recompone 200 veces seguidas sin asignar memoria cuando lo que dice
+  no cambia, con una actividad enemiga ínfima en cada una: sin unidades, con repetidores en
+  instalación, con convoyes y tráfico, y con un repetidor en servicio, más alcance y material que
+  falta;
+- el panel de contratos dice en cada comprobación lo mismo que un panel recién creado y que la
+  concatenación de siempre, en más de 100 comprobaciones: oculto y sin pliego; ofertas, una sin
+  plaza y ninguna; contratos de cifra, de entrega y de límite; una entrega sin existencias y con
+  decimales, un avance con decimales y cifras con millares; el plazo que se acerca, a menos de 12 h
+  y en minutos; cumplido con lo recibido, incumplido al vencer y rescindido; una medida y una
+  penalización en vigor; un límite con margen; el libro y el diario que pasan de su tope; el legado
+  tras el repliegue con el mismo panel, que vuelve a empezar el libro y el diario; y el crédito tope,
+  sin escalón siguiente. Lo que no cambia sigue siendo la misma cadena, las filas se reutilizan, y
+  una línea del libro o del diario que baja de fila conserva la suya. De paso, aceptar y entregar con
+  el motivo compuesto responden lo mismo que con cadena, con cada motivo;
+- las versiones compuestas de los contratos (la cifra en un barrido de valores, negativos, con
+  decimales, millares, enormes, infinitos y NaN; el tiempo que queda; y el objetivo, la recompensa a
+  varios factores y la penalización de cada contrato, también sin artículos en la recompensa) dicen
+  lo mismo que con cadena, también detrás de otro texto, y rechazan un búfer nulo;
+- el panel de contratos recompone 200 veces seguidas sin asignar memoria cuando lo que dice no
+  cambia, con una revisión más de la oficina en cada una: sin pliego, con tres ofertas, con
+  contratos en curso y una oferta sin plaza, y con una medida, el libro y el diario;
+- el panel de la cadena de suministro dice en cada comprobación lo mismo que un panel recién creado y
+  que la concatenación de siempre, también en su forma, en más de 150 comprobaciones: oculto y en
+  servicio sin reparto; verde y en rojo con un puesto sin cajas, consumo desatendido y eslabón
+  débil y crítico; artículos a cargo del Alto Mando, con muelle y sin él, por unidades y en litros
+  con el gasóleo propio; el parte inmediato en redacción y cursado, y cinco partes diarios; la
+  Jefatura sin autorizar, sin delegar, con el sostenimiento y la protección delegados, sin vetos,
+  con uno y con el del gasóleo; y su diario, ahora, en minutos y en horas. Lo que no cambia sigue
+  siendo la misma cadena, las filas se reutilizan, y el parte y la anotación que bajan de fila
+  conservan la suya;
+- las versiones compuestas de la cadena (la cantidad de cada artículo, el porcentaje y los días de
+  demanda en un barrido de valores, negativos, infinitos y NaN, y la edad de una anotación) dicen lo
+  mismo que con cadena, también detrás de otro texto, y rechazan un búfer nulo;
+- el panel de la cadena de suministro recompone 200 veces seguidas sin asignar memoria cuando lo que
+  dice no cambia, con una actividad enemiga ínfima en cada una: en servicio, tras el primer
+  análisis, con la Jefatura, un veto y su diario, y en rojo con el gasóleo propio y partes;
+- el gabinete del mando dice en cada comprobación lo mismo que un panel recién creado y que la
+  concatenación de siempre, en más de 80 comprobaciones: oculto y constituido; sin existencias y con
+  ellas; órdenes sin autorizar, autorizadas, en vigor con mantenimiento y sin él, excluyentes, sin
+  plaza, con una plaza más y el enfriamiento a la mitad, revocadas, caducadas por falta de
+  combustible, cumplidas con secuela, y cursadas una y varias veces; el diario lleno; y una partida
+  de antes del gabinete, que lo vacía. Cursar con el motivo compuesto responde lo mismo que con
+  cadena, y también la orden que no está en el catálogo. Lo que no cambia sigue siendo la misma
+  cadena, las filas se reutilizan y la línea del diario que baja de fila conserva la suya;
+- las versiones compuestas del gabinete (la fecha y el lapso en un barrido de minutos con negativos
+  y extremos, la cifra con decimales, infinitos y NaN, el coste de cada orden y un paquete de cinco
+  artículos, uno sin unidad, y lo que falta en Base Central con existencias que cubren, no cubren o
+  casi cubren) dicen lo mismo que con cadena, también detrás de otro texto; un gabinete sin catálogo
+  y otro con más órdenes en vigor que plazas responden igual al cursar; y rechazan un búfer nulo;
+- el gabinete del mando recompone 200 veces seguidas sin asignar memoria cuando lo que dice no
+  cambia, con unas raciones que faltan y cambian sin que cambie lo que falta en cada una: recién
+  constituido, con una orden en vigor y su mantenimiento, y con secuela, enfriamientos y el diario
+  lleno;
+- la Jefatura de Estado Mayor dice en cada comprobación lo mismo que un panel recién creado y que la
+  concatenación de siempre, en más de 60 comprobaciones a lo largo de cuatro jornadas y de la
+  campaña siguiente: sin entrar en servicio, oculta y en servicio; sin parte, con parte y con la
+  serie; ninguna competencia delegada, una, varias, sin actuaciones, con una y con varias; sin
+  propuestas, con una y con varias, aprobadas, denegadas y decaídas; la asesoría sin serie, para
+  continuar con el repliegue autorizado y sin autorizar, aconsejándolo y con la solicitud en curso; la
+  herencia del repliegue; el diario lleno, con anotaciones propias y ajenas; y un guardado cuyo parte
+  tiene menos líneas, otro sin partes y otro con el diario más corto, que el mismo panel dice sin lo
+  que sobra. Lo que no cambia sigue siendo la misma cadena, las filas se reutilizan, y la propuesta y
+  la línea del diario que cambian de fila conservan la suya;
+- las versiones compuestas de la Jefatura (la cifra en un barrido con negativos, infinitos y NaN, las
+  dieciséis combinaciones de competencias delegadas y el motivo del repliegue sin partes, con uno,
+  con la valoración en curso, al tope y estancada) dicen lo mismo que con cadena y rechazan un búfer
+  nulo;
+- la Jefatura de Estado Mayor recompone en cada minuto sin novedad sin asignar memoria: en servicio
+  sin parte, con una propuesta abierta y la doctrina delegada, y con el parte, la serie y la
+  asesoría;
+- la dirección de producción dice en cada comprobación lo mismo que un panel recién creado y que la
+  concatenación de siempre, en más de 150 comprobaciones a lo largo de seis partidas: oculta; sin
+  competencias, con una, con varias y con las tres; el acopio con lo reunido, con líneas paradas y
+  sin ellas, y un guardado cuya primera línea parada ya no existe, que el panel salta; el encargo
+  del mando en acopio, a la espera del acopio en curso, con material, sin él y levantado; las obras
+  en el mando, durante el acopio, detrás del encargo, sin cuello de botella, ante uno que no se
+  resuelve con obra, y la próxima obra con el cuello de botella por sostener y el intervalo entre
+  obras, también a un minuto y a cuatro de acabar; una obra aplazada; los topes de equilibrio con
+  consumo, con la cobertura elevada, sin unidad y con las existencias a un octavo y a cinco octavos
+  del tope, cuyo medio punto se redondea al par; y el diario lleno, con su edad ahora, en minutos y
+  en horas. Lo que no cambia sigue siendo la misma cadena, un segundo refresco sin ciclo de por
+  medio no recompone, las filas se reutilizan, y la edad que ya decía otra anotación conserva la
+  suya;
+- las versiones compuestas de la dirección (la cantidad y las horas en un barrido con negativos,
+  límites de redondeo, millares, infinitos y NaN; la edad desde el mínimo hasta el máximo de un
+  entero largo; y el encargo de cada tipo de línea, sin receta y con cada una) dicen lo mismo que con
+  cadena, también detrás de otro texto, y rechazan un búfer nulo;
+- la dirección de producción recompone 200 veces seguidas sin asignar memoria cuando lo que dice no
+  cambia, con el latón reunido que cambia por encima de lo que pide el acopio: en un acopio sin
+  encargos, y con un encargo a la espera y el equilibrio delegado;
+- el plano de fábrica dice en cada comprobación lo mismo que uno recién creado con la misma
+  selección y que la concatenación de siempre, en más de 70 comprobaciones con la ficha de cada
+  nodo, una tras otra, y sin ella: sin unidades; una prensa recién construida, con dos muestras de
+  telemetría y con más; prensa y empaquetadora en marcha; otra prensa parada por orden, con la que
+  el resumen cambia y la línea corta no; tres puestos manuales, dos que dan latón y uno que solo lo
+  consume, de modo que su vecino repetido es el primero; el muelle y las remesas recién concedidos,
+  con el paletizado en marcha y suspendido; la prensa sin hueco para su salida y la empaquetadora
+  sin material; la prensa ampliada con su ficha abierta, cuya máquina siguiente cuesta más, y al
+  máximo de máquinas; y dos cadenas limitadas a la vez. Lo que no cambia sigue siendo la misma
+  cadena, y un segundo refresco sin ciclo de por medio devuelve las mismas;
+- el plano de fábrica recompone 200 veces seguidas sin asignar memoria cuando lo que dice no cambia,
+  con la ficha de una prensa, de una empaquetadora, del muelle, de las remesas y de un puesto
+  manual, y sin ficha;
+- el taller dice en cada comprobación lo mismo que uno recién creado y que la concatenación de
+  siempre, en más de 50 comprobaciones: sin taller (oculto, también con la red en marcha); un taller
+  de fabricación de un guardado sin la autorización del servicio, con una máquina y con dos; el
+  servicio autorizado sin taller de fabricación, con él y con dos, la programación automática y un
+  grupo que entra en revisión y sale revisado; la programación suspendida con la revisión próxima,
+  vencida y el grupo averiado, reparado por orden; la camioneta averiada entre salidas dos veces y
+  reparada; sin rodamientos ni filtros con el déficit; y la programación reanudada. Pasa por cada
+  estado de cada activo, en singular y en plural, con cobertura y sin ella; lo que no cambia sigue
+  siendo la misma cadena, y un segundo refresco sin ciclo de por medio devuelve las mismas;
+- el taller recompone 200 veces seguidas sin asignar memoria cuando lo que dice no cambia, con un
+  grupo con la revisión vencida y con él en taller, y conserva sus filas;
+- el taller dice lo mismo que la concatenación de siempre también con lo que el catálogo no trae,
+  retocado por reflexión o por el guardado: una revisión a mitad de minuto, activos que piden solo
+  rodamientos o solo filtros (con la cobertura de la otra sin demanda), grupos con medio minuto, uno
+  y minuto y medio en taller, y un único activo;
+- el uso compuesto dice lo mismo que con cadena, en grupos y en vehículos, con negativos, límites
+  de redondeo y millones, también detrás de otro texto, y rechaza un búfer nulo;
+- el panel de recaptura dice en cada comprobación lo mismo que uno recién creado con las mismas
+  elecciones y que la concatenación de siempre, y propone la misma fuerza que la propuesta de
+  siempre, en 30 comprobaciones: sin enlace y con el sector en pie (oculto, solo los totales);
+  caído con la fuerza propuesta, sin fuerza, con una escuadra, con el plan deliberado y luego con
+  el inmediato y las mismas dos, con demasiadas escuadras y con la propuesta otra vez; sin
+  combustible y con la simulación detenida; una recaptura entera por el alistamiento (también a
+  mitad de minuto), la marcha, el asalto y la consolidación, con puntos de control contenidos; otra
+  caída, con la infestación creciendo y en su tope, un asalto rechazado y una operación suspendida;
+  y una partida guardada con cada total en singular, ocho asientos y dos asaltos rechazados, y luego
+  con dos asientos. Lo que no cambia sigue siendo la misma cadena, y un segundo refresco sin ciclo
+  de por medio devuelve las mismas;
+- el panel de recaptura dice lo mismo que la concatenación de siempre también con planes y
+  escuadras que el catálogo no trae: un plan sin autorizar, sin material, para una sola escuadra y
+  sin consolidación ni ruinas en servicio, que bate medio infectado por punto y pide potencias de
+  tres cifras; otro que consolida sin contener infiltraciones; una
+  escuadra tipo sin autorizar y otra, menos potente, la primera del catálogo; un sector con ocho
+  plazas, para llegar al tope del plan; una reserva que no alcanza para una escuadra más ni para la
+  fuerza; y el sector que cae otra vez en plena consolidación, con la fuerza aún en él;
+- el panel de recaptura recompone 200 veces seguidas sin asignar memoria cuando lo que dice no
+  cambia, con el sector en pie, caído con la fuerza propuesta, en el alistamiento, en el asalto y
+  en la consolidación con un asiento, y conserva sus cadenas;
+- la relación compuesta dice lo mismo que con cadena, con negativos, límites de redondeo, millones,
+  infinito y NaN, también detrás de otro texto, y rechaza un búfer nulo;
+- el panel de inteligencia dice en cada comprobación lo mismo que uno recién creado y que la
+  concatenación de siempre, en 54 comprobaciones: sin enlace (oculto); la fase dispersa el primer y
+  el segundo día; con el plan reforzado; con la amenaza doble y con la general justa en uno; con
+  media hora y con un minuto más de preaviso, y sin él; la fase de grupos con la horda dentro de
+  tres días, mañana y esta noche; la horda anunciada (también pequeña y de una sola oleada), en
+  curso, con un muerto y una infiltración, con varios, con heridos y sin muertos, y rechazada; un
+  registro archivado con un muerto y otro con infiltraciones, y otra horda archivada, con la que
+  baja de fila conservando su cadena; el plan suspendido; un pico anunciado, en curso, con un solo
+  contacto, con varios sectores elevados y terminado; un parte más y diez más, con cada parte que
+  baja de fila conservando su cadena; una carga con menos partes y sin hordas; cada total en uno y
+  en dos; y la fase final (también sin noche de horda programada, como tras cargar), la dispersa
+  en otro día, ninguna y una fase sin picos, que el catálogo no trae. Lo que no cambia sigue
+  siendo la misma cadena, y un segundo refresco sin ciclo de por medio devuelve las mismas;
+- el panel de inteligencia recompone 200 veces seguidas sin asignar memoria cuando lo que dice no
+  cambia, en la fase 1, con el plan reforzado, la víspera de una horda, con ella anunciada y en
+  curso, y con un pico anunciado y en curso, y conserva sus cadenas;
+- la composición de una fase y la estimación de una horda compuestas dicen lo mismo que con
+  cadena, en cada fase del catálogo y sin fase, con totales negativos, por debajo y por encima de
+  20, en la media decena y en los límites del entero, también detrás de otro texto, y rechazan un
+  búfer nulo;
+- el plan de trabajo con el que la composición mira si la carga cabe, reiniciado 800 veces para
+  repartos de todos los tamaños (de ninguno a todos los vehículos, con la cisterna, y de ninguna a
+  cuatro líneas de palés, cajas, repuestos, combustible y chatarra, por tierra y por aire), dice lo
+  mismo que un plan recién creado en cada vehículo y cada línea, aunque lo que queda de cada línea
+  traiga lo de otro reparto: cuando cabe y cuando no, por cada motivo (sin embalaje de convoy,
+  cantidad no entera, sin vehículo adecuado, peso y posiciones), y con combustible a granel;
+- la composición de palés y la de cajas sueltas dan el mismo número, los mismos vehículos y la
+  misma carga que la de antes, copiada tal cual en la prueba, en 500 situaciones seguidas sobre las
+  mismas listas: existencias de palés, cajas y repuestos en Base Central y en DIN, el parque de una
+  y del otro, vehículos en misión o en el taller, cupos por regla, carga suelta, topes por
+  artículo, listas de artículos más largas que los vectores de trabajo y de cero a doce palés o de
+  cero a cien cajas pedidos; con convoyes de palés, solo de carga suelta y vacíos;
+- componer 200 veces un convoy de palés de Base Central con un repuesto, otro de DIN y dos de cajas
+  sueltas (uno con más artículos que los vectores de trabajo) no asigna memoria una vez creadas
+  sus listas, y el panel de depósitos con palés que expedir recompone 200 veces sin asignar y
+  conserva sus cadenas;
+- el centro de operaciones dice en cada recomposición lo mismo que uno recién creado y que la
+  concatenación de antes, copiada tal cual en la prueba: sin partida, sin incidentes, con los
+  aleatorios suspendidos, sin datos de cadencia, en calma (con medias enteras y con decimales), con
+  la media y el último abierto, de uno a once incidentes abiertos con el coste cubierto y sin
+  cubrir, con un solo hombre a enfermería, con el plazo que corre hasta su última media hora y
+  vence, con efectos en vigor que cesan del medio, del principio y del final, con el diario que
+  crece por encima de sus seis filas y en otra partida de diario más corto; lo que no cambia es la
+  misma cadena, y los efectos que suben de fila y los asientos que bajan conservan la suya;
+- el centro de operaciones recompone 200 veces sin asignar memoria cuando lo que dice no cambia:
+  sin incidentes, en calma, con la media y el último abierto, suspendido, con cinco incidentes
+  abiertos cuyo coste no cubre Base Central y con efectos en vigor y el diario lleno;
+- el porcentaje, el código, el coste, la cantidad (con unidad y sin ella), lo que falta (de uno o
+  de varios artículos), el veredicto y el motivo de no poder ordenar (cubierto, sin cubrir, opción
+  no prevista y cerrado, frente a `CanChoose` de antes, copiado tal cual) y las consecuencias de
+  cada desenlace del catálogo compuestos dicen lo mismo que con cadena, también detrás de otro
+  texto, y rechazan un búfer nulo;
+- el factor de fatiga de cada nivel dice lo mismo que la concatenación de siempre y es la misma
+  cadena en cada llamada, y fuera de los niveles dice lo mismo; el objetivo de cada escuadra, en
+  cada nivel de fatiga, da el mismo número con partes que sin ellas y nombra la fatiga igual que
+  antes, con su valor del catálogo y con la misma cadena en todas las escuadras del nivel, salvo en
+  el nivel que no mueve la moral, que no la nombra;
+- la moral, con escuadras en cada nivel de fatiga, recompone 200 veces sin asignar memoria y
+  conserva sus cadenas, con la fatiga nombrada en las filas de escuadras y en la más baja de un
+  sector;
+- la hora compuesta dice lo mismo que `CampaignTime.ToString` en cada hora y minuto de un día, en
+  días de una a siete cifras y con segundos sueltos, también detrás de otro texto y con otras
+  culturas activas; y el reloj, ciclo a ciclo durante dos horas, muestra la hora de la partida,
+  solo asigna la cadena de cada hora nueva y dentro del minuto, también al cambiar la cadencia,
+  conserva la suya;
+- el plano de fábrica se redispone como lo hacía el código de antes y como uno recién creado en
+  veinte cambios de su estructura, al crecer y al menguar, con productores que comparten salida,
+  empates de baricentro entre recetas distintas y entre la misma, retornos, el muelle, las remesas,
+  un puesto manual que aparece y se va y un filtro de cadena; y con trece nodos, 200
+  redisposiciones seguidas no asignan memoria y lo dejan como estaba, con las mismas aristas;
+- el aviso de las horas que faltan para el hito dice lo que decía la concatenación en las cuatro
+  reformas, en décimas, centenas y miles y en cuatro culturas, conserva su cadena cuando la hora
+  cambia y el texto no, y un refresco en que solo avanzan las horas asigna solo las cadenas de los
+  textos que cambian; lo que falta para pagar la reforma dice lo que decía el lote de lo que falta
+  con ninguna, una o varias faltas, de menos de una unidad, de una, de varias y por debajo del
+  margen, y un refresco asigna solo las cadenas de los textos que cambian;
+- las filas de la cola de alertas dicen lo que componía el tablero en su último refresco durante
+  siete horas con dos alertas que elevan, se acusan, se repiten, callan, remiten, pasan de la hora
+  y cambian de regla al caer el sector, leídas al momento o minutos después sin refrescar y en
+  cualquier orden; la edad que no cambia conserva su cadena, y la cola va sin acuse primero, luego
+  por precedencia y por número; y refrescado cada minuto sin leer la cola, el tablero solo asigna
+  las cadenas de la banda, la cabecera y el resumen que cambian;
+- la línea de teletipo dice lo que decía con la hora de `string.Format` en días de una a cinco
+  cifras, a cualquier hora y minuto y con repeticiones de una a cinco cifras, en cuatro culturas;
+  la hora escrita en el búfer dice lo mismo que `CampaignTime.ToString`; escribir la línea en un
+  búfer con sitio no asigna, y `RadioFormatter.Format` asigna solo la línea;
+- los titulares y la hora de la bandeja de avisos dicen lo que decían con marcas repetidas, vacías,
+  sin cerrar, dobles, en mayúsculas, con espacios o casi iguales a una marca, y con horas de minutos
+  negativos a años, en cuatro culturas, y solo asignan la cadena que devuelven; y una obra que se
+  puede pagar un minuto y al siguiente no, durante cincuenta minutos, reabre el mismo aviso sin
+  rehacer su titular, con el estado, el rótulo y la cabecera de siempre, y cada barrido solo asigna
+  las cadenas de los textos que cambian;
+- el reconocimiento dice lo que decía la concatenación de antes durante tres días con patrullas
+  que tienen contacto, con el sector seleccionado, otro y ninguno: equipos en base, en misión, con
+  heridos, vacantes y sin hombres; la información en cada escalón, con su efecto y su plan; cada
+  motivo por el que una misión no sale, también con la campaña cerrada; misiones con y sin equipo,
+  con contactos y del plan; el diario y los totales. Lo que dice lo mismo conserva su cadena, y
+  recompuesto sin que cambie nada solo asigna lo que asignan las comprobaciones de sus misiones;
+- las líneas de un diario se componen una vez por entrada y se conservan mientras la entrada siga,
+  aunque entren otras por delante, el diario llegue a su tope, se muestren solo las primeras o dos
+  entradas digan lo mismo a la misma hora; lo olvidado se vuelve a componer, y recomponer sin
+  entradas nuevas no asigna. En el frente, durante casi dos días, las 118 entradas de la jefatura
+  y las 14 del reconocimiento conservan su línea al desplazarse, y cada línea dice lo que dice en
+  un frente recién creado;
+- el plan de apertura dice lo que decía la concatenación de antes y lo que dice un panel recién
+  creado: pendiente del enlace, en cada fase con su cuenta atrás en horas y minutos, con el
+  traspaso vencido a la espera de sus convoyes, y concluido; con hitos pendientes, en plazo, tarde
+  y fuera de plazo, y con el diario. Lo que dice lo mismo conserva su cadena, y cada minuto solo
+  asigna la cuenta atrás y lo que asigna la comprobación del requisito de la fase siguiente;
+- las líneas de diagnóstico, plantas y dirección del tablero dicen en cada paso lo que dicen un
+  panel recién creado y el tablero, con su alerta, y conservan su cadena sin asignar cuando dicen lo
+  mismo: el diagnóstico sin observar, despejado y con cuellos de botella; las plantas sin
+  autorizar, con horas, niveles, una reforma en obra, dos concluidas en la misma planta y otra
+  planta; la dirección sin autorizar, sin competencias, con obras, un acopio minuto a minuto hasta
+  su obra, las tres competencias y al retirarlas. El plano del tablero da en cada paso del plano de
+  fábrica los mismos estados, limitantes, recuentos, resumen y línea corta que el plano entero, sin
+  sus textos, y refrescado sin cambios no asigna;
+- los formatos de las tendencias componen lo que decían sus cadenas con 0 a 7 decimales, con y sin
+  unidad y con 8.000 valores, también en blanco, infinitos, con prefijo, a punto de redondear a
+  cero (±) y en los puntos medios de la décima; y la pestaña dice lo que decía la concatenación de
+  antes y lo que dice una recién creada durante diez días de muestras en cuatro resoluciones: con
+  comparación, cursor, marcas de hora y de día, alarmas, series con huecos y toda la ventana en
+  blanco, y el pronóstico sin umbral, con muestras insuficientes, sin riesgo, aproximándose y
+  rebasado, antes de la ventana y sin ajuste. Lo que dice lo mismo conserva su cadena, y
+  reconstruirla sin muestras nuevas no asigna;
+- el plan del planificador recalculado en sus búferes dice lo mismo, paso a paso, que uno recién
+  creado y que el contexto de cierres de antes, para cada artículo y diez cantidades (cero,
+  negativas, NaN, infinitas, fraccionarias y enormes), al empezar, con la base vacía y llena, con
+  rendimientos y velocidades cambiados, con los puestos parados, con todo autorizado y con la
+  cadena en espera de turno; lo recalcula sin asignar, y el panel, con el mismo plan y los mismos
+  textos. Una lista de cantidades se escribe como el lote que haría, con repetidos, ceros y en
+  cualquier orden, en las tres notaciones;
+- al conceder las autorizaciones de una en una, las obras que ya se ofrecían conservan su fila y
+  sus textos, y el panel MANDO dice lo mismo que uno recién creado; la prueba del panel que conserva
+  lo que dice compara ya cada obra consigo misma, no con la que ocupa su posición;
+- el gasto de cada escuadra pesada dice lo mismo que la concatenación de la base en cada sector,
+  mientras se dispara contra masas de distintos tamaños, con ninguna, una y dos escuadras del mismo
+  tipo y con miles de disparos; lo que dice lo mismo es la misma cadena, y formar una escuadra sin
+  disparos de por medio cambia el texto;
+- las filas de ARCHIVO dicen lo mismo que las de la 0.0.92 sin servicio de archivo, al archivar, tras un
+  fallo, con otra ranura, con autoguardado de segundos, minutos, horas, más de 99 horas o desactivado, y
+  con cada clase de arranque: campaña nueva, sin archivo previo, restaurada, desde el respaldo, archivo
+  ilegible e importada. Lo que dice lo mismo es la misma cadena, también la fecha de otro archivo en el
+  mismo segundo, y sin nada de por medio el panel no asigna. La semilla sale con sus 16 cifras
+  hexadecimales, y la duración compuesta dice lo mismo que `FormatDuration` en decenas de miles de valores;
+- el renglón LEGADO DE CAMPAÑA de una partida cargada dice minuto a minuto lo mismo que `LegacyLine`,
+  con el legado íntegro (una partida de la 0.0.64) y con daños (una de la 0.0.91 sin su doctrina),
+  sigue siendo la misma cadena mientras no cambia y releerlo no asigna; con otra partida, dice el
+  legado de esa;
+- un artículo que sale del manifiesto y vuelve recupera su fila con lo que tenía, el que se desplaza
+  conserva la suya, ni salir ni volver asigna, y el panel dice lo mismo que uno recién creado con el
+  artículo dentro y fuera. En el recorrido del panel de convoyes hay tantas filas de convoy como
+  convoyes a la vez y una por artículo del manifiesto, y la prueba del panel que conserva lo que dice
+  compara ya cada artículo y cada convoy consigo mismo, no con el que ocupa su posición;
+- el registro normaliza como siempre decenas de miles de partes y orígenes al azar, con blancos,
+  saltos y controles, `!` y `¡`, minúsculas con y sin tilde, pares sustitutos y textos que quedan
+  vacíos; el ya redactado es la misma cadena (o esa cadena con el punto final), y emitirlo, también
+  repetido, no asigna;
+- un parte redactado en un búfer es el mismo que con su texto como cadena en 20.000 textos al azar
+  de la misma clase, con su signo final (`?` o `:`) y sin él, y se publica con una sola cadena, la
+  suya, sin la copia que le ponía el punto final;
+- los partes de los convoyes dicen letra a letra, con su precedencia, lo que decían concatenados: la
+  salida, la llegada, la descarga con el puesto lleno, el regreso con lo que no cabe en Base Central,
+  la vía cortada y el despeje, la unidad sin gasóleo que sigue a remolque, el cambio de itinerario, el
+  transbordo que no almacena nada, el traslado y el repliegue de dos unidades juntas, y el convoy
+  reparado al llegar a un nudo, que reanuda la marcha desde su indicativo;
+- el búfer busca lo último compuesto en un tramo de lo anterior igual que `IndexOf` ordinal sobre la
+  cadena de antes, en listas vacías, con una parte, con varias, con mayúsculas y acentos, y con
+  trozos que solo encajan a medias; y rechaza cada argumento fuera de rango con su nombre;
+- el panel de la cadena de suministro dice también los totales de la Jefatura de Logística con su
+  cifra cada uno y en singular: una orden propia, un alta de orden, un ajuste, una política, un alta
+  de vehículo y una negativa; y nombra cada veto con el catálogo de su partida: el mismo panel, en
+  otra partida cuyo catálogo da otro indicativo al puesto vetado, dice el nuevo;
+- los topes compuestos dicen lo mismo que con cadena (enteros, decimales, millones y más), también
+  detrás de otro texto, y las versiones compuestas de la ficha rechazan un búfer nulo;
+- la jefatura de operaciones, la inteligencia y el reconocimiento dicen en cada ciclo lo mismo que un
+  frente recién creado, también con un sector débil, propuestas abiertas y una patrulla en curso, y
+  conservan sus textos cuando el frente recompone sin que ellos muestren nada nuevo;
+- la inteligencia dice minuto a minuto lo mismo que un frente recién creado durante el preaviso, la
+  horda y sus oleadas, y el pico, y fuera de las cuentas atrás conserva sus textos;
+- la tasa, las mayúsculas desde una posición y los lotes de artículos compuestos dicen lo mismo que
+  sus versiones con cadena (barrido de valores y notaciones, todos los artículos del catálogo, lotes
+  de uno y de tres, factores que dejan la cantidad en cero, negativos, enormes o NaN);
+- los puestos y los almacenes dicen en cada ciclo lo mismo que un panel recién creado y que la
+  concatenación de siempre, con puestos en curso y detenidos, ritmo y rendimiento por encima de 1,
+  un límite de existencias, depósitos llenos, secciones y las tres notaciones, y el texto que no
+  cambia sigue siendo la misma cadena. El bloqueo de cada artículo compuesto dice lo mismo que
+  `FacilityBlockText`, también con sección, y al quitar la última sección el depósito vacía su
+  texto de secciones;
+- los trozos y recortes del compositor, el porcentaje y la composición del parque y el lote de un
+  artículo compuestos dicen lo mismo que sus versiones con cadena (todos los artículos con cantidades
+  nulas, mínimas, enormes y las tres notaciones), y el lote valida como `Single`;
+- el tablero dice en cada ciclo lo mismo que uno recién creado y que el texto de cada panel de
+  logística, mientras se constituye la red, se obra y entra en servicio un depósito avanzado y se le
+  destaca un camión, y lo que no cambia sigue siendo la misma cadena;
+- el planificador dice en cada ciclo lo mismo que uno recién creado y que la concatenación de
+  siempre; en reposo no recalcula el plan, ni por un artículo que el plan no pide, y lo recalcula
+  por uno que pide, también fuera de un ciclo, por los turnos de una cadena, un rendimiento y una
+  autorización; sin pólvora ni chatarra nombra lo que falta;
+- el diagnóstico, el plano de fábrica y el tablero dicen minuto a minuto lo mismo que unos recién
+  creados y que las concatenaciones de siempre, mientras se acaban y vuelven los fulminantes, entra
+  una prensa nueva, se llena el depósito de su munición, se para el proveedor de latón y se acaban
+  a la vez el latón y los fulminantes: se ven frenos por material, por hueco y por orden, una línea
+  a la que le faltan dos entradas y otra a la que le llega la carga entre dos ciclos, el parte
+  vigente con su minuto, y lo que no cambia sigue siendo la misma cadena. Freno, freno
+  con su parte, recurso, recurso por clave y líneas compuestos dicen lo mismo que sus versiones
+  con cadena, en todos los frenos con artículos del catálogo, ninguno y uno de fuera, y con el
+  catálogo o sin él; porcentaje, ritmo, cantidad y cuenta, en valores límite;
+- el panel de combustible y el tablero dicen minuto a minuto lo mismo que unos recién creados y
+  que las concatenaciones de siempre, mientras baja el gasóleo, se cambia el régimen por orden, se
+  sube la reserva, se reconvierte la refinería con crudo y vuelve el gasóleo; cambian las
+  existencias, el balance, la autonomía, el régimen, la reserva, la refinería y las salidas, y lo
+  que no cambia sigue siendo la misma cadena. La línea del taller compuesta dice lo mismo que la de
+  siempre;
+- las horas del plano de fábrica, del combustible y de las plantas compuestas dicen lo mismo que
+  sus versiones con cadena (NaN, infinitos, negativos, cero negativo y los límites de cada
+  redondeo);
+- la tarjeta de una planta que pasa a otra al autorizar una línea anterior da los nombres de los
+  hitos de la planta que muestra, y el panel dice lo mismo que uno recién creado.
+- la cifra que lee la firma cambia exactamente cuando cambia su texto, en todos los formatos de
+  número del juego y en los ritmos con prefijo (barrido de valores con empates, límites y signos);
+- el combustible, el taller, las plantas y el plano de fábrica dicen lo mismo que unos recién
+  creados entre dos cifras enteras: litros que cruzan un empate, existencias y coberturas entre
+  piezas enteras, el progreso y la reforma en cada décima, y un horno gastado que termina de
+  calentarse;
+- el taller dice minuto a minuto lo mismo que uno recién creado, y habilita la revisión y ve si
+  alcanza el material igual que él, antes y después de revisar el grupo y con el material agotado
+  y repuesto; la reforma nombra cada artículo que falta mientras el latón baja desde una falta
+  ínfima hasta varios kilos; y los tramos de la barra del diagnóstico son los del panel recién
+  creado en cada minuto;
+- la línea del perímetro dice lo de siempre y lo mismo que una recién creada en cada escalón del
+  rendimiento, hasta «VEHÍCULOS AGOTÁNDOSE» y «PERÍMETRO AGOTADO»; sin la autorización, las salidas
+  dicen que van con gasóleo del alto mando; la línea del taller en el tablero escribe las
+  existencias fraccionarias por debajo; la ficha del plano reutiliza sus filas al soltar la línea y
+  volver a elegirla; con dos cuellos de botella, el que para más puestos va primero aunque se
+  encuentre después y, a igualdad de puestos, el de escalón más bajo aunque vaya detrás en el
+  catálogo; una línea en su tope nombra la salida que cubre; el avance de una planta cuenta hacia
+  el nivel siguiente; y el planificador escribe con prefijo desde el millón justo, como antes;
+- las cifras de cada estado del frente compuestas dicen lo mismo que sus versiones con cadena,
+  en barridos con los límites de cada redondeo, NaN, infinitos y negativos; y sus frases
+  (munición, aguante, evacuación, fatiga, guarnición, fortificación, integridad, efectos y plan de
+  reabastecimiento urgente), minuto a minuto mientras el frente combate y con valores de fuera de
+  la partida;
+- un código de campaña alterado se rechaza o da la partida intacta, carácter a carácter: 3000
+  alteraciones de una partida jugada y el barrido completo de un código corto y repetitivo, donde
+  el caso aparece;
+- la reserva de repuestos anota sus cuadrillas palabra por palabra como antes de componer la nota en
+  un búfer, con una y con dos líneas averiadas y con la recolección que da los insumos de la cola
+  entera aunque haya para un ciclo; dentro del plazo cuenta las cuadrillas sin anotarlas, el plazo
+  se guarda con la misma clave y, pasados 120 minutos, vuelve a anotar. Las dos pruebas pasan también
+  con el código anterior.
+- un número sin formato en `TextComposer` se escribe como en la concatenación: -0, NaN, infinitos,
+  extremos, el menor positivo, potencias de diez grandes y un barrido de minutos redondeados, en cinco
+  culturas;
+- los partes de la red de tránsito dicen palabra por palabra lo que decía la concatenación de
+  siempre: los de tres convoyes (salida, paso, llegada, regreso, posición, retraso, enlace
+  restablecido, aviso de amenaza y las incidencias de avería, contacto y reanudación, forzadas); los
+  del equipo de salvamento de ida, en los restos y de vuelta, también tras un ataque y tras una
+  trampa que lo hace replegarse sin carga y con bajas; los de un convoy que la red encuentra en plena
+  descarga y de otro retenido sin ruta a mitad de camino; y los del registro (el periódico, también
+  con un repetidor caído, sin noticias en sus dos niveles con su incidencia en el plano, contacto
+  restablecido, vía cortada y un repetidor instalado, caído y reparado), con unos noventa convoyes
+  más a un hospital mientras la actividad hostil tumba el repetidor. Las cuatro pruebas pasan también
+  con el código anterior;
+- un minuto sin partes no le cuesta memoria a la red, con el equipo de salvamento fuera y un convoy en
+  ruta (220 minutos sin partes en cuatro horas). Con el código anterior falla: el título de los restos,
+  72 B por minuto;
+- las salidas de las órdenes permanentes dan palabra por palabra los partes de antes: una orden para
+  un depósito avanzado, con la espera, el aviso de vencida a las 6 h y dos salidas con la formación de
+  sus convoyes (la primera con las cajas sueltas de Base Central, la segunda con palés), y dos
+  convoyes con escolta, con su formación y su aviso: uno con la suya elegida y ninguna más lista, que
+  avisa de escolta incompleta y no de salida sin escolta, y otro al que se suman dos; y un camión
+  blindado, que lleva carga y sale sin munición, no figura como escolta hasta que tiene la suya. Las
+  tres pruebas pasan también con el código anterior;
+- los partes y el libro de la Jefatura de Operaciones dicen palabra por palabra lo de antes: su
+  puesta en servicio, dos competencias delegadas, medidas del dispositivo y del repliegue, diez
+  propuestas de cinco clases (refuerzo, obra, rotación, repliegue del depósito y evacuación), el veto
+  del mando, tres propuestas sin objeto, dos valoraciones (una con un sector caído), el parte diario
+  con un sector en ámbar y otro perdido, con su tiempo en cada estado, y un parte inmediato; cada
+  medida, propuesta y valoración del libro es el parte que se dio. Una medida delegada que no se
+  puede cursar (el refuerzo sin su material en Base Central) queda en el libro con la razón de la
+  orden, y con bajas sin cubrir la Jefatura propone cubrirlas con la reserva, con las plazas y los
+  hombres en posición, y los partes de los dos días siguientes, con la amenaza multiplicada por 12,
+  nombran sus sectores como la concatenación de antes. Las tres pruebas pasan también con el código
+  anterior;
+- los partes de la guarnición dicen palabra por palabra lo que decía su concatenación: en cuatro días
+  con la amenaza multiplicada por 12 y después por 3, el estadillo, una ametralladora media formada,
+  en posición y replegada, la cobertura de un sector por orden y dieciocho de la automática con uno a
+  tres sectores (con la llegada en minutos y en horas), treinta y una incorporaciones de uno o dos
+  reemplazos, con y sin la plantilla completa, cuatro juntas de ascensos (dos con más de doce), cuatro
+  relaciones de bajas (dos con muertos, evacuados y leves, una solo con leves y otra sin bajas),
+  cuatro llegadas de los reemplazos del Alto Mando con su cabo y las altas que pasan a la reserva;
+  una pieza de mortero formada dice su marcha y su asentamiento; tres escuadras a las que llegan en
+  el mismo minuto reemplazos y heridos recuperados (de una partida guardada con esos hombres en
+  camino) dicen «1 REEMPLAZO Y 2 HERIDOS RECUPERADOS», «2 REEMPLAZOS Y 1 HERIDO RECUPERADO» y «2
+  HERIDOS RECUPERADOS», y dos hombres de la reserva con la misma alta, «2 HERIDOS RECUPERADOS
+  PASAN»; una escuadra que se repliega con un solo hombre dice «1 HOMBRE PASA», y los reemplazos del
+  Alto Mando con dos cabos, «(2 CABOS)»; dos relaciones de bajas de una partida guardada con esas
+  bajas dicen «1 MUERTO», «2 HERIDOS GRAVES EVACUADOS» y «1 HERIDO LEVE», y, sin muertos, «1 HERIDO
+  GRAVE EVACUADO» y «2 HERIDOS LEVES», con el punto entre clases. Las seis pruebas pasan también con
+  el código anterior, y una séptima comprueba que `AddMinutes` y `AddPostText` dan el mismo texto
+  que `Minutes` y `PostText`, en un barrido de minutos con los límites de cada forma (también en la
+  media hora que el redondeo y el formato resolverían distinto) y en todas las escuadras del
+  perímetro, la pieza de mortero incluida;
+- los partes del perímetro dicen palabra por palabra lo que decía su concatenación: en casi cuatro
+  días con la trinchera y los proyectores del parque construidos, la amenaza multiplicada por 6
+  durante 16 h, un día de calma, otro por 3 y otro de calma, el enlace, el material recibido, las dos
+  clases de posición construida, reparaciones, posiciones a menos de la mitad e inutilizadas, la
+  solidez perdida y recuperada, contactos a corta distancia con bajas y sin ellas, uno a distancia
+  con bajas, infiltraciones, oleadas de horda, los avisos de las escuadras y los partes de situación,
+  el último con HC en postura reforzada y CE en máxima (los tres primeros de cada clase, el primero y
+  el último de situación, y cuántos hay de cada una); con la amenaza por 4 hasta la primera
+  infiltración y después por 12 durante 36 h, la primera infiltración con bajas y sin ellas que deja
+  el control sin aviso, en riesgo de caída y perdido; las siete oleadas de la primera horda; la
+  infiltración que la fuerza de recaptura contiene mientras consolida PN («CONTENIDA EN PARTE POR LA
+  FUERZA DE RECAPTURA»), y la protección final de CE con una salva de 13 de las 16 granadas de la
+  pieza, renovada al terminar cada misión, que la deja escasa, silenciada y otra vez escasa tras la
+  reposición; la alambrada de la ribera oeste de PN dice cuánto sube la solidez de su acceso y la del
+  sector; con el mantenimiento automático de CE suspendido y la amenaza por 6, la posición de tiro y
+  el obstáculo inutilizados con los zapadores en marcha y con el mantenimiento suspendido, un
+  contacto que deja una posición fuera de servicio, otro sin daños, la infiltración por un acceso sin
+  posiciones en servicio y el parte de situación con una sola plaza sin cubrir, y, con el búnker del
+  estribo de PN inutilizado en una partida guardada y la amenaza por 0,1, los partes de situación
+  con «1 INUTILIZADA» y «1 CONTACTO». Las ocho pruebas pasan también con el código anterior; una
+  novena comprueba que los contactos recientes del mismo grupo guardan la misma cadena (con el
+  código anterior, cada uno la suya), y una décima, que `AddGroupText`, `AddNumber` y `TextComposer.Add(StringBuilder)` dan el
+  mismo texto que `GroupText`, `Number` y la cadena del `StringBuilder`, con cada clase de infectado y
+  sin clase en tamaños de −1 a 300, con cifras con medios y negativas, y con un búfer vacío, nulo, de
+  varios trozos y recortado;
+- los partes del centro de control de rutas y los rótulos que deja en el plano dicen palabra por
+  palabra lo que decía su concatenación: en tres días de red, con dos bloqueos en cola de los
+  zapadores y el segundo priorizado por el mando, las tres rutas de PN y las dos de AD cerradas hasta
+  aislarlos, un bloqueo despejado en una ruta que sigue cerrada, la reapertura del puente de PN y
+  avistamientos en la carretera de contención hasta la alerta de actividad hostil, los tres primeros
+  de cada clase (el parte de rutas con rutas cerradas y puestos sin ruta terrestre, «PN, AD»,
+  aparte) y cuántos hay de cada una; con el riesgo logístico a cero, todos los puestos empatan a
+  0 % y el parte da como mayor riesgo el primero, PN, con su camino, también con AD aislado. Las dos
+  pruebas pasan también con el código anterior, y una tercera comprueba que los avistamientos de una
+  misma ruta comparten su rótulo (con el código anterior, cada uno el suyo);
+- los partes del taller del parque dicen palabra por palabra lo que decía su concatenación: una
+  reparación y una revisión pedidas a mano, la segunda en cola hasta que queda libre el foso; una
+  reparación sin repuestos, en espera hasta que llegan; una reparación con revisión sin rodamientos
+  ni filtros, que aplaza la revisión; dos unidades paradas y tres con la revisión vencida en el
+  parte; la política automática con una unidad fuera de servicio, otra bajo el umbral y otra con la
+  revisión vencida, y la que entra por la revisión con el chasis al 80 % y lo repara de paso; dos
+  reparaciones a la vez en dos fosos, que recuperan más de un chasis entero en el parte («100 %+»), y
+  un parte con una unidad fuera de servicio en el parque y otra en el taller, que no cuenta; los tres
+  primeros de cada clase y cuántos hay de cada una. La prueba pasa también con el código anterior.
+
+En las cuatro de investigación y doctrina, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
+
+Además, cuarenta y una pruebas existentes comprueban algo más: los paneles de industria dicen con la otra
+notación lo mismo que uno recién creado y conservan la cadena tras un ciclo si no cambia; el tablero
+conserva tras un ciclo el resumen de puestos que no cambia y recompone con una orden; sus líneas de
+la red y del reciclaje dicen ciclo a ciclo lo mismo que la concatenación de siempre, con sobrecarga,
+apagón, gasóleo y remesas suspendidas y reanudadas, y la de la red también con líneas deslastradas
+(que es además sobrecarga) y con un grupo que quema gasóleo; la de almacenes, con dos depósitos en
+alerta; la de depósitos avanzados no abre la lista sin ninguno operativo, y la del puente aéreo no
+nombra aislados sin ninguno; la clave de un grupo electrógeno es la
+misma cadena en cada lectura, el motivo de espera del puente aéreo automático conserva su cadena en
+las evaluaciones siguientes, el ajuste de la jefatura logística sigue diciendo su motivo, la forma
+del monitor del frente se guarda y sigue al orden de las tarjetas, y los paneles de depósitos
+avanzados, puente aéreo y radio de tránsito conservan su texto al repetir el refresco. Los de la red
+eléctrica, la recogida de vainas y el muelle conservan el suyo y siguen el gasóleo, las vainas del
+patio y los palés en muelle cambiados fuera del ciclo. Las recompensas, la investigación, los
+contratos, las obras de vías, el gabinete y los incidentes no recomponen con un artículo o un
+contador que no leen (los incidentes siguen el combustible de su coste, el gabinete habilita una
+orden autorizada fuera de un ciclo, y las obras no recomponen mientras faltan las mismas unidades
+enteras), y el plano sigue los palés que lee su panel de convoyes después de recomponer por una capa
+sin él. Siete de órdenes permanentes, tiempo de combate y escoltas comparan el parte entero de la
+orden (por existencias, por servicio, por repuestos, por gasóleo, por tiempo de combate y vencida),
+el de formación de su convoy y los avisos de escolta, donde antes comparaban un trozo. El parte
+diario de la Jefatura de Operaciones nombra sus sectores como la concatenación de antes, también en
+un día sin nada que contar («TODOS EN VERDE»). Cinco de la red eléctrica y dos del gasóleo comparan
+el parte entero de la sobrecarga, el rearme, el deslastre y su fin, la subestación saturada, los
+grupos parados sin gasóleo o en la reserva de la flota, el gasóleo repuesto y el cupo del Alto Mando
+(con el enlace y con litros perdidos), los de la red con su precedencia y el cupo con su canal,
+donde antes buscaban un trozo; la del deslastre desconecta además dos líneas, que el parte nombra en
+el orden en que se construyeron. Tres de la guarnición comparan el parte entero del alta que devuelve
+un herido a su escuadra, el de su incorporación y el del alta que pasa a la reserva, el de la llegada
+de los reemplazos del Alto Mando con los desviados y el de la cobertura de un sector por orden, donde
+antes buscaban un trozo.
+
+En la suite sin cabeza, las fases 3, 4 y 5 (campaña 2) comprueban que refrescar sin cambios un panel ya
+compuesto no asigna memoria ni altera la partida, el reloj incluido. Los de líneas, salvamento,
+depósitos avanzados, puente aéreo, radio de tránsito, red eléctrica, recogida de vainas y muelle
+pueden estar ocultos si la partida aún no los tiene autorizados.
+
+La comprobación del parte de rendimiento de la 0.0.79 (escenario `Performance`) pedía que el parte
+nombrara las recolecciones en plural. Con exactamente una recolección en la ventana de 10 s el parte
+escribe «1 RECOLECCIÓN», y la comprobación fallaba, también en la base. Ahora acepta las dos formas.
+
+La comprobación de memoria de la respuesta de emergencia de la 0.0.82 (escenario `Emergency`) medía
+también la primera llamada de `EmergencyFeedback.Step`. Esa llamada puede preparar en el hilo medido
+lo que usa (4160 B en una suite completa con la máquina cargada, 0 B en otras), según el momento del
+compilador en segundo plano, y la comprobación fallaba a veces sin que cambiara nada. El escenario ya
+llamaba una vez a `Observe` antes de medir; ahora llama también a `Step` con 0 s, que no cambia nada.
+
+La comprobación del coste de los ajustes de la 0.0.71 (escenario `CommandSettings`) medía una sola tanda
+de 200.000 lecturas, que debían quedar por debajo de 200 ns cada una. Con el mismo código y la máquina
+en reposo, una tanda daba 120-170 ns o 210-350 ns según la ejecución, también en la base: la tanda
+puede correr antes de que el compilador optimice lo que lee. Ahora mide cinco tandas y se queda con la
+mejor, y cuenta la asignación de las cinco, que sigue en 0 B. En ocho ejecuciones seguidas da 130-145 ns.
+
+La comprobación de integridad del código de campaña de la 0.0.83 (escenario `Transfer`) pedía que se
+rechazara cada uno de 240 caracteres cambiados al azar. Pero DEFLATE admite a veces otro código para
+el mismo documento: el carácter cambiado lleva una referencia hacia atrás a otra copia de los mismos
+bytes, y la partida sale intacta, con su CRC. Con el número de versión de esta rama dentro de la
+partida, uno de los 240 cae en ese caso y la comprobación fallaba sin que la partida cambiara. Ahora
+un carácter alterado pasa solo si el código se rechaza o si da el documento original carácter a
+carácter, y la línea del escenario cuenta aparte los que dan la misma partida.
+
+La comprobación del coste de la recuperación de la 0.0.92 (escenario `Absence`) pide que ningún
+cuadro de la recuperación pase de 60 ms, y deja fuera los cuadros con una recolección completa del
+montón. Tras la suite entera, el montón guarda la basura de los escenarios anteriores (unos 160-210 MB,
+con 2,3 MB vivos en la base y en esta versión), y la pausa de una recolección parcial llevaba un
+cuadro a 60-69 ms, también en la base sola: 68,6 ms en la 0.0.92, con una recolección de la
+generación 1 en ese cuadro, 60,4 ms en la 0.0.93 y 62,4 ms en la 0.0.94. Ejecutado solo, el
+escenario no pasa de 27 ms en la base ni en esta versión. Ahora descuenta también la pausa de las
+recolecciones parciales, y su línea dice la mayor.
+
+Dos pruebas de esta versión siguen los cambios de la 0.0.86: sin muelle, la orden de palés espera
+«SIN CAJAS DE LOS CALIBRES…» con el polvorín vacío, y el mapa de rutas se abre con la autorización
+del centro de rutas, que ya no sigue al muelle.
+
+Con las 0.0.87 y 0.0.88 de la base: la prueba de los motivos de espera de las órdenes deja PN con 2
+cajas de 9MM para que la orden venza con el llenado por días de consumo, y la puerta del repliegue
+firma también el máximo de la campaña, su hora, su punto culminante y lo que otros servicios
+ingresarán al repliegue, que el panel lee desde la 0.0.88. La prueba del panel del repliegue lo
+comprueba con cada uno restaurado fuera de un ciclo.
+
+Con la 0.0.89 de la base, que también recorre sin asignar el registro de modificadores y los
+contadores de campaña para su inspección horaria: el registro conserva su lista ordenada de
+fuentes con sus efectos, que recorren las sumas y ahora también la inspección, y sigue sin copiar
+los efectos de una fuente que vuelve a aplicarse sin cambios; los contadores llevan la lista de
+claves en orden de alta de la base junto a su revisión y sus lecturas.
+
+Con la 0.0.91 de la base, que también deja de copiar los efectos de una fuente que vuelve a
+aplicarse sin cambios y precalcula las claves de capacidad de cada familia de almacenamiento: se
+conserva lo de este trabajo, que ya hace las dos cosas. El panel de munición compone sus textos
+como aquí y suma la tabla de rendimiento por calibre de la base; su forma cuenta también las
+escuadras pesadas, como la de la base. La prueba de la base que mira el gasto del sector después
+de un disparo fuera de un ciclo lo mira al pasar el minuto, porque el frente recompone en el minuto
+o por una orden. Las 11 pruebas nuevas de la base pasan; solo esa cambia.
+
+Con la 0.0.92 de la base (progreso fuera de línea): la pestaña ARCHIVO compone sus filas como aquí
+y suma la fila RÉGIMEN DE AUSENCIA de la base; su parte de ausencia dice, como en la base, si el
+cómputo sigue en curso y si hay parte que volver a abrir. La prueba de ARCHIVO compara ya con las
+filas de la 0.0.92. Las 9 pruebas nuevas de la base pasan, y la base no mueve las líneas de coste de
+la tabla (como mucho 0,3 B) ni el escenario de estrés.
+
+Con la 0.0.93 de la base (auditoría de persistencia y migración): el parte de migración de la pestaña
+ARCHIVO escribe sus renglones como en la base, con la ayuda `Row`, que este trabajo había quitado al
+componer las filas. Las 15 pruebas nuevas de la base pasan, y la base tampoco mueve las líneas de
+coste (como mucho 0,1 B) ni el escenario de estrés.
+
+Con la 0.0.94 de la base (pulido final de textos militares): los textos compuestos de este trabajo
+dicen lo que dice ahora la base. Los millares van con espacio en la munición, los honores, el plano
+estratégico, los contratos y la notación completa del formateador; el signo de porcentaje va separado
+en el formateador (también «--- %»), los modificadores, MANDO, la dirección de producción, el muelle,
+las estaciones manuales, el tablero y los depósitos; y salen «MÁX.» y «−MÁX.», «N.º», «LLEGADA» en
+vez de ETA, «MÍN.» y «MÁX.» en las tendencias, «EXISTENCIAS» en vez de STOCK, el calibre «7.62MM» y
+la marca «■» de las fases hechas del plan de apertura. Las pruebas que rehacen el texto de la base lo
+rehacen como la 0.0.94, y las de este trabajo siguen a la base en la orden AMX (antes AMP) y en los
+códigos que salen de las letras de su nombre. La línea de diagnóstico del tablero ya pasa de los 128
+caracteres con que empieza el búfer de un panel, que crece una vez: su prueba empieza con búfer de
+sobra. La base tampoco mueve las líneas de coste (como mucho 0,1 B) ni el escenario de estrés.
+
+Con la 0.0.95 de la base (escenario y dificultad seleccionable): el panel del repliegue compone como
+aquí el escenario de la campaña siguiente y la etiqueta de escenario de cada expediente; la amenaza,
+la fase siguiente con el adelanto del escenario; y el plan de apertura, la leyenda del apoyo recortada
+por el escenario, con el mismo texto que la ayuda `Legend` de la base. Las puertas del repliegue y de
+la amenaza vigilan también el escenario y su adelanto. Las 16 pruebas nuevas de la base pasan sin
+cambios. La base sube la línea de la partida completa: de 123,4 a 182,9 B por ciclo en la base, y de
+37,9 a 60,6 con este trabajo; la reserva de repuestos sin asignar de más (arriba) la deja en 56,7,
+los partes de la red de tránsito en un búfer (arriba), en 54,5, y las salidas de las órdenes
+permanentes en un búfer (arriba), en 50,6; el resto de la subida sigue a la trayectoria nueva de la partida, con más salidas de convoy y órdenes en
+el tramo medido. Las demás líneas se mueven como mucho 2,1 B.
+
+Suite sin cabeza: 875/875 conformes.
+
 ## 0.0.95: Escenario y dificultad seleccionable
 
 - **Escenarios de campaña** (`scenarios.json`, `Data.ScenarioCatalog`, `ScenarioValidator`):

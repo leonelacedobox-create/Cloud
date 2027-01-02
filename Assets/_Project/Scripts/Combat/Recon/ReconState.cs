@@ -9,6 +9,7 @@ using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -680,14 +681,23 @@ namespace Retaguardia.Combat.Recon
         }
 
         /// <summary>Hasta cuándo sigue la información del sector en su escalón actual ("AL DÍA HASTA D+2 02:00").</summary>
-        public string UntilText(SectorIntel i)
+        public string UntilText(SectorIntel i) => Until(i, out double v, out long until) ? LevelText(v) + " HASTA " + When(until) : string.Empty;
+
+        /// <summary>El mismo texto que <see cref="UntilText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public TextComposer AddUntilText(TextComposer into, SectorIntel i)
+            => Until(i, out double v, out long until) ? ThreatState.AddWhen(into.Add(LevelText(v)).Add(" HASTA "), until) : into;
+
+        /// <summary>El valor de la información del sector y el minuto en que baja de escalón; falso si no hay nada que contar.</summary>
+        private bool Until(SectorIntel i, out double v, out long until)
         {
-            if (i == null || i.ObservedAt < 0 || Section == null) return string.Empty;
-            double v = i.Value(Now, Section.Validity);
-            if (v <= 1e-9) return string.Empty;
+            v = 0;
+            until = 0;
+            if (i == null || i.ObservedAt < 0 || Section == null) return false;
+            v = i.Value(Now, Section.Validity);
+            if (v <= 1e-9) return false;
             double floor = v >= CurrentAt - 1e-9 ? CurrentAt : v >= RecentAt - 1e-9 ? RecentAt : 0;
-            long until = i.ObservedAt + (long)Math.Floor(Section.Validity * 60.0 * (1 - floor / Math.Max(1e-9, i.Quality)));
-            return LevelText(v) + " HASTA " + When(until);
+            until = i.ObservedAt + (long)Math.Floor(Section.Validity * 60.0 * (1 - floor / Math.Max(1e-9, i.Quality)));
+            return true;
         }
 
         // ---------------------------------------------------------------- Persistencia

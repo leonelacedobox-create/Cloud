@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
 using Retaguardia.Combat.Alerts;
 using Retaguardia.Combat.Ammunition;
 using Retaguardia.Combat.Endurance;
@@ -13,6 +11,7 @@ using Retaguardia.Combat.Perimeter;
 using Retaguardia.Combat.Threat;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data.Definitions;
 
@@ -29,6 +28,9 @@ namespace Retaguardia.Combat.Operations
         public const string SystemId = "cmb.operations";
 
         private FrontOperationsState _state;
+
+        // Texto y motivo de la medida que se cursa o se propone (0.0.96): los compone FrontOperationsActions.Want.
+        private TextComposer _text, _reason;
 
         public override string Id => SystemId;
 
@@ -73,9 +75,10 @@ namespace Retaguardia.Combat.Operations
             _state.Assessment = _state.Pending;
             _state.PendingSince = now;
             _state.Touch();
-            Report(LogChannel.Combat, Precedence.Routine, "JEFATURA DE OPERACIONES EN SERVICIO: VALORACIÓN DE LA TENSIÓN DE LOS " + _state.Sectors.Count
-                + " SECTORES CADA MINUTO, MEDIDAS Y PROPUESTAS AL MANDO CADA 30 MIN Y PARTE DIARIO DE OPERACIONES A LAS 0600. FRENTE " + _state.AssessmentName(_state.Assessment)
-                + " (ÍNDICE " + _state.Index + "). COMPETENCIAS DELEGABLES: DISPOSITIVO, FUERZAS, OBRAS Y REPLIEGUE; NINGUNA DELEGADA.");
+            TextComposer t = Draft().Add("JEFATURA DE OPERACIONES EN SERVICIO: VALORACIÓN DE LA TENSIÓN DE LOS ").Add(_state.Sectors.Count)
+                .Add(" SECTORES CADA MINUTO, MEDIDAS Y PROPUESTAS AL MANDO CADA 30 MIN Y PARTE DIARIO DE OPERACIONES A LAS 0600. FRENTE ");
+            Report(LogChannel.Combat, Precedence.Routine, _state.AddAssessmentName(t, _state.Assessment).Add(" (ÍNDICE ").Add(_state.Index)
+                .Add("). COMPETENCIAS DELEGABLES: DISPOSITIVO, FUERZAS, OBRAS Y REPLIEGUE; NINGUNA DELEGADA."));
         }
 
         // ---------------------------------------------------------------- Tensión
@@ -190,8 +193,10 @@ namespace Retaguardia.Combat.Operations
             Context.Counters.Increment(CombatCounters.AssessmentChanges);
             FrontAssessmentDefinition d = _state.Catalog.AssessmentOf(level);
             SectorOperations w = _state.Worst;
-            string text = "VALORACIÓN DEL FRENTE: " + _state.AssessmentName(level) + " (ANTES " + _state.AssessmentName(before) + "), ÍNDICE " + _state.Index
-                + (w != null ? ". SECTOR MÁS COMPROMETIDO: " + w.Callsign + " (" + w.Tension + ": " + _state.Breakdown(w) + ")" : string.Empty) + ".";
+            // 0.0.96: el texto se compone en el búfer del sistema; el libro y el registro comparten su única cadena.
+            TextComposer t = _state.AddAssessmentName(_state.AddAssessmentName(Draft().Add("VALORACIÓN DEL FRENTE: "), level).Add(" (ANTES "), before).Add("), ÍNDICE ").Add(_state.Index);
+            if (w != null) _state.AddBreakdown(t.Add(". SECTOR MÁS COMPROMETIDO: ").Add(w.Callsign).Add(" (").Add(w.Tension).Add(": "), w).Add(')');
+            string text = t.Add('.').ToString();
             _state.Record(now, OperationsEntryKind.Assessment, text);
             Precedence p = d != null ? d.Precedence : Precedence.Routine;
             if (level < before && p > Precedence.Routine) p = Precedence.Routine;
@@ -295,7 +300,6 @@ namespace Retaguardia.Combat.Operations
                 Measures = _state.DayMeasures, Proposals = _state.DayProposals, Open = _state.OpenCount, Alerts = _state.DayAlerts,
             };
             OperationsReportRow worstRow = null;
-            var sectors = new StringBuilder();
             for (int i = 0; i < _state.Sectors.Count; i++)
             {
                 SectorOperations s = _state.Sectors[i];
@@ -314,33 +318,28 @@ namespace Retaguardia.Combat.Operations
                 r.Killed += row.Killed;
                 r.Wounded += row.Wounded;
                 if (worstRow == null || row.MeanTension > worstRow.MeanTension) worstRow = row;
-                if (row.Minutes[1] + row.Minutes[2] + row.Minutes[3] > 0 || row.Status != SectorStatus.Green)
-                {
-                    if (sectors.Length > 0) sectors.Append(", ");
-                    sectors.Append(row.Callsign).Append(' ').Append(StatusWord(row.Status));
-                    string time = Hours(row.Minutes[1], "ÁMBAR") + Hours(row.Minutes[2], "ROJO") + Hours(row.Minutes[3], "CAÍDO");
-                    if (time.Length > 0) sectors.Append(" (").Append(time.Substring(0, time.Length - 2)).Append(')');
-                }
             }
 
             r.Worst = worstRow != null ? worstRow.Callsign : string.Empty;
-            var sb = new StringBuilder(immediate ? "PARTE INMEDIATO DE OPERACIONES " : "PARTE DIARIO DE OPERACIONES ").Append(ThreatState.When(now)).Append(": FRENTE ")
-                .Append(_state.AssessmentName(r.Assessment)).Append(", ÍNDICE ").Append(r.Index);
-            if (r.Previous >= 0) sb.Append(" (HACE 24 H ").Append(r.Previous).Append(", ").Append(FrontOperationsState.Trend(r.Index, r.Previous)).Append(')');
-            sb.Append(". CONSUMO: ").Append(FrontOperationsState.Count(r.Fired)).Append(" DISPAROS Y ").Append(FrontOperationsState.Count(r.Boxes)).Append(" CAJAS DE LOS DEPÓSITOS")
-                .Append(". CONTACTOS ").Append(r.Contacts).Append(" (").Append(r.Close).Append(" A CORTA DISTANCIA), ").Append(FrontOperationsState.Count(r.Infected)).Append(" INFECTADOS ABATIDOS")
-                .Append(". BAJAS: ").Append(r.Killed).Append(r.Killed == 1 ? " MUERTO Y " : " MUERTOS Y ").Append(r.Wounded).Append(r.Wounded == 1 ? " HERIDO" : " HERIDOS")
-                .Append(". ALERTAS: ").Append(r.Alerts);
-            if (r.Falls > 0) sb.Append(". SECTORES PERDIDOS: ").Append(r.Falls);
-            sb.Append(". SECTORES: ").Append(sectors.Length > 0 ? sectors.ToString() : "TODOS EN VERDE");
-            if (worstRow != null && worstRow.MeanTension > 0) sb.Append(". MÁS COMPROMETIDO: ").Append(worstRow.Callsign).Append(" (TENSIÓN MEDIA ").Append(worstRow.MeanTension).Append(", MÁXIMA ").Append(worstRow.MaxTension).Append(')');
-            sb.Append(". JEFATURA: ").Append(r.Measures).Append(r.Measures == 1 ? " MEDIDA, " : " MEDIDAS, ").Append(r.Proposals).Append(r.Proposals == 1 ? " PROPUESTA" : " PROPUESTAS");
-            if (r.Open > 0) sb.Append(", ").Append(r.Open).Append(r.Open == 1 ? " PENDIENTE DEL MANDO" : " PENDIENTES DEL MANDO");
-            sb.Append('.');
-            r.Text = sb.ToString();
+            // 0.0.96: el parte se compone en el búfer del sistema (los sectores, en una segunda pasada por las filas) y se
+            // guarda con una sola cadena, la que se publica; la anotación del libro, igual.
+            TextComposer sb = ThreatState.AddWhen(Draft().Add(immediate ? "PARTE INMEDIATO DE OPERACIONES " : "PARTE DIARIO DE OPERACIONES "), now).Add(": FRENTE ");
+            _state.AddAssessmentName(sb, r.Assessment).Add(", ÍNDICE ").Add(r.Index);
+            if (r.Previous >= 0) sb.Add(" (HACE 24 H ").Add(r.Previous).Add(", ").Add(FrontOperationsState.Trend(r.Index, r.Previous)).Add(')');
+            FrontOperationsState.AddCount(FrontOperationsState.AddCount(sb.Add(". CONSUMO: "), r.Fired).Add(" DISPAROS Y "), r.Boxes).Add(" CAJAS DE LOS DEPÓSITOS");
+            FrontOperationsState.AddCount(sb.Add(". CONTACTOS ").Add(r.Contacts).Add(" (").Add(r.Close).Add(" A CORTA DISTANCIA), "), r.Infected).Add(" INFECTADOS ABATIDOS");
+            sb.Add(". BAJAS: ").Add(r.Killed).Add(r.Killed == 1 ? " MUERTO Y " : " MUERTOS Y ").Add(r.Wounded).Add(r.Wounded == 1 ? " HERIDO" : " HERIDOS");
+            sb.Add(". ALERTAS: ").Add(r.Alerts);
+            if (r.Falls > 0) sb.Add(". SECTORES PERDIDOS: ").Add(r.Falls);
+            AddSectors(sb.Add(". SECTORES: "), r);
+            if (worstRow != null && worstRow.MeanTension > 0) sb.Add(". MÁS COMPROMETIDO: ").Add(worstRow.Callsign).Add(" (TENSIÓN MEDIA ").Add(worstRow.MeanTension).Add(", MÁXIMA ").Add(worstRow.MaxTension).Add(')');
+            sb.Add(". JEFATURA: ").Add(r.Measures).Add(r.Measures == 1 ? " MEDIDA, " : " MEDIDAS, ").Add(r.Proposals).Add(r.Proposals == 1 ? " PROPUESTA" : " PROPUESTAS");
+            if (r.Open > 0) sb.Add(", ").Add(r.Open).Add(r.Open == 1 ? " PENDIENTE DEL MANDO" : " PENDIENTES DEL MANDO");
+            r.Text = sb.Add('.').ToString();
             _state.AddReport(r);
             _state.TotalReports++;
-            _state.Record(now, OperationsEntryKind.Report, (immediate ? "PARTE INMEDIATO " : "PARTE DIARIO ") + ThreatState.When(now) + ": FRENTE " + _state.AssessmentName(r.Assessment) + ", ÍNDICE " + r.Index + ".");
+            TextComposer entry = ThreatState.AddWhen(Draft().Add(immediate ? "PARTE INMEDIATO " : "PARTE DIARIO "), now).Add(": FRENTE ");
+            _state.Record(now, OperationsEntryKind.Report, _state.AddAssessmentName(entry, r.Assessment).Add(", ÍNDICE ").Add(r.Index).Add('.').ToString());
             Context.Counters.Increment(CombatCounters.OperationsReports);
             if (!immediate) Cut(false);
             FrontAssessmentDefinition d = _state.Catalog.AssessmentOf(r.Assessment);
@@ -358,7 +357,31 @@ namespace Retaguardia.Combat.Operations
             }
         }
 
-        private static string Hours(int minutes, string label) => minutes > 0 ? GarrisonState.Minutes(minutes) + " EN " + label + ", " : string.Empty;
+        /// <summary>
+        /// "HC ÁMBAR (3.5 H EN ÁMBAR, 40 MIN EN ROJO), ZI CAÍDO (…)" con los sectores que no pasaron el día en verde;
+        /// "TODOS EN VERDE" si ninguno (0.0.96: antes en un StringBuilder, con el tiempo de cada uno concatenado).
+        /// </summary>
+        private static TextComposer AddSectors(TextComposer into, OperationsReport r)
+        {
+            int start = into.Length;
+            for (int i = 0; i < r.RowList.Count; i++)
+            {
+                OperationsReportRow row = r.RowList[i];
+                if (row.Minutes[1] + row.Minutes[2] + row.Minutes[3] <= 0 && row.Status == SectorStatus.Green) continue;
+                if (into.Length > start) into.Add(", ");
+                into.Add(row.Callsign).Add(' ').Add(StatusWord(row.Status));
+                int open = into.Length;
+                AddTime(AddTime(AddTime(into.Add(" ("), row.Minutes[1], "ÁMBAR"), row.Minutes[2], "ROJO"), row.Minutes[3], "CAÍDO");
+                if (into.Length == open + 2) into.Truncate(open);
+                else into.Truncate(into.Length - 2).Add(')');
+            }
+
+            return into.Length > start ? into : into.Add("TODOS EN VERDE");
+        }
+
+        /// <summary>"3.5 H EN ÁMBAR, " (nada si el sector no pasó tiempo en ese estado).</summary>
+        private static TextComposer AddTime(TextComposer into, int minutes, string label)
+            => minutes > 0 ? GarrisonState.AddMinutes(into, minutes).Add(" EN ").Add(label).Add(", ") : into;
 
         // ---------------------------------------------------------------- Medidas
 
@@ -372,7 +395,7 @@ namespace Retaguardia.Combat.Operations
                 int arg;
                 if (FrontOperationsActions.Want(_state, Context, p.Sector, p.Measure, now, out arg) && arg == p.Arg) continue;
                 _state.Close(p, ProposalStatus.Lapsed, now, "YA NO PROCEDE");
-                _state.Record(now, OperationsEntryKind.Lapsed, "PROPUESTA " + p.Number + " SIN OBJETO: " + p.Text + ".");
+                _state.Record(now, OperationsEntryKind.Lapsed, Draft().Add("PROPUESTA ").Add(p.Number).Add(" SIN OBJETO: ").Add(p.Text).Add('.').ToString());
             }
 
             for (int i = 0; i < _state.Sectors.Count; i++)
@@ -398,21 +421,24 @@ namespace Retaguardia.Combat.Operations
 
             s.VetoUntil = now + FrontOperationsState.VetoMinutes;
             _state.TotalVetoes++;
-            _state.Record(now, OperationsEntryKind.Veto, "VETO DEL MANDO: POSTURA " + PerimeterState.Label(s.Front.Posture) + " EN " + s.Callsign
-                + " FIJADA POR EL PUESTO DE MANDO; LA JEFATURA NO LA TOCA HASTA " + ThreatState.When(s.VetoUntil) + ".");
+            TextComposer t = Draft().Add("VETO DEL MANDO: POSTURA ").Add(PerimeterState.Label(s.Front.Posture)).Add(" EN ").Add(s.Callsign)
+                .Add(" FIJADA POR EL PUESTO DE MANDO; LA JEFATURA NO LA TOCA HASTA ");
+            _state.Record(now, OperationsEntryKind.Veto, ThreatState.AddWhen(t, s.VetoUntil).Add('.').ToString());
         }
 
         private void Decide(SectorOperations s, OperationsMeasure m, long now, in TickContext tick)
         {
             int arg;
-            string text, reason;
             if (!FrontOperationsActions.Want(_state, Context, s, m, now, out arg)) return;
             if (now < s.Next[(int)m]) return;
             OperationsProposal open = _state.OpenOf(s, m);
             bool delegated = _state.Delegates(m);
             // Sin nada que cursar ni que proponer no se compone ningún texto.
             if (!delegated && (open != null || _state.OpenCount >= FrontOperationsState.OpenCap)) return;
-            FrontOperationsActions.Want(_state, Context, s, m, now, out arg, out text, out reason);
+            // 0.0.96: el texto y el motivo se componen en los búferes del sistema; cada anotación y cada parte, en el suyo, y el
+            // libro y el registro comparten su única cadena.
+            TextComposer text = _text ??= new TextComposer(96), reason = _reason ??= new TextComposer(128);
+            FrontOperationsActions.Want(_state, Context, s, m, now, out arg, text, reason);
             if (delegated)
             {
                 string result;
@@ -423,23 +449,25 @@ namespace Retaguardia.Combat.Operations
                 {
                     _state.CountMeasure(m);
                     Context.Counters.Increment(CombatCounters.OperationsMeasures);
-                    string line = "MEDIDA DE LA JEFATURA (" + FrontOperationsState.DelegationName((FrontDelegation)FrontOperationsState.DelegationOf(m)) + "): " + text + ". MOTIVO: " + reason + ".";
+                    string line = Draft().Add("MEDIDA DE LA JEFATURA (").Add(FrontOperationsState.DelegationName((FrontDelegation)FrontOperationsState.DelegationOf(m))).Add("): ")
+                        .Add(text).Add(". MOTIVO: ").Add(reason).Add('.').ToString();
                     _state.Record(now, OperationsEntryKind.Measure, line);
                     Report(LogChannel.Combat, Precedence.Routine, line);
                 }
                 else if (result.Length > 0)
                 {
                     _state.TotalRefused++;
-                    _state.Record(now, OperationsEntryKind.Refused, "MEDIDA NO CURSADA: " + text + ": " + result + ".");
+                    _state.Record(now, OperationsEntryKind.Refused, Draft().Add("MEDIDA NO CURSADA: ").Add(text).Add(": ").Add(result).Add('.').ToString());
                 }
 
                 return;
             }
 
             if (open != null || _state.OpenCount >= FrontOperationsState.OpenCap) return;
-            OperationsProposal p = _state.Propose(s, m, arg, text, reason, now);
+            OperationsProposal p = _state.Propose(s, m, arg, text.ToString(), reason.ToString(), now);
             Context.Counters.Increment(CombatCounters.OperationsProposals);
-            string say = "PROPUESTA " + p.Number + " AL MANDO: " + text + ". MOTIVO: " + reason + ". APROBAR O DESESTIMAR EN LA JEFATURA DE OPERACIONES.";
+            string say = Draft().Add("PROPUESTA ").Add(p.Number).Add(" AL MANDO: ").Add(text).Add(". MOTIVO: ").Add(reason)
+                .Add(". APROBAR O DESESTIMAR EN LA JEFATURA DE OPERACIONES.").ToString();
             _state.Record(now, OperationsEntryKind.Proposal, say);
             Report(LogChannel.Combat, m == OperationsMeasure.Evacuate || m == OperationsMeasure.DepotLift ? Precedence.Priority : Precedence.Routine, say);
         }

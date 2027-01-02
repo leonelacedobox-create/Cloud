@@ -1,9 +1,11 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using Retaguardia.Core;
 using Retaguardia.Core.Numerics;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -62,7 +64,9 @@ namespace Retaguardia.Presentation
 
         private readonly List<SupplyRow> _supply = new List<SupplyRow>();
         private readonly List<Bottleneck> _bottlenecks = new List<Bottleneck>();
-        private readonly StringBuilder _sb = new StringBuilder();
+        // 0.0.96: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa.
+        private readonly TextComposer _text = new TextComposer();
+        private readonly RefreshGate _gate = new RefreshGate();
 
         public IReadOnlyList<KpiTile> Kpis => _kpis;
 
@@ -135,9 +139,8 @@ namespace Retaguardia.Presentation
         /// <summary>Hay unidades detenidas o limitantes en el plano.</summary>
         public bool FactoryAlert { get; private set; }
 
-        private readonly FactoryFlowModel _factory = new FactoryFlowModel();
-
-        private readonly PlantsModel _plants = new PlantsModel();
+        // Solo el resumen (0.0.96): el cuadro de mando lee la línea corta, los detenidos y los limitantes.
+        private readonly FactoryFlowModel _factory = new FactoryFlowModel(true);
 
         /// <summary>"PLANTAS: NIVEL MEDIO 12 · REFORMAS DISPONIBLES 2 · EN REFORMA 1" (0.0.21); vacío sin plantas visibles.</summary>
         public string PlantsText { get; private set; } = string.Empty;
@@ -161,15 +164,11 @@ namespace Retaguardia.Presentation
         /// <summary>Revisión vencida, avería o revisiones sin material.</summary>
         public bool WorkshopAlert { get; private set; }
 
-        private readonly DiagnosticsModel _diagnostics = new DiagnosticsModel();
-
         /// <summary>"DIAGNÓSTICO: UTILIZACIÓN 78% · LATÓN FRENA 3 LÍNEAS · AMPLIAR FUN-1 EN 2 MÁQUINAS" (0.0.24); vacío sin líneas.</summary>
         public string DiagnosisText { get; private set; } = string.Empty;
 
         /// <summary>Hay un cuello de botella principal en las líneas.</summary>
         public bool DiagnosisAlert { get; private set; }
-
-        private readonly DirectorateModel _directorate = new DirectorateModel();
 
         /// <summary>"DIRECCIÓN: ÓRDENES · OBRAS · EQUILIBRIO · 12 ÓRDENES · 4 OBRAS" (0.0.25); vacío antes de constituirse.</summary>
         public string DirectorateText { get; private set; } = string.Empty;
@@ -193,7 +192,7 @@ namespace Retaguardia.Presentation
 
         public string ReadinessText { get; private set; } = string.Empty;
 
-        private static string FuelSummary(FuelModel fuel)
+        private static TextComposer AddFuelSummary(TextComposer into, FuelModel fuel)
         {
             int missed = 0;
             for (int i = 0; i < fuel.Duties.Count; i++)
@@ -201,8 +200,16 @@ namespace Retaguardia.Presentation
                 if (fuel.Duties[i].Alert) missed++;
             }
 
-            return "COMBUSTIBLE: " + fuel.RegimeText.Split('·')[0].Trim() + " · " + fuel.AutonomyText.Split('·')[0].Trim()
-                + (missed > 0 ? " · " + missed + (missed == 1 ? " SERVICIO DE FLOTA EN RIESGO" : " SERVICIOS DE FLOTA EN RIESGO") : string.Empty);
+            into.Add("COMBUSTIBLE: ").Add(FirstPart(fuel.RegimeText)).Add(" · ").Add(FirstPart(fuel.AutonomyText));
+            if (missed > 0) into.Add(" · ").Add(missed).Add(missed == 1 ? " SERVICIO DE FLOTA EN RIESGO" : " SERVICIOS DE FLOTA EN RIESGO");
+            return into;
+        }
+
+        /// <summary>Lo que <c>text.Split('·')[0].Trim()</c> deja, sin crear el arreglo ni las cadenas.</summary>
+        private static ReadOnlySpan<char> FirstPart(string text)
+        {
+            int cut = text.IndexOf('·');
+            return (cut < 0 ? text.AsSpan() : text.AsSpan(0, cut)).Trim();
         }
 
         public void Refresh(GameManager game)
@@ -211,6 +218,15 @@ namespace Retaguardia.Presentation
             if (!game.Context.Services.TryGet(out economy)) return;
             ItemCatalog items = economy.Catalog;
             Stockpile stock = economy.Base;
+
+            // Puerta de refresco (0.0.96): el tablero resume la industria, que cambia en cada ciclo; sin un ciclo de
+            // por medio (en pausa, o con la pestaña refrescando más deprisa que la simulación) no recompone. Entran
+            // también las existencias de Base y los contadores, por si cambian fuera de un ciclo.
+            _gate.Begin(game);
+            _gate.Add(game.CurrentTick);
+            _gate.Add(stock.Revision);
+            _gate.Add(game.Context.Counters.Revision);
+            if (!_gate.End()) return;
 
             ProductionTelemetry telemetry;
             if (game.Context.Services.TryGet(out telemetry))
@@ -221,7 +237,7 @@ namespace Retaguardia.Presentation
                 SetKpi(3, telemetry.CounterPerHour(ProductionCounters.ManualCycles));
                 WindowText = telemetry.WindowMinutes >= 60
                     ? "RITMO DE LA ÚLTIMA HORA DE CAMPAÑA"
-                    : "RITMO EXTRAPOLADO DE " + telemetry.WindowMinutes + " MIN DE CAMPAÑA";
+                    : _text.Begin().Add("RITMO EXTRAPOLADO DE ").Add(telemetry.WindowMinutes).Add(" MIN DE CAMPAÑA").Text(WindowText);
             }
 
             RefreshSupply(game, items, stock);
@@ -230,9 +246,10 @@ namespace Retaguardia.Presentation
             if (game.Context.Services.TryGet(out manual))
             {
                 int running = 0, blocked = 0, idle = 0;
-                foreach (ManualStation s in manual.Stations)
+                IReadOnlyList<ManualStation> stations = manual.Stations;
+                for (int i = 0; i < stations.Count; i++)
                 {
-                    switch (s.Status)
+                    switch (stations[i].Status)
                     {
                         case StationStatus.Running: running++; break;
                         case StationStatus.Blocked: blocked++; break;
@@ -240,50 +257,52 @@ namespace Retaguardia.Presentation
                     }
                 }
 
-                StationsText = "PUESTOS: " + running + " EN CURSO · " + blocked + " DETENIDOS · " + idle + " EN ESPERA DE ÓRDENES";
+                StationsText = _text.Begin().Add("PUESTOS: ").Add(running).Add(" EN CURSO · ").Add(blocked).Add(" DETENIDOS · ").Add(idle)
+                    .Add(" EN ESPERA DE ÓRDENES").Text(StationsText);
                 ProductionPlanning planning;
                 game.Context.Services.TryGet(out planning);
                 LineState lines;
                 game.Context.Services.TryGet(out lines);
-                LinesText = LinesSummary(lines);
+                LinesText = AddLinesSummary(_text.Begin(), lines).Text(LinesText);
                 PowerGridState grid;
                 game.Context.Services.TryGet(out grid);
                 PowerSummary(grid, lines, economy);
                 RecyclingSummary(game, economy);
-                DockText = DockModel.DashboardText(game);
+                DockText = DockModel.AddDashboardText(_text.Begin(), game).Text(DockText);
                 DockAlert = DockText.Length > 0 && DockModel.DashboardAlert(game);
-                RoutesText = RouteMapModel.DashboardText(game);
+                RoutesText = RouteMapModel.AddDashboardText(_text.Begin(), game).Text(RoutesText);
                 RoutesAlert = RoutesText.Length > 0 && RouteMapModel.DashboardAlert(game);
-                FleetText = FleetModel.DashboardText(game);
+                FleetText = FleetModel.AddDashboardText(_text.Begin(), game).Text(FleetText);
                 FleetAlert = FleetText.Length > 0 && FleetModel.DashboardAlert(game);
-                ConvoyText = ConvoyModel.DashboardText(game);
+                ConvoyText = ConvoyModel.AddDashboardText(_text.Begin(), game).Text(ConvoyText);
                 ConvoyAlert = ConvoyText.Length > 0 && ConvoyModel.DashboardAlert(game);
-                DepotText = DepotModel.DashboardText(game);
+                DepotText = DepotModel.AddDashboardText(_text.Begin(), game).Text(DepotText);
                 DepotAlert = DepotText.Length > 0 && DepotModel.DashboardAlert(game);
-                OrdersText = RouteOrderModel.DashboardText(game);
+                OrdersText = RouteOrderModel.AddDashboardText(_text.Begin(), game).Text(OrdersText);
                 OrdersAlert = OrdersText.Length > 0 && RouteOrderModel.DashboardAlert(game);
-                AirText = AirliftModel.DashboardText(game);
+                AirText = AirliftModel.AddDashboardText(_text.Begin(), game).Text(AirText);
                 AirAlert = AirText.Length > 0 && AirliftModel.DashboardAlert(game);
-                RepairText = RepairModel.DashboardText(game);
+                RepairText = RepairModel.AddDashboardText(_text.Begin(), game).Text(RepairText);
                 RepairAlert = RepairText.Length > 0 && RepairModel.DashboardAlert(game);
                 _factory.Refresh(game);
                 FactoryText = _factory.ShortText;
                 FactoryAlert = _factory.Stopped > 0 || _factory.LimitingCount > 0;
-                _plants.Refresh(game);
-                PlantsText = _plants.Visible ? _plants.SummaryText : string.Empty;
-                PlantsAlert = _plants.DueCount > 0;
+                // 0.0.96: compuesto desde el estado, sin un panel de plantas entero con sus tarjetas.
+                PlantsText = PlantsModel.AddDashboardText(_text.Begin(), game).Text(PlantsText);
+                PlantsAlert = PlantsModel.DashboardAlert(game);
                 _fuel.Refresh(game);
-                FuelText = _fuel.Visible ? FuelSummary(_fuel) : string.Empty;
+                FuelText = _fuel.Visible ? AddFuelSummary(_text.Begin(), _fuel).Text(FuelText) : string.Empty;
                 FuelAlert = _fuel.Visible && _fuel.Alert;
                 _workshop.Refresh(game);
-                WorkshopText = _workshop.DashboardText(stock);
+                WorkshopText = _workshop.AddDashboardText(_text.Begin(), stock).Text(WorkshopText);
                 WorkshopAlert = WorkshopText.Length > 0 && _workshop.Alert;
-                _diagnostics.Refresh(game);
-                DiagnosisText = _diagnostics.Visible ? _diagnostics.DashboardText : string.Empty;
-                DiagnosisAlert = DiagnosisText.Length > 0 && _diagnostics.PrimaryAlert;
-                _directorate.Refresh(game);
-                DirectorateText = _directorate.Visible ? _directorate.DashboardText : string.Empty;
-                DirectorateAlert = DirectorateText.Length > 0 && _directorate.AcopioActive;
+                // 0.0.96: compuesto desde el estado, como las demás líneas; antes guardaba un panel de diagnóstico entero y lo
+                // refrescaba, con sus fichas de línea y su clasificación, para leer esta línea.
+                DiagnosisText = DiagnosticsModel.AddDashboardText(_text.Begin(), game).Text(DiagnosisText);
+                DiagnosisAlert = DiagnosisText.Length > 0 && DiagnosticsModel.DashboardAlert(game);
+                // 0.0.96: compuesto desde el estado, sin un panel de dirección entero con su diario.
+                DirectorateText = DirectorateModel.AddDashboardText(_text.Begin(), game).Text(DirectorateText);
+                DirectorateAlert = DirectorateText.Length > 0 && DirectorateModel.DashboardAlert(game);
                 BottleneckAnalysis.Analyze(manual, lines, stock, planning != null ? planning.Graph : null, _bottlenecks);
                 HasBottleneck = _bottlenecks.Count > 0;
                 if (!HasBottleneck)
@@ -294,9 +313,10 @@ namespace Retaguardia.Presentation
                 {
                     Bottleneck b = _bottlenecks[0];
                     ItemDefinition def = items[b.Item];
-                    BottleneckText = "CUELLO DE BOTELLA: " + def.Name
-                        + (b.Shortage ? " · FALTAN " + ItemBundle.Single(b.Item, b.Missing).Describe(items) : " · SIN HUECO EN ALMACÉN")
-                        + " · DETIENE " + b.Stations + (b.Stations == 1 ? " PUESTO" : " PUESTOS");
+                    _text.Begin().Add("CUELLO DE BOTELLA: ").Add(def.Name);
+                    if (b.Shortage) ItemBundle.AddDescribeSingle(_text.Add(" · FALTAN "), items, b.Item, b.Missing);
+                    else _text.Add(" · SIN HUECO EN ALMACÉN");
+                    BottleneckText = _text.Add(" · DETIENE ").Add(b.Stations).Add(b.Stations == 1 ? " PUESTO" : " PUESTOS").Text(BottleneckText);
                 }
             }
 
@@ -306,10 +326,10 @@ namespace Retaguardia.Presentation
             if (game.Context.Services.TryGet(out book))
             {
                 int backlog = 0;
-                foreach (ChainOrder order in book.Orders) backlog += order.Backlog;
+                for (int i = 0; i < book.Orders.Count; i++) backlog += book.Orders[i].Backlog;
                 ChainsText = book.Orders.Count == 0
                     ? "SIN CADENAS ABIERTAS"
-                    : "CADENAS ABIERTAS " + book.Orders.Count + " · " + backlog + " CICLOS EN ESPERA DE TURNO";
+                    : _text.Begin().Add("CADENAS ABIERTAS ").Add(book.Orders.Count).Add(" · ").Add(backlog).Add(" CICLOS EN ESPERA DE TURNO").Text(ChainsText);
             }
         }
 
@@ -320,8 +340,8 @@ namespace Retaguardia.Presentation
         {
             KpiTile tile = _kpis[index];
             tile.Value = perHour;
-            tile.ValueText = perHour < 1000 ? perHour.ToString(perHour < 10 ? "0.#" : "0", CultureInfo.InvariantCulture)
-                : NumberFormatter.Format(perHour, NotationStyle.SiPrefix);
+            tile.ValueText = (perHour < 1000 ? _text.Begin().Add(perHour, perHour < 10 ? "0.#" : "0")
+                : NumberFormatter.AddFormat(_text.Begin(), perHour, NotationStyle.SiPrefix)).Text(tile.ValueText);
         }
 
         private void RefreshSupply(GameManager game, ItemCatalog items, Stockpile stock)
@@ -342,15 +362,14 @@ namespace Retaguardia.Presentation
                 row.BoxKey = items.KeyOf(box);
                 row.Label = c.ShortName;
                 row.Stock = amount;
-                row.StockText = amount.ToString("0", CultureInfo.InvariantCulture);
+                row.StockText = _text.Begin().Add(amount, "0").Text(row.StockText);
                 RecipeDefinition recipe = null;
                 row.CanOrder = planning != null && game.State == GameState.Running && planning.PerCycle(game.Context, box, out recipe) > 0;
                 kg += amount * items[box].UnitMassKg;
                 boxes += amount;
             }
 
-            ReadinessText = "CAJAS LISTAS PARA EXPEDICIÓN: " + boxes.ToString("0", CultureInfo.InvariantCulture)
-                + " · " + kg.ToString("0", CultureInfo.InvariantCulture) + " KG";
+            ReadinessText = _text.Begin().Add("CAJAS LISTAS PARA EXPEDICIÓN: ").Add(boxes, "0").Add(" · ").Add(kg, "0").Add(" KG").Text(ReadinessText);
         }
 
         private void RefreshStorage(GameManager game)
@@ -363,22 +382,27 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            _sb.Clear();
             StorageAlert = false;
-            foreach (StorageLayout layout in storage.Layouts)
+            _text.Begin().Add("ALMACENES: ");
+            int start = _text.Length;
+            IReadOnlyList<StorageLayout> layouts = storage.Layouts;
+            for (int l = 0; l < layouts.Count; l++)
             {
-                foreach (Facility f in layout.Facilities)
+                IReadOnlyList<Facility> facilities = layouts[l].Facilities;
+                for (int i = 0; i < facilities.Count; i++)
                 {
+                    Facility f = facilities[i];
                     FillAlert alert = storage.AlertOf(StorageState.FacilityKey(f));
                     if (alert == FillAlert.Clear) continue;
                     StorageAlert = true;
-                    if (_sb.Length > 0) _sb.Append(" · ");
-                    _sb.Append(f.Name).Append(alert == FillAlert.Full ? " COMPLETO" : " AL ")
-                       .Append(alert == FillAlert.Full ? string.Empty : (f.Fill * 100).ToString("0", CultureInfo.InvariantCulture) + " %");
+                    if (_text.Length > start) _text.Add(" · ");
+                    _text.Add(f.Name);
+                    if (alert == FillAlert.Full) _text.Add(" COMPLETO");
+                    else _text.Add(" AL ").Add(f.Fill * 100, "0").Add(" %");
                 }
             }
 
-            StorageText = StorageAlert ? "ALMACENES: " + _sb : "ALMACENES SIN ALERTAS";
+            StorageText = StorageAlert ? _text.Text(StorageText) : "ALMACENES SIN ALERTAS";
         }
 
         private void RecyclingSummary(GameManager game, EconomyState economy)
@@ -393,18 +417,18 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            _sb.Clear();
-            _sb.Append("RECICLAJE: ").Append(state.Accepting ? "PRÓXIMA REMESA EN " : "REMESAS SUSPENDIDAS · ")
-               .Append(state.Accepting ? SetCasingReturnCommand.Minutes(state.NextRemesaIn) : "EL FRENTE RETIENE LA RECOGIDA");
+            _text.Begin().Add("RECICLAJE: ");
+            if (state.Accepting) SetCasingReturnCommand.AddMinutes(_text.Add("PRÓXIMA REMESA EN "), state.NextRemesaIn);
+            else _text.Add("REMESAS SUSPENDIDAS · ").Add("EL FRENTE RETIENE LA RECOGIDA");
             bool lost = false;
             for (int i = 0; i < state.SpentCount; i++)
             {
                 ItemId item = state.SpentItem(i);
-                _sb.Append(" · ").Append(economy.Catalog[item].Abbreviation).Append(' ').Append(CasingReturnSystem.Count(economy.Base.Get(item)));
+                CasingReturnSystem.AddCount(_text.Add(" · ").Add(economy.Catalog[item].Abbreviation).Add(' '), economy.Base.Get(item));
                 lost |= state.LastLost(i) > 1e-9;
             }
 
-            RecyclingText = _sb.ToString();
+            RecyclingText = _text.Text(RecyclingText);
             RecyclingAlert = lost;
         }
 
@@ -418,26 +442,25 @@ namespace Retaguardia.Presentation
             }
 
             PowerAlert = grid.Tripped || grid.Overloaded || grid.ShedLines > 0 || grid.FuelOut;
-            string state = grid.Tripped ? "APAGÓN · DISYUNTOR ABIERTO"
-                : grid.ShedLines > 0 ? "DESLASTRE · " + grid.ShedLines + " LÍNEA(S) DESCONECTADA(S)"
-                : grid.Overloaded ? "SOBRECARGA"
-                : "DISYUNTOR CERRADO";
+            PowerSystem.AddKw(_text.Begin().Add("RED: ").Add(grid.DemandKw, "0").Add('/'), grid.CapacityKw).Add(" · ");
+            if (grid.Tripped) _text.Add("APAGÓN · DISYUNTOR ABIERTO");
+            else if (grid.ShedLines > 0) _text.Add("DESLASTRE · ").Add(grid.ShedLines).Add(" LÍNEA(S) DESCONECTADA(S)");
+            else _text.Add(grid.Overloaded ? "SOBRECARGA" : "DISYUNTOR CERRADO");
             ItemId fuel;
-            string fuelText = string.Empty;
             if (economy.Catalog.TryGet(ItemKeys.Fuel, out fuel))
             {
                 double liters = economy.Base.Get(fuel);
-                fuelText = " · GASÓLEO " + liters.ToString("0", CultureInfo.InvariantCulture) + " L"
-                    + (grid.FuelPerHour > 1e-9 ? " (" + (liters / grid.FuelPerHour).ToString("0.0", CultureInfo.InvariantCulture) + " H)" : string.Empty);
+                _text.Add(" · GASÓLEO ").Add(liters, "0").Add(" L");
+                if (grid.FuelPerHour > 1e-9) _text.Add(" (").Add(liters / grid.FuelPerHour, "0.0").Add(" H)");
             }
 
-            PowerText = "RED: " + grid.DemandKw.ToString("0", CultureInfo.InvariantCulture) + "/" + PowerSystem.Kw(grid.CapacityKw) + " · " + state + fuelText;
+            PowerText = _text.Text(PowerText);
         }
 
         /// <summary>"LÍNEAS: 2 EN MARCHA · 1 DETENIDA · 0 EN TOPE · 5 MÁQUINAS"; vacío sin líneas.</summary>
-        private static string LinesSummary(LineState lines)
+        private static TextComposer AddLinesSummary(TextComposer into, LineState lines)
         {
-            if (lines == null || lines.Lines.Count == 0) return string.Empty;
+            if (lines == null || lines.Lines.Count == 0) return into;
             int producing = 0, stalled = 0, held = 0, off = 0, unpowered = 0, broken = 0;
             double wear = 0;
             int worn = 0, queued = 0, orders = 0;
@@ -464,12 +487,14 @@ namespace Retaguardia.Presentation
                 else stalled++;
             }
 
-            return "LÍNEAS: " + producing + " EN MARCHA · " + stalled + (stalled == 1 ? " DETENIDA" : " DETENIDAS") + " · " + held + " EN TOPE"
-                + (off > 0 ? " · " + off + " FUERA DE SERVICIO" : string.Empty)
-                + (unpowered > 0 ? " · " + unpowered + " SIN ENERGÍA" : string.Empty)
-                + (broken > 0 ? " · " + broken + (broken == 1 ? " AVERIADA" : " AVERIADAS") : string.Empty) + " · " + lines.TotalMachines + " MÁQUINAS"
-                + (worn > 0 ? " · DESGASTE MEDIO " + NumberFormatter.FormatPercent(wear / worn) : string.Empty)
-                + (queued > 0 ? " · COLAS EN " + queued + (queued == 1 ? " LÍNEA (" : " LÍNEAS (") + orders + (orders == 1 ? " ORDEN)" : " ÓRDENES)") : string.Empty);
+            into.Add("LÍNEAS: ").Add(producing).Add(" EN MARCHA · ").Add(stalled).Add(stalled == 1 ? " DETENIDA" : " DETENIDAS").Add(" · ").Add(held).Add(" EN TOPE");
+            if (off > 0) into.Add(" · ").Add(off).Add(" FUERA DE SERVICIO");
+            if (unpowered > 0) into.Add(" · ").Add(unpowered).Add(" SIN ENERGÍA");
+            if (broken > 0) into.Add(" · ").Add(broken).Add(broken == 1 ? " AVERIADA" : " AVERIADAS");
+            into.Add(" · ").Add(lines.TotalMachines).Add(" MÁQUINAS");
+            if (worn > 0) NumberFormatter.AddPercent(into.Add(" · DESGASTE MEDIO "), wear / worn);
+            if (queued > 0) into.Add(" · COLAS EN ").Add(queued).Add(queued == 1 ? " LÍNEA (" : " LÍNEAS (").Add(orders).Add(orders == 1 ? " ORDEN)" : " ÓRDENES)");
+            return into;
         }
     }
 }

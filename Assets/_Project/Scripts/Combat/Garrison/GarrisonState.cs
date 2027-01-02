@@ -8,6 +8,7 @@ using Retaguardia.Core.Diagnostics;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
@@ -1068,30 +1069,34 @@ namespace Retaguardia.Combat.Garrison
 
         /// <summary>
         /// Junta de ascensos en campaña: cada hombre apto en una escuadra asciende un empleo si tiene
-        /// la experiencia que exige y su plaza es de ese empleo o superior. Devuelve los ascensos y los
-        /// describe en <paramref name="text"/> (los doce primeros).
+        /// la experiencia que exige y su plaza es de ese empleo o superior. Devuelve los ascensos y, si
+        /// hay alguno, escribe en <paramref name="text"/> el parte con los doce primeros (0.0.96: los
+        /// cuenta antes, porque un ascenso no cambia si otro hombre puede ascender, y así compone el
+        /// parte entero en el búfer).
         /// </summary>
-        internal int Promote(StringBuilder text)
+        internal int Promote(TextComposer text)
         {
+            int due = 0;
+            for (int i = 0; i < _soldiers.Count; i++) if (Promotion(_soldiers[i]) != null) due++;
+            if (due == 0) return 0;
+            text.Add("ASCENSOS EN CAMPAÑA (").Add(due).Add("): ");
             int promoted = 0;
             for (int i = 0; i < _soldiers.Count; i++)
             {
                 Soldier m = _soldiers[i];
-                if (m.Status != SoldierStatus.Fit || m.Squad == null) continue;
-                CrewSlotDefinition slot = m.Post;
-                RankDefinition next = Catalog.NextRank(m.Rank);
-                if (slot == null || next == null || slot.Rank == null || next.Grade > slot.Rank.Grade || m.Experience + 1e-9 < next.Experience) continue;
+                RankDefinition next = Promotion(m);
+                if (next == null) continue;
                 string before = m.Name;
                 m.Rank = next;
                 promoted++;
                 if (promoted <= 12)
                 {
-                    if (promoted > 1) text.Append("; ");
-                    text.Append(before).Append(" (").Append(m.Squad.Callsign).Append(") A ").Append(next.Name);
+                    if (promoted > 1) text.Add("; ");
+                    text.Add(before).Add(" (").Add(m.Squad.Callsign).Add(") A ").Add(next.Name);
                 }
             }
 
-            if (promoted > 12) text.Append("; Y ").Append(promoted - 12).Append(" MÁS");
+            if (promoted > 12) text.Add("; Y ").Add(promoted - 12).Add(" MÁS");
             if (promoted > 0)
             {
                 TotalPromoted += promoted;
@@ -1102,11 +1107,21 @@ namespace Retaguardia.Combat.Garrison
             return promoted;
         }
 
+        /// <summary>El empleo al que asciende <paramref name="m"/> en la junta, o null si no asciende.</summary>
+        private RankDefinition Promotion(Soldier m)
+        {
+            if (m.Status != SoldierStatus.Fit || m.Squad == null) return null;
+            CrewSlotDefinition slot = m.Post;
+            RankDefinition next = Catalog.NextRank(m.Rank);
+            if (slot == null || next == null || slot.Rank == null || next.Grade > slot.Rank.Grade || m.Experience + 1e-9 < next.Experience) return null;
+            return next;
+        }
+
         /// <summary>
         /// Relación de bajas de las últimas 24 h hasta <paramref name="now"/> (segundos de campaña):
         /// muertos y evacuados con su filiación, heridos leves en número. Devuelve los muertos.
         /// </summary>
-        internal int DailyCasualties(long now, StringBuilder text)
+        internal int DailyCasualties(long now, TextComposer text)
         {
             long from = now - CampaignTime.SecondsPerDay;
             int killed = 0, evacuated = 0, wounded = 0;
@@ -1119,41 +1134,41 @@ namespace Retaguardia.Combat.Garrison
                 else wounded++;
             }
 
-            text.Append("RELACIÓN DE BAJAS DE LAS ÚLTIMAS 24 H: ");
+            text.Add("RELACIÓN DE BAJAS DE LAS ÚLTIMAS 24 H: ");
             if (killed + evacuated + wounded == 0)
             {
-                text.Append("SIN BAJAS");
+                text.Add("SIN BAJAS");
                 return 0;
             }
 
             AppendKind(text, from, now, CasualtyKind.Killed, killed, killed == 1 ? " MUERTO" : " MUERTOS");
             if (evacuated > 0)
             {
-                if (killed > 0) text.Append(". ");
+                if (killed > 0) text.Add(". ");
                 AppendKind(text, from, now, CasualtyKind.Evacuated, evacuated, evacuated == 1 ? " HERIDO GRAVE EVACUADO" : " HERIDOS GRAVES EVACUADOS");
             }
 
             if (wounded > 0)
             {
-                if (killed + evacuated > 0) text.Append(". ");
-                text.Append(wounded).Append(wounded == 1 ? " HERIDO LEVE EN EL PUESTO DE SOCORRO" : " HERIDOS LEVES EN EL PUESTO DE SOCORRO");
+                if (killed + evacuated > 0) text.Add(". ");
+                text.Add(wounded).Add(wounded == 1 ? " HERIDO LEVE EN EL PUESTO DE SOCORRO" : " HERIDOS LEVES EN EL PUESTO DE SOCORRO");
             }
 
             return killed;
         }
 
-        private void AppendKind(StringBuilder text, long from, long now, CasualtyKind kind, int count, string label)
+        private void AppendKind(TextComposer text, long from, long now, CasualtyKind kind, int count, string label)
         {
             if (count == 0) return;
-            text.Append(count).Append(label).Append(": ");
+            text.Add(count).Add(label).Add(": ");
             bool lead = true;
             for (int i = 0; i < _register.Count; i++)
             {
                 CasualtyRecord r = _register[i];
                 if (r.Kind != kind || r.Time <= from || r.Time > now) continue;
-                if (!lead) text.Append("; ");
+                if (!lead) text.Add("; ");
                 lead = false;
-                text.Append(r.Name).Append(", ").Append(r.Squad);
+                text.Add(r.Name).Add(", ").Add(r.Squad);
             }
         }
 
@@ -1214,7 +1229,7 @@ namespace Retaguardia.Combat.Garrison
         /// el perímetro, empezando por el sector prioritario; con <paramref name="only"/>, solo a ese
         /// sector. Devuelve los hombres enviados y describe el envío en <paramref name="text"/>.
         /// </summary>
-        internal int Allocate(FrontSector only, long minute, StringBuilder text)
+        internal int Allocate(FrontSector only, long minute, TextComposer text)
         {
             if (TakeReserve() == null) return 0;
             for (int i = 0; i < _dispatch.Length; i++)
@@ -1273,18 +1288,18 @@ namespace Retaguardia.Combat.Garrison
 
             if (sent == 0) return 0;
             TotalDispatched += sent;
-            text.Append("REEMPLAZOS EN MARCHA: ");
+            text.Add("REEMPLAZOS EN MARCHA: ");
             bool lead = true;
             for (int i = 0; i < _dispatch.Length; i++)
             {
                 if (_dispatch[i] == 0) continue;
-                if (!lead) text.Append(", ");
+                if (!lead) text.Add(", ");
                 lead = false;
-                text.Append(_dispatch[i]).Append(" A ").Append(Perimeter.Sectors[i].Callsign).Append(" (LLEGADA EN ").Append(Minutes(_dispatchEta[i])).Append(')');
+                AddMinutes(text.Add(_dispatch[i]).Add(" A ").Add(Perimeter.Sectors[i].Callsign).Add(" (LLEGADA EN "), _dispatchEta[i]).Add(')');
             }
 
             int reserve = ReserveCount;
-            text.Append(". RESERVA: ").Append(reserve).Append(reserve == 1 ? " HOMBRE" : " HOMBRES");
+            text.Add(". RESERVA: ").Add(reserve).Add(reserve == 1 ? " HOMBRE" : " HOMBRES");
             Touch();
             return sent;
         }
@@ -1308,6 +1323,15 @@ namespace Retaguardia.Combat.Garrison
             TotalTurnedAway += turnedAway;
             if (incoming > 0) Touch();
             return received;
+        }
+
+        /// <summary>El mismo texto que <see cref="Minutes"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddMinutes(TextComposer into, double minutes)
+        {
+            double m = Math.Max(0, Math.Ceiling(minutes));
+            if (m < 120) return into.Add(m, "0").Add(" MIN");
+            double h = m / 60;
+            return (h < 10 ? into.Add(h, "0.#") : into.Add(Math.Round(h), "0")).Add(" H");
         }
 
         public static string Minutes(double minutes)

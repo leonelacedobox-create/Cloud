@@ -102,8 +102,10 @@ namespace Retaguardia.Industry.Lines
         /// <summary>Número de línea dentro de su tipo (PRN-1, PRN-2...).</summary>
         public int Serial { get; }
 
-        /// <summary>Clave persistente de la línea ("line.press#1").</summary>
-        public string Key => Definition.Id + "#" + Serial.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        private string _key;
+
+        /// <summary>Clave persistente de la línea ("line.press#1"). Tipo y número no cambian: se compone una vez (0.0.96).</summary>
+        public string Key => _key ?? (_key = Definition.Id + "#" + Serial.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
         /// <summary>Indicativo de radio ("PRN-1").</summary>
         public string Callsign { get; }
@@ -283,6 +285,15 @@ namespace Retaguardia.Industry.Lines
 
         /// <summary>Estados de línea (tamaño de las cachés de texto por estado).</summary>
         internal const int StatusCount = 13;
+
+        /// <summary>
+        /// Textos «FALTA …» de <see cref="StarvedRecipe"/>, uno por máscara de entradas que faltan
+        /// (0.0.96). Según llegan las entradas, la línea alterna entre lo que le falta, y el texto
+        /// depende solo de la receta y de la máscara. Va ligado a la receta y no se guarda.
+        /// </summary>
+        internal string[] StarvedTexts;
+
+        internal RecipeDefinition StarvedRecipe;
 
         /// <summary>Invalida los textos (cambio de utillaje o de tope).</summary>
         internal void ResetText()

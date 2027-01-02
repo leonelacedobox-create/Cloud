@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Retaguardia.Core;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -62,6 +63,10 @@ namespace Retaguardia.Presentation
     {
         private readonly List<DockCrewRow> _crews = new List<DockCrewRow>();
         private readonly List<PalletRuleRow> _rules = new List<PalletRuleRow>();
+        private readonly RefreshGate _gate = new RefreshGate();
+
+        // Textos (0.0.96): se componen en cada ciclo en este búfer y solo crean la cadena si dicen otra cosa.
+        private readonly TextComposer _t = new TextComposer(192);
 
         public bool Visible { get; private set; }
 
@@ -106,11 +111,24 @@ namespace Retaguardia.Presentation
             if (game == null || !game.Context.Services.TryGet(out state) || !game.Context.Services.TryGet(out economy) || state.Rules.Count == 0)
             {
                 Visible = false;
+                _gate.Reset();
                 return;
             }
 
             Visible = DockSystem.IsUnlocked(game.Context);
-            if (!Visible) return;
+            if (!Visible)
+            {
+                _gate.Reset();
+                return;
+            }
+
+            // Puerta de refresco (0.0.96): los equipos del muelle avanzan en cada ciclo; la expedición lee el parque,
+            // que entra con la firma común de logística.
+            _gate.Begin(game);
+            _gate.Add(game.CurrentTick);
+            LogisticsSignature.Add(_gate, game.Context);
+            if (!_gate.End()) return;
+            using RefreshGate.Reading reads = _gate.Record();
             Stockpile stock = economy.Base;
             ItemCatalog catalog = economy.Catalog;
             Active = state.Active;
@@ -120,13 +138,15 @@ namespace Retaguardia.Presentation
 
             int busy = state.BusyCrews;
             Alert = state.Status == DockStatus.DockFull || state.Status == DockStatus.NoPallets;
-            StatusText = StatusOf(state.Status) + " · " + busy + "/" + state.Crews.Count + " EQUIPOS OCUPADOS";
+            StatusText = _t.Begin().Add(StatusOf(state.Status)).Add(" · ").Add(busy).Add('/').Add(state.Crews.Count).Add(" EQUIPOS OCUPADOS").Text(StatusText);
             EmptyTarget = state.EmptyTarget;
             if (state.HasFrames)
             {
                 RecipeDefinition frame = state.FrameRecipe;
-                EmptyText = "PALÉS VACÍOS " + F0(stock.Get(state.EmptyPallet)) + " / OBJETIVO " + state.EmptyTarget + " · "
-                    + F0(frame.Inputs.Count > 0 ? frame.Inputs[0].Amount : 0) + " " + (frame.Inputs.Count > 0 ? catalog[frame.Inputs[0].Item].Unit.ToUpperInvariant() + " DE " + catalog[frame.Inputs[0].Item].Name : string.Empty) + " POR PALÉ";
+                _t.Begin().Add("PALÉS VACÍOS ").Add(stock.Get(state.EmptyPallet), "0").Add(" / OBJETIVO ").Add(state.EmptyTarget).Add(" · ")
+                    .Add(frame.Inputs.Count > 0 ? frame.Inputs[0].Amount : 0, "0").Add(' ');
+                if (frame.Inputs.Count > 0) _t.AddUpperInvariant(catalog[frame.Inputs[0].Item].Unit).Add(" DE ").Add(catalog[frame.Inputs[0].Item].Name);
+                EmptyText = _t.Add(" POR PALÉ").Text(EmptyText);
             }
             else
             {
@@ -134,25 +154,38 @@ namespace Retaguardia.Presentation
             }
 
             PositionsFill = manifest.Capacity > 0 ? Math.Min(1, manifest.Positions / manifest.Capacity) : 0;
-            PositionsText = "MUELLE " + manifest.Positions.ToString("0.#", CultureInfo.InvariantCulture) + " / " + F0(manifest.Capacity) + " POSICIONES (" + F0(PositionsFill * 100) + " %)";
-            ManifestText = manifest.Pallets == 0
-                ? "CARGA LISTA: NINGÚN PALÉ EN MUELLE"
-                : "CARGA LISTA: " + manifest.Pallets + " PALÉS · " + DockManifest.Tonnes(manifest.MassKg) + " T · " + F0(manifest.Boxes) + " CAJAS";
-            VehiclesText = VehiclesFor(game, manifest);
-            SummaryText = "PALÉS MONTADOS " + F0(game.Context.Counters.Get(Logistics.LogisticsCounters.Pallets))
-                + " · " + F0(game.Context.Counters.Get(Logistics.LogisticsCounters.PalletizedBoxes)) + " CAJAS FUERA DEL POLVORÍN · "
-                + F0(game.Context.Counters.Get(Logistics.LogisticsCounters.Frames)) + " VACÍOS ARMADOS";
+            PositionsText = _t.Begin().Add("MUELLE ").Add(manifest.Positions, "0.#").Add(" / ").Add(manifest.Capacity, "0").Add(" POSICIONES (")
+                .Add(PositionsFill * 100, "0").Add(" %)").Text(PositionsText);
+            if (manifest.Pallets == 0)
+            {
+                ManifestText = "CARGA LISTA: NINGÚN PALÉ EN MUELLE";
+            }
+            else
+            {
+                DockManifest.AddTonnes(_t.Begin().Add("CARGA LISTA: ").Add(manifest.Pallets).Add(" PALÉS · "), manifest.MassKg).Add(" T · ");
+                ManifestText = _t.Add(manifest.Boxes, "0").Add(" CAJAS").Text(ManifestText);
+            }
+
+            VehiclesText = VehiclesFor(game, manifest, VehiclesText);
+            Core.Stats.CampaignCounters counters = game.Context.Counters;
+            SummaryText = _t.Begin().Add("PALÉS MONTADOS ").Add(counters.Get(Logistics.LogisticsCounters.Pallets), "0")
+                .Add(" · ").Add(counters.Get(Logistics.LogisticsCounters.PalletizedBoxes), "0").Add(" CAJAS FUERA DEL POLVORÍN · ")
+                .Add(counters.Get(Logistics.LogisticsCounters.Frames), "0").Add(" VACÍOS ARMADOS").Text(SummaryText);
         }
 
         /// <summary>Texto corto para el panel de producción: "MUELLE: 7 PALÉS (2.3 T) · 7.4/16 POS. · PALETIZANDO".</summary>
-        public static string DashboardText(GameManager game)
+        public static string DashboardText(GameManager game) => AddDashboardText(new TextComposer(), game).ToString();
+
+        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddDashboardText(TextComposer into, GameManager game)
         {
             DockState state;
             EconomyState economy;
-            if (game == null || !game.Context.Services.TryGet(out state) || !game.Context.Services.TryGet(out economy) || !DockSystem.IsUnlocked(game.Context)) return string.Empty;
+            if (game == null || !game.Context.Services.TryGet(out state) || !game.Context.Services.TryGet(out economy) || !DockSystem.IsUnlocked(game.Context)) return into;
             DockManifest m = DockManifest.Of(economy.Base, state);
-            return "MUELLE: " + m.Pallets + " PALÉS (" + DockManifest.Tonnes(m.MassKg) + " T) · " + m.Positions.ToString("0.#", CultureInfo.InvariantCulture) + "/" + F0(m.Capacity)
-                + " POS. · " + StatusOf(state.Status);
+            into.Add("MUELLE: ").Add(m.Pallets).Add(" PALÉS (");
+            return DockManifest.AddTonnes(into, m.MassKg).Add(" T) · ").Add(m.Positions, "0.#").Add('/').Add(m.Capacity, "0")
+                .Add(" POS. · ").Add(StatusOf(state.Status));
         }
 
         public static bool DashboardAlert(GameManager game)
@@ -219,7 +252,7 @@ namespace Retaguardia.Presentation
             {
                 DockCrew crew = state.Crews[i];
                 DockCrewRow row = _crews[i];
-                row.Name = "EQUIPO " + crew.Number;
+                row.Name = _t.Begin().Add("EQUIPO ").Add(crew.Number).Text(row.Name);
                 row.Busy = crew.Busy;
                 row.Holding = crew.Holding;
                 row.Fraction = crew.Fraction;
@@ -230,9 +263,13 @@ namespace Retaguardia.Presentation
                 }
 
                 PalletRule rule = state.RuleForPallet(crew.Recipe.Outputs[0].Item);
-                string what = rule != null ? "PALETIZANDO " + catalog[rule.Box].Name : "ARMANDO PALÉ VACÍO";
+                _t.Begin();
+                if (rule != null) _t.Add("PALETIZANDO ").Add(catalog[rule.Box].Name);
+                else _t.Add("ARMANDO PALÉ VACÍO");
                 double left = Math.Max(0, crew.Recipe.Seconds - crew.Progress);
-                row.Text = crew.Holding ? what + " · TERMINADO, SIN POSICIÓN LIBRE" : what + " · " + F0(Math.Ceiling(left)) + " MIN";
+                if (crew.Holding) _t.Add(" · TERMINADO, SIN POSICIÓN LIBRE");
+                else _t.Add(" · ").Add(Math.Ceiling(left), "0").Add(" MIN");
+                row.Text = _t.Text(row.Text);
             }
         }
 
@@ -253,15 +290,15 @@ namespace Retaguardia.Presentation
                 row.BoxesPerPallet = rule.BoxesPerPallet;
                 row.Ready = rule.Enabled && DockSystem.Surplus(stock, rule) + 1e-9 >= rule.BoxesPerPallet;
                 double pallets = Math.Floor(stock.Get(rule.Pallet) + 1e-9);
-                row.StockText = "EN POLVORÍN " + F0(Math.Floor(stock.Get(rule.Box) + 1e-9)) + " CAJAS · EN MUELLE " + F0(pallets) + " PALÉS ("
-                    + F0(pallets * rule.BoxesPerPallet) + " CAJAS, " + F0(pallets * catalog[rule.Pallet].UnitMassKg) + " KG)";
-                row.ReserveText = !rule.Enabled ? "RETENIDAS EN POLVORÍN"
-                    : rule.LooseReserve > 0 ? "RESERVA SUELTA " + F0(rule.LooseReserve) + " CAJAS · PALÉ DE " + F0(rule.BoxesPerPallet)
-                    : "SIN RESERVA SUELTA · PALÉ DE " + F0(rule.BoxesPerPallet);
+                row.StockText = _t.Begin().Add("EN POLVORÍN ").Add(Math.Floor(stock.Get(rule.Box) + 1e-9), "0").Add(" CAJAS · EN MUELLE ").Add(pallets, "0").Add(" PALÉS (")
+                    .Add(pallets * rule.BoxesPerPallet, "0").Add(" CAJAS, ").Add(pallets * catalog[rule.Pallet].UnitMassKg, "0").Add(" KG)").Text(row.StockText);
+                if (!rule.Enabled) row.ReserveText = "RETENIDAS EN POLVORÍN";
+                else if (rule.LooseReserve > 0) row.ReserveText = _t.Begin().Add("RESERVA SUELTA ").Add(rule.LooseReserve, "0").Add(" CAJAS · PALÉ DE ").Add(rule.BoxesPerPallet, "0").Text(row.ReserveText);
+                else row.ReserveText = _t.Begin().Add("SIN RESERVA SUELTA · PALÉ DE ").Add(rule.BoxesPerPallet, "0").Text(row.ReserveText);
             }
         }
 
-        private static string VehiclesFor(GameManager game, DockManifest manifest)
+        private string VehiclesFor(GameManager game, DockManifest manifest, string current)
         {
             GameCatalog catalog;
             if (!game.Context.Services.TryGet(out catalog) || manifest.Pallets == 0) return string.Empty;
@@ -273,10 +310,15 @@ namespace Retaguardia.Presentation
                 if (light == null && v.Role == VehicleRole.Light) light = v;
             }
 
-            string text = string.Empty;
-            if (medium != null) text = medium.Name + " ×" + manifest.LoadsFor(medium) + " (" + manifest.PalletsPerVehicle(medium) + " PALÉS POR VEHÍCULO)";
-            if (light != null) text += (text.Length > 0 ? " O " : string.Empty) + light.Name + " ×" + manifest.LoadsFor(light) + " (" + manifest.PalletsPerVehicle(light) + " PALÉS POR VEHÍCULO)";
-            if (text.Length == 0) return string.Empty;
+            if (medium == null && light == null) return string.Empty;
+            _t.Begin().Add("EXPEDICIÓN: ");
+            if (medium != null) _t.Add(medium.Name).Add(" ×").Add(manifest.LoadsFor(medium)).Add(" (").Add(manifest.PalletsPerVehicle(medium)).Add(" PALÉS POR VEHÍCULO)");
+            if (light != null)
+            {
+                if (medium != null) _t.Add(" O ");
+                _t.Add(light.Name).Add(" ×").Add(manifest.LoadsFor(light)).Add(" (").Add(manifest.PalletsPerVehicle(light)).Add(" PALÉS POR VEHÍCULO)");
+            }
+
             FleetState fleet;
             if (game.Context.Services.TryGet(out fleet) && fleet.Issued && FleetSystem.IsUnlocked(game.Context))
             {
@@ -289,11 +331,13 @@ namespace Retaguardia.Presentation
                     if (u.Definition == light) lightReady++;
                 }
 
-                text += " · LISTOS EN PARQUE: " + (medium != null ? mediumReady + " " + medium.Code : string.Empty)
-                    + (medium != null && light != null ? ", " : string.Empty) + (light != null ? lightReady + " " + light.Code : string.Empty);
+                _t.Add(" · LISTOS EN PARQUE: ");
+                if (medium != null) _t.Add(mediumReady).Add(' ').Add(medium.Code);
+                if (medium != null && light != null) _t.Add(", ");
+                if (light != null) _t.Add(lightReady).Add(' ').Add(light.Code);
             }
 
-            return "EXPEDICIÓN: " + text;
+            return _t.Text(current);
         }
 
         private static string F0(double v) => v.ToString("0", CultureInfo.InvariantCulture);

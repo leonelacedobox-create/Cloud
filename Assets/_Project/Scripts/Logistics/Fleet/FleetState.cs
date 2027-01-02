@@ -204,6 +204,34 @@ namespace Retaguardia.Logistics.Fleet
         /// <summary>Plazas máximas del parque.</summary>
         public const int MaxCapacity = 24;
 
+        /// <summary>Orden de repostaje: el depósito más bajo primero y, a igualdad, el número de unidad.</summary>
+        public static int RefuelCompare(FleetUnit a, FleetUnit b)
+        {
+            int c = a.FuelFraction.CompareTo(b.FuelFraction);
+            return c != 0 ? c : a.Serial.CompareTo(b.Serial);
+        }
+
+        /// <summary>
+        /// Ordena una cola de repostaje por <see cref="RefuelCompare"/> (0.0.96). El número de unidad es
+        /// único, así que el orden es total y la inserción da el mismo orden que <c>List.Sort</c>, sin el
+        /// comparador envuelto que <c>Sort</c> crea en cada llamada.
+        /// </summary>
+        public static void SortForRefuel(List<FleetUnit> units)
+        {
+            for (int i = 1; i < units.Count; i++)
+            {
+                FleetUnit u = units[i];
+                int j = i - 1;
+                while (j >= 0 && RefuelCompare(units[j], u) > 0)
+                {
+                    units[j + 1] = units[j];
+                    j--;
+                }
+
+                units[j + 1] = u;
+            }
+        }
+
         /// <summary>Naves de preparación sin ampliaciones.</summary>
         public const double BaseBays = 1;
 

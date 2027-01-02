@@ -547,5 +547,424 @@ namespace Retaguardia.Tests
             Assert.AreEqual("LEVANTAR RESERVA", m.Find(row.Id).HoldLabel);
             Assert.AreEqual("RESERVADA POR EL MANDO", m.Find(row.Id).StatusText);
         }
+
+        [Test]
+        public void TheHonoursTabKeepsWhatItComposedUntilAMilestoneCounterMoves()
+        {
+            List<Soldier> men = Posted(2);
+            SetEngagements(men.ToDictionary(m => m.Serial, m => 19));
+            ToHour();
+            var model = new HonoursModel();
+            model.Refresh(_game);
+            Assert.IsTrue(model.Visible);
+            MilestoneRow row = model.Milestones[0];
+            string header = model.HeaderText, value = row.ValueText;
+            model.Refresh(_game);
+            Assert.AreSame(header, model.HeaderText, "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
+            Assert.AreSame(value, model.Milestones[0].ValueText);
+
+            // Un contador que el libro no lee (el gasóleo que queman los grupos en cada ciclo) no lo recompone.
+            _game.Context.Counters.Add("ind.power.fuel.burned", 3);
+            model.Refresh(_game);
+            Assert.AreSame(header, model.HeaderText, "Lo que no se leyó al componer no cuenta.");
+
+            // Los contadores de los hitos cambian fuera del minuto: el libro los sigue.
+            _game.Context.Counters.Add(_honours.FindMilestone(row.Id).Definition.Counter, 1000);
+            model.Refresh(_game);
+            Assert.AreNotEqual(value, model.Milestones[0].ValueText);
+        }
+
+        // ---------------------------------------------------------------- Textos compuestos (0.0.96)
+
+        /// <summary>Lo que la pestaña HONORES decía con sus concatenaciones de la 0.0.88, frente a lo que dice ahora.</summary>
+        private int OldAndNow(HonoursModel m, string where)
+        {
+            HonoursState s = _honours;
+            int checks = 0;
+            void Same(string expected, string actual, string what)
+            {
+                Assert.AreEqual(expected, actual, where + " · " + what);
+                checks++;
+            }
+
+            string When(long x) => HonoursState.When(x);
+            string N(double x) => HonoursState.Number(x);
+            long now = Math.Max(0, s.Now);
+            Same("JUNTA DE RECOMPENSAS · CAMPAÑA " + s.Campaign + " · PRÓXIMA JUNTA " + When(s.NextJunta(now)), m.HeaderText, "cabecera");
+            int held = s.HeldCount(), front = s.Serving(HonourSide.Front), rear = s.Serving(HonourSide.Rear);
+            Same("CONCEDIDAS EN LA CAMPAÑA " + s.CampaignAwarded + " · PROPUESTAS PENDIENTES " + s.Proposals.Count
+                 + (held > 0 ? " (" + held + (held == 1 ? " RESERVADA)" : " RESERVADAS)") : string.Empty)
+                 + " · CONDECORADOS EN SERVICIO: " + front + " DEL FRENTE Y " + rear + " DE RETAGUARDIA", m.SummaryText, "resumen");
+
+            Assert.AreEqual(s.Medals.Count, m.Quotas.Count, where);
+            for (int i = 0; i < s.Medals.Count; i++)
+            {
+                HonourDefinition d = s.Medals[i];
+                HonourQuotaRow r = m.Quotas[i];
+                int awarded = s.AwardedOf(d), pending = s.PendingOf(d);
+                string rule;
+                switch (d.Deed)
+                {
+                    case HonourDeed.Engagements: rule = N(d.Threshold) + " COMBATES EN LÍNEA"; break;
+                    case HonourDeed.Horde: rule = "JEFE DE ESCUADRA EN POSICIÓN AL RECHAZAR UNA HORDA"; break;
+                    case HonourDeed.Wounded: rule = "HERIDO EN COMBATE QUE VUELVE AL SERVICIO"; break;
+                    default: rule = N(d.Threshold) + " DÍAS EN SU OFICIO"; break;
+                }
+
+                Assert.AreEqual(d.Abbr, r.Abbr, where);
+                Assert.AreEqual(d.Name, r.Name, where);
+                Assert.AreEqual(d.Automatic, r.Automatic, where);
+                Same(d.Automatic
+                    ? "POR DERECHO · " + awarded + (awarded == 1 ? " CONCEDIDA" : " CONCEDIDAS")
+                    : awarded + " DE " + d.Quota + " CONCEDIDAS · " + pending + (pending == 1 ? " PROPUESTA" : " PROPUESTAS"), r.Text, "cupo " + d.Abbr);
+                Same(rule + (d.Morale > 0 ? " · MORAL +" + N(d.Morale) + (d.Side == HonourSide.Front ? " A SU ESCUADRA" : " A LA RETAGUARDIA") : string.Empty), r.RuleText, "regla " + d.Abbr);
+                Assert.AreEqual(d.Automatic || d.Quota <= 0 ? 0 : Math.Min(1, (double)awarded / d.Quota), r.Fill, 0, where);
+                Assert.AreEqual(!d.Automatic && s.QuotaLeft(d) <= 0, r.Spent, where);
+            }
+
+            var order = new List<HonourProposal>();
+            s.InOrder(order);
+            var left = new Dictionary<HonourDefinition, int>();
+            for (int i = 0; i < s.Medals.Count; i++) left[s.Medals[i]] = s.QuotaLeft(s.Medals[i]);
+            string junta = "CONCEDIDA EN LA JUNTA DE LAS " + (s.Board.Minute / 60).ToString("00") + (s.Board.Minute % 60).ToString("00");
+            int n = 0;
+            for (int i = 0; i < order.Count; i++)
+            {
+                HonourProposal p = order[i];
+                int quota = left[p.Medal];
+                bool inQuota = !p.Held && quota > 0;
+                if (inQuota) left[p.Medal] = quota - 1;
+                string status = p.Held ? "RESERVADA POR EL MANDO" : inQuota ? junta : s.QuotaLeft(p.Medal) <= 0 ? "SIN CUPO EN LA CAMPAÑA" : "QUEDA FUERA DEL CUPO";
+                if (p.Medal.Side == HonourSide.Front && s.Garrison.BySerial(p.Serial) == null) status += " · NO FIGURA EN LA GUARNICIÓN";
+                if (n >= HonoursModel.MaxProposalRows) continue;
+                HonourProposalRow r = m.Proposals[n++];
+                bool can = s.QuotaLeft(p.Medal) > 0;
+                Assert.AreEqual(p.Id, r.Id, where);
+                Assert.AreEqual(p.Medal.Abbr, r.Abbr, where);
+                Assert.AreEqual(p.Name, r.Name, where);
+                Assert.AreEqual(p.Detail, r.Detail, where);
+                Assert.AreEqual(p.Citation, r.Citation, where);
+                Same(status, r.StatusText, "propuesta " + p.Id);
+                Same("PROPUESTA " + When(p.Raised) + " · " + p.Medal.Name, r.RaisedText, "propuesta " + p.Id);
+                Assert.AreEqual(p.Held, r.Held, where);
+                Assert.AreEqual(inQuota, r.InQuota, where);
+                Assert.AreEqual(can, r.CanAward, where);
+                Same(can ? string.Empty : "SIN CUPO DE " + p.Medal.Abbr + " EN LA CAMPAÑA", r.AwardReason, "propuesta " + p.Id);
+                Same(p.Held ? "LEVANTAR RESERVA" : "RESERVAR", r.HoldLabel, "propuesta " + p.Id);
+            }
+
+            Assert.AreEqual(n, m.Proposals.Count, where);
+            n = 0;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                for (int i = s.Decorations.Count - 1; i >= 0 && n < HonoursModel.MaxDecorationRows; i--)
+                {
+                    Decoration d = s.Decorations[i];
+                    if (d.Serving != (pass == 0)) continue;
+                    DecorationRow r = m.Decorations[n++];
+                    string status;
+                    if (!d.Serving) status = HonoursState.FateText(d.Fate) + (d.FateAt >= 0 ? " · " + When(d.FateAt) : string.Empty);
+                    else if (d.Medal.Morale <= 0) status = "EN SERVICIO";
+                    else if (d.Medal.Side == HonourSide.Front)
+                    {
+                        Soldier x = s.Garrison.BySerial(d.Serial);
+                        status = x != null && x.Squad != null ? "EN SERVICIO · MORAL +" + N(d.Medal.Morale) + " A " + x.Squad.Callsign : "EN SERVICIO · FUERA DE ESCUADRA";
+                    }
+                    else status = "EN SERVICIO · MORAL +" + N(d.Medal.Morale) + " A LA RETAGUARDIA";
+
+                    Assert.AreEqual(d.Medal.Abbr, r.Abbr, where);
+                    Assert.AreEqual(d.Name, r.Name, where);
+                    Assert.AreEqual(d.Detail, r.Detail, where);
+                    Assert.AreEqual(d.Citation, r.Citation, where);
+                    Same("CAMPAÑA " + d.Campaign + " · " + When(d.Minute) + (d.Inherited ? " · HEREDADA CON EL CUADRO" : d.Posthumous ? " · A TÍTULO PÓSTUMO" : string.Empty),
+                        r.WhenText, "condecorado " + d.Serial);
+                    Same(status, r.StatusText, "condecorado " + d.Serial);
+                    Assert.AreEqual(d.Fate, r.Fate, where);
+                    Assert.AreEqual(d.Inherited, r.Inherited, where);
+                    Assert.AreEqual(d.Posthumous, r.Posthumous, where);
+                }
+            }
+
+            Assert.AreEqual(n, m.Decorations.Count, where);
+            double squads = 0;
+            int decorated = 0;
+            for (int i = 0; i < s.Garrison.Squads.Count; i++)
+            {
+                double h = s.SquadHonour(s.Garrison.Squads[i]);
+                if (h <= 1e-9) continue;
+                squads += h;
+                decorated++;
+            }
+
+            Same("MORAL DE LOS CONDECORADOS: +" + N(squads) + " EN " + decorated + (decorated == 1 ? " ESCUADRA" : " ESCUADRAS") + " (TOPE "
+                 + N(s.Board.SquadCap) + " POR ESCUADRA) · +" + N(s.RearHonour()) + " EN LA RETAGUARDIA (TOPE " + N(s.Board.RearCap) + ")", m.MoraleText, "moral");
+            Assert.AreEqual(s.Milestones.Count, m.Milestones.Count, where);
+            for (int i = 0; i < s.Milestones.Count; i++)
+            {
+                MilestoneProgress p = s.Milestones[i];
+                HonourDefinition d = p.Definition;
+                MilestoneRow r = m.Milestones[i];
+                double value = s.ValueOf(p);
+                string w = "hito " + d.Id;
+                Assert.AreEqual(d.Id, r.Id, where);
+                Assert.AreEqual(d.Name, r.Name, where);
+                Assert.AreEqual(d.Scope, r.Scope, where);
+                Assert.AreEqual(p.Maxed, r.Maxed, where);
+                if (d.Scope == MilestoneScope.Service)
+                {
+                    HonourTier next = p.Next;
+                    double from = p.Tier > 0 ? d.Tiers[p.Tier - 1].At : 0;
+                    Same(p.Tier > 0 ? "GRADO " + HonoursState.Roman(p.Tier) + " DE " + HonoursState.Roman(d.Tiers.Count) : "SIN GRADO", r.TierText, w);
+                    Same(next != null ? N(value) + " DE " + N(next.At) + " " + d.Label + " EN EL SERVICIO" : N(value) + " " + d.Label + " EN EL SERVICIO", r.ValueText, w);
+                    Assert.AreEqual(next != null ? Math.Max(0, Math.Min(1, (value - from) / Math.Max(1e-9, next.At - from))) : 1, r.Fill, 0, where);
+                    Same(d.Legend.Length > 0 ? d.Legend + (p.Tier > 0 ? " · EN VIGOR × " + p.Tier : " · SIN EFECTO AÚN") : string.Empty, r.LegendText, w);
+                    Same(!s.BookOpen && next != null && value >= next.At - 1e-9
+                        ? "GRADO CUMPLIDO: SE INSCRIBE CON EL PRIMER REPLIEGUE"
+                        : next != null ? "SIGUIENTE GRADO: " + N(next.Reward) + (next.Reward == 1 ? " EXPEDIENTE" : " EXPEDIENTES") : "TODOS LOS GRADOS ALCANZADOS", r.RewardText, w);
+                    Same(string.Empty, r.GuardText, w);
+                    bool now2 = false;
+                    for (int k = 0; k < p.Tier; k++) if (p.TierCampaigns[k] == s.Campaign) now2 = true;
+                    Assert.AreEqual(now2, r.ReachedNow, where);
+                    Assert.IsFalse(r.Broken, where);
+                }
+                else
+                {
+                    HonourTier t = d.Tiers[0];
+                    bool holds = s.GuardHolds(p);
+                    Same(p.EarnedNow ? "MENCIÓN GANADA EN ESTA CAMPAÑA" : p.Earned > 0 ? "GANADA EN " + p.Earned + (p.Earned == 1 ? " CAMPAÑA" : " CAMPAÑAS") : "SIN MENCIÓN", r.TierText, w);
+                    Same(N(Math.Min(value, t.At)) + " DE " + N(t.At) + " " + d.Label, r.ValueText, w);
+                    Assert.AreEqual(Math.Max(0, Math.Min(1, value / Math.Max(1e-9, t.At))), r.Fill, 0, where);
+                    Same(string.Empty, r.LegendText, w);
+                    Same("MENCIÓN: " + N(t.Reward) + (t.Reward == 1 ? " EXPEDIENTE" : " EXPEDIENTES") + (s.BookOpen ? string.Empty : " · DESDE LA CAMPAÑA 2"), r.RewardText, w);
+                    Same(d.Guard.Length > 0
+                        ? d.GuardLabel + ": " + (p.EarnedNow ? "CUMPLIDA" : holds ? "SE CUMPLE" : "NO SE CUMPLE") + " (" + N(s.GuardOf(p)) + " DE " + N(d.GuardMax) + ")"
+                        : string.Empty, r.GuardText, w);
+                    Assert.AreEqual(p.EarnedNow, r.ReachedNow, where);
+                    Assert.AreEqual(!p.EarnedNow && !holds, r.Broken, where);
+                }
+            }
+
+            int mentions = s.MentionsTotal();
+            Same((s.BookOpen ? string.Empty : "EL LIBRO DE HITOS SE ABRE CON EL PRIMER REPLIEGUE ESTRATÉGICO: LOS GRADOS SE INSCRIBEN AL ABRIR LA CAMPAÑA 2 · ")
+                 + "LIBRO DE HITOS: " + s.TiersReached() + " DE " + s.TiersTotal() + " GRADOS DE SERVICIO · " + mentions
+                 + (mentions == 1 ? " MENCIÓN DE CAMPAÑA" : " MENCIONES DE CAMPAÑA") + " · " + N(s.TotalReward)
+                 + " EXPEDIENTES INGRESADOS (" + N(s.CampaignReward) + " EN ESTA CAMPAÑA)", m.MilestonesText, "libro");
+            Same("CONCEDIDAS EN TODAS LAS CAMPAÑAS " + s.TotalAwarded + " · A TÍTULO PÓSTUMO " + s.TotalPosthumous + " · CONDECORADOS CAÍDOS "
+                 + s.FallenDecorated + " · HEREDADAS CON EL CUADRO " + s.Inherited, m.TotalsText, "totales");
+            var roll = new List<string>();
+            for (int i = 0; i < s.Roll.Count && roll.Count < HonoursModel.MaxRollRows; i++)
+            {
+                HonourRollEntry e = s.Roll[i];
+                roll.Add(e.Abbr + " · " + e.Name + (e.Posthumous ? " · A TÍTULO PÓSTUMO" : string.Empty) + " · CAMPAÑA " + e.Campaign + ", "
+                         + When(e.Minute) + (e.Citation.Length > 0 ? " · " + e.Citation : string.Empty));
+            }
+
+            CollectionAssert.AreEqual(roll, m.Roll, where + " · libro de honor");
+            var journal = new List<string>();
+            for (int i = 0; i < s.Journal.Count && i < HonoursModel.MaxJournalRows; i++) journal.Add(When(s.Journal[i].Minute) + " · " + s.Journal[i].Text);
+            CollectionAssert.AreEqual(journal, m.Journal, where + " · diario");
+            return checks + roll.Count + journal.Count;
+        }
+
+        /// <summary>Los textos de la pestaña por secciones: cabecera, cupos, propuestas, condecorados, hitos, libro de honor y diario.</summary>
+        private static List<List<string>> TextsOf(HonoursModel m)
+        {
+            var quotas = new List<string>();
+            foreach (HonourQuotaRow r in m.Quotas) quotas.AddRange(new[] { r.Text, r.RuleText });
+            var proposals = new List<string>();
+            foreach (HonourProposalRow r in m.Proposals) proposals.AddRange(new[] { r.StatusText, r.RaisedText, r.AwardReason, r.HoldLabel });
+            var decorations = new List<string>();
+            foreach (DecorationRow r in m.Decorations) decorations.AddRange(new[] { r.WhenText, r.StatusText });
+            var milestones = new List<string>();
+            foreach (MilestoneRow r in m.Milestones) milestones.AddRange(new[] { r.TierText, r.ValueText, r.LegendText, r.RewardText, r.GuardText });
+            return new List<List<string>>
+            {
+                new List<string> { m.HeaderText, m.SummaryText, m.MoraleText, m.MilestonesText, m.TotalsText },
+                quotas, proposals, decorations, milestones, m.Roll.ToList(), m.Journal.ToList(),
+            };
+        }
+
+        [Test]
+        public void TheHonoursTabComposesWhatTheOldConcatenationsSaidAndKeepsWhatItSays()
+        {
+            var model = new HonoursModel();
+            int checks = 0, kept = 0, changed = 0, fresh = 0;
+            void Step(string where)
+            {
+                List<List<string>> before = TextsOf(model);
+                int composed = model.Compositions, changedBefore = changed;
+                model.Refresh(_game);
+                checks += OldAndNow(model, where);
+                List<List<string>> after = TextsOf(model);
+                for (int k = 0; k < after.Count; k++)
+                {
+                    if (before[k].Count != after[k].Count) continue;
+                    for (int i = 0; i < after[k].Count; i++)
+                    {
+                        if (before[k][i] != after[k][i]) changed++;
+                        else if (before[k][i].Length > 0)
+                        {
+                            Assert.AreSame(before[k][i], after[k][i], where + ": lo que dice lo mismo es la misma cadena.");
+                            kept++;
+                        }
+                    }
+                }
+
+                var other = new HonoursModel();
+                other.Refresh(_game);
+                List<List<string>> fromScratch = TextsOf(other);
+                for (int k = 0; k < after.Count; k++) CollectionAssert.AreEqual(fromScratch[k], after[k], where + ": como una pestaña recién creada.");
+                fresh++;
+                if (changed > changedBefore) Assert.Greater(model.Compositions, composed, where + ": lo que cambia, lo cuenta al recomponer.");
+                int compositions = model.Compositions;
+                model.Refresh(_game);
+                Assert.AreEqual(compositions, model.Compositions, where + ": sin ciclo de por medio, no recompone.");
+            }
+
+            Step("inicio");
+            List<Soldier> men = Posted(9);
+            SetEngagements(men.ToDictionary(m => m.Serial, m => 19 + m.Serial % 3));
+            RearStaffMember master = _rear.Staff.First();
+            SetRearDays(master.Serial, 31);
+            ToHour();
+            Step("propuestas");
+            HonourProposal[] cmc = _honours.Proposals.Where(p => p.Medal.Abbr == "CMC").ToArray();
+            Assert.Greater(cmc.Length, 6, "Más propuestas que cupo.");
+            Assert.AreEqual(HonourResult.Ok, Order(cmc[0].Id, HonourAction.Hold).Result);
+            Step("reservada");
+            Assert.AreEqual(HonourResult.Ok, Order(cmc[1].Id, HonourAction.Award).Result);
+            Assert.AreEqual(HonourResult.Ok, Order(cmc[2].Id, HonourAction.Award).Result);
+            Step("concedidas en el acto");
+            _game.Context.Counters.Add("prod.rounds", 80000);
+            Minutes(1);
+            Step("grado cumplido a la espera del repliegue");
+            _game.Context.Counters.Add("cmb.recapture.won", 1);
+            Minutes(1);
+            Step("grado justo en su cifra");
+            StringAssert.Contains("GRADO CUMPLIDO", model.Milestones.Single(r => r.Id == "hon.ms.recaptured").RewardText, "Justo en la cifra del grado, también se cumple.");
+            ToJunta();
+            Step("junta");
+            Assert.AreEqual(HonourResult.Ok, Order(cmc[0].Id, HonourAction.Hold).Result);
+            Step("reserva levantada sin cupo");
+            for (int h = 0; h < 4; h++)
+            {
+                ToHour();
+                Step("hora " + h);
+            }
+
+            // Estados restaurados: cada suerte, grado, mención, libro de honor y diario.
+            JsonObject saved = _honours.CaptureState();
+            HonourDefinition[] medals = _honours.Medals.ToArray();
+            HonourDefinition rearMedal = medals.First(m => m.Side == HonourSide.Rear);
+            Soldier reserve = _garrison.Soldiers.First(x => x.Squad == null);
+            int states = 0;
+            for (int v = 0; v < 20; v++)
+            {
+                JsonObject state = JsonReader.ParseObject(JsonWriter.Write(saved));
+                state.Set("campaign", 1 + v % 3);
+                state.Set("now", v == 0 ? -1 : 37L * v * v);
+                state.Set("creward", v * 1.5);
+                state.Set("reward", v * 750.25);
+                JsonObject counts = state.GetObject("counts");
+                for (int k = 0; k < medals.Length; k++) counts.Set(medals[k].Id, (v + k) % 3);
+                var decorations = new JsonArray();
+                for (int k = 0; k < (v * 7) % 23; k++)
+                {
+                    HonourDefinition m = medals[(v + k) % medals.Length];
+                    // Los que ya no figuran, los de las escuadras, un maestro y uno de la reserva, sin escuadra.
+                    int serial = k % 4 == 3 ? 99000 + k : k % 2 == 0 ? men[k % men.Count].Serial : k % 8 == 5 ? reserve.Serial : master.Serial;
+                    decorations.Add(new JsonObject().Set("m", m.Id).Set("n", serial).Set("w", "SOLDADO " + k).Set("d", "DETALLE " + k).Set("c", k % 3 == 0 ? string.Empty : "CITA " + k)
+                        .Set("cp", 1 + k % 2).Set("at", 97L * k).Set("p", k % 5 == 1).Set("i", k % 7 == 2).Set("f", (v + k) % 4).Set("fa", k % 3 == 1 ? -1 : k % 6 == 0 ? 0 : 1440L * k + 7));
+                }
+
+                state.Set("decorations", decorations);
+                var roll = new JsonArray();
+                for (int k = 0; k < (v * 5) % 17; k++)
+                {
+                    roll.Add(new JsonObject().Set("w", "CABO " + k).Set("m", medals[k % medals.Length].Id).Set("ab", medals[k % medals.Length].Abbr).Set("cp", 1 + k % 3)
+                        .Set("at", 61L * k).Set("c", k % 2 == 0 ? string.Empty : "POR SU VALOR " + k).Set("p", k % 3 == 1));
+                }
+
+                state.Set("roll", roll);
+                var log = new JsonArray();
+                for (int k = 0; k < (v * 3) % 11; k++) log.Add(new JsonObject().Set("m", 1500L * k + v).Set("x", "ANOTACIÓN " + k));
+                state.Set("log", log);
+                JsonArray ms = state.GetArray("milestones");
+                for (int k = 0; k < ms.Count; k++)
+                {
+                    JsonObject e = ms[k].AsObject();
+                    MilestoneProgress p = _honours.FindMilestone(e.GetString("id", string.Empty));
+                    int tiers = p.Definition.Tiers.Count;
+                    int tier = (v + k) % (tiers + 1);
+                    var tc = new JsonArray();
+                    var tm = new JsonArray();
+                    for (int q = 0; q < tier; q++)
+                    {
+                        tc.Add(1 + (v + q) % 3);
+                        tm.Add(100L * q);
+                    }
+
+                    e.Set("t", tier).Set("tc", tc).Set("tm", tm).Set("past", (v * 3 + k) % 4 == 0 ? 0 : p.Definition.Tiers[Math.Min(tier, tiers - 1)].At * (0.5 + v % 3 * 0.25));
+                    e.Set("e", (v + k) % 3).Set("en", (v + k) % 4 == 1);
+                }
+
+                if (v % 5 == 4)
+                {
+                    // Más propuestas de las que caben en la lista, también de hombres que ya no figuran.
+                    JsonArray proposals = state.GetArray("proposals");
+                    for (int k = 0; k < 14; k++)
+                    {
+                        // Entre ellas, propuestas de retaguardia de quien no está en la guarnición: no les toca el aviso del frente.
+                        HonourDefinition m = k % 5 == 2 ? rearMedal : medals[k % 2 == 0 ? 0 : 1];
+                        proposals.Add(new JsonObject().Set("id", 500 + k).Set("m", m.Id).Set("n", k % 5 == 2 ? 77000 + k : k % 3 == 0 ? 88000 + k : men[k % men.Count].Serial)
+                            .Set("w", "TIRADOR " + k).Set("d", "D").Set("c", "C").Set("x", k * 0.7).Set("at", 30L * k).Set("h", k % 4 == 1));
+                    }
+                }
+
+                _honours.RestoreState(state, new Core.Persistence.RestoreContext(_game.Context));
+                if (v % 2 == 1) _game.Context.Counters.Add(CombatCounters.Killed, 7);
+                Step("estado " + v);
+                states++;
+            }
+
+            Assert.AreEqual(20, states);
+            Assert.IsTrue(model.Decorations.Any(r => r.Fate == HonourFate.Fallen) && model.Decorations.Any(r => r.Fate == HonourFate.Evacuated)
+                && model.Decorations.Any(r => r.Fate == HonourFate.Discharged), "Cada suerte.");
+
+            // Una campaña de verdad con el libro abierto: grados en vigor e inscritos al alcanzarse.
+            Regroup();
+            Minutes(1);
+            Step("campaña 2");
+            _game.Context.Counters.Add("prod.rounds", 30000);
+            _game.Context.Counters.Add(PrestigeState.DaysCounter, 7);
+            Minutes(1);
+            Step("grado en esta campaña");
+            Assert.IsTrue(model.Milestones.Any(r => r.ReachedNow && r.Scope == MilestoneScope.Service));
+            _game.Context.Counters.Add(PrestigeState.DaysCounter, 3);
+            Minutes(1);
+            Step("más jornadas que las de la mención");
+            Assert.IsTrue(model.Milestones.Any(r => r.Scope == MilestoneScope.Campaign && r.ValueText.StartsWith("7 DE 7")), "La cifra de la mención no pasa de la pedida.");
+            Assert.Greater(checks, 3000);
+            Assert.Greater(kept, changed, "Lo que no cambia se conserva.");
+            Assert.Greater(fresh, 30);
+        }
+
+        [Test]
+        public void TheHonoursFiguresComposeWhatTheirStringsSay()
+        {
+            var t = new Core.Text.TextComposer();
+            double[] numbers = { 0, 0.4, 0.5, 1.5, 2.5, -0.4, -0.5, -1, 999.5, 1000, 1234.5, -1234.5, 1e6, 123456789.5, 1e15, 1e16, 7.25e20, double.NaN, double.PositiveInfinity, double.NegativeInfinity };
+            foreach (double x in numbers)
+            {
+                Assert.AreEqual(HonoursState.Number(x), HonoursState.AddNumber(t.Begin(), x).ToString(), x.ToString("R"));
+                Assert.AreEqual("» " + HonoursState.Number(x), HonoursState.AddNumber(t.Begin().Add("» "), x).ToString(), "Detrás de otro texto no toca sus comas.");
+                Assert.AreEqual("1,2 · " + HonoursState.Number(x), HonoursState.AddNumber(t.Begin().Add("1,2 · "), x).ToString(), "Ni las de antes.");
+            }
+
+            for (int n = -3; n <= 12; n++) Assert.AreEqual(HonoursState.Roman(n), HonoursState.AddRoman(t.Begin(), n).ToString(), n.ToString());
+            Assert.AreEqual(HonoursState.Roman(int.MinValue), HonoursState.AddRoman(t.Begin(), int.MinValue).ToString());
+            foreach (long m in new[] { -5L, 0, 59, 60, 1439, 1440, 123456, 10L * 1440 * 365 })
+                Assert.AreEqual(HonoursState.When(m), HonoursState.AddWhen(t.Begin(), m).ToString(), m.ToString());
+        }
     }
 }

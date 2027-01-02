@@ -5,6 +5,7 @@ using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Timing;
+using Retaguardia.Presentation;
 using Retaguardia.Simulation;
 
 namespace Retaguardia.Tests
@@ -213,6 +214,23 @@ namespace Retaguardia.Tests
             Assert.DoesNotThrow(() => game.Update(0.25));
             Assert.AreEqual(GameState.Faulted, game.State);
             Assert.AreEqual(2, game.Engine.CompletedTicks);
+        }
+
+        [Test]
+        public void ClockReportsAFaultThatComesWhilePaused()
+        {
+            var faulting = new FaultingSystem(failAtTick: 3);
+            GameManager game = GameComposition.CreateGame(TestGames.Config(), new[] { new TestModule("FALLAS", faulting) });
+            game.Start();
+            ClockModel.TogglePause(game);
+            var clock = new ClockModel();
+            clock.Refresh(game);
+            Assert.AreEqual("RELOJ EN PAUSA", clock.StatusText);
+            game.Step(5);
+            Assert.AreEqual(GameState.Faulted, game.State);
+            clock.Refresh(game);
+            Assert.AreEqual("FALLA: SIMULACIÓN DETENIDA", clock.StatusText, "La cadencia no cambia, pero la falla sí se anuncia.");
+            game.Shutdown();
         }
 
         [Test]

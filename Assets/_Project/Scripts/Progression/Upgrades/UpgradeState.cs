@@ -141,11 +141,11 @@ namespace Retaguardia.Progression.Upgrades
             var missing = new List<ItemAmount>();
             for (int i = 0; i < cost.Count; i++)
             {
-                double have = wallet.Get(cost[i].Item);
-                if (have + 1e-9 < cost[i].Amount)
-                {
-                    missing.Add(new ItemAmount(cost[i].Item, cost[i].Amount - have));
-                }
+                // Has es la misma cuenta (lo que hay más el margen alcanza la cantidad) y, en una lectura abierta, anota
+                // solo la comprobación: un panel que no muestra lo que falta no depende de cada unidad que se gaste.
+                // Solo se lee la cantidad de lo que falta.
+                if (wallet.Has(cost[i].Item, cost[i].Amount)) continue;
+                missing.Add(new ItemAmount(cost[i].Item, cost[i].Amount - wallet.Get(cost[i].Item)));
             }
 
             if (missing.Count > 0)
@@ -154,6 +154,56 @@ namespace Retaguardia.Progression.Upgrades
             }
 
             return new PurchaseCheck(PurchaseStatus.Available, level, cost, null, string.Empty);
+        }
+
+        /// <summary>
+        /// El estado y el nivel que da <see cref="Evaluate"/>, sin crear el coste, lo que falta ni el detalle (0.0.96). Comprueba
+        /// lo mismo y en el mismo orden; de las existencias mira, como <see cref="Evaluate"/>, si alcanza cada entrada del
+        /// coste, pero no lee cuánto falta. Con <see cref="PurchaseStatus.RequirementMissing"/>, <paramref name="requirement"/>
+        /// es la primera obra previa que falta, la que nombra el detalle (<see cref="AddRequirementText"/>).
+        /// </summary>
+        public PurchaseStatus Check(string upgradeId, Stockpile wallet, out int level, out UpgradeRequirement requirement)
+        {
+            requirement = default;
+            level = 0;
+            UpgradeDefinition def;
+            if (!Definitions.TryGet(upgradeId, out def)) return PurchaseStatus.Unknown;
+            level = GetLevel(upgradeId);
+            if (!IsUnlocked(def.RequiredUnlock)) return PurchaseStatus.Locked;
+            if (level >= def.MaxLevel) return PurchaseStatus.MaxLevel;
+            for (int i = 0; i < def.Requires.Count; i++)
+            {
+                UpgradeRequirement req = def.Requires[i];
+                if (GetLevel(req.UpgradeId) < req.Level)
+                {
+                    requirement = req;
+                    return PurchaseStatus.RequirementMissing;
+                }
+            }
+
+            // Las cantidades de CostForNextLevel(level), sin crear el lote: cada entrada escalada, y fuera las que no
+            // quedan en positivo, como al crearlo.
+            double factor = Math.Pow(def.CostGrowth, level);
+            bool short_ = false;
+            for (int i = 0; i < def.BaseCost.Count; i++)
+            {
+                ItemAmount entry = def.BaseCost[i].Scale(factor);
+                if (!(entry.Amount > 0)) continue;
+                if (!wallet.Has(entry.Item, entry.Amount)) short_ = true;
+            }
+
+            return short_ ? PurchaseStatus.InsufficientResources : PurchaseStatus.Available;
+        }
+
+        /// <summary>
+        /// El detalle de <see cref="Evaluate"/> cuando falta la obra previa <paramref name="requirement"/> ("REQUIERE … NIVEL
+        /// 2"), compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).
+        /// </summary>
+        public Core.Text.TextComposer AddRequirementText(Core.Text.TextComposer into, UpgradeRequirement requirement)
+        {
+            UpgradeDefinition reqDef;
+            return into.Add("REQUIERE ").Add(Definitions.TryGet(requirement.UpgradeId, out reqDef) ? reqDef.Name : requirement.UpgradeId)
+                .Add(" NIVEL ").Add(requirement.Level);
         }
 
         /// <summary>Fija el nivel (carga de partida, doctrina) y reaplica modificadores.</summary>

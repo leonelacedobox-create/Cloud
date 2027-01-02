@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Text;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Logistics.Map;
 using Retaguardia.Logistics.Salvage;
@@ -43,6 +43,10 @@ namespace Retaguardia.Logistics.Routes
         private RouteNetworkState _state;
         private VehicleDefinition _reference;
         private readonly List<RouteEdgeState> _assigned = new List<RouteEdgeState>(RouteNetworkState.MaxEngineers);
+
+        // Itinerarios del parte de rutas y de la ruta restablecida (0.0.96): sin crear el plan; el de mayor riesgo, copiado.
+        private readonly List<RouteNodeDefinition> _nodes = new List<RouteNodeDefinition>(), _worst = new List<RouteNodeDefinition>();
+        private readonly List<RouteEdgeState> _legs = new List<RouteEdgeState>();
         private int _checkedRevision = -1;
 
         public override string Id => SystemId;
@@ -84,9 +88,10 @@ namespace Retaguardia.Logistics.Routes
                 _state.Announced = true;
                 _state.Touch();
                 int unopened = _state.UnopenedCount;
-                Report(LogChannel.Logistics, Precedence.Routine, "CENTRO DE CONTROL DE RUTAS EN SERVICIO: " + (_state.Edges.Count - unopened) + " RUTAS Y "
-                    + _state.Outposts.Count + " PUESTOS AVANZADOS BAJO VIGILANCIA"
-                    + (unopened > 0 ? ", " + unopened + " VÍAS SECUNDARIAS SIN ABRIR" : string.Empty) + ". CRITERIO DE RUTA " + RoutePlanner.Label(_state.Criterion));
+                TextComposer t = Draft().Add("CENTRO DE CONTROL DE RUTAS EN SERVICIO: ").Add(_state.Edges.Count - unopened).Add(" RUTAS Y ").Add(_state.Outposts.Count)
+                    .Add(" PUESTOS AVANZADOS BAJO VIGILANCIA");
+                if (unopened > 0) t.Add(", ").Add(unopened).Add(" VÍAS SECUNDARIAS SIN ABRIR");
+                Report(LogChannel.Logistics, Precedence.Routine, t.Add(". CRITERIO DE RUTA ").Add(RoutePlanner.Label(_state.Criterion)));
             }
 
             _state.Minute++;
@@ -143,7 +148,7 @@ namespace Retaguardia.Logistics.Routes
                 bool working = assigned.Contains(e);
                 if (working && !e.Clearing && _state.Minute - e.Since > 1)
                 {
-                    Report(LogChannel.Logistics, Precedence.Routine, "SECCIÓN DE ZAPADORES PASA A " + Label(e) + ": RESTAN " + Hours(e.ClearMinutes) + " DE DESPEJE");
+                    Report(LogChannel.Logistics, Precedence.Routine, AddHours(AddLabel(Draft().Add("SECCIÓN DE ZAPADORES PASA A "), e.Definition).Add(": RESTAN "), e.ClearMinutes).Add(" DE DESPEJE"));
                 }
 
                 e.Clearing = working;
@@ -164,8 +169,8 @@ namespace Retaguardia.Logistics.Routes
                 _state.TotalCleared++;
                 _state.Touch();
                 Context.Counters.Increment(LogisticsCounters.RouteCleared);
-                Report(LogChannel.Logistics, Precedence.Routine, "ZAPADORES DESPEJAN " + Label(e) + " TRAS " + Hours(blockedMinutes) + " DE CORTE. "
-                    + (e.Closed ? "LA RUTA SIGUE CERRADA POR EL MANDO" : "TRÁFICO RESTABLECIDO"));
+                Report(LogChannel.Logistics, Precedence.Routine, AddHours(AddLabel(Draft().Add("ZAPADORES DESPEJAN "), e.Definition).Add(" TRAS "), blockedMinutes).Add(" DE CORTE. ")
+                    .Add(e.Closed ? "LA RUTA SIGUE CERRADA POR EL MANDO" : "TRÁFICO RESTABLECIDO"));
 
                 // Salvamento en ruta (0.0.38): los vehículos apartados de la calzada quedan en la cuneta.
                 if (cause == RouteNetworkState.WreckCause) SalvageSites.Record(Context, SalvageSource.Wreck, e, at, "APARTADOS AL DESPEJAR EL CORTE");
@@ -187,7 +192,7 @@ namespace Retaguardia.Logistics.Routes
                 e.Cause = 0;
                 _state.PeriodRepaired++;
                 _state.Touch();
-                Report(LogChannel.Logistics, Precedence.Routine, "CUADRILLA DE VÍAS REPARA EL FIRME DE " + Label(e) + ". CIRCULACIÓN NORMAL");
+                Report(LogChannel.Logistics, Precedence.Routine, AddLabel(Draft().Add("CUADRILLA DE VÍAS REPARA EL FIRME DE "), e.Definition).Add(". CIRCULACIÓN NORMAL"));
             }
         }
 
@@ -257,60 +262,76 @@ namespace Retaguardia.Logistics.Routes
                     link.Isolated = true;
                     link.IsolatedSince = _state.Minute;
                     Context.Counters.Increment(LogisticsCounters.RouteIsolations);
-                    Report(LogChannel.Logistics, Precedence.Immediate, "SECTOR " + link.Node.Sector.Name + " (" + link.Node.Callsign
-                        + ") SIN RUTA TERRESTRE DESDE BASE CENTRAL. TODAS SUS RUTAS CORTADAS O CERRADAS");
+                    Report(LogChannel.Logistics, Precedence.Immediate, Draft().Add("SECTOR ").Add(link.Node.Sector.Name).Add(" (").Add(link.Node.Callsign)
+                        .Add(") SIN RUTA TERRESTRE DESDE BASE CENTRAL. TODAS SUS RUTAS CORTADAS O CERRADAS"));
                     MapIncidents.Record(Context, MapIncidentKind.Isolated, MapGeometry.Of(link.Node), string.Empty, link.Node.Id,
-                        link.Node.Callsign + " SIN RUTA TERRESTRE DESDE BASE CENTRAL", Precedence.Immediate);
+                        Draft().Add(link.Node.Callsign).Add(" SIN RUTA TERRESTRE DESDE BASE CENTRAL").ToString(), Precedence.Immediate);
                 }
                 else if (connected && link.Isolated)
                 {
                     long minutes = _state.Minute - link.IsolatedSince;
                     link.Isolated = false;
                     link.IsolatedSince = 0;
-                    RoutePlan plan = RoutePlanner.Plan(_state, _state.Base, link.Node, Speed);
-                    Report(LogChannel.Logistics, Precedence.Priority, "RUTA TERRESTRE A " + link.Node.Sector.Name + " RESTABLECIDA TRAS " + Hours(minutes)
-                        + ": " + plan.Path + ", " + Km(plan.DistanceKm));
+                    RoutePlanner.PlanInto(_state, _state.Base, link.Node, Speed, _state.Criterion, _nodes, _legs, out double km, out _, out _);
+                    TextComposer t = AddHours(Draft().Add("RUTA TERRESTRE A ").Add(link.Node.Sector.Name).Add(" RESTABLECIDA TRAS "), minutes).Add(": ");
+                    Report(LogChannel.Logistics, Precedence.Priority, AddKm(AddPath(t, _nodes).Add(", "), km));
                 }
             }
         }
 
         private double Speed => _reference != null ? _reference.SpeedKmh : 50;
 
+        /// <summary>
+        /// 0.0.96: el parte se compone en el búfer del sistema y se publica con una sola cadena; el itinerario de cada puesto,
+        /// sin crear el plan (las mismas sumas en el mismo orden), y el de mayor riesgo, copiado para decir su camino.
+        /// </summary>
         private void PeriodicReport()
         {
-            var sb = new StringBuilder("PARTE DE RUTAS: ");
-            sb.Append(_state.Count(RouteStatus.Open)).Append(" ABIERTAS, ")
-                .Append(_state.Count(RouteStatus.Degraded)).Append(" DEGRADADAS, ")
-                .Append(_state.Count(RouteStatus.Blocked)).Append(" BLOQUEADAS");
+            TextComposer sb = Draft().Add("PARTE DE RUTAS: ");
+            sb.Add(_state.Count(RouteStatus.Open)).Add(" ABIERTAS, ")
+                .Add(_state.Count(RouteStatus.Degraded)).Add(" DEGRADADAS, ")
+                .Add(_state.Count(RouteStatus.Blocked)).Add(" BLOQUEADAS");
             int closed = _state.ClosedCount;
-            if (closed > 0) sb.Append(", ").Append(closed).Append(" CERRADAS POR EL MANDO");
-            sb.Append(". EN 6 H: ").Append(_state.PeriodBlocks).Append(" BLOQUEOS, ").Append(_state.PeriodCleared).Append(" DESPEJES, ")
-                .Append(_state.PeriodDamage).Append(" DAÑOS EN FIRME, ").Append(_state.PeriodSightings).Append(" AVISTAMIENTOS");
-            RoutePlan worst = null;
-            var isolated = new StringBuilder();
+            if (closed > 0) sb.Add(", ").Add(closed).Add(" CERRADAS POR EL MANDO");
+            sb.Add(". EN 6 H: ").Add(_state.PeriodBlocks).Add(" BLOQUEOS, ").Add(_state.PeriodCleared).Add(" DESPEJES, ")
+                .Add(_state.PeriodDamage).Add(" DAÑOS EN FIRME, ").Add(_state.PeriodSightings).Add(" AVISTAMIENTOS");
+            OutpostLink worst = null;
+            double worstRisk = 0;
+            bool isolated = false;
             for (int i = 0; i < _state.Outposts.Count; i++)
             {
                 OutpostLink link = _state.Outposts[i];
                 if (link.Isolated)
                 {
-                    if (isolated.Length > 0) isolated.Append(", ");
-                    isolated.Append(link.Node.Callsign);
+                    isolated = true;
                     continue;
                 }
 
-                RoutePlan plan = RoutePlanner.Plan(_state, _state.Base, link.Node, Speed);
-                if (plan.Reachable && (worst == null || plan.Risk > worst.Risk)) worst = plan;
+                RoutePlanner.PlanInto(_state, _state.Base, link.Node, Speed, _state.Criterion, _nodes, _legs, out _, out _, out double risk);
+                if (_nodes.Count == 0 || worst != null && !(risk > worstRisk)) continue;
+                worst = link;
+                worstRisk = risk;
+                _worst.Clear();
+                for (int k = 0; k < _nodes.Count; k++) _worst.Add(_nodes[k]);
             }
 
-            if (worst != null)
+            if (worst != null) AddPath(AddPercent(sb.Add(". MAYOR RIESGO: ").Add(worst.Node.Callsign).Add(' '), worstRisk).Add(" POR "), _worst);
+            if (isolated)
             {
-                sb.Append(". MAYOR RIESGO: ").Append(worst.To.Callsign).Append(' ').Append(Percent(worst.Risk)).Append(" POR ").Append(worst.Path);
+                sb.Add(". SIN RUTA TERRESTRE: ");
+                int start = sb.Length;
+                for (int i = 0; i < _state.Outposts.Count; i++)
+                {
+                    OutpostLink link = _state.Outposts[i];
+                    if (!link.Isolated) continue;
+                    if (sb.Length > start) sb.Add(", ");
+                    sb.Add(link.Node.Callsign);
+                }
             }
 
-            if (isolated.Length > 0) sb.Append(". SIN RUTA TERRESTRE: ").Append(isolated);
-            sb.Append(". CRITERIO ").Append(RoutePlanner.Label(_state.Criterion));
-            bool alarm = isolated.Length > 0 || _state.Count(RouteStatus.Blocked) > 0;
-            Report(LogChannel.Logistics, alarm ? Precedence.Priority : Precedence.Routine, sb.ToString());
+            sb.Add(". CRITERIO ").Add(RoutePlanner.Label(_state.Criterion));
+            bool alarm = isolated || _state.Count(RouteStatus.Blocked) > 0;
+            Report(LogChannel.Logistics, alarm ? Precedence.Priority : Precedence.Routine, sb);
             _state.PeriodBlocks = 0;
             _state.PeriodCleared = 0;
             _state.PeriodDamage = 0;
@@ -336,5 +357,37 @@ namespace Retaguardia.Logistics.Routes
         public static string Percent(double fraction) => (fraction * 100).ToString("0.#", CultureInfo.InvariantCulture) + " %";
 
         public static string Km(double km) => km.ToString("0.#", CultureInfo.InvariantCulture) + " KM";
+
+        /// <summary>El mismo texto que <see cref="Label(RouteDefinition)"/>, compuesto sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddLabel(TextComposer into, RouteDefinition d) => into.Add(d.Name).Add(" (").Add(d.From.Callsign).Add('–').Add(d.To.Callsign).Add(')');
+
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddHours(TextComposer into, double minutes)
+        {
+            long total = (long)Math.Round(Math.Max(0, minutes));
+            long h = total / 60;
+            long m = total % 60;
+            if (h == 0) return into.Add(m).Add(" MIN");
+            return m == 0 ? into.Add(h).Add(" H") : into.Add(h).Add(" H ").Add(m).Add(" MIN");
+        }
+
+        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddPercent(TextComposer into, double fraction) => into.Add(fraction * 100, "0.#").Add(" %");
+
+        /// <summary>El mismo texto que <see cref="Km"/>, compuesto sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddKm(TextComposer into, double km) => into.Add(km, "0.#").Add(" KM");
+
+        /// <summary>El itinerario "BC › DIN › PN" de los nodos dados, como <see cref="RoutePlan.Path"/>; "SIN RUTA" si no hay ninguno (0.0.96).</summary>
+        private static TextComposer AddPath(TextComposer into, List<RouteNodeDefinition> nodes)
+        {
+            if (nodes.Count == 0) return into.Add("SIN RUTA");
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                if (i > 0) into.Add(" › ");
+                into.Add(nodes[i].Callsign);
+            }
+
+            return into;
+        }
     }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using Retaguardia.Core.Diagnostics;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 
 namespace Retaguardia.Core.Logging
@@ -165,6 +166,23 @@ namespace Retaguardia.Core.Logging
 
             Dispatch(entry);
             return entry;
+        }
+
+        /// <summary>
+        /// Da el parte compuesto en <paramref name="message"/> (0.0.96). Si ya está en estilo de radio, se le pone aquí el
+        /// punto final que le pondría la normalización, y el parte se publica con una sola cadena, la suya; si no, sigue el
+        /// camino de siempre. El parte es el mismo que con el texto como cadena. El búfer se queda con el punto.
+        /// </summary>
+        public LogEntry Post(LogChannel channel, Precedence precedence, string origin, TextComposer message)
+        {
+            Guard.NotNull(message, nameof(message));
+            if (message.Length > 0 && IsNormalized(message.AsSpan()))
+            {
+                char last = message[message.Length - 1];
+                if (last != '.' && last != '?' && last != ':') message.Add('.');
+            }
+
+            return Post(channel, precedence, origin, message.ToString());
         }
 
         public LogEntry Routine(LogChannel channel, string origin, string message)
@@ -396,7 +414,8 @@ namespace Retaguardia.Core.Logging
                 throw new ArgumentException("Un parte de radio no puede estar vacío.", nameof(message));
             }
 
-            string text = Collapse(message, stripExclamations: true).ToUpperInvariant();
+            // 0.0.96: el parte ya redactado en estilo de radio queda igual al normalizarlo; se usa sin copiarlo.
+            string text = IsNormalized(message) ? message : Collapse(message, stripExclamations: true).ToUpperInvariant();
             if (text.Length == 0)
             {
                 throw new ArgumentException("Un parte de radio no puede estar vacío.", nameof(message));
@@ -418,8 +437,35 @@ namespace Retaguardia.Core.Logging
                 return Callsigns.Command;
             }
 
+            if (IsNormalized(origin)) return origin;
             string text = Collapse(origin, stripExclamations: true).ToUpperInvariant();
             return text.Length == 0 ? Callsigns.Command : text;
+        }
+
+        /// <summary>
+        /// Texto que <see cref="Collapse"/> (sin '!' ni '¡') y <c>ToUpperInvariant</c> dejarían igual (0.0.96): una línea
+        /// sin espacios en los extremos ni seguidos, cuyos blancos son espacios, sin '!' ni '¡' y en mayúsculas. Ante un par
+        /// sustituto responde que no: esos caracteres siguen el camino completo.
+        /// </summary>
+        private static bool IsNormalized(ReadOnlySpan<char> text)
+        {
+            bool space = true;
+            for (int i = 0; i < text.Length; i++)
+            {
+                char c = text[i];
+                if (c == '!' || c == '¡' || char.IsSurrogate(c)) return false;
+                if (char.IsWhiteSpace(c) || char.IsControl(c))
+                {
+                    if (c != ' ' || space) return false;
+                    space = true;
+                    continue;
+                }
+
+                if (char.ToUpperInvariant(c) != c) return false;
+                space = false;
+            }
+
+            return !space;
         }
 
         /// <summary>Una sola línea: espacios y saltos colapsados; sin '!' ni '¡' si se indica.</summary>

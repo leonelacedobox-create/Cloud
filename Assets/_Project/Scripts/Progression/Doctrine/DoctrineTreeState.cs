@@ -7,6 +7,7 @@ using Retaguardia.Core.Diagnostics;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -85,6 +86,13 @@ namespace Retaguardia.Progression.Doctrine
 
         /// <summary>"NAME R2/3".</summary>
         public string Title => Name + " R" + Rank.ToString(CultureInfo.InvariantCulture) + "/" + Ranks.ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>El mismo texto que <see cref="Title"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public TextComposer AddTitle(TextComposer into)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            return into.Add(Name).Add(" R").Add(Rank).Add('/').Add(Ranks);
+        }
     }
 
     /// <summary>Línea del diario de la Junta.</summary>
@@ -264,6 +272,24 @@ namespace Retaguardia.Progression.Doctrine
             return sb.ToString();
         }
 
+        /// <summary>El mismo texto que <see cref="MissingRequirements"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public TextComposer AddMissingRequirements(TextComposer into, DoctrineTreeNode n)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            bool first = true;
+            for (int i = 0; n != null && i < n.Definition.Requires.Count; i++)
+            {
+                DoctrineTreeRequirement q = n.Definition.Requires[i];
+                DoctrineTreeNode r = Find(q.Node);
+                if (r != null && r.Rank >= q.Rank) continue;
+                if (!first) into.Add(", ");
+                into.Add(r != null ? r.Name : q.Node).Add(" R").Add(q.Rank);
+                first = false;
+            }
+
+            return into;
+        }
+
         public DoctrineTreeStatus StatusOf(DoctrineTreeNode n)
         {
             if (n.Maxed) return DoctrineTreeStatus.Maxed;
@@ -321,6 +347,52 @@ namespace Retaguardia.Progression.Doctrine
             return DoctrineTreeResult.Ok;
         }
 
+        /// <summary>
+        /// Lo mismo que <see cref="CanAdopt(DoctrineTreeNode, out string)"/>, con el motivo compuesto detrás de lo que ya
+        /// tenga <paramref name="detail"/> (0.0.96); si se puede adoptar, no escribe nada.
+        /// </summary>
+        public DoctrineTreeResult CanAdopt(DoctrineTreeNode n, TextComposer detail)
+        {
+            if (detail == null) throw new ArgumentNullException(nameof(detail));
+            if (!Configured)
+            {
+                detail.Add("SIN JUNTA DE DOCTRINA");
+                return DoctrineTreeResult.NotReady;
+            }
+
+            if (n == null)
+            {
+                detail.Add("NORMA NO CATALOGADA");
+                return DoctrineTreeResult.Unknown;
+            }
+
+            if (!Open)
+            {
+                detail.Add("OFICINA DE DOCTRINA SIN CONSTITUIR");
+                return DoctrineTreeResult.Closed;
+            }
+
+            if (n.Maxed)
+            {
+                detail.Add("TODOS SUS RANGOS ADOPTADOS");
+                return DoctrineTreeResult.Maxed;
+            }
+
+            if (!RequirementsMet(n))
+            {
+                AddMissingRequirements(detail.Add("REQUIERE "), n);
+                return DoctrineTreeResult.RequirementMissing;
+            }
+
+            if (Held + 1e-9 < n.NextCost)
+            {
+                AddNumber(detail.Add("EL ARCHIVO TIENE "), Held).Add(' ').Add(ItemAbbr).Add("; EL RANGO ").Add(n.Rank + 1).Add(" CUESTA ").Add(n.NextCost);
+                return DoctrineTreeResult.Insufficient;
+            }
+
+            return DoctrineTreeResult.Ok;
+        }
+
         // ---------------------------------------------------------------- Textos de parte
 
         /// <summary>Efectos de un rango dado: "VIGILANCIA +6 %"; vacío sin efectos.</summary>
@@ -351,10 +423,39 @@ namespace Retaguardia.Progression.Doctrine
             return sb.ToString();
         }
 
+        /// <summary>El mismo texto que <see cref="EffectText"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddEffectText(TextComposer into, DoctrineTreeDefinition d, int rank)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            if (d.Effects.Count == 0 || rank <= 0) return into;
+            for (int i = 0; i < d.Effects.Count; i++)
+            {
+                StatModifier m = d.Effects[i].Scaled(rank);
+                if (i > 0) into.Add(" · ");
+                into.Add(d.Label).Add(' ');
+                switch (m.Kind)
+                {
+                    case ModifierKind.Add:
+                        into.Add(m.Value >= 0 ? "+" : "−").Add(Math.Abs(m.Value), "0.##");
+                        break;
+                    case ModifierKind.Percent:
+                        AddSigned(into, m.Value);
+                        break;
+                    default:
+                        AddSigned(into, m.Value - 1);
+                        break;
+                }
+            }
+
+            return into;
+        }
+
         private static string Signed(double fraction)
         {
             return (fraction >= 0 ? "+" : "−") + (Math.Abs(fraction) * 100).ToString("0.#", CultureInfo.InvariantCulture) + " %";
         }
+
+        private static TextComposer AddSigned(TextComposer into, double fraction) => into.Add(fraction >= 0 ? "+" : "−").Add(Math.Abs(fraction) * 100, "0.#").Add(" %");
 
         /// <summary>Acopio de un rango dado: "450 CHATARRA, 30 REPUESTOS"; vacío sin acopio.</summary>
         public string StockText(DoctrineTreeDefinition d, int rank)
@@ -371,6 +472,22 @@ namespace Retaguardia.Progression.Doctrine
             return sb.ToString();
         }
 
+        /// <summary>El mismo texto que <see cref="StockText"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public TextComposer AddStockText(TextComposer into, DoctrineTreeDefinition d, int rank)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            if (d.Stock.Count == 0 || rank <= 0) return into;
+            for (int i = 0; i < d.Stock.Count; i++)
+            {
+                ItemId item;
+                string name = Economy != null && Economy.Catalog.TryGet(d.Stock[i].Item, out item) ? Economy.Catalog[item].Name : d.Stock[i].Item;
+                if (i > 0) into.Add(", ");
+                AddNumber(into, d.Stock[i].Amount * rank).Add(' ').Add(name);
+            }
+
+            return into;
+        }
+
         /// <summary>Autorizaciones: "PRENSA DE CALIBRE DE FUSIL, LÍNEAS DE PRENSA AUTOMÁTICAS".</summary>
         public string UnlockText(DoctrineTreeDefinition d)
         {
@@ -385,6 +502,20 @@ namespace Retaguardia.Progression.Doctrine
             return sb.ToString();
         }
 
+        /// <summary>El mismo texto que <see cref="UnlockText"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public TextComposer AddUnlockText(TextComposer into, DoctrineTreeDefinition d)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            for (int i = 0; i < d.Unlocks.Count; i++)
+            {
+                UnlockDefinition u;
+                if (i > 0) into.Add(", ");
+                into.Add(_unlocks != null && _unlocks.Definitions.TryGet(d.Unlocks[i], out u) ? u.Name : d.Unlocks[i]);
+            }
+
+            return into;
+        }
+
         /// <summary>Lo que rige con el rango dado, en una línea de parte.</summary>
         public string Measures(DoctrineTreeDefinition d, int rank)
         {
@@ -395,6 +526,27 @@ namespace Retaguardia.Progression.Doctrine
             if (s.Length > 0) parts.Add("ACOPIO AL ABRIR CADA CAMPAÑA: " + s);
             if (d.Unlocks.Count > 0 && rank > 0) parts.Add("AUTORIZADAS DESDE EL PRIMER MINUTO: " + UnlockText(d));
             return string.Join(" · ", parts.ToArray());
+        }
+
+        /// <summary>El mismo texto que <see cref="Measures"/>, compuesto en <paramref name="into"/> sin listas ni cadenas (0.0.96).</summary>
+        public TextComposer AddMeasures(TextComposer into, DoctrineTreeDefinition d, int rank)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            int start = into.Length;
+            AddEffectText(into, d, rank);
+            if (d.Stock.Count > 0 && rank > 0)
+            {
+                if (into.Length > start) into.Add(" · ");
+                AddStockText(into.Add("ACOPIO AL ABRIR CADA CAMPAÑA: "), d, rank);
+            }
+
+            if (d.Unlocks.Count > 0 && rank > 0)
+            {
+                if (into.Length > start) into.Add(" · ");
+                AddUnlockText(into.Add("AUTORIZADAS DESDE EL PRIMER MINUTO: "), d);
+            }
+
+            return into;
         }
 
         /// <summary>Normas en vigor: "VIGILANCIA +6 % · ACOPIO AL ABRIR …"; "NINGUNA" sin rangos.</summary>
@@ -414,6 +566,13 @@ namespace Retaguardia.Progression.Doctrine
         public static string Number(double v)
         {
             return Math.Abs(v - Math.Round(v)) < 1e-6 ? Math.Round(v).ToString("0", CultureInfo.InvariantCulture) : v.ToString("0.#", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>El mismo texto que <see cref="Number"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddNumber(TextComposer into, double v)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            return Math.Abs(v - Math.Round(v)) < 1e-6 ? into.Add(Math.Round(v), "0") : into.Add(v, "0.#");
         }
 
         public static string Source(string nodeId) => SourcePrefix + nodeId;

@@ -6,6 +6,7 @@ using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Persistence;
 using Retaguardia.Core.Stats;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -408,6 +409,21 @@ namespace Retaguardia.Progression.Staff
             return sb.Length > 0 ? sb.ToString() : "NINGUNA";
         }
 
+        /// <summary>El mismo texto que <see cref="DelegatedText"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public TextComposer AddDelegatedText(TextComposer into)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            int start = into.Length;
+            for (int i = 0; i < AreaCount; i++)
+            {
+                if (!_delegated[i] || _areas[i] == null) continue;
+                if (into.Length > start) into.Add(", ");
+                into.Add(_areas[i].Abbr);
+            }
+
+            return into.Length > start ? into : into.Add("NINGUNA");
+        }
+
         // ---------------------------------------------------------------- Planes de cada competencia
 
         /// <summary>Expediente que abriría la Jefatura: el de menos horas que se puede abrir ahora (null si ninguno).</summary>
@@ -564,6 +580,16 @@ namespace Retaguardia.Progression.Staff
             if (Prestige == null || !Prestige.Configured) return string.Empty;
             return "VALORACIÓN " + Fixed(Prestige.Valuation) + ": +" + Fixed(Math.Max(0, LastGain)) + " EN 24 H FRENTE A UNA MEDIA DE " + Fixed(LastAverage)
                    + " POR JORNADA; REPLIEGUE AUTORIZADO CON " + Prestige.Earned + " EXPEDIENTES";
+        }
+
+        /// <summary>El mismo texto que <see cref="RegroupReason"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public TextComposer AddRegroupReason(TextComposer into)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            if (Prestige == null || !Prestige.Configured) return into;
+            AddFixed(into.Add("VALORACIÓN "), Prestige.Valuation).Add(": +");
+            AddFixed(into, Math.Max(0, LastGain)).Add(" EN 24 H FRENTE A UNA MEDIA DE ");
+            return AddFixed(into, LastAverage).Add(" POR JORNADA; REPLIEGUE AUTORIZADO CON ").Add(Prestige.Earned).Add(" EXPEDIENTES");
         }
 
         public HqPlan PlanRegroup()
@@ -775,6 +801,13 @@ namespace Retaguardia.Progression.Staff
         }
 
         public static string Fixed(double v) => v.ToString("0.0", CultureInfo.InvariantCulture);
+
+        /// <summary>La misma cifra que <see cref="Fixed"/>, compuesta en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddFixed(TextComposer into, double v)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            return into.Add(v, "0.0");
+        }
 
         public static string AreaName(StaffArea a)
         {

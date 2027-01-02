@@ -1,14 +1,18 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Json;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
+using Retaguardia.Economy.Personnel;
 using Retaguardia.Presentation;
 using Retaguardia.Progression.Contracts;
 using Retaguardia.Progression.Prestige;
@@ -609,6 +613,546 @@ namespace Retaguardia.Tests
             Assert.AreEqual("PLAZAS DE CONTRATO: 2 EN CURSO DE 2", m.SlotsText);
             Assert.Greater(m.Journal.Count, 2);
             Assert.AreEqual(0, m.Book.Count);
+        }
+
+        [Test]
+        public void TheContractPanelKeepsWhatItComposedUntilBaseCentralChanges()
+        {
+            Create(Only(50, new[] { "hcc.ind.rounds", "hcc.log.fuel" }, "hcc.ind.rounds", "test.rounds"));
+            var model = new ContractModel();
+            Minutes(1);
+            ToTestPliego();
+            model.Accept(_game, "hcc.log.fuel");
+            Minutes(1);
+            model.Refresh(_game);
+            string credit = model.CreditText, label = model.Runs.Single(x => x.Id == "hcc.log.fuel").DeliverLabel;
+            model.Refresh(_game);
+            Assert.AreSame(credit, model.CreditText, "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
+            Assert.AreSame(label, model.Runs.Single(x => x.Id == "hcc.log.fuel").DeliverLabel);
+
+            // Un artículo que la oficina no lee no la recompone.
+            _eco.Base.Add(_eco.Catalog.Require("res.brass"), 5);
+            model.Refresh(_game);
+            Assert.AreSame(credit, model.CreditText, "Lo que no se leyó al componer no cuenta.");
+
+            // El combustible de Base Central cambia fuera del minuto: la entrega lo sigue.
+            _eco.Base.SetAmount(_eco.Catalog.Require("res.fuel"), 37);
+            model.Refresh(_game);
+            StringAssert.EndsWith("DE 37 EN BASE CENTRAL)", model.Runs.Single(x => x.Id == "hcc.log.fuel").DeliverLabel);
+        }
+
+        // ---------------------------------------------------------------- Textos compuestos (0.0.96)
+
+        [Test]
+        public void TheComposedContractTextsSayWhatTheStringsSaid()
+        {
+            Create();
+            var t = new TextComposer(64);
+            double[] values =
+            {
+                0, -0.0, 1e-10, -1e-10, 0.04, 0.05, 0.96, 1, 2.5, 12.25, 999, 999.4, 999.5, 999.9999999999, 1000, 1000.0000000001, 1000.4, 1234.5, 4000,
+                12345.67, 99999.95, 100000, 999999, 1000000, 1001001, 1234567, 1e12 + 7, 999999999999999, 1e15, 1234567890123456, 4503599627370497, 9007199254740993, 1e20, -1, -999, -1000, -1234, -1000001,
+                -1234567.8, -1e15, -1234567890123456, double.NaN, double.PositiveInfinity, double.NegativeInfinity, double.MaxValue, double.Epsilon,
+            };
+            foreach (double v in values)
+            {
+                Assert.AreEqual("·" + ContractState.Number(v), ContractState.AddNumber(t.Begin().Add('·'), v).ToString(), "cifra " + v.ToString("R", CultureInfo.InvariantCulture));
+            }
+
+            var random = new Random(91);
+            for (int i = 0; i < 4000; i++)
+            {
+                double v = Math.Floor(random.NextDouble() * Math.Pow(10, random.Next(0, 16)));
+                if (random.Next(3) == 0) v += random.Next(1, 10) / 10.0;
+                if (random.Next(4) == 0) v = -v;
+                Assert.AreEqual(ContractState.Number(v), ContractState.AddNumber(t.Begin(), v).ToString(), "cifra " + v.ToString("R", CultureInfo.InvariantCulture));
+            }
+
+            for (long minutes = 0; minutes < 3 * 1440; minutes++) Assert.AreEqual("·" + ContractModel.Span(minutes), ContractModel.AddSpan(t.Begin().Add('·'), minutes).ToString());
+            Assert.AreEqual(ContractModel.Span(123456789), ContractModel.AddSpan(t.Begin(), 123456789).ToString());
+
+            double[] amounts = { 0, 1, 2.5, 3, 150, 1000, 4000, 12500 };
+            double[] factors = { 0, 0.004, 0.5, 1, 1.25, 1.37, 1.5, 3 };
+            int contracts = 0, effects = 0, failEffects = 0;
+            foreach (ContractDefinition d in _s.Catalog.ContractList.Where(x => x.Kind == ContractKind.Contract))
+            {
+                contracts++;
+                if (d.Effects.Count > 0) effects++;
+                if (d.FailEffects.Count > 0) failEffects++;
+                foreach (double a in amounts) Assert.AreEqual("X" + ContractState.GoalText(d, a), ContractState.AddGoalText(t.Begin().Add('X'), d, a).ToString(), d.Id + " · " + a);
+                foreach (double f in factors)
+                {
+                    Assert.AreEqual(_s.RewardText(d, f), _s.AddRewardText(t.Begin(), d, f).ToString(), d.Id + " · ×" + f);
+                    Assert.AreEqual("RECOMPENSA: " + _s.RewardText(d, f), _s.AddRewardText(t.Begin().Add("RECOMPENSA: "), d, f).ToString(), d.Id + " · ×" + f);
+                }
+
+                Assert.AreEqual("SI: " + ContractState.PenaltyText(d), ContractState.AddPenaltyText(t.Begin().Add("SI: "), d).ToString(), d.Id);
+            }
+
+            Assert.AreEqual(13, contracts);
+            Assert.Greater(effects, 0);
+            Assert.Greater(failEffects, 0);
+            ContractDefinition any = _s.Catalog.ContractList.First(x => x.Kind == ContractKind.Contract);
+            Assert.Throws<ArgumentNullException>(() => ContractState.AddNumber(null, 1));
+            Assert.Throws<ArgumentNullException>(() => ContractState.AddGoalText(null, any, 1));
+            Assert.Throws<ArgumentNullException>(() => _s.AddRewardText(null, any, 1));
+            Assert.Throws<ArgumentNullException>(() => ContractState.AddPenaltyText(null, any));
+            Assert.Throws<ArgumentNullException>(() => ContractState.AddProgressText(null, null));
+            Assert.Throws<ArgumentNullException>(() => _s.CanAccept(any.Id, (TextComposer)null));
+            Assert.Throws<ArgumentNullException>(() => _s.CanDeliver(any.Id, (TextComposer)null));
+            Assert.Throws<ArgumentNullException>(() => ContractModel.AddSpan(null, 5));
+
+            // Sin artículos en la recompensa, la medida abre el texto sin separador delante.
+            Create(Custom(e => Entry(e, "hcc.ind.machines").Set("reward", new JsonArray())));
+            ContractDefinition bare = _s.Catalog.ContractList.First(x => x.Id == "hcc.ind.machines");
+            Assert.IsTrue(bare.Reward.IsEmpty);
+            Assert.Greater(bare.Effects.Count, 0);
+            Assert.AreEqual("RECOMPENSA: " + _s.RewardText(bare, 1.2), _s.AddRewardText(t.Begin().Add("RECOMPENSA: "), bare, 1.2).ToString());
+            StringAssert.StartsWith("RECOMPENSA: " + bare.Legend, t.ToString());
+
+            // La penalización dice sus propias horas, aunque en el catálogo coincidan con las de la medida.
+            Create(Custom(e => Entry(e, "hcc.fre.hold").Set("failHours", 12)));
+            ContractDefinition hold = _s.Catalog.ContractList.First(x => x.Id == "hcc.fre.hold");
+            Assert.AreEqual(12, hold.FailHours);
+            Assert.AreNotEqual(hold.FailHours, hold.EffectHours);
+            Assert.AreEqual("PENA " + ContractState.PenaltyText(hold), ContractState.AddPenaltyText(t.Begin().Add("PENA "), hold).ToString());
+            StringAssert.EndsWith(" DURANTE 12 H", t.ToString());
+        }
+
+        [Test]
+        public void TheContractPanelComposesWhatItShowedAndKeepsTheStringsThatSayTheSame()
+        {
+            var seen = new HashSet<string>();
+            int checks = 0, kept = 0, shifted = 0, reused = 0;
+            void Total(ContractPanelCheck done)
+            {
+                checks += done.Checks;
+                kept += done.Kept;
+                shifted += done.Shifted;
+                reused += done.Reused;
+            }
+
+            void Over(ContractPanelCheck c, long minutes, long every, string where)
+            {
+                for (long left = minutes; left > 0; left -= every)
+                {
+                    Minutes(Math.Min(every, left));
+                    c.Check(_game, where + " · " + Now);
+                }
+            }
+
+            // Cifra, entrega y límite con dos plazas: la tercera oferta sin plaza, la entrega sin existencias y con decimales, el
+            // plazo que se acerca, el cumplido con lo recibido, el incumplido al vencer, la medida del límite y los pliegos que siguen.
+            Create(Only(60, new[] { "hcc.ind.rounds", "hcc.log.fuel", "hcc.ind.machines" }, "hcc.ind.rounds", "test.rounds", "hcc.ind.machines", "test.breaks"));
+            var check = new ContractPanelCheck(seen);
+            check.Check(_game, "antes del servicio");
+            Minutes(1);
+            check.Check(_game, "en servicio sin pliego");
+            ToTestPliego();
+            check.Check(_game, "pliego");
+            Assert.AreEqual(3, check.Model.Offers.Count);
+            Assert.AreEqual(ContractResult.Ok, Run(new AcceptContractCommand("hcc.ind.rounds")).Result);
+            check.Check(_game, "una plaza");
+            Assert.AreEqual(ContractResult.Ok, Run(new AcceptContractCommand("hcc.log.fuel")).Result);
+            check.Check(_game, "sin plaza");
+            StringAssert.StartsWith("SIN PLAZA: 2 CONTRATOS EN CURSO DE 2", check.Model.Offers.Single().Reason);
+            ItemId fuel = _eco.Catalog.Require("res.fuel");
+            _eco.Base.SetAmount(fuel, 0);
+            check.Check(_game, "sin combustible");
+            Assert.AreEqual("ENTREGAR (0 DE 0 EN BASE CENTRAL)", check.Model.Runs.Single(x => x.Id == "hcc.log.fuel").DeliverLabel);
+            _eco.Base.SetAmount(fuel, 1000);
+            check.Check(_game, "más combustible del que falta");
+            Assert.Greater(Held("res.fuel"), 300, "Más de lo que falta por entregar.");
+            StringAssert.StartsWith("ENTREGAR (300 DE ", check.Model.Runs.Single(x => x.Id == "hcc.log.fuel").DeliverLabel);
+            _eco.Base.SetAmount(fuel, 37.5);
+            check.Check(_game, "combustible con decimales");
+            Count("test.rounds", 1234.5);
+            Minutes(1);
+            check.Check(_game, "progreso con decimales");
+            Assert.AreEqual("1234.5 DE 4 000 CARTUCHOS FABRICADOS", check.Model.Runs.Single(x => x.Id == "hcc.ind.rounds").ProgressText);
+            Assert.AreEqual(ContractResult.Ok, Run(new DeliverContractCommand("hcc.log.fuel")).Result);
+            check.Check(_game, "entrega");
+            Count("test.rounds", 3000);
+            Minutes(1);
+            check.Check(_game, "cumplido");
+            Assert.AreEqual(1, check.Model.Book.Count);
+            Assert.AreEqual(ContractResult.Ok, Run(new AcceptContractCommand("hcc.ind.machines")).Result);
+            check.Check(_game, "límite");
+            long fuelDeadline = _s.FindActive("hcc.log.fuel").Deadline, spaDeadline = _s.FindActive("hcc.ind.machines").Deadline;
+            Assert.Greater(spaDeadline, fuelDeadline);
+            Over(check, fuelDeadline - Now - 30, 47, "hacia el plazo");
+            check.Check(_game, "media hora");
+            StringAssert.Contains("QUEDAN 30 MIN", check.Model.Runs.Single(x => x.Id == "hcc.log.fuel").DeadlineText);
+            Over(check, 31, 1, "plazo");
+            Assert.IsNull(_s.FindActive("hcc.log.fuel"), "Incumplido al vencer.");
+            Over(check, spaDeadline - Now + 1, 53, "al vencer el límite");
+            Assert.AreEqual(1, check.Model.Measures.Count);
+            for (int day = 0; day < 5; day++)
+            {
+                Over(check, 1440, 97, "jornada " + day);
+                if (_s.Offers.Count == 0 || _s.FreeSlots == 0) continue;
+                string id = _s.Offers[0].Id;
+                check.Model.Accept(_game, id);
+                Minutes(1);
+                check.Check(_game, "aceptado " + id);
+                check.Model.Abandon(_game, id);
+                Minutes(1);
+                check.Check(_game, "rescindido " + id);
+            }
+
+            Assert.AreEqual(ContractState.MaxJournal, check.Model.Journal.Count, "El diario llega a su tope.");
+            Total(check);
+
+            // Un límite con margen y su penalización en vigor.
+            Create(Only(50, new[] { "hcc.fre.hold", "hcc.fre.kia" }, "hcc.fre.hold", "test.falls", "hcc.fre.kia", "test.kia"));
+            check = new ContractPanelCheck(seen);
+            Minutes(1);
+            ToTestPliego();
+            check.Check(_game, "pliego del frente");
+            Assert.AreEqual(ContractResult.Ok, Run(new AcceptContractCommand("hcc.fre.hold")).Result);
+            Assert.AreEqual(ContractResult.Ok, Run(new AcceptContractCommand("hcc.fre.kia")).Result);
+            check.Check(_game, "dos límites");
+            Count("test.kia", 2);
+            Minutes(1);
+            check.Check(_game, "margen consumido");
+            Count("test.falls", 1);
+            Minutes(1);
+            check.Check(_game, "penalización");
+            Assert.IsTrue(check.Model.Measures.Any(x => x.Fail));
+            Over(check, 180, 29, "con la penalización");
+            Total(check);
+
+            // El crédito que pasa con el repliegue, con el mismo panel: el libro y el diario vuelven a empezar.
+            GameCatalog catalog = Only(50, new[] { "hcc.ind.rounds", "hcc.log.km" }, "hcc.ind.rounds", "test.rounds", "hcc.log.km", "test.km");
+            Create(catalog);
+            check = new ContractPanelCheck(seen);
+            ToTestPliego();
+            Assert.AreEqual(ContractResult.Ok, Run(new AcceptContractCommand("hcc.ind.rounds")).Result);
+            Count("test.rounds", 4000);
+            Minutes(1);
+            check.Check(_game, "antes del repliegue");
+            int journal = check.Model.Journal.Count;
+            Assert.AreEqual(1, check.Model.Book.Count);
+            Count(PrestigeState.DaysCounter, 6);
+            Count("prod.rounds", 45000);
+            Assert.AreEqual(RegroupResult.Ok, Run(new RequestRegroupCommand()).Result);
+            RegroupOutcome outcome = RegroupService.Execute(_game, cfg => GameComposition.CreateGame(cfg, null, catalog));
+            Assert.IsTrue(outcome.Executed, outcome.Detail);
+            _game.Dispose();
+            _game = outcome.Game;
+            Bind(_game);
+            Minutes(1);
+            check.Check(_game, "tras el repliegue");
+            Assert.AreEqual(0, check.Model.Book.Count);
+            Assert.Less(check.Model.Journal.Count, journal);
+            StringAssert.StartsWith("CAMPAÑAS ANTERIORES: 1 · 1 CUMPLIDOS · 0 INCUMPLIDOS", check.Model.LegacyText);
+            Over(check, 400, 41, "campaña siguiente");
+            Total(check);
+
+            // Crédito al máximo: sin escalón siguiente y con la recompensa tope.
+            Create(Only(100, new[] { "hcc.ind.rounds", "hcc.log.km" }, "hcc.ind.rounds", "test.rounds", "hcc.log.km", "test.km"));
+            check = new ContractPanelCheck(seen);
+            ToTestPliego();
+            check.Check(_game, "crédito tope");
+            Assert.AreEqual(ContractResult.Ok, Run(new AcceptContractCommand("hcc.ind.rounds")).Result);
+            check.Check(_game, "crédito tope con contrato");
+            StringAssert.Contains("2 U EXPEDIENTES DE DOCTRINA", check.Model.Runs.Single().RewardText, "Al ×1.50, un expediente da dos.");
+
+            // Rescindir otro baja el crédito: el contrato en curso conserva el factor con que se aceptó.
+            Assert.AreEqual(ContractResult.Ok, Run(new AcceptContractCommand("hcc.log.km")).Result);
+            check.Model.Abandon(_game, "hcc.log.km");
+            Minutes(1);
+            check.Check(_game, "crédito bajo el tope con el contrato de antes");
+            Assert.Less(_s.Credit, 100);
+            StringAssert.Contains("2 U EXPEDIENTES DE DOCTRINA", check.Model.Runs.Single().RewardText);
+            Total(check);
+
+            string[] required =
+            {
+                "oculto", "sin pliego", "ofertas", "sin ofertas", "oferta sin plaza", "cifra", "entrega", "límite", "entrega sin existencias",
+                "existencias con decimales", "progreso con decimales", "millares", "urgente", "minutos", "horas", "medida", "penalización", "cumplido",
+                "incumplido", "rescindido", "recibido", "sin recibir", "legado", "sin legado", "bajo el máximo", "en el máximo", "con siguiente",
+                "sin siguiente", "libro desplazado", "diario desplazado", "aceptar Closed", "aceptar Unknown", "aceptar NotOffered", "aceptar NoSlot",
+                "aceptar Ok", "entregar Closed", "entregar NotActive", "entregar NotDelivery", "entregar NothingToDeliver", "entregar Ok",
+            };
+            foreach (string r in required) Assert.IsTrue(seen.Contains(r), "Sin pasar por «" + r + "»: " + string.Join(", ", seen.OrderBy(x => x)));
+            Assert.Greater(checks, 100);
+            Assert.Greater(kept, 1000, "Lo que dice lo mismo conserva su cadena.");
+            Assert.Greater(shifted, 20, "Las líneas del libro y del diario bajan de fila con su cadena.");
+            Assert.Greater(reused, 100, "Las filas se reutilizan.");
+        }
+
+        [Test]
+        public void TheContractPanelRecomposesWithoutAllocatingWhenWhatItSaysHoldsStill()
+        {
+            Create(Only(60, new[] { "hcc.ind.rounds", "hcc.log.fuel", "hcc.ind.machines" }, "hcc.ind.rounds", "test.rounds", "hcc.ind.machines", "test.breaks"));
+            var model = new ContractModel();
+            void HoldsStill(string where)
+            {
+                model.Refresh(_game);
+                model.Refresh(_game);
+                Dictionary<string, string> before = PanelTexts.Of(model, 4);
+                List<object> rows = model.Offers.Cast<object>().Concat(model.Runs).Concat(model.Measures).ToList();
+                int compositions = model.Compositions;
+                long bytes = 0;
+                for (int i = 0; i < 200; i++)
+                {
+                    _s.Touch();
+                    long start = GC.GetAllocatedBytesForCurrentThread();
+                    model.Refresh(_game);
+                    bytes += GC.GetAllocatedBytesForCurrentThread() - start;
+                }
+
+                Assert.AreEqual(compositions + 200, model.Compositions, where + ": recompone en cada refresco.");
+                Dictionary<string, string> now = PanelTexts.Of(model, 4);
+                Assert.AreEqual(before.Count, now.Count, where);
+                foreach (KeyValuePair<string, string> text in before) Assert.AreSame(text.Value, now[text.Key], where + " · " + text.Key);
+                CollectionAssert.AreEqual(rows, model.Offers.Cast<object>().Concat(model.Runs).Concat(model.Measures).ToList(), where + ": las mismas filas.");
+                Assert.Less(bytes, 64, where + ": sin reservas al recomponer lo que dice lo mismo: " + bytes + " B en 200 recomposiciones.");
+            }
+
+            Minutes(1);
+            HoldsStill("sin pliego");
+            ToTestPliego();
+            HoldsStill("con tres ofertas");
+            Assert.AreEqual(ContractResult.Ok, Run(new AcceptContractCommand("hcc.ind.rounds")).Result);
+            Assert.AreEqual(ContractResult.Ok, Run(new AcceptContractCommand("hcc.log.fuel")).Result);
+            Count("test.rounds", 1234.5);
+            _eco.Base.SetAmount(_eco.Catalog.Require("res.fuel"), 37.5);
+            Minutes(1);
+            HoldsStill("con contratos en curso y una oferta sin plaza");
+            Assert.AreEqual(ContractResult.Ok, Run(new DeliverContractCommand("hcc.log.fuel")).Result);
+            Count("test.rounds", 3000);
+            Minutes(1);
+            Assert.AreEqual(ContractResult.Ok, Run(new AcceptContractCommand("hcc.ind.machines")).Result);
+            Minutes(48 * 60);
+            Assert.AreEqual(1, _s.Measures.Count);
+            HoldsStill("con la medida, el libro y el diario");
+        }
+    }
+
+    /// <summary>
+    /// Comprobación del panel de contratos al recomponer (0.0.96): dice lo mismo que un panel recién creado y que las cadenas de
+    /// antes, conserva la cadena de lo que dice lo mismo, reutiliza las filas, y la línea del libro o del diario que baja de fila
+    /// sigue siendo la misma cadena. De paso, las órdenes con el motivo compuesto responden como las de la cadena.
+    /// </summary>
+    internal sealed class ContractPanelCheck
+    {
+        private Dictionary<string, string> _last;
+        private readonly List<string> _book = new List<string>();
+        private readonly List<string> _journal = new List<string>();
+        private readonly List<ContractOfferRow> _offers = new List<ContractOfferRow>();
+        private readonly List<ContractRunRow> _runs = new List<ContractRunRow>();
+        private readonly List<ContractMeasureRow> _measures = new List<ContractMeasureRow>();
+        private readonly TextComposer _detail = new TextComposer(64);
+        public int Checks;
+        public int Kept;
+        public int Changed;
+        public int Shifted;
+        public int Reused;
+        public readonly HashSet<string> Seen;
+
+        public ContractPanelCheck(HashSet<string> seen) => Seen = seen;
+
+        public ContractModel Model { get; } = new ContractModel();
+
+        public void Check(GameManager game, string where)
+        {
+            Model.Refresh(game);
+            var fresh = new ContractModel();
+            fresh.Refresh(game);
+            Assert.AreEqual(fresh.Visible, Model.Visible, where);
+            ContractState s = game.Context.Services.Get<ContractState>();
+            Orders(s, where);
+            if (!Model.Visible)
+            {
+                Seen.Add("oculto");
+                _last = null;
+                return;
+            }
+
+            Dictionary<string, string> now = Texts(Model);
+            PanelTexts.AreEqual(Texts(fresh), now, where + " (recién creado) ");
+            AsBefore(s, where);
+            PanelTexts.Kept(_last, now, where + " ", ref Kept, ref Changed);
+            Lines(_book, Model.Book, where + " · libro", "libro desplazado");
+            Lines(_journal, Model.Journal, where + " · diario", "diario desplazado");
+            Rows(_offers, Model.Offers, where + " · ofertas");
+            Rows(_runs, Model.Runs, where + " · en curso");
+            Rows(_measures, Model.Measures, where + " · medidas");
+            _last = now;
+            Checks++;
+        }
+
+        private static Dictionary<string, string> Texts(ContractModel model)
+        {
+            Dictionary<string, string> texts = PanelTexts.Of(model, 4);
+            texts.Remove(".Feedback");
+            texts.Remove("Feedback");
+            return texts;
+        }
+
+        private void Lines(List<string> before, IReadOnlyList<string> now, string where, string moved)
+        {
+            for (int i = 0; i < now.Count; i++)
+            {
+                bool equal = false, same = false, elsewhere = false;
+                for (int j = 0; j < before.Count; j++)
+                {
+                    if (before[j] != now[i]) continue;
+                    equal = true;
+                    if (!ReferenceEquals(before[j], now[i])) continue;
+                    same = true;
+                    elsewhere = j != i;
+                }
+
+                if (!equal) continue;
+                Assert.IsTrue(same, where + " [" + i + "]: la línea que ya estaba conserva su cadena: " + now[i]);
+                if (elsewhere)
+                {
+                    Shifted++;
+                    Seen.Add(moved);
+                }
+            }
+
+            before.Clear();
+            for (int i = 0; i < now.Count; i++) before.Add(now[i]);
+        }
+
+        private void Rows<T>(List<T> before, IReadOnlyList<T> now, string where) where T : class
+        {
+            for (int i = 0; i < before.Count && i < now.Count; i++)
+            {
+                Assert.AreSame(before[i], now[i], where + " [" + i + "]: la fila se reutiliza.");
+                Reused++;
+            }
+
+            before.Clear();
+            for (int i = 0; i < now.Count; i++) before.Add(now[i]);
+        }
+
+        private void Orders(ContractState s, string where)
+        {
+            foreach (string id in s.Catalog.ContractList.Select(x => x.Id).Concat(new[] { "hcc.nope" }))
+            {
+                string detail;
+                ContractResult accept = s.CanAccept(id, out detail);
+                Assert.AreEqual(accept, s.CanAccept(id, _detail.Begin()), where + " · aceptar " + id);
+                Assert.AreEqual(detail, _detail.ToString(), where + " · aceptar " + id);
+                Seen.Add("aceptar " + accept);
+                ContractResult deliver = s.CanDeliver(id, out detail);
+                Assert.AreEqual(deliver, s.CanDeliver(id, _detail.Begin()), where + " · entregar " + id);
+                Assert.AreEqual(detail, _detail.ToString(), where + " · entregar " + id);
+                Seen.Add("entregar " + deliver);
+            }
+        }
+
+        private static void Eq(string old, string now, string where) => Assert.AreEqual(old, now, where);
+
+        /// <summary>Las cadenas del panel antes de componerlas (0.0.90), tal cual.</summary>
+        private void AsBefore(ContractState s, string where)
+        {
+            ContractModel m = Model;
+            long now = Math.Max(0, s.Now);
+            Eq("CRÉDITO ANTE EL ALTO MANDO " + s.Credit + "/100", m.CreditText, where + " · crédito");
+            Assert.AreEqual(s.Credit / 100f, m.CreditFill, where);
+            int next = s.NextStep;
+            Eq(s.OfferCount + " OFERTAS POR PLIEGO" + (next > 0 ? " (UNA MÁS CON " + next + ")" : string.Empty) + " · RECOMPENSA ×"
+               + s.RewardFactor.ToString("0.00", CultureInfo.InvariantCulture) + (s.RewardFactor < s.Office.MaxReward - 1e-9 ? " (MÁXIMO ×" + s.Office.MaxReward.ToString("0.00", CultureInfo.InvariantCulture) + ")" : string.Empty),
+                m.CreditDetail, where + " · detalle del crédito");
+            Seen.Add(next > 0 ? "con siguiente" : "sin siguiente");
+            Seen.Add(s.RewardFactor < s.Office.MaxReward - 1e-9 ? "bajo el máximo" : "en el máximo");
+            Eq("PLAZAS DE CONTRATO: " + s.Active.Count + " EN CURSO DE " + s.Slots, m.SlotsText, where + " · plazas");
+            Eq("PRÓXIMO PLIEGO " + RearPersonnelState.When(s.NextPliego(now)), m.PliegoText, where + " · pliego");
+            Eq(s.PastCampaigns > 0
+                ? "CAMPAÑAS ANTERIORES: " + s.PastCampaigns + " · " + s.PastFulfilled + " CUMPLIDOS · " + s.PastFailed + " INCUMPLIDOS. EL CRÉDITO PASA CON EL REPLIEGUE"
+                : "EL CRÉDITO PASA CON EL REPLIEGUE; OFERTAS, CONTRATOS EN CURSO Y MEDIDAS NO", m.LegacyText, where + " · legado");
+            Seen.Add(s.PastCampaigns > 0 ? "legado" : "sin legado");
+            Eq("PLIEGOS " + s.Pliegos + " · OFRECIDOS " + s.TotalOffered + " · ACEPTADOS " + s.TotalAccepted + " · REHUSADOS " + s.TotalRefused
+               + " · RETIRADOS " + s.TotalExpired + " · CUMPLIDOS " + s.TotalFulfilled + " · INCUMPLIDOS " + s.TotalFailed + " · RESCINDIDOS " + s.TotalAbandoned, m.TotalsText, where + " · totales");
+            Eq(s.LastPliegoDay >= 0 ? "PLIEGO " + RearPersonnelState.When(s.LastPliegoDay * 1440L + s.Office.PliegoMinute) : "PLIEGO EN VIGOR", m.OffersTitle, where + " · título");
+            Eq(s.LastPliegoDay < 0 ? "SIN PLIEGO AÚN. " + m.PliegoText : "SIN OFERTAS PENDIENTES EN EL PLIEGO EN VIGOR. " + m.PliegoText, m.EmptyOffers, where + " · sin ofertas");
+            if (s.LastPliegoDay < 0) Seen.Add("sin pliego");
+            else Seen.Add(s.Offers.Count > 0 ? "ofertas" : "sin ofertas");
+
+            Assert.AreEqual(s.Offers.Count, m.Offers.Count, where);
+            for (int i = 0; i < s.Offers.Count; i++)
+            {
+                ContractOffer o = s.Offers[i];
+                ContractDefinition d = o.Definition;
+                ContractOfferRow row = m.Offers[i];
+                string at = where + " · oferta " + o.Id;
+                string reason;
+                bool ok = s.CanAccept(o.Id, out reason) == ContractResult.Ok;
+                Eq(o.Id, row.Id, at);
+                Eq(d.Abbr + " " + d.Name, row.Title, at);
+                Eq(ContractModel.BranchName(d.Branch), row.BranchText, at);
+                Eq(ContractState.GoalText(d, o.Amount), row.GoalText, at);
+                Eq("RECOMPENSA: " + s.RewardText(d, s.RewardFactor) + " · CRÉDITO +" + d.Credit, row.RewardText, at);
+                Eq("SI SE INCUMPLE: " + ContractState.PenaltyText(d), row.PenaltyText, at);
+                Eq("OFERTA HASTA " + RearPersonnelState.When(o.ExpiresAt), row.ExpiresText, at);
+                Eq(d.Description, row.Description, at);
+                Assert.AreEqual(ok, row.CanAccept, at);
+                Eq(ok ? string.Empty : reason, row.Reason, at);
+                if (!ok) Seen.Add("oferta sin plaza");
+                if (o.Amount >= 1000) Seen.Add("millares");
+            }
+
+            Assert.AreEqual(s.Active.Count, m.Runs.Count, where);
+            for (int i = 0; i < s.Active.Count; i++)
+            {
+                ContractRun r = s.Active[i];
+                ContractDefinition d = r.Definition;
+                ContractRunRow row = m.Runs[i];
+                string at = where + " · en curso " + r.Id;
+                long left = Math.Max(0, r.Deadline - now);
+                bool delivery = d.Goal == ContractGoal.Deliver;
+                double held = delivery ? s.Economy.Base.Get(d.Item) : 0;
+                string ignored;
+                Eq(r.Id, row.Id, at);
+                Eq("CONTRATO " + r.Serial + " · " + d.Abbr + " " + d.Name, row.Title, at);
+                Eq(ContractState.GoalText(d, r.Amount), row.GoalText, at);
+                Eq(ContractState.ProgressText(r), row.ProgressText, at);
+                Assert.AreEqual((float)ContractState.Share(r), row.Fill, at);
+                Eq("PLAZO " + RearPersonnelState.When(r.Deadline) + " · QUEDAN " + ContractModel.Span(left) + (d.Goal == ContractGoal.Limit ? " · SE CUMPLE AL VENCER" : string.Empty), row.DeadlineText, at);
+                Eq("RECOMPENSA: " + s.RewardText(d, r.RewardFactor), row.RewardText, at);
+                Eq("SI SE INCUMPLE: " + ContractState.PenaltyText(d), row.PenaltyText, at);
+                Assert.AreEqual(d.Goal == ContractGoal.Limit, row.Limit, at);
+                Assert.AreEqual(d.Goal != ContractGoal.Limit && left < 12 * 60, row.Urgent, at);
+                Assert.AreEqual(delivery, row.Delivery, at);
+                Assert.AreEqual(delivery && s.CanDeliver(r.Id, out ignored) == ContractResult.Ok, row.CanDeliver, at);
+                Eq(delivery ? "ENTREGAR (" + ContractState.Number(Math.Min(held, r.Amount - r.Delivered)) + " DE " + ContractState.Number(held) + " EN BASE CENTRAL)" : string.Empty, row.DeliverLabel, at);
+                Seen.Add(d.Goal == ContractGoal.Limit ? "límite" : delivery ? "entrega" : "cifra");
+                if (delivery && !row.CanDeliver) Seen.Add("entrega sin existencias");
+                if (delivery && Math.Abs(held - Math.Round(held)) > 1e-9) Seen.Add("existencias con decimales");
+                if (Math.Abs(r.Progress - Math.Round(r.Progress)) > 1e-9) Seen.Add("progreso con decimales");
+                if (r.Amount >= 1000) Seen.Add("millares");
+                if (row.Urgent) Seen.Add("urgente");
+                Seen.Add(left < 60 ? "minutos" : "horas");
+            }
+
+            Assert.AreEqual(s.Measures.Count, m.Measures.Count, where);
+            for (int i = 0; i < s.Measures.Count; i++)
+            {
+                ContractMeasure x = s.Measures[i];
+                Eq(x.Definition.Abbr + (x.Fail ? " · PENALIZACIÓN: " : " · ") + x.Legend + " HASTA " + RearPersonnelState.When(x.Until), m.Measures[i].Text, where + " · medida");
+                Assert.AreEqual(x.Fail, m.Measures[i].Fail, where);
+                Seen.Add(x.Fail ? "penalización" : "medida");
+            }
+
+            Assert.AreEqual(s.Book.Count, m.Book.Count, where);
+            for (int i = 0; i < s.Book.Count; i++)
+            {
+                ContractClosure c = s.Book[i];
+                string end = c.End == ContractEnd.Fulfilled ? "CUMPLIDO" : c.End == ContractEnd.Failed ? "INCUMPLIDO" : "RESCINDIDO";
+                Eq(RearPersonnelState.When(c.Minute) + " · CONTRATO " + c.Serial + " " + c.Abbr + " " + end + " · CRÉDITO " + c.CreditBefore + " → " + c.CreditAfter
+                   + (c.Received.Length > 0 ? " · " + c.Received : string.Empty), m.Book[i], where + " · libro " + i);
+                Seen.Add(end.ToLowerInvariant());
+                Seen.Add(c.Received.Length > 0 ? "recibido" : "sin recibir");
+            }
+
+            Assert.AreEqual(s.Journal.Count, m.Journal.Count, where);
+            for (int i = 0; i < s.Journal.Count; i++) Eq(RearPersonnelState.When(s.Journal[i].Key) + " · " + s.Journal[i].Value, m.Journal[i], where + " · diario " + i);
         }
     }
 }

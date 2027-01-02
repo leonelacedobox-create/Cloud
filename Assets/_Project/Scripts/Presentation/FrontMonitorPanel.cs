@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Text;
 using Retaguardia.Combat.Alerts;
 using Retaguardia.Combat.Endurance;
 using Retaguardia.Combat.Evacuation;
@@ -15,6 +14,7 @@ using Retaguardia.Combat.Strategic;
 using Retaguardia.Combat.Threat;
 using Retaguardia.Core;
 using Retaguardia.Core.Logging;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Logistics.Air;
@@ -207,6 +207,18 @@ namespace Retaguardia.Presentation
         private readonly List<MonitorCard> _ordered = new List<MonitorCard>();
         private readonly Dictionary<string, UrgentResupplyCommand> _orders = new Dictionary<string, UrgentResupplyCommand>();
         private readonly List<double> _marks = new List<double>();
+        private readonly Dictionary<MonitorCard, int> _index = new Dictionary<MonitorCard, int>();
+        private readonly Comparison<MonitorCard> _byUrgency;
+        private readonly List<ResupplyLine> _plan = new List<ResupplyLine>();
+        private readonly TextComposer _text = new TextComposer(256);
+        private string _shapeText;
+        private string _shapeLast;
+
+        public FrontMonitorPanel()
+        {
+            // Orden estable: a igual urgencia, el del anillo.
+            _byUrgency = (a, b) => b.Urgency != a.Urgency ? b.Urgency.CompareTo(a.Urgency) : _index[a].CompareTo(_index[b]);
+        }
 
         public bool Visible { get; private set; }
 
@@ -235,20 +247,24 @@ namespace Retaguardia.Presentation
             Order();
         }
 
+        /// <summary>Forma de las tarjetas para la vista; se guarda hasta el siguiente refresco u ordenación (0.0.96).</summary>
         public string Shape()
         {
-            var sb = new StringBuilder();
+            if (_shapeText != null) return _shapeText;
+            TextComposer t = _text.Begin();
             for (int i = 0; i < _ordered.Count; i++)
             {
                 MonitorCard c = _ordered[i];
-                sb.Append(c.Id).Append(':').Append(c.Calibers.Count).Append('/').Append(c.Squads.Count).Append(';');
+                t.Add(c.Id).Add(':').Add(c.Calibers.Count).Add('/').Add(c.Squads.Count).Add(';');
             }
 
-            return sb.ToString();
+            // La misma cadena mientras la forma no cambia (0.0.96).
+            return _shapeText = _shapeLast = t.Text(_shapeLast);
         }
 
         public void Refresh(GameManager game, string selectedId)
         {
+            _shapeText = null;
             PerimeterState state;
             if (game == null || !game.Context.Services.TryGet(out state) || !state.Active || state.Sectors.Count == 0)
             {
@@ -297,24 +313,27 @@ namespace Retaguardia.Presentation
             RoadDue = 0;
             MonitorCard least = null, hottest = null;
             double leastHours = double.PositiveInfinity;
+
+            // 0.0.96: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            TextComposer t = _text;
             for (int i = 0; i < state.Sectors.Count; i++)
             {
                 FrontSector s = state.Sectors[i];
                 MonitorCard card = _cards[i];
                 card.Id = s.Sector.Id;
                 card.Callsign = s.Callsign;
-                card.Title = s.Callsign + " · " + s.Sector.Name.ToUpperInvariant();
+                card.Title = t.Begin().Add(s.Callsign).Add(" · ").AddUpperInvariant(s.Sector.Name).Text(card.Title);
                 card.Selected = s.Sector.Id == selectedId;
-                BindStatus(card, s, integrity);
-                BindThreat(card, s, threat, fires, phase);
+                BindStatus(t, card, s, integrity);
+                BindThreat(t, card, s, threat, fires, phase);
                 SectorEndurance e = endurance != null ? endurance.Of(s) : null;
-                BindCalibers(card, e, endurance);
-                BindSquads(card, s, fatigue, morale);
-                BindHold(card, strategic != null ? strategic.Of(s) : null, strategic);
-                BindResupply(game, card, s, road, air);
-                BindOrder(card);
-                BindAlert(card, s, alerts);
-                BindEvacuation(card, s, evacuation);
+                BindCalibers(t, card, e, endurance);
+                BindSquads(t, card, s, fatigue, morale);
+                BindHold(t, card, strategic != null ? strategic.Of(s) : null, strategic);
+                BindResupply(t, game, card, s, road, air);
+                BindOrder(t, card);
+                BindAlert(t, card, s, alerts);
+                BindEvacuation(t, card, s, evacuation);
                 card.Alert = card.Status >= SectorStatus.Red || (e != null && e.Tracked && card.Endurance >= EnduranceLevel.Low) || card.Threat == ThreatBand.Horde
                     || AnyDry(card);
                 card.Urgency = Urgency(card, e);
@@ -331,13 +350,12 @@ namespace Retaguardia.Presentation
                 if (!card.Fallen && (hottest == null || card.Threat > hottest.Threat)) hottest = card;
             }
 
-            var sb = new StringBuilder();
-            sb.Append(state.Sectors.Count).Append(" SECTORES · ").Append(held).Append(held == 1 ? " SOSTENIDO" : " SOSTENIDOS");
-            if (fallen > 0) sb.Append(" · ").Append(fallen).Append(fallen == 1 ? " CAÍDO" : " CAÍDOS");
-            sb.Append(" · ").Append(Alerts).Append(" EN ALERTA");
-            if (least != null && !double.IsInfinity(leastHours)) sb.Append(" · TRC MÍNIMO ").Append(least.Callsign).Append(' ').Append(EnduranceState.Duration(leastHours));
-            if (hottest != null) sb.Append(" · AMENAZA MÁXIMA ").Append(hottest.Callsign).Append(" (").Append(BandName(threat, hottest.Threat)).Append(')');
-            HeaderText = sb.ToString();
+            t.Begin().Add(state.Sectors.Count).Add(" SECTORES · ").Add(held).Add(held == 1 ? " SOSTENIDO" : " SOSTENIDOS");
+            if (fallen > 0) t.Add(" · ").Add(fallen).Add(fallen == 1 ? " CAÍDO" : " CAÍDOS");
+            t.Add(" · ").Add(Alerts).Add(" EN ALERTA");
+            if (least != null && !double.IsInfinity(leastHours)) EnduranceState.AddDuration(t.Add(" · TRC MÍNIMO ").Add(least.Callsign).Add(' '), leastHours);
+            if (hottest != null) AddBandName(t.Add(" · AMENAZA MÁXIMA ").Add(hottest.Callsign).Add(" ("), threat, hottest.Threat).Add(')');
+            HeaderText = t.Text(HeaderText);
             Order();
         }
 
@@ -380,38 +398,41 @@ namespace Retaguardia.Presentation
 
         private void Order()
         {
+            _shapeText = null;
             _ordered.Clear();
             _ordered.AddRange(_cards);
             if (Sort == MonitorSort.Urgency)
             {
-                // Orden estable: a igual urgencia, el del anillo.
-                var index = new Dictionary<MonitorCard, int>();
-                for (int i = 0; i < _cards.Count; i++) index[_cards[i]] = i;
-                _ordered.Sort((a, b) => b.Urgency != a.Urgency ? b.Urgency.CompareTo(a.Urgency) : index[a].CompareTo(index[b]));
+                _index.Clear();
+                for (int i = 0; i < _cards.Count; i++) _index[_cards[i]] = i;
+                _ordered.Sort(_byUrgency);
             }
         }
 
-        private static void BindEvacuation(MonitorCard card, FrontSector s, EvacuationState evacuation)
+        private static void BindEvacuation(TextComposer t, MonitorCard card, FrontSector s, EvacuationState evacuation)
         {
-            card.EvacuationText = string.Empty;
-            if (evacuation == null) return;
-            if (s.Fallen)
+            EvacuationOperation op = evacuation == null || s.Fallen ? null : evacuation.OperationIn(s);
+            if (op == null)
             {
-                if (evacuation.IsCeded(s)) card.EvacuationText = "CEDIDO";
+                card.EvacuationText = evacuation != null && s.Fallen && evacuation.IsCeded(s) ? "CEDIDO" : string.Empty;
                 return;
             }
 
-            EvacuationOperation op = evacuation.OperationIn(s);
-            if (op == null) return;
-            card.EvacuationText = "EVACUANDO · " + op.Plan.Short + (op.LiftingDepot ? " " + Math.Round(op.Progress * 100).ToString("0", CultureInfo.InvariantCulture) + " %" : string.Empty)
-                + (op.Plan.Withdraw != EvacuationScope.None && op.Squads > 0 ? " · " + op.Squads + " FUERA" : string.Empty);
+            t.Begin().Add("EVACUANDO · ").Add(op.Plan.Short);
+            if (op.LiftingDepot) t.Add(' ').Add(Math.Round(op.Progress * 100), "0").Add(" %");
+            if (op.Plan.Withdraw != EvacuationScope.None && op.Squads > 0) t.Add(" · ").Add(op.Squads).Add(" FUERA");
+            card.EvacuationText = t.Text(card.EvacuationText);
         }
 
-        private static void BindAlert(MonitorCard card, FrontSector s, FrontAlertState alerts)
+        private static void BindAlert(TextComposer t, MonitorCard card, FrontSector s, FrontAlertState alerts)
         {
             card.AlertPending = Precedence.Routine;
-            card.AlertText = string.Empty;
-            if (alerts == null) return;
+            if (alerts == null)
+            {
+                card.AlertText = string.Empty;
+                return;
+            }
+
             FrontAlert worst = null;
             for (int i = 0; i < alerts.Alerts.Count; i++)
             {
@@ -420,22 +441,29 @@ namespace Retaguardia.Presentation
                 if (worst == null || a.Precedence > worst.Precedence) worst = a;
             }
 
-            if (worst == null) return;
+            if (worst == null)
+            {
+                card.AlertText = string.Empty;
+                return;
+            }
+
             card.AlertPending = worst.Precedence;
-            card.AlertText = FrontAlertState.Prosign(worst.Precedence) + " " + worst.Number + " · " + worst.Rule.Name;
+            card.AlertText = t.Begin().Add(worst.Precedence.ToProsign()).Add(' ').Add(worst.Number).Add(" · ").Add(worst.Rule.Name).Text(card.AlertText);
         }
 
-        private static void BindStatus(MonitorCard card, FrontSector s, SectorIntegrityState integrity)
+        private static void BindStatus(TextComposer t, MonitorCard card, FrontSector s, SectorIntegrityState integrity)
         {
             SectorIntegrity si = integrity != null ? integrity.Of(s) : null;
             card.Status = si != null ? si.Status : s.Status;
             card.Fallen = s.Fallen;
             card.StatusLabel = si != null ? integrity.Label(si.Status) : string.Empty;
             card.Integrity = si != null ? Math.Max(0, Math.Min(1, si.Index)) : s.Integrity;
-            card.IntegrityText = s.Fallen ? "SECTOR CAÍDO" : si != null ? "INTEGRIDAD " + SectorIntegrityState.IndexPercent(si.Index) : "SOLIDEZ " + PerimeterState.Percent(s.Solidity);
+            card.IntegrityText = s.Fallen ? "SECTOR CAÍDO"
+                : si != null ? SectorIntegrityState.AddIndexPercent(t.Begin().Add("INTEGRIDAD "), si.Index).Text(card.IntegrityText)
+                : PerimeterState.AddPercent(t.Begin().Add("SOLIDEZ "), s.Solidity).Text(card.IntegrityText);
         }
 
-        private static void BindThreat(MonitorCard card, FrontSector s, ThreatState threat, FireSupportState fires, DayPhase phase)
+        private static void BindThreat(TextComposer t, MonitorCard card, FrontSector s, ThreatState threat, FireSupportState fires, DayPhase phase)
         {
             if (s.Fallen)
             {
@@ -448,18 +476,18 @@ namespace Retaguardia.Presentation
             // Previsión con el hostigamiento de la central de fuegos, igual que el tirador de contactos del perímetro.
             double perHour = threat != null ? threat.ContactsPerHour(s, phase, fires != null ? fires.ContactFactor(s) : 1) : 0;
             card.Threat = threat != null ? threat.BandOf(s, perHour) : ThreatBand.Low;
-            card.ThreatLabel = "AMENAZA " + BandName(threat, card.Threat);
-            var sb = new StringBuilder();
-            sb.Append(perHour.ToString("0.00", CultureInfo.InvariantCulture)).Append(" CONTACTOS/H ").Append(PhaseText(phase));
+            card.ThreatLabel = AddBandName(t.Begin().Add("AMENAZA "), threat, card.Threat).Text(card.ThreatLabel);
+            t.Begin().Add(perHour, "0.00").Add(" CONTACTOS/H ").Add(PhaseText(phase));
             bool peak, horde;
-            string mark = ThreatPanel.SectorMark(threat, s, out peak, out horde);
-            if (mark.Length > 0) sb.Append(" · ").Append(mark);
+            int mark = t.Add(" · ").Length;
+            ThreatPanel.AddSectorMark(t, threat, s, out peak, out horde);
+            if (t.Length == mark) t.Truncate(mark - 3); // sin marca, sin su separador
             SectorFires f = fires != null ? fires.Of(s) : null;
-            if (f != null && f.Level != PressureLevel.Normal) sb.Append(" · PRESIÓN ").Append(FireSupportState.Label(f.Level));
-            card.ThreatText = sb.ToString();
+            if (f != null && f.Level != PressureLevel.Normal) t.Add(" · PRESIÓN ").Add(FireSupportState.Label(f.Level));
+            card.ThreatText = t.Text(card.ThreatText);
         }
 
-        private static void BindCalibers(MonitorCard card, SectorEndurance e, EnduranceState state)
+        private static void BindCalibers(TextComposer t, MonitorCard card, SectorEndurance e, EnduranceState state)
         {
             List<MonitorCaliberBar> bars = card.CaliberList;
             int n = 0;
@@ -472,18 +500,25 @@ namespace Retaguardia.Presentation
                     if (bars.Count <= n) bars.Add(new MonitorCaliberBar());
                     MonitorCaliberBar b = bars[n++];
                     b.Id = l.Definition.Id;
-                    b.Name = EnduranceState.CaliberText(l.Definition);
+                    b.Name = EnduranceState.AddCaliberText(t.Begin(), l.Definition).Text(b.Name);
                     b.Main = l.Main;
                     b.Limiting = e.Limiting == l;
                     b.Level = state.LevelFor(l.Hours);
                     b.Fill = Fraction(l.OnSiteHours);
                     b.InboundFill = Math.Max(b.Fill, Fraction(l.Hours));
-                    b.HoursText = double.IsInfinity(l.Hours) ? "SIN CONSUMO" : EnduranceState.Duration(l.Hours);
+                    b.HoursText = double.IsInfinity(l.Hours) ? "SIN CONSUMO" : EnduranceState.AddDuration(t.Begin(), l.Hours).Text(b.HoursText);
                     double site = l.OnHand + l.Depot;
-                    b.StockText = EnduranceState.Rounds(site) + " " + EnduranceState.RoundsWord(l.Definition, site) + " · " + l.Squads + (l.Squads == 1 ? " ESCUADRA" : " ESCUADRAS");
-                    b.InboundText = l.InboundLots > 0 && l.FirstEta >= 0
-                        ? "+" + EnduranceState.Rounds(l.Inbound) + " · " + EnduranceState.CarrierText(l) + " EN " + EnduranceState.Duration(l.FirstEta / 60)
-                        : string.Empty;
+                    EnduranceState.AddRoundsWord(EnduranceState.AddRounds(t.Begin(), site).Add(' '), l.Definition, site).Add(" · ").Add(l.Squads).Add(l.Squads == 1 ? " ESCUADRA" : " ESCUADRAS");
+                    b.StockText = t.Text(b.StockText);
+                    if (l.InboundLots > 0 && l.FirstEta >= 0)
+                    {
+                        EnduranceState.AddCarrierText(EnduranceState.AddRounds(t.Begin().Add('+'), l.Inbound).Add(" · "), l).Add(" EN ");
+                        b.InboundText = EnduranceState.AddDuration(t, l.FirstEta / 60).Text(b.InboundText);
+                    }
+                    else
+                    {
+                        b.InboundText = string.Empty;
+                    }
                 }
             }
 
@@ -496,10 +531,10 @@ namespace Retaguardia.Presentation
             }
 
             card.Endurance = e.Level;
-            card.EnduranceText = "TRC " + EnduranceState.Duration(e.Hours) + " · " + state.Label(e.Level);
+            card.EnduranceText = EnduranceState.AddDuration(t.Begin().Add("TRC "), e.Hours).Add(" · ").Add(state.Label(e.Level)).Text(card.EnduranceText);
         }
 
-        private static void BindSquads(MonitorCard card, FrontSector s, FatigueState fatigue, MoraleState morale)
+        private static void BindSquads(TextComposer t, MonitorCard card, FrontSector s, FatigueState fatigue, MoraleState morale)
         {
             List<MonitorSquadChip> chips = card.SquadList;
             int n = 0, tired = 0, scarce = 0, dry = 0, resting = 0;
@@ -515,12 +550,12 @@ namespace Retaguardia.Presentation
                 c.Ammo = q.Ammo;
                 c.Fatigue = q.FatigueLevel;
                 c.Manning = q.Definition.Men > 0 ? (double)q.Present / q.Definition.Men : 0;
-                c.Text = q.Callsign + " · " + q.Present + "/" + q.Definition.Men;
-                var d = new StringBuilder(StatusText(q.Status));
-                if (fatigue != null && q.FatigueLevel >= FatigueLevel.Tired) d.Append(" · ").Append(fatigue.LevelName(q)).Append(' ').Append(FatigueState.Points(q.Fatigue));
-                if (q.Ammo != AmmoStatus.Normal) d.Append(" · ").Append(AmmunitionLabel(q.Ammo));
-                if (morale != null && q.MoraleLevel != Data.Definitions.MoraleLevel.Steady) d.Append(" · MORAL ").Append(morale.LevelName(q.MoraleLevel)).Append(' ').Append(MoraleState.Points(q.Morale));
-                c.Detail = d.ToString();
+                c.Text = t.Begin().Add(q.Callsign).Add(" · ").Add(q.Present).Add('/').Add(q.Definition.Men).Text(c.Text);
+                t.Begin().Add(StatusText(q.Status));
+                if (fatigue != null && q.FatigueLevel >= FatigueLevel.Tired) FatigueState.AddPoints(t.Add(" · ").Add(fatigue.LevelName(q)).Add(' '), q.Fatigue);
+                if (q.Ammo != AmmoStatus.Normal) t.Add(" · ").Add(AmmunitionLabel(q.Ammo));
+                if (morale != null && q.MoraleLevel != Data.Definitions.MoraleLevel.Steady) MoraleState.AddPoints(t.Add(" · MORAL ").Add(morale.LevelName(q.MoraleLevel)).Add(' '), q.Morale);
+                c.Detail = t.Text(c.Detail);
                 c.Alert = q.Ammo == AmmoStatus.Dry || q.FatigueLevel >= FatigueLevel.Exhausted || c.Manning < 0.5;
                 if (q.Status == SquadStatus.Resting) resting++;
                 if (q.FatigueLevel >= FatigueLevel.Tired) tired++;
@@ -529,32 +564,42 @@ namespace Retaguardia.Presentation
             }
 
             while (chips.Count > n) chips.RemoveAt(chips.Count - 1);
-            var sb = new StringBuilder();
-            sb.Append(n).Append('/').Append(s.Definition.GarrisonSlots).Append(" ESCUADRAS · ").Append(s.Manned).Append(" DE ").Append(s.Establishment).Append(" HOMBRES EN POSICIÓN");
-            if (resting > 0) sb.Append(" · ").Append(resting).Append(" EN DESCANSO");
-            if (tired > 0) sb.Append(" · ").Append(tired).Append(tired == 1 ? " CANSADA O PEOR" : " CANSADAS O PEOR");
-            if (dry > 0) sb.Append(" · ").Append(dry).Append(" SIN MUNICIÓN");
-            if (scarce > 0) sb.Append(" · ").Append(scarce).Append(" CON MUNICIÓN ESCASA");
-            card.SquadsText = s.Fallen ? "SIN GUARNICIÓN EN EL SECTOR" : sb.ToString();
-            card.MoraleText = string.Empty;
+            if (s.Fallen)
+            {
+                card.SquadsText = "SIN GUARNICIÓN EN EL SECTOR";
+            }
+            else
+            {
+                t.Begin().Add(n).Add('/').Add(s.Definition.GarrisonSlots).Add(" ESCUADRAS · ").Add(s.Manned).Add(" DE ").Add(s.Establishment).Add(" HOMBRES EN POSICIÓN");
+                if (resting > 0) t.Add(" · ").Add(resting).Add(" EN DESCANSO");
+                if (tired > 0) t.Add(" · ").Add(tired).Add(tired == 1 ? " CANSADA O PEOR" : " CANSADAS O PEOR");
+                if (dry > 0) t.Add(" · ").Add(dry).Add(" SIN MUNICIÓN");
+                if (scarce > 0) t.Add(" · ").Add(scarce).Add(" CON MUNICIÓN ESCASA");
+                card.SquadsText = t.Text(card.SquadsText);
+            }
+
             card.MoraleLevel = 2;
             double avg = morale != null && !s.Fallen ? morale.SectorMorale(s) : -1;
-            if (avg < 0) return;
+            if (avg < 0)
+            {
+                card.MoraleText = string.Empty;
+                return;
+            }
+
             Squad low = morale.Lowest(s);
             SectorMess mess = morale.MessOf(s);
-            var m = new StringBuilder("MORAL MEDIA ");
-            m.Append(MoraleState.Points(avg)).Append(' ').Append(morale.LevelName(morale.Catalog.MoraleLevelFor(avg, Data.Definitions.MoraleLevel.Steady)));
+            MoraleState.AddPoints(t.Begin().Add("MORAL MEDIA "), avg).Add(' ').Add(morale.LevelName(morale.Catalog.MoraleLevelFor(avg, Data.Definitions.MoraleLevel.Steady)));
             if (low != null)
             {
                 card.MoraleLevel = (int)low.MoraleLevel;
-                m.Append(" · MÁS BAJA ").Append(low.Callsign).Append(' ').Append(morale.LevelName(low.MoraleLevel)).Append(' ').Append(MoraleState.Points(low.Morale));
+                MoraleState.AddPoints(t.Add(" · MÁS BAJA ").Add(low.Callsign).Add(' ').Add(morale.LevelName(low.MoraleLevel)).Add(' '), low.Morale);
             }
 
-            if (mess != null && mess.Ordered) m.Append(" · RANCHO CALIENTE");
-            card.MoraleText = m.ToString();
+            if (mess != null && mess.Ordered) t.Add(" · RANCHO CALIENTE");
+            card.MoraleText = t.Text(card.MoraleText);
         }
 
-        private static void BindHold(MonitorCard card, SectorHold h, StrategicState state)
+        private static void BindHold(TextComposer t, MonitorCard card, SectorHold h, StrategicState state)
         {
             if (h == null || h.Front.Fallen)
             {
@@ -563,38 +608,51 @@ namespace Retaguardia.Presentation
             }
 
             HoldGradeDefinition g = state.Def(h.Grade);
-            card.HoldText = (g != null ? g.Name : h.Grade.ToString().ToUpperInvariant()) + " " + StrategicState.Percent(h.Factor);
+            if (g != null) t.Begin().Add(g.Name);
+            else t.Begin().AddUpperInvariant(h.Grade.ToString());
+            card.HoldText = StrategicState.AddPercent(t.Add(' '), h.Factor).Text(card.HoldText);
         }
 
-        private static void BindResupply(GameManager game, MonitorCard card, FrontSector s, bool road, bool air)
+        private void BindResupply(TextComposer t, GameManager game, MonitorCard card, FrontSector s, bool road, bool air)
         {
             card.CanRoad = road && !s.Fallen;
             card.CanAir = air && !s.Fallen;
-            List<ResupplyLine> plan = card.CanRoad ? UrgentResupply.Plan(game.Context, s.Sector) : new List<ResupplyLine>();
+            List<ResupplyLine> plan = _plan;
+            if (card.CanRoad) UrgentResupply.Plan(game.Context, s.Sector, plan);
+            else plan.Clear();
             card.RoadPallets = UrgentResupply.Pallets(plan);
             int ready = UrgentResupply.Available(plan);
-            card.RoadText = "CONVOY URGENTE · " + (card.RoadPallets == 0 ? "CUBIERTO" : UrgentResupply.PalletsText(card.RoadPallets));
+            card.RoadText = card.RoadPallets == 0
+                ? "CONVOY URGENTE · CUBIERTO"
+                : UrgentResupply.AddPalletsText(t.Begin().Add("CONVOY URGENTE · "), card.RoadPallets).Text(card.RoadText);
             card.RoadPlan = card.RoadPallets == 0
-                ? "MUNICIÓN PARA " + UrgentResupply.TargetHours.ToString("0", CultureInfo.InvariantCulture) + " H DE GASTO CON LO QUE VA EN CAMINO"
-                : UrgentResupply.PlanText(game.Context.Services.Get<ConvoyState>().Catalog, plan) + " · " + ready + " EN EL MUELLE";
-            card.AirText = "PUENTE AÉREO · " + (s.Sector.Landing != LandingZone.None ? "TOMA" : "LANZAMIENTO");
-            card.InboundText = string.Empty;
-            double eta = double.PositiveInfinity;
+                ? Covered
+                : UrgentResupply.AddPlanText(t.Begin(), game.Context.Services.Get<ConvoyState>().Catalog, plan).Add(" · ").Add(ready).Add(" EN EL MUELLE").Text(card.RoadPlan);
+            card.AirText = s.Sector.Landing != LandingZone.None ? "PUENTE AÉREO · TOMA" : "PUENTE AÉREO · LANZAMIENTO";
+            EnduranceLine first = null;
             SectorEndurance e;
             EnduranceState endurance;
             if (game.Context.Services.TryGet(out endurance) && (e = endurance.Of(s)) != null)
             {
+                double eta = double.PositiveInfinity;
                 for (int i = 0; i < e.Lines.Length; i++)
                 {
                     EnduranceLine l = e.Lines[i];
                     if (l.InboundLots == 0 || l.FirstEta < 0 || l.FirstEta >= eta) continue;
                     eta = l.FirstEta;
-                    card.InboundText = "EN CAMINO: " + EnduranceState.CarrierText(l) + ", " + EnduranceState.Duration(l.FirstEta / 60);
+                    first = l;
                 }
             }
+
+            card.InboundText = first == null
+                ? string.Empty
+                : EnduranceState.AddDuration(EnduranceState.AddCarrierText(t.Begin().Add("EN CAMINO: "), first).Add(", "), first.FirstEta / 60).Text(card.InboundText);
         }
 
-        private void BindOrder(MonitorCard card)
+        /// <summary>"MUNICIÓN PARA 72 H DE GASTO CON LO QUE VA EN CAMINO": no cambia (0.0.96).</summary>
+        private static readonly string Covered = "MUNICIÓN PARA " + UrgentResupply.TargetHours.ToString("0", CultureInfo.InvariantCulture) + " H DE GASTO CON LO QUE VA EN CAMINO";
+
+        private void BindOrder(TextComposer t, MonitorCard card)
         {
             UrgentResupplyCommand cmd;
             if (!_orders.TryGetValue(card.Id, out cmd))
@@ -605,13 +663,21 @@ namespace Retaguardia.Presentation
 
             if (cmd.Result == ResupplyResult.Pending)
             {
-                card.OrderText = "ORDEN CURSADA: " + UrgentResupply.MeansText(cmd.Means);
+                card.OrderText = t.Begin().Add("ORDEN CURSADA: ").Add(UrgentResupply.MeansText(cmd.Means)).Text(card.OrderText);
                 return;
             }
 
-            card.OrderText = cmd.Result == ResupplyResult.Done
-                ? "ÚLTIMA ORDEN: " + cmd.Detail
-                : "ÚLTIMA ORDEN " + UrgentResupply.MeansText(cmd.Means) + ": " + UrgentResupply.Label(cmd.Result) + (cmd.Detail.Length > 0 ? " · " + cmd.Detail : string.Empty);
+            if (cmd.Result == ResupplyResult.Done)
+            {
+                t.Begin().Add("ÚLTIMA ORDEN: ").Add(cmd.Detail);
+            }
+            else
+            {
+                t.Begin().Add("ÚLTIMA ORDEN ").Add(UrgentResupply.MeansText(cmd.Means)).Add(": ").Add(UrgentResupply.Label(cmd.Result));
+                if (cmd.Detail.Length > 0) t.Add(" · ").Add(cmd.Detail);
+            }
+
+            card.OrderText = t.Text(card.OrderText);
         }
 
         private static double Urgency(MonitorCard card, SectorEndurance e)
@@ -634,6 +700,12 @@ namespace Retaguardia.Presentation
             if (double.IsNaN(hours)) return 0;
             if (double.IsPositiveInfinity(hours)) return 1;
             return Math.Max(0, Math.Min(1, hours / BarHours));
+        }
+
+        private static TextComposer AddBandName(TextComposer into, ThreatState threat, ThreatBand band)
+        {
+            ThreatBandDefinition d = threat != null ? threat.Catalog.BandOf(band) : null;
+            return d != null ? into.Add(d.Name) : into.AddUpperInvariant(band.ToString());
         }
 
         private static string BandName(ThreatState threat, ThreatBand band)

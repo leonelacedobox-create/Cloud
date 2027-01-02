@@ -8,6 +8,7 @@ using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy;
@@ -277,7 +278,7 @@ namespace Retaguardia.Combat.Morale
             {
                 double v = f.Fatigue[fl];
                 t += v;
-                if (parts != null && v != 0) parts.Add(new MoraleFactor("FATIGA " + FatigueName(q.FatigueLevel), v));
+                if (parts != null && v != 0) parts.Add(new MoraleFactor(FatigueTerm(q.FatigueLevel), v));
             }
 
             int ammo = (int)q.Ammo;
@@ -524,7 +525,24 @@ namespace Retaguardia.Combat.Morale
             return d != null ? d.Name : level.ToString().ToUpperInvariant();
         }
 
+        // 0.0.96: el factor de fatiga de cada nivel se compone una vez, no en cada objetivo que pide sus partes.
+        private readonly string[] _fatigueTerms = new string[(int)FatigueLevel.Spent + 1];
+
+        /// <summary>
+        /// "FATIGA CANSADA": el factor de fatiga del nivel, <c>"FATIGA " + FatigueName(level)</c>, compuesto una vez por
+        /// nivel (0.0.96); un valor fuera de los niveles se compone cada vez.
+        /// </summary>
+        public string FatigueTerm(FatigueLevel level)
+        {
+            int i = (int)level;
+            if (i >= _fatigueTerms.Length) return "FATIGA " + FatigueName(level);
+            return _fatigueTerms[i] ?? (_fatigueTerms[i] = "FATIGA " + FatigueName(level));
+        }
+
         public static string Points(double value) => Math.Round(value).ToString("0", CultureInfo.InvariantCulture);
+
+        /// <summary>El mismo texto que <see cref="Points"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddPoints(TextComposer into, double value) => into.Add(Math.Round(value), "0");
 
         /// <summary>Puntos con signo: "+12", "−8".</summary>
         public static string Signed(double value)
@@ -534,11 +552,39 @@ namespace Retaguardia.Combat.Morale
             return (r > 0 ? "+" : "−") + Math.Abs(r).ToString("0", CultureInfo.InvariantCulture);
         }
 
+        /// <summary>El mismo texto que <see cref="Signed"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddSigned(TextComposer into, double value)
+        {
+            double r = Math.Round(value);
+            if (r == 0) return into.Add('0');
+            return into.Add(r > 0 ? "+" : "−").Add(Math.Abs(r), "0");
+        }
+
+        /// <summary>De más a menos peso, como ordena <see cref="FactorsText"/>.</summary>
+        private static readonly Comparison<MoraleFactor> ByWeight = (a, b) => Math.Abs(b.Points).CompareTo(Math.Abs(a.Points));
+
+        /// <summary>
+        /// El mismo texto que <see cref="FactorsText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96); ordena
+        /// las partes igual que él.
+        /// </summary>
+        public static TextComposer AddFactorsText(TextComposer into, List<MoraleFactor> parts, int max = 4)
+        {
+            if (parts == null || parts.Count == 0) return into.Add("SIN FACTORES");
+            parts.Sort(ByWeight);
+            for (int i = 0; i < parts.Count && i < max; i++)
+            {
+                if (i > 0) into.Add(" · ");
+                AddSigned(into.Add(parts[i].Name).Add(' '), parts[i].Points);
+            }
+
+            return into;
+        }
+
         /// <summary>Factores en una línea: "FATIGA CANSADA −8 · BAJAS −15".</summary>
         public static string FactorsText(List<MoraleFactor> parts, int max = 4)
         {
             if (parts == null || parts.Count == 0) return "SIN FACTORES";
-            parts.Sort((a, b) => Math.Abs(b.Points).CompareTo(Math.Abs(a.Points)));
+            parts.Sort(ByWeight);
             var sb = new System.Text.StringBuilder();
             for (int i = 0; i < parts.Count && i < max; i++)
             {

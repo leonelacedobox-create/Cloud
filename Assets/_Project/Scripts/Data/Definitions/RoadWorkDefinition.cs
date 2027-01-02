@@ -1,4 +1,6 @@
+using System;
 using System.Globalization;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Items;
 
@@ -96,6 +98,31 @@ namespace Retaguardia.Data.Definitions
                 }
             }
         }
+
+        /// <summary>
+        /// El mismo texto que <see cref="EffectText"/>, compuesto sin crear cadenas (0.0.96): el panel de obras de vías y el
+        /// plano lo muestran al recomponer.
+        /// </summary>
+        public TextComposer AddEffect(TextComposer into)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            RouteDefinition r = Route;
+            switch (Kind)
+            {
+                case RoadWorkKind.Open:
+                    return AddEnds(into.Add("ABRE "), r).Add(" · ").Add(RoadClasses.Label(r.Road)).Add(" · ").Add(r.DistanceKm, "0.#").Add(" KM");
+                case RoadWorkKind.Pave:
+                    RoadClass from = r.Road;
+                    RoadClass to = RoadClasses.Improved(from);
+                    AddEnds(into.Add(RoadClasses.Label(from)).Add(" → ").Add(RoadClasses.Label(to)).Add(" EN "), r).Add(": MARCHA ×")
+                        .Add(RoadClasses.SpeedFactor(to) / RoadClasses.SpeedFactor(from), "0.00").Add(", DESGASTE ×");
+                    return into.Add(RoadClasses.WearFactor(to) / RoadClasses.WearFactor(from), "0.00");
+                default:
+                    return AddEnds(into.Add("RIESGO BASE DE "), r).Add(" ×").Add(RiskFactor, "0.00");
+            }
+        }
+
+        private static TextComposer AddEnds(TextComposer into, RouteDefinition r) => into.Add(r.From.Callsign).Add('–').Add(r.To.Callsign);
 
         public override string ToString() => Id;
     }

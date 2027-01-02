@@ -189,7 +189,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(40, line.Produced, 1e-6, "Solo entran 40 cartuchos.");
             Assert.AreEqual(100, line.Produced + line.Rejected + line.Spilled, 1e-6, "Aceptados + rechazados + merma = lote.");
             var model = new LinesModel();
-            model.Refresh(_game);
+            LinePanelTexts.Refresh(model, _game);
             StringAssert.EndsWith("MERMA 57", model.Cards[0].RateText);
         }
 

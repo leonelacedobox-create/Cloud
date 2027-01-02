@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Retaguardia.Combat.Cadre;
 using Retaguardia.Core;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy.Personnel;
 
@@ -84,6 +85,14 @@ namespace Retaguardia.Presentation
         private readonly List<string> _journal = new List<string>();
         private readonly List<CadreCandidate> _scratch = new List<CadreCandidate>();
 
+        // Candidatos que la propuesta reutiliza, uno por sección, y búfer de los textos (0.0.96): el panel compone al
+        // recomponer sin crear candidatos, filas ni cadenas que digan lo mismo que las que ya tiene.
+        private readonly List<CadreCandidate> _frontPool = new List<CadreCandidate>();
+        private readonly List<CadreCandidate> _rearPool = new List<CadreCandidate>();
+        private readonly TextComposer _text = new TextComposer(256);
+        private readonly RefreshGate _gate = new RefreshGate();
+        private string _shapeText, _shapeLast, _shapeFeedback;
+
         public bool Visible { get; private set; }
 
         /// <summary>"CUADRO DE VETERANOS · CAMPAÑA 2".</summary>
@@ -121,6 +130,9 @@ namespace Retaguardia.Presentation
 
         public IReadOnlyList<string> Journal => _journal;
 
+        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.96); no cuenta los refrescos que la puerta ahorra.</summary>
+        public int Compositions { get; private set; }
+
         public void Refresh(GameManager game)
         {
             CadreState s;
@@ -132,61 +144,87 @@ namespace Retaguardia.Presentation
                 _members.Clear();
                 _memorial.Clear();
                 _journal.Clear();
+                _gate.Reset();
+                _shapeText = null;
                 return;
             }
 
+            // Puerta de refresco (0.0.96): el cuadro cambia en el minuto o por una orden. Entran las revisiones de
+            // la guarnición y del personal de retaguardia, de donde salen candidatos y destinos.
+            _gate.Begin(game);
+            _gate.Add(s.Revision);
+            _gate.Add(s.Garrison != null ? s.Garrison.Revision : -1);
+            _gate.Add(s.RearStaff != null ? s.RearStaff.Revision : -1);
+            if (!_gate.End()) return;
+
+            Compositions++;
+            TextComposer t = _text;
+            _shapeText = null;
             Visible = true;
-            HeaderText = "CUADRO DE VETERANOS · CAMPAÑA " + s.Campaign;
+            HeaderText = t.Begin().Add("CUADRO DE VETERANOS · CAMPAÑA ").Add(s.Campaign).Text(HeaderText);
             Section(s, CadreKind.Front, _front, MaxFrontRows);
             Section(s, CadreKind.Rear, _rear, MaxRearRows);
 
-            _members.Clear();
             int serving = 0;
             for (int i = 0; i < s.Members.Count; i++)
             {
                 CadreMember m = s.Members[i];
                 if (m.InCadre) serving++;
-                _members.Add(new CadreMemberRow
-                {
-                    Kind = m.Kind,
-                    Serial = m.Serial,
-                    Name = m.Name,
-                    Post = m.Post,
-                    ServiceText = CadreState.ServiceText(m.Campaigns) + " · EN EL CUADRO DESDE LA CAMPAÑA " + m.FirstCampaign
-                        + (m.Relieved.Length > 0 ? " · RELEVÓ A " + m.Relieved : string.Empty),
-                    StatusText = MemberStatus(s, m),
-                    Fate = m.Fate,
-                });
+                CadreMemberRow row;
+                if (i < _members.Count) row = _members[i];
+                else _members.Add(row = new CadreMemberRow());
+                row.Kind = m.Kind;
+                row.Serial = m.Serial;
+                row.Name = m.Name;
+                row.Post = m.Post;
+                CadreState.AddServiceText(t.Begin(), m.Campaigns).Add(" · EN EL CUADRO DESDE LA CAMPAÑA ").Add(m.FirstCampaign);
+                if (m.Relieved.Length > 0) t.Add(" · RELEVÓ A ").Add(m.Relieved);
+                row.ServiceText = t.Text(row.ServiceText);
+                row.StatusText = AddMemberStatus(t.Begin(), s, m).Text(row.StatusText);
+                row.Fate = m.Fate;
             }
 
-            InductedText = s.InductedFront + s.InductedRear > 0
-                ? "INCORPORADOS AL ABRIR LA CAMPAÑA: " + s.InductedFront + (s.InductedFront == 1 ? " VETERANO" : " VETERANOS") + " Y " + s.InductedRear
-                  + (s.InductedRear == 1 ? " MAESTRO" : " MAESTROS") + " · SIGUEN EN EL CUADRO " + serving + " · BAJAS " + s.CampaignLosses
-                : "CAMPAÑA ABIERTA SIN CUADRO HEREDADO";
-            TotalsText = "HAN PASADO CON EL REPLIEGUE " + s.TotalCarried + (s.TotalCarried == 1 ? " HOMBRE" : " HOMBRES") + " EN TODAS LAS CAMPAÑAS · CAÍDOS DEL CUADRO "
-                + s.TotalFallen;
+            Trim(_members, s.Members.Count);
+            if (s.InductedFront + s.InductedRear > 0)
+            {
+                t.Begin().Add("INCORPORADOS AL ABRIR LA CAMPAÑA: ").Add(s.InductedFront).Add(s.InductedFront == 1 ? " VETERANO" : " VETERANOS").Add(" Y ").Add(s.InductedRear)
+                    .Add(s.InductedRear == 1 ? " MAESTRO" : " MAESTROS").Add(" · SIGUEN EN EL CUADRO ").Add(serving).Add(" · BAJAS ").Add(s.CampaignLosses);
+            }
+            else
+            {
+                t.Begin().Add("CAMPAÑA ABIERTA SIN CUADRO HEREDADO");
+            }
 
-            _memorial.Clear();
+            InductedText = t.Text(InductedText);
+            TotalsText = t.Begin().Add("HAN PASADO CON EL REPLIEGUE ").Add(s.TotalCarried).Add(s.TotalCarried == 1 ? " HOMBRE" : " HOMBRES")
+                .Add(" EN TODAS LAS CAMPAÑAS · CAÍDOS DEL CUADRO ").Add(s.TotalFallen).Text(TotalsText);
+
             for (int i = 0; i < s.Memorial.Count; i++)
             {
                 CadreFallen f = s.Memorial[i];
-                _memorial.Add(f.Name + " · " + f.Post + " · " + CadreState.ServiceText(f.Campaigns) + " · CAMPAÑA " + f.Campaign + ", " + RearPersonnelState.When(f.Minute)
-                    + (f.Place.Length > 0 ? " · " + f.Place : string.Empty));
+                CadreState.AddServiceText(t.Begin().Add(f.Name).Add(" · ").Add(f.Post).Add(" · "), f.Campaigns).Add(" · CAMPAÑA ").Add(f.Campaign).Add(", ");
+                RearPersonnelState.AddWhen(t, f.Minute);
+                if (f.Place.Length > 0) t.Add(" · ").Add(f.Place);
+                Set(_memorial, i, t);
             }
 
-            _journal.Clear();
-            for (int i = 0; i < s.Journal.Count && i < MaxJournalRows; i++) _journal.Add(RearPersonnelState.When(s.Journal[i].Minute) + " · " + s.Journal[i].Text);
+            Trim(_memorial, s.Memorial.Count);
+            int journal = s.Journal.Count < MaxJournalRows ? s.Journal.Count : MaxJournalRows;
+            for (int i = 0; i < journal; i++) Set(_journal, i, RearPersonnelState.AddWhen(t.Begin(), s.Journal[i].Minute).Add(" · ").Add(s.Journal[i].Text));
+            Trim(_journal, journal);
         }
 
         private void Section(CadreState s, CadreKind kind, List<CadreCandidateRow> rows, int max)
         {
-            rows.Clear();
+            bool front = kind == CadreKind.Front;
             CadreDefinition d = s.DefinitionOf(kind);
             string text = string.Empty, rule = string.Empty;
             double fill = 0;
+            int n = 0;
             if (d != null)
             {
-                s.Proposal(kind, _scratch);
+                TextComposer t = _text;
+                s.Proposal(kind, _scratch, front ? _frontPool : _rearPool);
                 int capacity = s.CapacityOf(kind), selected = 0, designated = 0;
                 for (int i = 0; i < _scratch.Count; i++)
                 {
@@ -194,43 +232,51 @@ namespace Retaguardia.Presentation
                     if (_scratch[i].Designated) designated++;
                 }
 
-                bool front = kind == CadreKind.Front;
-                text = (front ? "VETERANOS DEL FRENTE: " : "MAESTROS DE RETAGUARDIA: ") + selected + " DE " + capacity + " PLAZAS CUBIERTAS · " + designated
-                    + (designated == 1 ? " DESIGNADO · " : " DESIGNADOS · ") + _scratch.Count + (_scratch.Count == 1 ? " CANDIDATO" : " CANDIDATOS");
-                rule = "MÍNIMO " + CadreState.Number(d.Minimum) + " " + CadreState.Unit(kind) + (front ? string.Empty : " · " + d.PerTrade + " POR OFICIO")
-                    + " · CONSERVAN EL " + CadreState.Number(d.Retain * 100) + " % MÁS " + CadreState.Number(d.Bonus) + (front ? " DE INSTRUCCIÓN" : " DÍAS DE CURSO")
-                    + " · TOPE " + CadreState.Number(d.Cap);
+                t.Begin().Add(front ? "VETERANOS DEL FRENTE: " : "MAESTROS DE RETAGUARDIA: ").Add(selected).Add(" DE ").Add(capacity).Add(" PLAZAS CUBIERTAS · ").Add(designated)
+                    .Add(designated == 1 ? " DESIGNADO · " : " DESIGNADOS · ").Add(_scratch.Count).Add(_scratch.Count == 1 ? " CANDIDATO" : " CANDIDATOS");
+                text = t.Text(front ? FrontText : RearText);
+                CadreState.AddNumber(t.Begin().Add("MÍNIMO "), d.Minimum).Add(' ').Add(CadreState.Unit(kind));
+                if (!front) t.Add(" · ").Add(d.PerTrade).Add(" POR OFICIO");
+                CadreState.AddNumber(t.Add(" · CONSERVAN EL "), d.Retain * 100).Add(" % MÁS ");
+                CadreState.AddNumber(t, d.Bonus).Add(front ? " DE INSTRUCCIÓN" : " DÍAS DE CURSO").Add(" · TOPE ");
+                CadreState.AddNumber(t, d.Cap);
+                rule = t.Text(front ? FrontRuleText : RearRuleText);
                 fill = capacity > 0 ? (double)selected / capacity : 0;
-                for (int i = 0; i < _scratch.Count && rows.Count < max; i++)
+                for (int i = 0; i < _scratch.Count && n < max; i++)
                 {
                     CadreCandidate c = _scratch[i];
-                    string name, reason;
-                    CadreResult r = s.CanDesignate(kind, c.Serial, out name, out reason);
-                    var row = new CadreCandidateRow
-                    {
-                        Kind = kind,
-                        Serial = c.Serial,
-                        Name = c.Name,
-                        Detail = c.Detail,
-                        ExperienceText = CadreState.Number(c.Experience) + (front ? " DE EXPERIENCIA" : " DÍAS") + " · ABRIRÍA CON " + CadreState.Number(c.Carried),
-                        ServiceText = CadreState.ServiceText(c.Campaigns),
-                        Selected = c.Selected,
-                        Designated = c.Designated,
-                        Wounded = c.Wounded,
-                        Veteran = c.Campaigns > 1,
-                        ActionLabel = c.Designated ? "RETIRAR DESIGNACIÓN" : "DESIGNAR",
-                        CanAct = r == CadreResult.Ok,
-                        Reason = r == CadreResult.Ok ? string.Empty : reason,
-                    };
-                    row.StatusText = (c.Designated ? "DESIGNADO · " : string.Empty) + (c.Selected ? "PASA CON EL REPLIEGUE" : "FUERA DE PLAZA")
-                        + (c.Wounded ? " · HERIDO" : string.Empty);
-                    rows.Add(row);
+                    CadreCandidateRow row;
+                    if (n < rows.Count) row = rows[n];
+                    else rows.Add(row = new CadreCandidateRow());
+                    n++;
+                    CadreResult r = s.CanDesignate(kind, c.Serial, t.Begin());
+                    row.Reason = r == CadreResult.Ok ? string.Empty : t.Text(row.Reason);
+                    row.Kind = kind;
+                    row.Serial = c.Serial;
+                    row.Name = c.Name;
+                    // La reserva sigue el orden de la relación y las filas el de mérito: la fila conserva su cadena si dice lo mismo.
+                    row.Detail = t.Begin().Add(c.Detail).Text(row.Detail);
+                    CadreState.AddNumber(CadreState.AddNumber(t.Begin(), c.Experience).Add(front ? " DE EXPERIENCIA" : " DÍAS").Add(" · ABRIRÍA CON "), c.Carried);
+                    row.ExperienceText = t.Text(row.ExperienceText);
+                    row.ServiceText = CadreState.AddServiceText(t.Begin(), c.Campaigns).Text(row.ServiceText);
+                    row.Selected = c.Selected;
+                    row.Designated = c.Designated;
+                    row.Wounded = c.Wounded;
+                    row.Veteran = c.Campaigns > 1;
+                    row.ActionLabel = c.Designated ? "RETIRAR DESIGNACIÓN" : "DESIGNAR";
+                    row.CanAct = r == CadreResult.Ok;
+                    t.Begin();
+                    if (c.Designated) t.Add("DESIGNADO · ");
+                    t.Add(c.Selected ? "PASA CON EL REPLIEGUE" : "FUERA DE PLAZA");
+                    if (c.Wounded) t.Add(" · HERIDO");
+                    row.StatusText = t.Text(row.StatusText);
                 }
 
                 _scratch.Clear();
             }
 
-            if (kind == CadreKind.Front)
+            Trim(rows, n);
+            if (front)
             {
                 FrontText = text;
                 FrontRuleText = rule;
@@ -244,34 +290,51 @@ namespace Retaguardia.Presentation
             }
         }
 
-        private static string MemberStatus(CadreState s, CadreMember m)
+        private static TextComposer AddMemberStatus(TextComposer into, CadreState s, CadreMember m)
         {
             switch (m.Fate)
             {
                 case CadreFate.Fallen:
-                    return "CAÍDO" + (m.FatePlace.Length > 0 ? " EN " + m.FatePlace : string.Empty) + " · " + RearPersonnelState.When(m.FateAt);
+                    into.Add("CAÍDO");
+                    if (m.FatePlace.Length > 0) into.Add(" EN ").Add(m.FatePlace);
+                    return RearPersonnelState.AddWhen(into.Add(" · "), m.FateAt);
                 case CadreFate.Evacuated:
-                    return "EVACUADO A RETAGUARDIA · " + RearPersonnelState.When(m.FateAt);
+                    return RearPersonnelState.AddWhen(into.Add("EVACUADO A RETAGUARDIA · "), m.FateAt);
                 case CadreFate.Discharged:
-                    return "BAJA · " + RearPersonnelState.When(m.FateAt);
+                    return RearPersonnelState.AddWhen(into.Add("BAJA · "), m.FateAt);
             }
 
             if (m.Kind == CadreKind.Front && s.Garrison != null)
             {
                 Combat.Garrison.Soldier soldier = s.Garrison.BySerial(m.Serial);
-                return soldier != null ? s.PostOf(soldier) : "EN EL CUADRO";
+                return soldier != null ? s.AddPostOf(into, soldier) : into.Add("EN EL CUADRO");
             }
 
             RearStaffMember staff = s.RearStaff != null ? s.RearStaff.BySerial(m.Serial) : null;
-            if (staff == null) return "EN EL CUADRO";
+            if (staff == null) return into.Add("EN EL CUADRO");
             long now = s.Now < 0 ? 0 : s.Now;
-            return staff.Injured(now) ? "LESIONADO" : staff.InTraining(now) ? "EN INSTRUCCIÓN" : "EN SU OFICIO · " + s.RearStaff.GradeName(staff.Grade);
+            return staff.Injured(now) ? into.Add("LESIONADO") : staff.InTraining(now) ? into.Add("EN INSTRUCCIÓN") : into.Add("EN SU OFICIO · ").Add(s.RearStaff.GradeName(staff.Grade));
         }
 
+        private static void Set(List<string> list, int i, TextComposer t)
+        {
+            if (i < list.Count) list[i] = t.Text(list[i]);
+            else list.Add(t.ToString());
+        }
+
+        private static void Trim<T>(List<T> list, int n)
+        {
+            if (list.Count > n) list.RemoveRange(n, list.Count - n);
+        }
+
+        /// <summary>Forma del panel para la vista; se guarda hasta que el panel recompone o cambia el aviso (0.0.96).</summary>
         public string Shape()
         {
-            return HeaderText + "|" + FrontText + "|" + RearText + "|" + InductedText + "|" + TotalsText + "|" + _front.Count + "|" + _rear.Count + "|" + _members.Count
-                + "|" + _memorial.Count + "|" + _journal.Count + "|" + Feedback;
+            if (_shapeText != null && ReferenceEquals(Feedback, _shapeFeedback)) return _shapeText;
+            _shapeFeedback = Feedback;
+            _text.Begin().Add(HeaderText).Add('|').Add(FrontText).Add('|').Add(RearText).Add('|').Add(InductedText).Add('|').Add(TotalsText).Add('|').Add(_front.Count).Add('|')
+                .Add(_rear.Count).Add('|').Add(_members.Count).Add('|').Add(_memorial.Count).Add('|').Add(_journal.Count).Add('|').Add(Feedback);
+            return _shapeText = _shapeLast = _text.Text(_shapeLast);
         }
 
         public CadreCandidateRow Find(CadreKind kind, int serial)

@@ -4,7 +4,9 @@ using System.Text;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
+using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
@@ -260,6 +262,47 @@ namespace Retaguardia.Logistics.Depots
             }
 
             return sb.Length > 0 ? sb.ToString() : "NINGUNO";
+        }
+
+        /// <summary>
+        /// El mismo texto que <see cref="ServedText"/>, compuesto en <paramref name="into"/> sin crear la lista de puestos
+        /// ni cadenas (0.0.96): cada puesto, en la primera ruta que lo une al nudo.
+        /// </summary>
+        public static TextComposer AddServedText(TextComposer into, GameCatalog catalog, RouteNodeDefinition node)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            int start = into.Length;
+            if (catalog != null && node != null)
+            {
+                DefinitionTable<RouteDefinition> routes = catalog.Routes;
+                for (int i = 0; i < routes.Count; i++)
+                {
+                    RouteNodeDefinition other = ServedBy(routes[i], node);
+                    if (other == null || ServedBefore(routes, i, node, other)) continue;
+                    if (into.Length > start) into.Add(", ");
+                    into.Add(other.Callsign);
+                }
+            }
+
+            return into.Length > start ? into : into.Add("NINGUNO");
+        }
+
+        /// <summary>El puesto que la ruta une al nudo por la red principal, como en <see cref="Served"/> (null si ninguno).</summary>
+        private static RouteNodeDefinition ServedBy(RouteDefinition route, RouteNodeDefinition node)
+        {
+            if (route.Secondary || !route.Touches(node)) return null;
+            RouteNodeDefinition other = route.Other(node);
+            return other.Kind == RouteNodeKind.Outpost ? other : null;
+        }
+
+        private static bool ServedBefore(DefinitionTable<RouteDefinition> routes, int index, RouteNodeDefinition node, RouteNodeDefinition outpost)
+        {
+            for (int i = 0; i < index; i++)
+            {
+                if (ServedBy(routes[i], node) == outpost) return true;
+            }
+
+            return false;
         }
 
         /// <summary>Capacidad de las existencias: capacidad de catálogo por el factor del depósito para cada artículo.</summary>

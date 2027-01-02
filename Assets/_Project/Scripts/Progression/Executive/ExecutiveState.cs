@@ -6,6 +6,7 @@ using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -316,6 +317,67 @@ namespace Retaguardia.Progression.Executive
             return ExecutiveResult.Ok;
         }
 
+        /// <summary>
+        /// Como <see cref="CanIssue(ExecutiveOrder, out string)"/>, con el motivo compuesto en <paramref name="detail"/> (0.0.96):
+        /// lee lo mismo y en el mismo orden.
+        /// </summary>
+        public ExecutiveResult CanIssue(ExecutiveOrder o, TextComposer detail)
+        {
+            if (detail == null) throw new ArgumentNullException(nameof(detail));
+            if (!Configured)
+            {
+                detail.Add("SIN GABINETE DEL MANDO");
+                return ExecutiveResult.NotReady;
+            }
+
+            if (o == null)
+            {
+                detail.Add("ORDEN NO CATALOGADA");
+                return ExecutiveResult.Unknown;
+            }
+
+            if (!Authorized(o))
+            {
+                detail.Add("SIN AUTORIZACIÓN DEL ALTO MANDO: ").Add(UnlockName(o.Definition.Unlock));
+                return ExecutiveResult.Locked;
+            }
+
+            if (o.Active)
+            {
+                AddWhen(detail.Add("EN VIGOR HASTA "), o.Until);
+                return ExecutiveResult.AlreadyActive;
+            }
+
+            if (o.Cooling)
+            {
+                AddWhen(detail.Add("EN ENFRIAMIENTO HASTA "), o.ReadyAt);
+                return ExecutiveResult.Cooling;
+            }
+
+            ExecutiveOrder rival = Rival(o);
+            if (rival != null)
+            {
+                AddWhen(detail.Add("EXCLUYENTE CON ").Add(rival.Abbr).Add(" EN VIGOR HASTA "), rival.Until);
+                return ExecutiveResult.Exclusive;
+            }
+
+            int slots = Slots;
+            if (ActiveCount >= slots)
+            {
+                detail.Add("SIN PLAZA EN EL GABINETE: ").Add(ActiveCount).Add(" DE ").Add(slots).Add(" ÓRDENES EN VIGOR");
+                return ExecutiveResult.NoSlot;
+            }
+
+            ItemBundle cost = o.Definition.Cost;
+            if (!cost.IsEmpty && !Economy.Base.CanAfford(cost))
+            {
+                AddShortfall(detail.Add("BASE CENTRAL NO CUBRE EL COSTE: "), cost);
+                return ExecutiveResult.Insufficient;
+            }
+
+            return ExecutiveResult.Ok;
+        }
+
         /// <summary>Minutos de enfriamiento que tendría la orden si cesara ahora.</summary>
         public long CooldownMinutes(ExecutiveOrder o) => o == null ? 0 : (long)Math.Round(o.Definition.Cooldown * CooldownFactor);
 
@@ -415,7 +477,55 @@ namespace Retaguardia.Progression.Executive
             return h.ToString(CultureInfo.InvariantCulture) + " H" + (m > 0 ? " " + m.ToString(CultureInfo.InvariantCulture) + " MIN" : string.Empty);
         }
 
+        /// <summary>El mismo texto que <see cref="When"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddWhen(TextComposer into, long minute)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            long day = Math.Max(0, minute) / 1440;
+            long m = Math.Max(0, minute) % 1440;
+            return into.Add("D+").Add(day, "0").Add(' ').Add(m / 60, "00").Add(':').Add(m % 60, "00");
+        }
+
+        /// <summary>El mismo texto que <see cref="Span"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddSpan(TextComposer into, long minutes)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            if (minutes <= 0) return into.Add("0 MIN");
+            if (minutes >= 2880 && minutes % 1440 == 0) return into.Add(minutes / 1440, "0").Add(" DÍAS");
+            long h = minutes / 60, m = minutes % 60;
+            if (h == 0) return into.Add(m, "0").Add(" MIN");
+            into.Add(h, "0").Add(" H");
+            return m > 0 ? into.Add(' ').Add(m, "0").Add(" MIN") : into;
+        }
+
         public string Describe(ItemBundle bundle) => bundle.IsEmpty ? "SIN COSTE" : bundle.Describe(Economy.Catalog);
+
+        /// <summary>El mismo texto que <see cref="Describe"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public TextComposer AddDescribe(TextComposer into, ItemBundle bundle)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            return bundle.IsEmpty ? into.Add("SIN COSTE") : bundle.AddDescribe(into, Economy.Catalog);
+        }
+
+        /// <summary>El mismo texto que <see cref="Shortfall"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public TextComposer AddShortfall(TextComposer into, ItemBundle bundle)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            int start = into.Length;
+            for (int i = 0; i < bundle.Count; i++)
+            {
+                ItemAmount a = bundle[i];
+                double have = Economy.Base.Get(a.Item);
+                if (have + 1e-9 >= a.Amount) continue;
+                ItemDefinition item = Economy.Catalog[a.Item];
+                if (into.Length > start) into.Add(", ");
+                AddNumber(AddNumber(into, have).Add(" DE "), a.Amount);
+                if (item.Unit.Length > 0) into.Add(' ').AddUpperInvariant(item.Unit);
+                into.Add(" DE ").Add(item.Name);
+            }
+
+            return into;
+        }
 
         /// <summary>Lo que falta en Base Central para cubrir el paquete.</summary>
         public string Shortfall(ItemBundle bundle)
@@ -445,6 +555,14 @@ namespace Retaguardia.Progression.Executive
         {
             double r = Math.Round(value, 1);
             return Math.Abs(r - Math.Round(r)) < 1e-9 ? r.ToString("0", CultureInfo.InvariantCulture) : r.ToString("0.0", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>La misma cifra que <see cref="Number"/>, compuesta en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddNumber(TextComposer into, double value)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            double r = Math.Round(value, 1);
+            return into.Add(r, Math.Abs(r - Math.Round(r)) < 1e-9 ? "0" : "0.0");
         }
 
         // ---------------------------------------------------------------- Persistencia

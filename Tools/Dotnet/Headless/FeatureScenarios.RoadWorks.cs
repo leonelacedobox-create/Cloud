@@ -252,8 +252,9 @@ namespace Retaguardia.Headless
                 + bytesPerTick.ToString("0.0", CultureInfo.InvariantCulture) + " B/CICLO · REFRESCO COMPLETO DEL PANEL (IMPACTOS RECALCULADOS) "
                 + msRefresh.ToString("0.00", CultureInfo.InvariantCulture) + " MS");
             // Desde 0.0.50 el gasto de munición de las guarniciones cansadas mueve más órdenes y convoyes en la ventana
-            // medida: el presupuesto de asignaciones es el de los escenarios con el frente enlazado (128 B por ciclo).
-            report.Check("OBRAS: coste estable (< 60 µs y < 128 B por ciclo; refresco completo del panel < 25 ms)", usPerTick < 60 && bytesPerTick < 128 && msRefresh < 25);
+            // medida. Las órdenes en espera y sus reintentos de despacho, el seguimiento de la red de radio y la consulta
+            // de avisos de los convoyes en marcha ya no asignan memoria cada minuto: el presupuesto vuelve a 96 B por ciclo.
+            report.Check("OBRAS: coste estable (< 60 µs y < 96 B por ciclo; refresco completo del panel < 25 ms)", usPerTick < 60 && bytesPerTick < 96 && msRefresh < 25);
             plain.Dispose();
             works.Dispose();
             twin.Dispose();

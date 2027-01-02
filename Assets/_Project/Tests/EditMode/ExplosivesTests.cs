@@ -350,7 +350,7 @@ namespace Retaguardia.Tests
             Seconds(12.2);
 
             var model = new LinesModel();
-            model.Refresh(_game);
+            LinePanelTexts.Refresh(model, _game);
             LineCard card = model.Cards[0];
             StringAssert.StartsWith("SEGURIDAD: RIESGO 100.00 % POR MÁQUINA Y CICLO", card.SafetyLine);
             StringAssert.Contains("1 ACCIDENTE · PERDIDO 2", card.SafetyLine);

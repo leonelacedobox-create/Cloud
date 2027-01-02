@@ -64,6 +64,20 @@ namespace Retaguardia.Core.Timing
             return string.Format(CultureInfo.InvariantCulture, "D+{0} {1:00}:{2:00}", Day, Hour, Minute);
         }
 
+        /// <summary>El mismo texto que <see cref="ToString"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public Text.TextComposer AddTo(Text.TextComposer into) => into.Add("D+").Add(Day).Add(' ').Add(Hour, "00").Add(':').Add(Minute, "00");
+
+        /// <summary>
+        /// El mismo texto que <see cref="ToString"/>, escrito al final de <paramref name="sb"/> sin crear cadenas (0.0.96):
+        /// la radio lo escribía con <c>string.Format</c>, que en cada parte asignaba la hora y encajonaba sus tres cifras.
+        /// </summary>
+        public System.Text.StringBuilder AppendTo(System.Text.StringBuilder sb)
+        {
+            Text.TextCompose.AppendInt(sb.Append("D+"), Day).Append(' ');
+            Text.TextCompose.AppendPadded(sb, Hour, 2).Append(':');
+            return Text.TextCompose.AppendPadded(sb, Minute, 2);
+        }
+
         /// <summary>Formato compacto de grupo fecha-hora: "D+0/0600".</summary>
         public string ToCompactString()
         {

@@ -1,11 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
 using Retaguardia.Combat.Fatigue;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Core;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 
 namespace Retaguardia.Presentation
@@ -121,6 +120,7 @@ namespace Retaguardia.Presentation
         private readonly List<FatigueReliefRow> _reliefs = new List<FatigueReliefRow>();
         private readonly List<FatigueFrontRow> _front = new List<FatigueFrontRow>();
         private readonly List<string> _history = new List<string>();
+        private readonly TextComposer _text = new TextComposer(256);
         private readonly double[] _marks = new double[3];
 
         public bool Visible { get; private set; }
@@ -171,6 +171,9 @@ namespace Retaguardia.Presentation
 
         internal string Shape() => Visible ? "T" + _squads.Count + "." + _reliefs.Count + "." + _front.Count + "." + _history.Count : "-";
 
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        internal TextComposer AddShape(TextComposer into) => Visible ? into.Add('T').Add(_squads.Count).Add('.').Add(_reliefs.Count).Add('.').Add(_front.Count).Add('.').Add(_history.Count) : into.Add('-');
+
         internal void Refresh(GameManager game, FrontSector front)
         {
             FatigueState state;
@@ -191,26 +194,32 @@ namespace Retaguardia.Presentation
             _marks[0] = state.FloorOf(FatigueLevel.Tired) / GarrisonState.MaxFatigue;
             _marks[1] = state.FloorOf(FatigueLevel.Exhausted) / GarrisonState.MaxFatigue;
             _marks[2] = state.FloorOf(FatigueLevel.Spent) / GarrisonState.MaxFatigue;
-            BindHeader(state, front);
-            BindSquads(state, front, running);
+            // 0.0.96: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            TextComposer t = _text;
+            BindHeader(t, state, front);
+            BindSquads(t, state, front, running);
             Auto = r.Auto;
             CanToggle = running && !front.Fallen;
             AutoText = r.Auto
-                ? "ROTACIÓN AUTOMÁTICA EN " + front.Callsign + ": RELEVA LAS CANSADAS CON LAS DESCANSADAS, DA DESCANSO A LAS CANSADAS CON EL PUESTO GUARNECIDO POR OTRA ESCUADRA Y A LAS AGOTADAS CON EL SECTOR TRANQUILO, Y LAS DEVUELVE A SU PUESTO AL QUEDAR DESCANSADAS O ANTE LA AMENAZA"
-                : "ROTACIÓN A ORDEN DEL MANDO EN " + front.Callsign + ": NINGUNA ESCUADRA DEJA SU PUESTO SIN ORDEN";
-            BindReliefs(state, front);
-            BindFront(state, front);
-            _history.Clear();
-            for (int i = 0; i < state.History.Count; i++)
+                ? t.Begin().Add("ROTACIÓN AUTOMÁTICA EN ").Add(front.Callsign).Add(": RELEVA LAS CANSADAS CON LAS DESCANSADAS, DA DESCANSO A LAS CANSADAS CON EL PUESTO GUARNECIDO POR OTRA ESCUADRA Y A LAS AGOTADAS CON EL SECTOR TRANQUILO, Y LAS DEVUELVE A SU PUESTO AL QUEDAR DESCANSADAS O ANTE LA AMENAZA").Text(AutoText)
+                : t.Begin().Add("ROTACIÓN A ORDEN DEL MANDO EN ").Add(front.Callsign).Add(": NINGUNA ESCUADRA DEJA SU PUESTO SIN ORDEN").Text(AutoText);
+            BindReliefs(t, state, front);
+            BindFront(t, state, front);
+            int n = state.History.Count;
+            for (int i = 0; i < n; i++)
             {
                 RotationRecord h = state.History[i];
-                _history.Add(h.When + " · " + h.Sector + " · " + Kind(h.Kind) + (h.Auto ? " (ROTACIÓN)" : h.Kind == RotationKind.Collapse ? string.Empty : " (MANDO)") + " · " + h.Text);
+                t.Begin().Add(h.When).Add(" · ").Add(h.Sector).Add(" · ").Add(Kind(h.Kind)).Add(h.Auto ? " (ROTACIÓN)" : h.Kind == RotationKind.Collapse ? string.Empty : " (MANDO)").Add(" · ").Add(h.Text);
+                if (i < _history.Count) _history[i] = t.Text(_history[i]);
+                else _history.Add(t.ToString());
             }
 
-            TotalsText = "DESDE EL ENLACE: " + state.TotalReliefs + (state.TotalReliefs == 1 ? " RELEVO · " : " RELEVOS · ") + state.TotalRests + (state.TotalRests == 1 ? " DESCANSO · " : " DESCANSOS · ")
-                + state.TotalReturns + (state.TotalReturns == 1 ? " VUELTA AL PUESTO · " : " VUELTAS AL PUESTO · ") + state.TotalCollapses
-                + (state.TotalCollapses == 1 ? " BAJA POR AGOTAMIENTO · " : " BAJAS POR AGOTAMIENTO · ") + Num0(state.TiredMinutes / 60.0) + " H-ESCUADRA CANSADAS O PEOR, "
-                + Num0(state.ExhaustedMinutes / 60.0) + " AGOTADAS O PEOR";
+            if (_history.Count > n) _history.RemoveRange(n, _history.Count - n);
+            t.Begin().Add("DESDE EL ENLACE: ").Add(state.TotalReliefs).Add(state.TotalReliefs == 1 ? " RELEVO · " : " RELEVOS · ").Add(state.TotalRests).Add(state.TotalRests == 1 ? " DESCANSO · " : " DESCANSOS · ")
+                .Add(state.TotalReturns).Add(state.TotalReturns == 1 ? " VUELTA AL PUESTO · " : " VUELTAS AL PUESTO · ").Add(state.TotalCollapses)
+                .Add(state.TotalCollapses == 1 ? " BAJA POR AGOTAMIENTO · " : " BAJAS POR AGOTAMIENTO · ").Add(Math.Round(state.TiredMinutes / 60.0), "0").Add(" H-ESCUADRA CANSADAS O PEOR, ")
+                .Add(Math.Round(state.ExhaustedMinutes / 60.0), "0").Add(" AGOTADAS O PEOR");
+            TotalsText = t.Text(TotalsText);
         }
 
         private static string Kind(RotationKind kind)
@@ -224,18 +233,25 @@ namespace Retaguardia.Presentation
             }
         }
 
-        private void BindHeader(FatigueState state, FrontSector front)
+        private void BindHeader(TextComposer t, FatigueState state, FrontSector front)
         {
             Squad worst = FatigueState.Worst(front);
             Level = worst != null ? worst.FatigueLevel : FatigueLevel.Rested;
             Alert = worst != null && worst.FatigueLevel >= FatigueLevel.Exhausted;
-            WorstText = front.Fallen ? "SECTOR CAÍDO: SIN GUARNICIÓN EN SUS PUESTOS"
-                : worst == null ? "SIN ESCUADRAS EN POSICIÓN"
-                : "PEOR ESCUADRA: " + worst.Callsign + " · FATIGA " + FatigueState.Points(worst.Fatigue) + " · " + state.LevelName(worst) + " · MEDIA DEL SECTOR "
-                  + FatigueState.Points(FatigueState.Mean(front));
+            if (front.Fallen) WorstText = "SECTOR CAÍDO: SIN GUARNICIÓN EN SUS PUESTOS";
+            else if (worst == null) WorstText = "SIN ESCUADRAS EN POSICIÓN";
+            else
+            {
+                FatigueState.AddPoints(t.Begin().Add("PEOR ESCUADRA: ").Add(worst.Callsign).Add(" · FATIGA "), worst.Fatigue).Add(" · ").Add(state.LevelName(worst)).Add(" · MEDIA DEL SECTOR ");
+                WorstText = FatigueState.AddPoints(t, FatigueState.Mean(front)).Text(WorstText);
+            }
+
             double day = FatigueState.Equilibrium(front, false), night = FatigueState.Equilibrium(front, true);
-            EquilibriumText = PerimeterState.Label(front.Posture) + ": EN SU PUESTO LAS ESCUADRAS TIENDEN A FATIGA " + FatigueState.Points(day) + " ("
-                + FatigueState.Points(night) + " DE NOCHE)" + (state.Night ? " · NOCHE" : string.Empty) + (state.Disturbed(front) ? " · CONTACTO RECIENTE: EL DESCANSO EN EL SECTOR SE INTERRUMPE" : string.Empty);
+            FatigueState.AddPoints(t.Begin().Add(PerimeterState.Label(front.Posture)).Add(": EN SU PUESTO LAS ESCUADRAS TIENDEN A FATIGA "), day).Add(" (");
+            FatigueState.AddPoints(t, night).Add(" DE NOCHE)");
+            if (state.Night) t.Add(" · NOCHE");
+            if (state.Disturbed(front)) t.Add(" · CONTACTO RECIENTE: EL DESCANSO EN EL SECTOR SE INTERRUMPE");
+            EquilibriumText = t.Text(EquilibriumText);
 
             int resting = 0, doubled = 0, single = 0;
             for (int i = 0; i < front.Squads.Count; i++)
@@ -252,16 +268,20 @@ namespace Retaguardia.Presentation
             NoReserve = resting == 0 && doubled == 0;
             if (NoReserve)
             {
-                ReserveText = "SIN RESERVA DE ROTACIÓN: CADA ESCUADRA GUARNECE SOLA SU ACCESO; DESCANSAR UNA DEJA EL ACCESO SIN GUARNECER"
-                              + (GarrisonState.SlotsUsed(front) < front.Definition.GarrisonSlots ? ". FORMAR OTRA ESCUADRA DA RESERVA DE ROTACIÓN" : ". SIN PLAZAS PARA OTRA ESCUADRA");
+                ReserveText = GarrisonState.SlotsUsed(front) < front.Definition.GarrisonSlots ? NoReserveRoom : NoReserveFull;
                 return;
             }
 
-            ReserveText = "RESERVA DE ROTACIÓN: " + resting + (resting == 1 ? " ESCUADRA EN DESCANSO · " : " ESCUADRAS EN DESCANSO · ") + doubled
-                          + (doubled == 1 ? " ESCUADRA EN PUESTO DOBLADO" : " ESCUADRAS EN PUESTOS DOBLADOS") + " · " + single + (single == 1 ? " SOLA EN SU ACCESO" : " SOLAS EN SU ACCESO");
+            t.Begin().Add("RESERVA DE ROTACIÓN: ").Add(resting).Add(resting == 1 ? " ESCUADRA EN DESCANSO · " : " ESCUADRAS EN DESCANSO · ").Add(doubled)
+                .Add(doubled == 1 ? " ESCUADRA EN PUESTO DOBLADO" : " ESCUADRAS EN PUESTOS DOBLADOS").Add(" · ").Add(single).Add(single == 1 ? " SOLA EN SU ACCESO" : " SOLAS EN SU ACCESO");
+            ReserveText = t.Text(ReserveText);
         }
 
-        private void BindSquads(FatigueState state, FrontSector front, bool running)
+        private const string NoReserveLead = "SIN RESERVA DE ROTACIÓN: CADA ESCUADRA GUARNECE SOLA SU ACCESO; DESCANSAR UNA DEJA EL ACCESO SIN GUARNECER";
+        private const string NoReserveRoom = NoReserveLead + ". FORMAR OTRA ESCUADRA DA RESERVA DE ROTACIÓN";
+        private const string NoReserveFull = NoReserveLead + ". SIN PLAZAS PARA OTRA ESCUADRA";
+
+        private void BindSquads(TextComposer t, FatigueState state, FrontSector front, bool running)
         {
             int n = front.Squads.Count;
             while (_squads.Count < n) _squads.Add(new FatigueSquadRow());
@@ -273,25 +293,25 @@ namespace Retaguardia.Presentation
                 FatigueSquadRow row = _squads[i];
                 row.Id = q.Id;
                 row.Callsign = q.Callsign;
-                row.Title = q.Callsign + " · " + q.Definition.Name + " · " + (q.Post != null ? q.Post.Name : "ASENTAMIENTO DE MORTEROS");
+                row.Title = t.Begin().Add(q.Callsign).Add(" · ").Add(q.Definition.Name).Add(" · ").Add(q.Post != null ? q.Post.Name : "ASENTAMIENTO DE MORTEROS").Text(row.Title);
                 row.Status = q.Status;
                 row.Resting = q.Status == SquadStatus.Resting;
                 row.Fatigue = q.Fatigue;
                 row.Fill = Math.Max(0, Math.Min(1, q.Fatigue / GarrisonState.MaxFatigue));
                 row.Level = q.FatigueLevel;
-                row.LevelText = "FATIGA " + FatigueState.Points(q.Fatigue) + " · " + state.LevelName(q);
-                row.EffectsText = FatigueSystem.Effects(state.Def(q.FatigueLevel));
+                row.LevelText = FatigueState.AddPoints(t.Begin().Add("FATIGA "), q.Fatigue).Add(" · ").Add(state.LevelName(q)).Text(row.LevelText);
+                row.EffectsText = FatigueSystem.AddEffects(t.Begin(), state.Def(q.FatigueLevel)).Text(row.EffectsText);
                 row.Alert = q.Status == SquadStatus.Posted && q.FatigueLevel >= FatigueLevel.Exhausted;
                 ReliefOperation of = state.ReliefOf(q), by = state.ReliefBy(q);
                 row.InRelief = of != null || by != null;
-                row.StatusText = Status(state, q, of, by);
-                row.TrendText = Trend(state, q);
+                row.StatusText = AddStatus(t.Begin(), state, q, of, by).Text(row.StatusText);
+                row.TrendText = AddTrend(t.Begin(), state, q).Text(row.TrendText);
 
                 Squad reliever = state.BestReliever(q);
                 row.RelieverId = reliever != null ? reliever.Id : 0;
                 row.CanRelieve = !locked && state.CheckRelief(q, reliever) == RotationResult.Done;
                 row.RelieveText = q.Status != SquadStatus.Posted ? string.Empty
-                    : reliever != null ? "RELEVAR CON " + reliever.Callsign + " (FATIGA " + FatigueState.Points(reliever.Fatigue) + ")"
+                    : reliever != null ? FatigueState.AddPoints(t.Begin().Add("RELEVAR CON ").Add(reliever.Callsign).Add(" (FATIGA "), reliever.Fatigue).Add(')').Text(row.RelieveText)
                     : "SIN RELEVO EN EL SECTOR";
                 row.CanRest = !locked && state.CheckRest(q) == RotationResult.Done;
                 row.RestWarning = q.Status == SquadStatus.Posted && !FatigueState.PostKept(q)
@@ -301,62 +321,67 @@ namespace Retaguardia.Presentation
             }
         }
 
-        private static string Status(FatigueState state, Squad q, ReliefOperation of, ReliefOperation by)
+        private static TextComposer AddStatus(TextComposer into, FatigueState state, Squad q, ReliefOperation of, ReliefOperation by)
         {
-            if (of != null) return "EN POSICIÓN · RELEVO EN CURSO: " + of.Reliever.Callsign + " EN POSICIÓN EN " + GarrisonState.Minutes(Math.Max(0, of.Reliever.Remaining));
-            if (by != null) return "EN MARCHA PARA RELEVAR A " + by.Relieved.Callsign + " · EN POSICIÓN EN " + GarrisonState.Minutes(Math.Max(0, q.Remaining));
+            if (of != null) return GarrisonState.AddMinutes(into.Add("EN POSICIÓN · RELEVO EN CURSO: ").Add(of.Reliever.Callsign).Add(" EN POSICIÓN EN "), Math.Max(0, of.Reliever.Remaining));
+            if (by != null) return GarrisonState.AddMinutes(into.Add("EN MARCHA PARA RELEVAR A ").Add(by.Relieved.Callsign).Add(" · EN POSICIÓN EN "), Math.Max(0, q.Remaining));
             switch (q.Status)
             {
                 case SquadStatus.Posted:
                 {
                     double hours = q.LineSince >= 0 ? (state.Now - q.LineSince) / 60.0 : 0;
-                    return "EN POSICIÓN " + FatigueState.Hours(hours) + " · " + q.LineContacts + (q.LineContacts == 1 ? " CONTACTO" : " CONTACTOS");
+                    return FatigueState.AddHours(into.Add("EN POSICIÓN "), hours).Add(" · ").Add(q.LineContacts).Add(q.LineContacts == 1 ? " CONTACTO" : " CONTACTOS");
                 }
 
                 case SquadStatus.Resting:
                 {
                     double hours = q.RestSince >= 0 ? (state.Now - q.RestSince) / 60.0 : 0;
-                    return "EN DESCANSO " + FatigueState.Hours(hours) + (state.Disturbed(q.Sector) ? " · DESCANSO INTERRUMPIDO POR CONTACTO" : string.Empty);
+                    return FatigueState.AddHours(into.Add("EN DESCANSO "), hours).Add(state.Disturbed(q.Sector) ? " · DESCANSO INTERRUMPIDO POR CONTACTO" : string.Empty);
                 }
 
                 case SquadStatus.Moving:
-                    return "EN MARCHA · EN POSICIÓN EN " + GarrisonState.Minutes(Math.Max(0, q.Remaining));
+                    return GarrisonState.AddMinutes(into.Add("EN MARCHA · EN POSICIÓN EN "), Math.Max(0, q.Remaining));
                 case SquadStatus.Forming:
-                    return "EN FORMACIÓN EN BASE CENTRAL";
+                    return into.Add("EN FORMACIÓN EN BASE CENTRAL");
                 case SquadStatus.Withdrawing:
-                    return "EN REPLIEGUE A BASE CENTRAL";
+                    return into.Add("EN REPLIEGUE A BASE CENTRAL");
                 default:
-                    return "EN ASALTO DE RECAPTURA";
+                    return into.Add("EN ASALTO DE RECAPTURA");
             }
         }
 
-        private static string Trend(FatigueState state, Squad q)
+        private static TextComposer AddTrend(TextComposer into, FatigueState state, Squad q)
         {
             double rate = state.RatePerHour(q, state.Night);
             if (Math.Abs(rate) < 1e-9)
-                return "ESTABLE EN " + FatigueState.Points(q.Fatigue) + (q.Status == SquadStatus.Posted ? " (EQUILIBRIO DE LA POSTURA)" : string.Empty) + " · LOS CONTACTOS LA CARGAN";
+            {
+                return FatigueState.AddPoints(into.Add("ESTABLE EN "), q.Fatigue).Add(q.Status == SquadStatus.Posted ? " (EQUILIBRIO DE LA POSTURA)" : string.Empty)
+                    .Add(" · LOS CONTACTOS LA CARGAN");
+            }
+
             double hours = state.HoursToNext(q, state.Night);
-            var sb = new StringBuilder(80);
-            sb.Append(rate > 0 ? "+" : "−").Append(Num1(Math.Abs(rate))).Append("/H");
+            into.Add(rate > 0 ? "+" : "−").Add(Math.Abs(rate), "0.#").Add("/H");
             if (q.Status == SquadStatus.Resting)
             {
-                sb.Append(double.IsPositiveInfinity(hours) ? " · SIN RECUPERACIÓN" : hours <= 0 ? " · DESCANSADA" : " · DESCANSADA EN " + FatigueState.Hours(hours));
+                if (double.IsPositiveInfinity(hours)) into.Add(" · SIN RECUPERACIÓN");
+                else if (hours <= 0) into.Add(" · DESCANSADA");
+                else FatigueState.AddHours(into.Add(" · DESCANSADA EN "), hours);
             }
             else if (q.Status == SquadStatus.Posted)
             {
                 double e = FatigueState.Equilibrium(q.Sector, state.Night);
-                sb.Append(rate > 0 ? " HASTA " : " BAJANDO A ").Append(FatigueState.Points(e));
+                FatigueState.AddPoints(into.Add(rate > 0 ? " HASTA " : " BAJANDO A "), e);
                 if (!double.IsPositiveInfinity(hours) && q.FatigueLevel < FatigueLevel.Spent)
                 {
                     FatigueLevelDefinition next = state.Def(q.FatigueLevel + 1);
-                    if (next != null) sb.Append(" · ").Append(next.Name).Append(" EN ").Append(FatigueState.Hours(hours));
+                    if (next != null) FatigueState.AddHours(into.Add(" · ").Add(next.Name).Add(" EN "), hours);
                 }
             }
 
-            return sb.Append(" · LOS CONTACTOS LA CARGAN").ToString();
+            return into.Add(" · LOS CONTACTOS LA CARGAN");
         }
 
-        private void BindReliefs(FatigueState state, FrontSector front)
+        private void BindReliefs(TextComposer t, FatigueState state, FrontSector front)
         {
             int n = state.Reliefs.Count;
             while (_reliefs.Count < n) _reliefs.Add(new FatigueReliefRow());
@@ -368,15 +393,16 @@ namespace Retaguardia.Presentation
                 row.Number = op.Number;
                 row.Auto = op.Auto;
                 row.OnSelected = op.Sector == front;
-                row.Title = "RELEVO " + op.Number + " · " + op.Sector.Callsign + " · " + op.PostName + (op.Auto ? " · ROTACIÓN" : " · MANDO");
-                row.Text = op.Reliever.Callsign + " (FATIGA " + FatigueState.Points(op.Reliever.Fatigue) + ") RELEVA A " + op.Relieved.Callsign + " (FATIGA "
-                           + FatigueState.Points(op.Relieved.Fatigue) + ") · EN POSICIÓN EN " + GarrisonState.Minutes(Math.Max(0, op.Reliever.Remaining));
+                row.Title = t.Begin().Add("RELEVO ").Add(op.Number).Add(" · ").Add(op.Sector.Callsign).Add(" · ").Add(op.PostName).Add(op.Auto ? " · ROTACIÓN" : " · MANDO").Text(row.Title);
+                FatigueState.AddPoints(t.Begin().Add(op.Reliever.Callsign).Add(" (FATIGA "), op.Reliever.Fatigue).Add(") RELEVA A ").Add(op.Relieved.Callsign).Add(" (FATIGA ");
+                FatigueState.AddPoints(t, op.Relieved.Fatigue).Add(") · EN POSICIÓN EN ");
+                row.Text = GarrisonState.AddMinutes(t, Math.Max(0, op.Reliever.Remaining)).Text(row.Text);
                 double span = Math.Max(1, op.DueAt - op.StartAt);
                 row.Progress = Math.Max(0, Math.Min(1, (state.Now - op.StartAt) / span));
             }
         }
 
-        private void BindFront(FatigueState state, FrontSector selected)
+        private void BindFront(TextComposer t, FatigueState state, FrontSector selected)
         {
             int n = state.Sectors.Count;
             while (_front.Count < n) _front.Add(new FatigueFrontRow());
@@ -404,29 +430,24 @@ namespace Retaguardia.Presentation
 
                 int resting = 0;
                 for (int k = 0; k < s.Squads.Count; k++) if (s.Squads[k].Status == SquadStatus.Resting) resting++;
-                var sb = new StringBuilder(80);
-                if (worst != null) sb.Append("PEOR ").Append(FatigueState.Points(worst.Fatigue)).Append(' ').Append(state.LevelName(worst)).Append(" · MEDIA ").Append(FatigueState.Points(FatigueState.Mean(s)));
-                else sb.Append("SIN ESCUADRAS EN POSICIÓN");
-                if (resting > 0) sb.Append(" · ").Append(resting).Append(" EN DESCANSO");
-                if (r.Auto) sb.Append(" · ROTACIÓN");
-                row.Text = sb.ToString();
+                t.Begin();
+                if (worst != null) FatigueState.AddPoints(FatigueState.AddPoints(t.Add("PEOR "), worst.Fatigue).Add(' ').Add(state.LevelName(worst)).Add(" · MEDIA "), FatigueState.Mean(s));
+                else t.Add("SIN ESCUADRAS EN POSICIÓN");
+                if (resting > 0) t.Add(" · ").Add(resting).Add(" EN DESCANSO");
+                if (r.Auto) t.Add(" · ROTACIÓN");
+                row.Text = t.Text(row.Text);
             }
 
             int good = state.CountPosted(FatigueLevel.Rested) + state.CountPosted(FatigueLevel.Fit), tired = state.CountPosted(FatigueLevel.Tired),
                 exhausted = state.CountPosted(FatigueLevel.Exhausted), spent = state.CountPosted(FatigueLevel.Spent), rest = state.CountResting();
-            var text = new StringBuilder("FRENTE: ", 160);
-            text.Append(good).Append(good == 1 ? " OPERATIVA O MEJOR" : " OPERATIVAS O MEJOR");
-            if (tired > 0) text.Append(" · ").Append(tired).Append(tired == 1 ? " CANSADA" : " CANSADAS");
-            if (exhausted > 0) text.Append(" · ").Append(exhausted).Append(exhausted == 1 ? " AGOTADA" : " AGOTADAS");
-            if (spent > 0) text.Append(" · ").Append(spent).Append(spent == 1 ? " EXTENUADA" : " EXTENUADAS");
-            text.Append(" · ").Append(rest).Append(" EN DESCANSO · ").Append(state.Reliefs.Count).Append(state.Reliefs.Count == 1 ? " RELEVO EN CURSO" : " RELEVOS EN CURSO")
-                .Append(" · ROTACIÓN AUTOMÁTICA EN ").Append(auto).Append(auto == 1 ? " SECTOR" : " SECTORES");
-            FrontText = text.ToString();
+            t.Begin().Add("FRENTE: ").Add(good).Add(good == 1 ? " OPERATIVA O MEJOR" : " OPERATIVAS O MEJOR");
+            if (tired > 0) t.Add(" · ").Add(tired).Add(tired == 1 ? " CANSADA" : " CANSADAS");
+            if (exhausted > 0) t.Add(" · ").Add(exhausted).Add(exhausted == 1 ? " AGOTADA" : " AGOTADAS");
+            if (spent > 0) t.Add(" · ").Add(spent).Add(spent == 1 ? " EXTENUADA" : " EXTENUADAS");
+            t.Add(" · ").Add(rest).Add(" EN DESCANSO · ").Add(state.Reliefs.Count).Add(state.Reliefs.Count == 1 ? " RELEVO EN CURSO" : " RELEVOS EN CURSO")
+                .Add(" · ROTACIÓN AUTOMÁTICA EN ").Add(auto).Add(auto == 1 ? " SECTOR" : " SECTORES");
+            FrontText = t.Text(FrontText);
         }
-
-        private static string Num0(double v) => Math.Round(v).ToString("0", CultureInfo.InvariantCulture);
-
-        private static string Num1(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
 
         // ---------------------------------------------------------------- Órdenes
 

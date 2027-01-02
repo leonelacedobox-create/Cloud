@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 
@@ -123,6 +124,17 @@ namespace Retaguardia.Economy.Storage
             if (!f.HasSections) return f.Name + " SIN ESPACIO PARA PRIORIDAD " + priority;
             if (f.SectionOf(item) > 0) return "SECCIÓN COMPLETA Y ZONA COMÚN DE " + f.Name + " SIN ESPACIO PARA PRIORIDAD " + priority;
             return "ZONA COMÚN DE " + f.Name + " SIN ESPACIO PARA PRIORIDAD " + priority;
+        }
+
+        /// <summary>
+        /// El mismo texto que <see cref="FacilityBlockText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).
+        /// </summary>
+        public TextComposer AddFacilityBlockText(TextComposer into, ItemId item)
+        {
+            Facility f = _facilityOf[item.Index];
+            if (f == null) return into;
+            if (f.HasSections) into.Add(f.SectionOf(item) > 0 ? "SECCIÓN COMPLETA Y ZONA COMÚN DE " : "ZONA COMÚN DE ");
+            return into.Add(f.Name).Add(" SIN ESPACIO PARA PRIORIDAD ").Add(_priority[item.Index].ToLabel());
         }
     }
 }

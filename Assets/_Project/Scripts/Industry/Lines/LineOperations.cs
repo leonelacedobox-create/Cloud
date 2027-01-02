@@ -3,6 +3,7 @@ using System.Globalization;
 using Retaguardia.Core.Events;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -236,7 +237,7 @@ namespace Retaguardia.Industry.Lines
             {
                 SetLimit(line, limit, scarcest);
                 // El texto nombra lo que falta; se recompone solo si cambia qué falta (sin basura por ciclo).
-                if (NeedsText(line, LineStatus.Starved, missingMask)) SetText(line, MissingNames(economy, r, missingMask));
+                if (NeedsText(line, LineStatus.Starved, missingMask)) SetText(line, StarvedText(line, economy, r, missingMask));
                 return false;
             }
 
@@ -611,7 +612,31 @@ namespace Retaguardia.Industry.Lines
             line.Texts[(int)line.Status] = text;
         }
 
-        private static string MissingNames(EconomyState economy, RecipeDefinition r, long mask)
+        /// <summary>Recetas con más entradas componen el texto sin guardarlo (el catálogo no pasa de cuatro).</summary>
+        internal const int MaxCachedInputs = 6;
+
+        /// <summary>
+        /// «FALTA …» de la máscara, compuesto una vez por receta y máscara (0.0.96). Antes se
+        /// recomponía cada vez que cambiaba lo que faltaba, y tras cada invalidación de textos.
+        /// </summary>
+        internal static string StarvedText(ProductionLine line, EconomyState economy, RecipeDefinition r, long mask)
+        {
+            int inputs = r.Inputs.Count;
+            if (inputs > MaxCachedInputs) return MissingNames(economy, r, mask);
+            if (!ReferenceEquals(line.StarvedRecipe, r))
+            {
+                int slots = 1 << inputs;
+                if (line.StarvedTexts == null || line.StarvedTexts.Length < slots) line.StarvedTexts = new string[slots];
+                else Array.Clear(line.StarvedTexts, 0, line.StarvedTexts.Length);
+                line.StarvedRecipe = r;
+            }
+
+            string text = line.StarvedTexts[mask];
+            if (text == null) line.StarvedTexts[mask] = text = MissingNames(economy, r, mask);
+            return text;
+        }
+
+        internal static string MissingNames(EconomyState economy, RecipeDefinition r, long mask)
         {
             var sb = new System.Text.StringBuilder("FALTA ");
             bool first = true;
@@ -631,6 +656,12 @@ namespace Retaguardia.Industry.Lines
             return value >= 1e6 || Math.Abs(value - Math.Round(value)) > 1e-9
                 ? value.ToString("0.##", CultureInfo.InvariantCulture)
                 : ((long)Math.Round(value)).ToString(CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>El mismo texto que <see cref="FormatAmount"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddFormatAmount(TextComposer into, double value)
+        {
+            return value >= 1e6 || Math.Abs(value - Math.Round(value)) > 1e-9 ? into.Add(value, "0.##") : into.Add((long)Math.Round(value));
         }
     }
 }

@@ -130,6 +130,15 @@ namespace Retaguardia.Industry.Diagnostics
 
         internal int AccTicks;
 
+        /// <summary>
+        /// Clave de enfriamiento de la orden de la dirección de producción y lo que la determina
+        /// (0.0.96): se recompone solo si cambian el remedio, la línea a la que se aplica o el artículo.
+        /// </summary>
+        internal string OrderKey;
+        internal RemedyKind OrderKeyRemedy;
+        internal ProductionLine OrderKeyLine;
+        internal int OrderKeyItem;
+
         internal LineDiagnosis(ProductionLine line)
         {
             Line = line;

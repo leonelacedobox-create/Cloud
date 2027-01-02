@@ -7,6 +7,7 @@ using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
 using Retaguardia.Core.Stats;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -499,6 +500,33 @@ namespace Retaguardia.Progression.Contracts
             return ContractResult.Ok;
         }
 
+        /// <summary>Como <see cref="CanAccept(string, out string)"/>, con el motivo compuesto en <paramref name="detail"/> (0.0.96).</summary>
+        public ContractResult CanAccept(string id, TextComposer detail)
+        {
+            if (detail == null) throw new ArgumentNullException(nameof(detail));
+            if (!Configured || !Started)
+            {
+                detail.Add("ENLACE DEL ALTO MANDO SIN SERVICIO");
+                return ContractResult.Closed;
+            }
+
+            ContractOffer o = FindOffer(id);
+            if (o == null)
+            {
+                bool known = Catalog.Contracts.TryGet(id, out ContractDefinition d) && d.Kind == ContractKind.Contract;
+                detail.Add(known ? "EL CONTRATO NO FIGURA EN EL PLIEGO EN VIGOR" : "CONTRATO DESCONOCIDO");
+                return known ? ContractResult.NotOffered : ContractResult.Unknown;
+            }
+
+            if (FreeSlots == 0)
+            {
+                detail.Add("SIN PLAZA: ").Add(_active.Count).Add(" CONTRATOS EN CURSO DE ").Add(Slots);
+                return ContractResult.NoSlot;
+            }
+
+            return ContractResult.Ok;
+        }
+
         /// <summary>Acepta la oferta: ocupa plaza, fija la base del contador, el plazo y el factor de recompensa.</summary>
         internal ContractRun Accept(string id, long now)
         {
@@ -563,6 +591,38 @@ namespace Retaguardia.Progression.Contracts
             if (Economy.Base.Get(run.Definition.Item) < 1e-9)
             {
                 detail = "SIN " + Catalog.Items[run.Definition.Item].Name + " EN BASE CENTRAL";
+                return ContractResult.NothingToDeliver;
+            }
+
+            return ContractResult.Ok;
+        }
+
+        /// <summary>Como <see cref="CanDeliver(string, out string)"/>, con el motivo compuesto en <paramref name="detail"/> (0.0.96).</summary>
+        public ContractResult CanDeliver(string id, TextComposer detail)
+        {
+            if (detail == null) throw new ArgumentNullException(nameof(detail));
+            if (!Configured || !Started)
+            {
+                detail.Add("ENLACE DEL ALTO MANDO SIN SERVICIO");
+                return ContractResult.Closed;
+            }
+
+            ContractRun run = FindActive(id);
+            if (run == null)
+            {
+                detail.Add("CONTRATO NO EN CURSO");
+                return ContractResult.NotActive;
+            }
+
+            if (run.Definition.Goal != ContractGoal.Deliver)
+            {
+                detail.Add("EL CONTRATO NO ES DE ENTREGA");
+                return ContractResult.NotDelivery;
+            }
+
+            if (Economy.Base.Get(run.Definition.Item) < 1e-9)
+            {
+                detail.Add("SIN ").Add(Catalog.Items[run.Definition.Item].Name).Add(" EN BASE CENTRAL");
                 return ContractResult.NothingToDeliver;
             }
 
@@ -739,6 +799,93 @@ namespace Retaguardia.Progression.Contracts
             ContractDefinition d = run.Definition;
             if (d.Goal == ContractGoal.Limit) return Number(run.Progress) + " " + d.Label + " DE " + Number(run.Amount) + " ADMITIDOS";
             return Number(Math.Min(run.Progress, run.Amount)) + " DE " + Number(run.Amount) + " " + d.Label;
+        }
+
+        /// <summary>La misma cifra que <see cref="Number"/>, compuesta en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddNumber(TextComposer into, double v)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            double r = Math.Round(v);
+            if (Math.Abs(v - r) > 1e-9) return into.Add(v, "0.#");
+
+            // Por debajo de mil no hay separador y la cifra se escribe igual (también −0). Las enormes, los infinitos y NaN,
+            // que la partida no muestra, con la cadena de siempre.
+            if (Math.Abs(r) < 1000) return into.Add(r, "#,0");
+            if (!(Math.Abs(r) < 1e15)) return into.Add(Number(v));
+            if (r < 0) into.Add('-');
+            return AddThousands(into, (long)Math.Abs(r));
+        }
+
+        /// <summary>Un entero no negativo con el espacio de los millares: "4 000", "1 234 567".</summary>
+        private static TextComposer AddThousands(TextComposer into, long n)
+        {
+            if (n < 1000) return into.Add(n, "0");
+            return AddThousands(into, n / 1000).Add(' ').Add(n % 1000, "000");
+        }
+
+        /// <summary>El mismo texto que <see cref="GoalText"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddGoalText(TextComposer into, ContractDefinition d, double amount)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            if (d.Goal == ContractGoal.Limit)
+            {
+                if (amount <= 0) into.Add("SIN ").Add(d.Label);
+                else AddNumber(into.Add("NO MÁS DE "), amount).Add(' ').Add(d.Label);
+            }
+            else
+            {
+                AddNumber(into, amount).Add(' ').Add(d.Label);
+            }
+
+            return into.Add(" EN ").Add(d.Hours).Add(" H");
+        }
+
+        /// <summary>
+        /// El mismo texto que <see cref="RewardText"/>, compuesto en <paramref name="into"/> (0.0.96) sin crear el lote de
+        /// <see cref="RewardOf"/>: la recompensa del catálogo ya va ordenada por artículo y sin repetidos, y el lote solo
+        /// descarta lo que no es positivo.
+        /// </summary>
+        public TextComposer AddRewardText(TextComposer into, ContractDefinition d, double factor)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            int start = into.Length;
+            for (int i = 0; i < d.Reward.Count; i++)
+            {
+                ItemAmount a = d.Reward[i];
+                double amount = Math.Max(1, Math.Round(a.Amount * factor));
+                if (!(amount > 0)) continue;
+                if (into.Length > start) into.Add(", ");
+                ItemDefinition item = Catalog.Items[a.Item];
+                AddNumber(into, amount);
+                if (item.Unit.Length > 0) into.Add(' ').AddUpperInvariant(item.Unit);
+                into.Add(' ').Add(item.Name);
+            }
+
+            if (d.Effects.Count > 0)
+            {
+                if (into.Length > start) into.Add("; ");
+                into.Add(d.Legend).Add(" DURANTE ").Add(d.EffectHours).Add(" H");
+            }
+
+            return into;
+        }
+
+        /// <summary>El mismo texto que <see cref="PenaltyText"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddPenaltyText(TextComposer into, ContractDefinition d)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            into.Add("CRÉDITO −").Add(d.Penalty);
+            if (d.FailEffects.Count > 0) into.Add("; ").Add(d.FailLegend).Add(" DURANTE ").Add(d.FailHours).Add(" H");
+            return into;
+        }
+
+        /// <summary>El mismo texto que <see cref="ProgressText"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddProgressText(TextComposer into, ContractRun run)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            ContractDefinition d = run.Definition;
+            if (d.Goal == ContractGoal.Limit) return AddNumber(AddNumber(into, run.Progress).Add(' ').Add(d.Label).Add(" DE "), run.Amount).Add(" ADMITIDOS");
+            return AddNumber(AddNumber(into, Math.Min(run.Progress, run.Amount)).Add(" DE "), run.Amount).Add(' ').Add(d.Label);
         }
 
         // ---------------------------------------------------------------- Guardado

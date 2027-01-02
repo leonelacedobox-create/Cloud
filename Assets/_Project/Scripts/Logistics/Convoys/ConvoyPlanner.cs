@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -33,7 +34,7 @@ namespace Retaguardia.Logistics.Convoys
     /// <summary>Reparto de la carga de un convoy entre sus vehículos (por vehículo y línea de carga).</summary>
     public sealed class LoadPlan
     {
-        private readonly double[] _amounts;
+        private double[] _amounts;
 
         internal LoadPlan(int units, int lines)
         {
@@ -47,21 +48,59 @@ namespace Retaguardia.Logistics.Convoys
             ShortLine = -1;
         }
 
-        public int Units { get; }
+        public int Units { get; private set; }
 
-        public int Lines { get; }
+        public int Lines { get; private set; }
 
         /// <summary>Masa cargada por vehículo (con la tara de los embalajes).</summary>
-        public double[] LoadKg { get; }
+        public double[] LoadKg { get; private set; }
 
         /// <summary>Posiciones de carga ocupadas por vehículo (las cisternas no usan posiciones).</summary>
-        public int[] PositionsOn { get; }
+        public int[] PositionsOn { get; private set; }
 
         /// <summary>Litros a granel por cisterna.</summary>
-        public double[] LitersOn { get; }
+        public double[] LitersOn { get; private set; }
 
         /// <summary>Minutos de carga (o descarga) por vehículo.</summary>
-        public double[] HandlingOn { get; }
+        public double[] HandlingOn { get; private set; }
+
+        /// <summary>
+        /// Deja el plan como recién creado para <paramref name="units"/> vehículos y <paramref name="lines"/> líneas,
+        /// reutilizando sus vectores si caben (0.0.96). Solo para el plan de trabajo con el que la composición mira si
+        /// la carga cabe: sus vectores pueden ser más largos que <see cref="Units"/>, así que no se entrega a nadie.
+        /// </summary>
+        internal void Reuse(int units, int lines)
+        {
+            int cells = units * Math.Max(1, lines);
+            if (_amounts.Length < cells) _amounts = new double[cells];
+            else Array.Clear(_amounts, 0, cells);
+            if (LoadKg.Length < units)
+            {
+                LoadKg = new double[units];
+                PositionsOn = new int[units];
+                LitersOn = new double[units];
+                HandlingOn = new double[units];
+            }
+            else
+            {
+                Array.Clear(LoadKg, 0, units);
+                Array.Clear(PositionsOn, 0, units);
+                Array.Clear(LitersOn, 0, units);
+                Array.Clear(HandlingOn, 0, units);
+            }
+
+            Units = units;
+            Lines = lines;
+            Fits = false;
+            Pallets = 0;
+            Liters = 0;
+            MassKg = 0;
+            TareKg = 0;
+            Positions = 0;
+            Shortfall = CargoShortfall.None;
+            ShortLine = -1;
+            ShortAmount = 0;
+        }
 
         public bool Fits { get; internal set; }
 
@@ -145,11 +184,34 @@ namespace Retaguardia.Logistics.Convoys
         /// aeronaves de carga general, con las mismas reglas de embalaje (los líquidos van en bidones).
         /// </summary>
         public static LoadPlan Allocate(GameCatalog catalog, IReadOnlyList<FleetUnit> units, IReadOnlyList<ConvoyLoad> cargo, bool airborne)
+            => Fill(new LoadPlan(units.Count, cargo.Count), new double[cargo.Count], catalog, units, cargo, airborne);
+
+        // 0.0.96: el plan de trabajo y lo que queda por cargar de cada línea con los que la composición mira si la carga
+        // cabe; uno por hilo, rehecho en cada consulta.
+        [ThreadStatic] private static LoadPlan _fitPlan;
+        [ThreadStatic] private static double[] _fitLeft;
+
+        /// <summary>
+        /// Si la carga cabe en los vehículos, como <c>Allocate(catalog, units, cargo).Fits</c>, sin crear un plan (0.0.96):
+        /// reparte sobre el plan de trabajo de este hilo.
+        /// </summary>
+        private static bool Fits(GameCatalog catalog, IReadOnlyList<FleetUnit> units, IReadOnlyList<ConvoyLoad> cargo)
         {
-            var plan = new LoadPlan(units.Count, cargo.Count);
+            LoadPlan plan = _fitPlan ?? (_fitPlan = new LoadPlan(0, 0));
+            plan.Reuse(units.Count, cargo.Count);
+            if (_fitLeft == null || _fitLeft.Length < cargo.Count) _fitLeft = new double[Math.Max(4, cargo.Count)];
+            return Fill(plan, _fitLeft, catalog, units, cargo, false).Fits;
+        }
+
+        /// <summary>
+        /// El reparto de <see cref="Allocate(GameCatalog, IReadOnlyList{FleetUnit}, IReadOnlyList{ConvoyLoad}, bool)"/> sobre
+        /// <paramref name="plan"/>, recién creado o reiniciado, con <paramref name="left"/> para lo que queda de cada línea:
+        /// cada línea lo escribe antes de leerlo, así que lo que tuviera de otro reparto no cuenta.
+        /// </summary>
+        private static LoadPlan Fill(LoadPlan plan, double[] left, GameCatalog catalog, IReadOnlyList<FleetUnit> units, IReadOnlyList<ConvoyLoad> cargo, bool airborne)
+        {
             plan.Fits = true;
             ItemCatalog items = catalog.Items;
-            var left = new double[cargo.Count];
             for (int c = 0; c < cargo.Count; c++)
             {
                 ConvoyLoad line = cargo[c];
@@ -245,6 +307,21 @@ namespace Retaguardia.Logistics.Convoys
             return plan;
         }
 
+        /// <summary>El mismo texto que <see cref="ShortfallText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddShortfallText(TextComposer into, GameCatalog catalog, LoadPlan plan, IReadOnlyList<ConvoyLoad> cargo)
+        {
+            if (plan == null || plan.Fits || plan.ShortLine < 0 || plan.ShortLine >= cargo.Count) return into;
+            ConvoyLoad line = cargo[plan.ShortLine];
+            switch (plan.Shortfall)
+            {
+                case CargoShortfall.NotCargo: return into.Add("SIN EMBALAJE DE CONVOY: ").Add(catalog.Items[line.Item].Name);
+                case CargoShortfall.Fractional: return into.Add("CANTIDAD NO ENTERA: ").Add(catalog.Items[line.Item].Name);
+                case CargoShortfall.NoVehicle: return AddAmountText(into.Add("SIN VEHÍCULO ADECUADO PARA "), catalog, line.Item, plan.ShortAmount);
+                case CargoShortfall.Weight: return AddAmountText(into.Add("CARGA ÚTIL AGOTADA: NO CABEN "), catalog, line.Item, plan.ShortAmount);
+                default: return AddAmountText(into.Add("POSICIONES DE CARGA AGOTADAS: NO CABEN "), catalog, line.Item, plan.ShortAmount);
+            }
+        }
+
         /// <summary>
         /// Texto del motivo por el que no cabe la carga: "EXCESO DE PESO: NO CABEN 1200 L DE COMBUSTIBLE".
         /// </summary>
@@ -261,6 +338,22 @@ namespace Retaguardia.Logistics.Convoys
                 case CargoShortfall.Weight: return "CARGA ÚTIL AGOTADA: NO CABEN " + what;
                 default: return "POSICIONES DE CARGA AGOTADAS: NO CABEN " + what;
             }
+        }
+
+        /// <summary>El mismo texto que <see cref="AmountText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddAmountText(TextComposer into, GameCatalog catalog, ItemId item, double amount)
+        {
+            CargoDefinition rule = catalog.CargoOf(item);
+            double n = Math.Max(0, amount);
+            into.Add(n, "0");
+            if (rule == null) return into.Add(" × ").Add(catalog.Items[item].Name);
+            if (rule.HasItem) return into.Add(' ').Add(rule.UnitFor(amount));
+            string name = catalog.Items[item].Name;
+            bool one = TextComposer.Printed(n, "0") == 1;
+            string unit = rule.Unit;
+            if (one && unit.Length > 0 && name.Length > unit.Length && name[unit.Length] == ' ' && name.StartsWith(unit, StringComparison.Ordinal))
+                return into.Add(' ').Add(rule.UnitOne).Add(name.AsSpan(unit.Length));
+            return into.Add(' ').Add(name);
         }
 
         /// <summary>"3 PALÉS 7.62MM" / "40 CAJAS 9MM" / "800 L DE COMBUSTIBLE" según el embalaje.</summary>
@@ -290,7 +383,9 @@ namespace Retaguardia.Logistics.Convoys
             serials.Clear();
             cargo.Clear();
             if (catalog == null || fleet == null || stock == null || dock == null || wanted <= 0) return 0;
-            List<ConvoyLoad> loose = null;
+            // 0.0.96: las listas y los vectores son los de trabajo de este hilo (ver Work), vacíos al empezar.
+            Work work = Scratch();
+            List<ConvoyLoad> loose = work.Loose;
             if (extras != null)
             {
                 for (int i = 0; i < extras.Count; i++)
@@ -298,12 +393,15 @@ namespace Retaguardia.Logistics.Convoys
                     double have = Math.Floor(stock.Get(extras[i].Item) + 1e-9);
                     double amount = Math.Min(Math.Floor(extras[i].Amount + 1e-9), have);
                     if (amount < 1) continue;
-                    if (loose == null) loose = new List<ConvoyLoad>();
                     loose.Add(new ConvoyLoad(extras[i].Item, amount));
                 }
             }
 
-            var candidates = new List<FleetUnit>();
+            // Sin carga suelta hace falta al menos un palé y una posición de carga: si no, no hay convoy y
+            // se sale sin buscar vehículos (las órdenes permanentes reintentan con el muelle vacío; 0.0.96).
+            if (loose.Count == 0 && (TotalAvailable(stock, dock, quota) < 1 || Lift(fleet, home) < 1)) return 0;
+
+            List<FleetUnit> candidates = work.Candidates;
             for (int i = 0; i < fleet.Units.Count; i++)
             {
                 FleetUnit u = fleet.Units[i];
@@ -313,21 +411,20 @@ namespace Retaguardia.Logistics.Convoys
             candidates.Sort((a, b) => a.Definition.CargoSlots != b.Definition.CargoSlots ? b.Definition.CargoSlots.CompareTo(a.Definition.CargoSlots) : a.Serial.CompareTo(b.Serial));
             int lift = 0;
             for (int i = 0; i < candidates.Count; i++) lift += candidates[i].Definition.CargoSlots;
-            var available = new int[dock.Rules.Count];
+            int[] available = Room(ref work.Available, dock.Rules.Count);
             int total = 0;
             for (int r = 0; r < dock.Rules.Count; r++)
             {
-                available[r] = (int)Math.Floor(stock.Get(dock.Rules[r].Pallet) + 1e-9);
-                if (quota != null) available[r] = r < quota.Length ? Math.Max(0, Math.Min(available[r], quota[r])) : 0;
+                available[r] = Available(stock, dock, quota, r);
                 total += available[r];
             }
 
             int target = Math.Min(wanted, Math.Min(total, lift));
-            var units = new List<FleetUnit>();
-            int floor = loose != null ? 0 : 1;
+            List<FleetUnit> units = work.Units;
+            int floor = loose.Count > 0 ? 0 : 1;
             for (; target >= floor; target--)
             {
-                var take = new int[dock.Rules.Count];
+                int[] take = Zeroed(ref work.Take, dock.Rules.Count);
                 int picked = 0;
                 while (picked < target)
                 {
@@ -344,7 +441,7 @@ namespace Retaguardia.Logistics.Convoys
                 }
 
                 // Con carga suelta (repuestos; 0.0.33) se prueba primero con ella y después sin ella.
-                for (int withLoose = loose != null ? 1 : 0; withLoose >= 0; withLoose--)
+                for (int withLoose = loose.Count > 0 ? 1 : 0; withLoose >= 0; withLoose--)
                 {
                     if (target == 0 && withLoose == 0) break;
                     cargo.Clear();
@@ -353,7 +450,7 @@ namespace Retaguardia.Logistics.Convoys
                         if (take[r] > 0) cargo.Add(new ConvoyLoad(dock.Rules[r].Pallet, take[r]));
                     }
 
-                    if (withLoose == 1) cargo.AddRange(loose);
+                    if (withLoose == 1) AddAll(cargo, loose);
                     if (!Fit(catalog, candidates, units, cargo, target == 0)) continue;
                     for (int i = 0; i < units.Count; i++) serials.Add(units[i].Serial);
                     return target;
@@ -362,6 +459,76 @@ namespace Retaguardia.Logistics.Convoys
 
             cargo.Clear();
             return 0;
+        }
+
+        /// <summary>
+        /// Listas y vectores de trabajo de la composición de palés y de cajas sueltas (0.0.96): uno por hilo, en vez de
+        /// crearlos en cada composición (los depósitos y los convoyes componen al recomponer). Ninguna composición llama
+        /// a otra, y lo que devuelve se copia a las listas de quien llama. Las existencias de cada regla o artículo se
+        /// escriben antes de leerse, y la lista de vehículos la vacía <see cref="Fit"/> antes de llenarla.
+        /// </summary>
+        private sealed class Work
+        {
+            public readonly List<FleetUnit> Candidates = new List<FleetUnit>();
+            public readonly List<FleetUnit> Units = new List<FleetUnit>();
+            public readonly List<ConvoyLoad> Loose = new List<ConvoyLoad>();
+            public int[] Available = new int[8];
+            public int[] Take = new int[8];
+        }
+
+        [ThreadStatic] private static Work _work;
+
+        private static Work Scratch()
+        {
+            Work work = _work ?? (_work = new Work());
+            work.Candidates.Clear();
+            work.Loose.Clear();
+            return work;
+        }
+
+        /// <summary><paramref name="array"/> con al menos <paramref name="n"/> puestos, agrandándolo si no caben.</summary>
+        private static int[] Room(ref int[] array, int n) => array.Length < n ? array = new int[n] : array;
+
+        /// <summary>Los <paramref name="n"/> primeros puestos de <paramref name="array"/> a cero, agrandándolo si no caben.</summary>
+        private static int[] Zeroed(ref int[] array, int n)
+        {
+            int[] room = Room(ref array, n);
+            Array.Clear(room, 0, n);
+            return room;
+        }
+
+        /// <summary>Añade a <paramref name="into"/> las líneas de <paramref name="lines"/>, una a una (sin vector temporal).</summary>
+        private static void AddAll(List<ConvoyLoad> into, List<ConvoyLoad> lines)
+        {
+            for (int i = 0; i < lines.Count; i++) into.Add(lines[i]);
+        }
+
+        /// <summary>Palés enteros de la regla <paramref name="r"/> que puede llevar el convoy: existencias, sin pasar del cupo.</summary>
+        private static int Available(Stockpile stock, DockState dock, int[] quota, int r)
+        {
+            int have = (int)Math.Floor(stock.Get(dock.Rules[r].Pallet) + 1e-9);
+            if (quota == null) return have;
+            return r < quota.Length ? Math.Max(0, Math.Min(have, quota[r])) : 0;
+        }
+
+        private static int TotalAvailable(Stockpile stock, DockState dock, int[] quota)
+        {
+            int total = 0;
+            for (int r = 0; r < dock.Rules.Count; r++) total += Available(stock, dock, quota, r);
+            return total;
+        }
+
+        /// <summary>Posiciones de carga de los vehículos de carga general listos en su parque, como suma la composición.</summary>
+        private static int Lift(FleetState fleet, RouteNodeDefinition home)
+        {
+            int lift = 0;
+            for (int i = 0; i < fleet.Units.Count; i++)
+            {
+                FleetUnit u = fleet.Units[i];
+                if (u.Ready && u.StationedAt(home) && CarriesPacked(u.Definition)) lift += u.Definition.CargoSlots;
+            }
+
+            return lift;
         }
 
         /// <summary>Cajas sueltas que sustituyen a un palé en el despacho rápido sin muelle (0.0.86): las de un palé de calibre ligero.</summary>
@@ -408,7 +575,8 @@ namespace Retaguardia.Logistics.Convoys
             serials.Clear();
             cargo.Clear();
             if (catalog == null || fleet == null || stock == null || items == null || items.Count == 0 || maxBoxes <= 0) return 0;
-            var candidates = new List<FleetUnit>();
+            Work work = Scratch();
+            List<FleetUnit> candidates = work.Candidates;
             for (int i = 0; i < fleet.Units.Count; i++)
             {
                 FleetUnit u = fleet.Units[i];
@@ -417,7 +585,7 @@ namespace Retaguardia.Logistics.Convoys
 
             if (candidates.Count == 0) return 0;
             candidates.Sort((a, b) => a.Definition.CargoSlots != b.Definition.CargoSlots ? b.Definition.CargoSlots.CompareTo(a.Definition.CargoSlots) : a.Serial.CompareTo(b.Serial));
-            var available = new int[items.Count];
+            int[] available = Room(ref work.Available, items.Count);
             int total = 0;
             for (int i = 0; i < items.Count; i++)
             {
@@ -426,7 +594,7 @@ namespace Retaguardia.Logistics.Convoys
                 total += available[i];
             }
 
-            var loose = new List<ConvoyLoad>();
+            List<ConvoyLoad> loose = work.Loose;
             if (extras != null)
             {
                 for (int i = 0; i < extras.Count; i++)
@@ -436,10 +604,10 @@ namespace Retaguardia.Logistics.Convoys
                 }
             }
 
-            var units = new List<FleetUnit>();
+            List<FleetUnit> units = work.Units;
             for (int target = Math.Min(total, maxBoxes); target >= 1; target--)
             {
-                var take = new int[items.Count];
+                int[] take = Zeroed(ref work.Take, items.Count);
                 int picked = 0;
                 while (picked < target)
                 {
@@ -463,7 +631,7 @@ namespace Retaguardia.Logistics.Convoys
                         if (take[i] > 0) cargo.Add(new ConvoyLoad(items[i], take[i]));
                     }
 
-                    if (withLoose == 1) cargo.AddRange(loose);
+                    if (withLoose == 1) AddAll(cargo, loose);
                     if (!Fit(catalog, candidates, units, cargo, true)) continue;
                     for (int i = 0; i < units.Count; i++) serials.Add(units[i].Serial);
                     return picked;
@@ -487,7 +655,7 @@ namespace Retaguardia.Logistics.Convoys
                 {
                     units.Clear();
                     units.Add(candidates[i]);
-                    if (Allocate(catalog, units, cargo).Fits) return true;
+                    if (Fits(catalog, units, cargo)) return true;
                 }
 
                 units.Clear();
@@ -496,17 +664,17 @@ namespace Retaguardia.Logistics.Convoys
             for (int i = 0; i < candidates.Count; i++)
             {
                 units.Add(candidates[i]);
-                if (Allocate(catalog, units, cargo).Fits) break;
+                if (Fits(catalog, units, cargo)) break;
             }
 
-            if (!Allocate(catalog, units, cargo).Fits) return false;
+            if (!Fits(catalog, units, cargo)) return false;
 
             // Sobra un vehículo si sin él también cabe (empezando por el último añadido).
             for (int i = units.Count - 1; i >= 0 && units.Count > 1; i--)
             {
                 FleetUnit removed = units[i];
                 units.RemoveAt(i);
-                if (!Allocate(catalog, units, cargo).Fits) units.Insert(i, removed);
+                if (!Fits(catalog, units, cargo)) units.Insert(i, removed);
             }
 
             return true;
@@ -600,6 +768,14 @@ namespace Retaguardia.Logistics.Convoys
         /// (limitados por las existencias y la capacidad de las cisternas). Devuelve los litros. Solo
         /// cisternas con su parque en <paramref name="home"/> (Base Central con null; 0.0.32).
         /// </summary>
+        /// <summary>
+        /// Litros enteros que <see cref="ComposeFuel"/> pediría para una cisterna de <c>b</c> litros, con <c>a</c> litros de
+        /// reserva: <c>⌊mín(b, máx(0, hay − a))⌋</c> (0.0.96). Lo que se carga solo depende de lo disponible por esta
+        /// cuenta, así que <c>ComposeFuel</c> con ella como disponible compone lo mismo, y un panel que la lee como
+        /// vista de Base Central no recompone por cada litro que se gaste por encima de una cisterna.
+        /// </summary>
+        public static readonly StockView TankerLoad = (have, reserve, liters) => Math.Floor(Math.Min(liters, Math.Max(0, have - reserve)));
+
         public static double ComposeFuel(FleetState fleet, double available, ItemId fuel, double liters, List<int> serials, List<ConvoyLoad> cargo,
             RouteNodeDefinition home = null)
         {

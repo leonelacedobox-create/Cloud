@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Text;
 using Retaguardia.Combat.Ammunition;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Core;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy;
 using Retaguardia.Economy.Costing;
@@ -79,6 +79,7 @@ namespace Retaguardia.Presentation
     {
         private readonly List<AmmoCaliberRow> _rows = new List<AmmoCaliberRow>();
         private readonly List<AmmoCaliber> _used = new List<AmmoCaliber>();
+        private readonly TextComposer _text = new TextComposer(192);
         private readonly List<ArmamentLine> _armament = new List<ArmamentLine>();
         private ArmamentAppraisal _appraisal;
 
@@ -109,6 +110,9 @@ namespace Retaguardia.Presentation
 
         internal string Shape() => Visible ? "A" + _rows.Count + "." + _armament.Count : "-";
 
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        internal TextComposer AddShape(TextComposer into) => Visible ? into.Add('A').Add(_rows.Count).Add('.').Add(_armament.Count) : into.Add('-');
+
         internal void Refresh(GameManager game, FrontSector s)
         {
             AmmunitionState state;
@@ -137,18 +141,25 @@ namespace Retaguardia.Presentation
             }
 
             _used.Sort((a, b) => a.Index.CompareTo(b.Index));
-            StatusText = posted == 0
-                ? "SIN ESCUADRAS EN POSICIÓN"
-                : (posted - scarce - dry) + " DE " + posted + (posted == 1 ? " ESCUADRA" : " ESCUADRAS") + " CON MUNICIÓN NORMAL"
-                  + (scarce > 0 ? " · " + scarce + (scarce == 1 ? " ESCASA" : " ESCASAS") : string.Empty) + (dry > 0 ? " · " + dry + " SIN MUNICIÓN" : string.Empty);
-            SourceText = "REPOSICIÓN CADA " + AmmunitionState.ResupplyMinutes + " MIN POR CAJAS ENTERAS " + (depots ? "DEL DEPÓSITO DEL PUESTO DEL SECTOR" : "QUE ENTREGA EL ALTO MANDO (SIN SOSTENIMIENTO DE LOS PUESTOS)");
+            // 0.0.96: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            TextComposer t = _text;
+            if (posted == 0) StatusText = "SIN ESCUADRAS EN POSICIÓN";
+            else
+            {
+                t.Begin().Add(posted - scarce - dry).Add(" DE ").Add(posted).Add(posted == 1 ? " ESCUADRA" : " ESCUADRAS").Add(" CON MUNICIÓN NORMAL");
+                if (scarce > 0) t.Add(" · ").Add(scarce).Add(scarce == 1 ? " ESCASA" : " ESCASAS");
+                if (dry > 0) t.Add(" · ").Add(dry).Add(" SIN MUNICIÓN");
+                StatusText = t.Text(StatusText);
+            }
+
+            SourceText = depots ? SourceDepot : SourceHighCommand;
             Alert = dry > 0;
             while (_rows.Count < _used.Count) _rows.Add(new AmmoCaliberRow());
             while (_rows.Count > _used.Count) _rows.RemoveAt(_rows.Count - 1);
             for (int i = 0; i < _used.Count; i++)
             {
                 AmmoCaliberRow row = _rows[i];
-                Bind(row, state, _used[i], s, depots ? supply : null);
+                Bind(t, row, state, _used[i], s, depots ? supply : null);
                 if (row.Alert) Alert = true;
             }
 
@@ -161,10 +172,16 @@ namespace Retaguardia.Presentation
             }
 
             BindArmament(game, state, s);
-            TotalsText = "DESDE EL ENLACE: " + AmmunitionState.Num(state.TotalResupplies) + " REPOSICIONES · " + AmmunitionState.Num(drawn) + " CAJAS DE LOS DEPÓSITOS · "
-                + AmmunitionState.Num(highCommand) + " DEL ALTO MANDO · " + state.TotalScarce + " VECES MUNICIÓN ESCASA · " + state.TotalDry + " ESCUADRAS SIN MUNICIÓN ("
-                + state.TotalSilenced + " SIN FUEGO) · " + AmmunitionState.Num(fired) + " DISPAROS EN " + s.Callsign;
+            AmmunitionState.AddNum(t.Begin().Add("DESDE EL ENLACE: "), state.TotalResupplies).Add(" REPOSICIONES · ");
+            AmmunitionState.AddNum(t, drawn).Add(" CAJAS DE LOS DEPÓSITOS · ");
+            AmmunitionState.AddNum(t, highCommand).Add(" DEL ALTO MANDO · ").Add(state.TotalScarce).Add(" VECES MUNICIÓN ESCASA · ").Add(state.TotalDry).Add(" ESCUADRAS SIN MUNICIÓN (")
+                .Add(state.TotalSilenced).Add(" SIN FUEGO) · ");
+            TotalsText = AmmunitionState.AddNum(t, fired).Add(" DISPAROS EN ").Add(s.Callsign).Text(TotalsText);
         }
+
+        private static readonly string SourceDepot = "REPOSICIÓN CADA " + AmmunitionState.ResupplyMinutes + " MIN POR CAJAS ENTERAS DEL DEPÓSITO DEL PUESTO DEL SECTOR";
+        private static readonly string SourceHighCommand = "REPOSICIÓN CADA " + AmmunitionState.ResupplyMinutes
+            + " MIN POR CAJAS ENTERAS QUE ENTREGA EL ALTO MANDO (SIN SOSTENIMIENTO DE LOS PUESTOS)";
 
         /// <summary>
         /// Tabla de rendimiento (0.0.91): los textos de la tasación se componen una vez por partida; el gasto de
@@ -198,8 +215,12 @@ namespace Retaguardia.Presentation
                 line.SpendFired = fired;
                 line.SpendSquads = squads;
                 line.InSector = squads > 0;
-                line.SpendText = "EN EL SECTOR: " + (squads == 0 ? "NINGUNA" : squads + (squads == 1 ? " ESCUADRA" : " ESCUADRAS")) + " · DESDE EL ENLACE "
-                    + AmmunitionState.Num(fired) + " DISPAROS DE " + d.Caliber.ShortName + ", " + AmmunitionState.Num(fired * line.Source.MinutesPerRound) + " MIN DE MÁQUINA";
+                // Compuesto en el búfer del panel (0.0.96), con el texto de la concatenación; conserva su cadena si dice lo mismo.
+                TextComposer t = _text.Begin().Add("EN EL SECTOR: ");
+                if (squads == 0) t.Add("NINGUNA");
+                else t.Add(squads).Add(squads == 1 ? " ESCUADRA" : " ESCUADRAS");
+                AmmunitionState.AddNum(t.Add(" · DESDE EL ENLACE "), fired).Add(" DISPAROS DE ").Add(d.Caliber.ShortName).Add(", ");
+                line.SpendText = AmmunitionState.AddNum(t, fired * line.Source.MinutesPerRound).Add(" MIN DE MÁQUINA").Text(line.SpendText);
             }
         }
 
@@ -252,7 +273,7 @@ namespace Retaguardia.Presentation
             if (c != null && !_used.Contains(c)) _used.Add(c);
         }
 
-        private static void Bind(AmmoCaliberRow row, AmmunitionState state, AmmoCaliber c, FrontSector s, ISectorSupply supply)
+        private static void Bind(TextComposer t, AmmoCaliberRow row, AmmunitionState state, AmmoCaliber c, FrontSector s, ISectorSupply supply)
         {
             CaliberDefinition def = c.Definition;
             long hand = 0, load = 0;
@@ -279,11 +300,14 @@ namespace Retaguardia.Presentation
 
             row.Title = def.Name;
             row.Share = load > 0 ? Math.Min(1, hand / (double)load) : 0;
-            row.HandText = "A MANO " + AmmunitionState.Num(hand) + " · DOTACIÓN " + AmmunitionState.Num(load) + " (" + PerimeterState.Percent(row.Share) + ") · "
-                + squads + (squads == 1 ? " ESCUADRA" : " ESCUADRAS");
+            AmmunitionState.AddNum(t.Begin().Add("A MANO "), hand).Add(" · DOTACIÓN ");
+            PerimeterState.AddPercent(AmmunitionState.AddNum(t, load).Add(" ("), row.Share).Add(") · ").Add(squads).Add(squads == 1 ? " ESCUADRA" : " ESCUADRAS");
+            row.HandText = t.Text(row.HandText);
             double last = state.FiredLastDay(s, c);
             double planned = state.PlannedPerDay(s, c);
-            row.FireText = "GASTO 24 H " + AmmunitionState.Num(last) + " (" + Boxes(last / def.RoundsPerBox) + ")" + (planned > 0 ? " · PREVISTO " + AmmunitionState.Num(planned) + "/DÍA" : string.Empty);
+            AddBoxes(AmmunitionState.AddNum(t.Begin().Add("GASTO 24 H "), last).Add(" ("), last / def.RoundsPerBox).Add(')');
+            if (planned > 0) AmmunitionState.AddNum(t.Add(" · PREVISTO "), planned).Add("/DÍA");
+            row.FireText = t.Text(row.FireText);
             bool depotShort = false, low = false;
             if (supply != null)
             {
@@ -293,7 +317,9 @@ namespace Retaguardia.Presentation
                 double days = perDay > 1e-9 ? boxes / perDay : double.PositiveInfinity;
                 depotShort = boxes < 1;
                 low = days < 1;
-                row.DepotText = "DEPÓSITO DEL PUESTO " + Boxes(boxes) + (double.IsInfinity(days) ? string.Empty : " · " + days.ToString("0.0", CultureInfo.InvariantCulture) + " DÍAS AL GASTO");
+                AddBoxes(t.Begin().Add("DEPÓSITO DEL PUESTO "), boxes);
+                if (!double.IsInfinity(days)) t.Add(" · ").Add(days, "0.0").Add(" DÍAS AL GASTO");
+                row.DepotText = t.Text(row.DepotText);
             }
             else
             {
@@ -304,11 +330,12 @@ namespace Retaguardia.Presentation
             row.Warning = !row.Alert && (scarce || low);
         }
 
-        private static string Boxes(double n)
+        private static TextComposer AddBoxes(TextComposer into, double n)
         {
             double r = Math.Round(n, 1);
-            string text = Math.Abs(r - Math.Round(r)) < 1e-9 ? AmmunitionState.Num(r) : r.ToString("0.0", CultureInfo.InvariantCulture);
-            return text + (Math.Abs(r - 1) < 1e-9 ? " CAJA" : " CAJAS");
+            if (Math.Abs(r - Math.Round(r)) < 1e-9) AmmunitionState.AddNum(into, r);
+            else into.Add(r, "0.0");
+            return into.Add(Math.Abs(r - 1) < 1e-9 ? " CAJA" : " CAJAS");
         }
     }
 }

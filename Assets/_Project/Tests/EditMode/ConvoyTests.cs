@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Retaguardia.Composition;
@@ -277,6 +278,59 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void ATankerLoadViewComposesTheSameFuelAsTheStockAboveTheReserve()
+        {
+            TestGames.NoUpkeep(_game);
+            Form();
+            Grant("unl.lines.diesel");
+            _eco.Base.SetCapacity(Item(ItemKeys.Scrap), 5000);
+            SetStock(ItemKeys.Scrap, 5000);
+            SetStock(ItemKeys.SpareParts, 100);
+            _eco.Base.SetCapacity(Item(ItemKeys.Fuel), 6000);
+            SetStock(ItemKeys.Fuel, 6000);
+            Assert.AreEqual(FleetOrderResult.Done, Run(new OrderVehicleCommand("veh.tanker")).Result);
+            Until(() => _fleet.Count(_catalog.Vehicles.Require("veh.tanker")) == 1, 17 * 60, "Alta de la cisterna.");
+            FleetUnit tanker = _fleet.Units.First(u => u.Definition.Id == "veh.tanker");
+            Until(() => tanker.Ready, 60, "Cisterna repostada.");
+
+            // Lo que compone ComposeFuel solo depende de lo disponible por la cuenta de la vista: el mismo resultado,
+            // las mismas unidades y la misma carga, también en los límites de un litro y de la reserva.
+            ItemId fuel = Item(ItemKeys.Fuel);
+            var serials = new List<int>();
+            var cargo = new List<ConvoyLoad>();
+            var viewSerials = new List<int>();
+            var viewCargo = new List<ConvoyLoad>();
+            int compared = 0;
+            foreach (double keep in new[] { 0, 150, 1500.5 })
+            {
+                foreach (double liters in new[] { 0, 0.5, 1, 700, 4000, 4000.25, 1e7 })
+                {
+                    foreach (double have in new[] { 0, 0.3, 1, keep - 0.5, keep, keep + 0.4, keep + 0.9999999995, keep + 1, keep + 1.5,
+                                 keep + liters - 0.5, keep + liters, keep + liters + 10.7, 12345.678, 1e6 })
+                    {
+                        if (have < 0) continue;
+                        double before = ConvoyPlanner.ComposeFuel(_fleet, Math.Max(0, have - keep), fuel, liters, serials, cargo);
+                        double view = ConvoyPlanner.TankerLoad(have, keep, liters);
+                        double now = ConvoyPlanner.ComposeFuel(_fleet, view, fuel, liters, viewSerials, viewCargo);
+                        string at = "hay " + have + ", reserva " + keep + ", cisterna " + liters;
+                        Assert.AreEqual(BitConverter.DoubleToInt64Bits(before), BitConverter.DoubleToInt64Bits(now), at);
+                        CollectionAssert.AreEqual(serials, viewSerials, at);
+                        Assert.AreEqual(cargo.Count, viewCargo.Count, at);
+                        for (int k = 0; k < cargo.Count; k++)
+                        {
+                            Assert.AreEqual(cargo[k].Item, viewCargo[k].Item, at);
+                            Assert.AreEqual(BitConverter.DoubleToInt64Bits(cargo[k].Amount), BitConverter.DoubleToInt64Bits(viewCargo[k].Amount), at);
+                        }
+
+                        compared++;
+                    }
+                }
+            }
+
+            Assert.Greater(compared, 250);
+        }
+
+        [Test]
         public void FuelConvoyDeliversDieselByTankerKeepingTheReserve()
         {
             TestGames.NoUpkeep(_game);
@@ -352,6 +406,63 @@ namespace Retaguardia.Tests
             Until(() => c.Leg != null, 5, "Toma el primer tramo de regreso.");
             Assert.AreNotEqual("rt.bridge", c.Leg.Definition.Id);
             Until(() => _convoys.Convoys.Count == 0, 400, "Regreso por el itinerario alternativo.");
+        }
+
+        [Test]
+        public void EveryConvoyReportSaysWordForWordWhatItSaidWhenItWasConcatenated()
+        {
+            // 0.0.96: cada parte se redacta en el búfer del sistema y se publica con una sola cadena.
+            TestGames.NoUpkeep(_game);
+            Form();
+            var sink = new ListLogSink();
+            _game.Log.AddSink(sink);
+            Stockpile depot = Depot("sec.north_bridge");
+            ItemId box = Item("box.762");
+            depot.SetAmount(box, depot.Capacity(box) - 2 * 24 - 5);
+            ItemId frame = Item(ItemKeys.EmptyPallet);
+            _eco.Base.SetAmount(frame, _eco.Base.Capacity(frame) - 1);
+            SetStock("plt.762", 5);
+
+            // El puesto, casi lleno, devuelve dos palés; en Base Central solo cabe uno de los vacíos.
+            Assert.AreEqual(ConvoyOrderResult.Done, Run(new DispatchConvoyCommand("sec.north_bridge", new[] { Unit("TTE-01").Serial }, Cargo(("plt.762", 4)))).Result);
+            Until(() => _convoys.Convoys.Count == 0, 400, "Primer convoy.");
+
+            // Vía cortada a la ida, sin gasóleo y a remolque, y al regreso el tramo siguiente cerrado.
+            FleetUnit pickup = Unit("LIG-01");
+            Assert.AreEqual(ConvoyOrderResult.Done, Run(new DispatchConvoyCommand("sec.north_bridge", new[] { pickup.Serial }, Cargo(("plt.762", 1)))).Result);
+            Convoy c = _convoys.Find(2);
+            Until(() => c.Leg != null && c.LegKm > 1, 60, "En marcha.");
+            Assert.IsTrue(RouteIncidents.Block(_game.Context, _routes, c.Leg, 20, 1));
+            Until(() => c.Halt == ConvoyHalt.LegBlocked, 5, "Detenido.");
+            Until(() => c.Halt == ConvoyHalt.None, 120, "Reanuda.");
+            _fleet.Burn(pickup, pickup.Fuel);
+            Until(() => c.Towing, 5, "A remolque.");
+            Until(() => c.Phase == ConvoyPhase.Return && c.Leg != null, 400, "Regresa.");
+            string ahead = c.Path[0].Definition.Id;
+            Assert.AreEqual(RouteOrderResult.Done, Run(new SetRouteClosedCommand(ahead, true)).Result);
+            Until(() => _convoys.Convoys.Count == 0, 600, "Segundo convoy.");
+
+            string[] said = sink.Entries.Where(e => e.Origin == "CENTRO DE CONVOYES").Select(e => e.Precedence + " · " + e.Message).ToArray();
+            string[] expected =
+            {
+                "Routine · CONVOY 1 EN FORMACIÓN PARA PUENTE NORTE (PN): TTE-01 · 4 PALÉS (1.2 T) · SALIDA EN 18 MIN POR BC › DIN › PN, 18 KM.",
+                "Routine · CONVOY 1 SALE DE BASE CENTRAL HACIA PUESTO AVANZADO PUENTE NORTE POR BC › DIN › PN: 18 KM, LLEGADA ESTIMADA EN 21 MIN.",
+                "Routine · CONVOY 1 EN PUESTO AVANZADO PUENTE NORTE (PN) TRAS 39 MIN Y 18 KM. DESCARGA EN 8 MIN.",
+                "Priority · CONVOY 1 DESCARGA EN PUESTO AVANZADO PUENTE NORTE: 48 CAJAS (2 PALÉS). CARGA DE VUELTA: 2 PALÉS VACÍOS. DEPÓSITO DEL PUESTO LLENO, REGRESA SIN DESCARGAR: 2 PALÉS 7.62MM.",
+                "Routine · CONVOY 1 INICIA EL REGRESO DESDE PUESTO AVANZADO PUENTE NORTE HACIA BASE CENTRAL POR PN › DIN › BC: 18 KM, LLEGADA ESTIMADA EN 21 MIN.",
+                "Priority · CONVOY 1 DE REGRESO EN BASE CENTRAL TRAS 1 H 8 MIN: 36 KM, 9 L CONSUMIDOS. ENTREGADO EN PN: 48 CAJAS. UNIDADES AL PARQUE PARA REPOSTAJE. SIN ESPACIO EN BASE CENTRAL, PERDIDO: 1 U DE PALÉS VACÍOS.",
+                "Routine · CONVOY 2 EN FORMACIÓN PARA PUENTE NORTE (PN): LIG-01 · 1 PALÉ (288 KG) · SALIDA EN 15 MIN POR BC › DIN › PN, 18 KM.",
+                "Routine · CONVOY 2 SALE DE BASE CENTRAL HACIA PUESTO AVANZADO PUENTE NORTE POR BC › DIN › PN: 18 KM, LLEGADA ESTIMADA EN 16 MIN.",
+                "Priority · CONVOY 2 DETENIDO EN NACIONAL NORTE A 1 KM DE BC: VÍA CORTADA. ESPERA AL DESPEJE DE LOS ZAPADORES.",
+                "Routine · CONVOY 2 REANUDA LA MARCHA POR NACIONAL NORTE TRAS EL DESPEJE.",
+                "Priority · CONVOY 2: LIG-01 SIN COMBUSTIBLE EN NACIONAL NORTE. CONTINÚA A REMOLQUE, MARCHA DEL CONVOY REDUCIDA A LA MITAD.",
+                "Routine · CONVOY 2 EN PUESTO AVANZADO PUENTE NORTE (PN) TRAS 1 H 3 MIN Y 18 KM. DESCARGA EN 5 MIN.",
+                "Priority · CONVOY 2 DESCARGA EN PUESTO AVANZADO PUENTE NORTE: NADA ENTREGADO. DEPÓSITO DEL PUESTO LLENO, REGRESA SIN DESCARGAR: 1 PALÉ 7.62MM.",
+                "Routine · CONVOY 2 INICIA EL REGRESO DESDE PUESTO AVANZADO PUENTE NORTE HACIA BASE CENTRAL POR PN › DIN › BC: 18 KM, LLEGADA ESTIMADA EN 32 MIN.",
+                "Priority · CONVOY 2 CAMBIA DE ITINERARIO EN DIN POR DIN › PN › BC: 29 KM HASTA BC.",
+                "Priority · CONVOY 2 DE REGRESO EN BASE CENTRAL TRAS 2 H 40 MIN: 55 KM, 0 L CONSUMIDOS. ENTREGADO EN PN: NADA. UNIDADES AL PARQUE PARA REPOSTAJE (1 A REMOLQUE)."
+            };
+            Assert.AreEqual(expected, said, string.Join("\n", said));
         }
 
         [Test]
@@ -469,6 +580,25 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void ModelKeepsWhatItComposedUntilThePalletsAtTheDockChange()
+        {
+            TestGames.NoUpkeep(_game);
+            Form();
+            SetStock("plt.762", 3);
+            var model = new ConvoyModel();
+            model.Refresh(_game);
+            string stock = model.StockText, status = model.StatusText;
+            model.Refresh(_game);
+            Assert.AreSame(stock, model.StockText, "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
+            Assert.AreSame(status, model.StatusText);
+
+            // Los palés en muelle cambian fuera del minuto: el panel los cuenta.
+            SetStock("plt.762", 5);
+            model.Refresh(_game);
+            StringAssert.Contains("EN MUELLE: 5 PALÉS", model.StockText);
+        }
+
+        [Test]
         public void ModelFuelDispatchKeepsTheFleetReserve()
         {
             Form();
@@ -496,6 +626,59 @@ namespace Retaguardia.Tests
             Assert.AreEqual(reserve, Amount(ItemKeys.Fuel), 1e-6);
             model.Refresh(_game);
             Assert.AreEqual("SIN CISTERNAS LISTAS", model.Sectors[0].FuelBlock);
+        }
+
+        [Test]
+        public void ModelDoesNotRecomposeForBaseFuelThatChangesNothingItShows()
+        {
+            Form();
+            double keep = ConvoyModel.ReserveOf(_game);
+            Assert.AreEqual(Math.Floor(keep), keep, "La reserva del parque es de litros enteros.");
+            _eco.Base.SetCapacity(Item(ItemKeys.Fuel), 100000);
+            SetStock(ItemKeys.Fuel, keep + 1234.125);
+            var model = new ConvoyModel();
+            model.Refresh(_game);
+            string fuel = model.FuelText;
+            StringAssert.StartsWith("GASÓLEO PARA CISTERNAS: 1234 L (RESERVA DEL PARQUE " + FleetSystem.L(keep) + " L)", fuel);
+            ManifestRow row = model.Manifest.Single(r => r.Item == ItemKeys.Fuel);
+            Assert.AreEqual(keep + 1234, row.Stock, "Unidades enteras, las de «EN BASE».");
+            Assert.AreEqual("EN BASE: " + FleetSystem.L(keep + 1234), row.StockText);
+            string stock = row.StockText;
+
+            // Dentro del mismo litro escrito, el panel no recompone.
+            SetStock(ItemKeys.Fuel, keep + 1234.375);
+            model.Refresh(_game);
+            Assert.AreSame(fuel, model.FuelText, "Los mismos litros escritos sobre la reserva.");
+            Assert.AreSame(stock, model.Manifest.Single(r => r.Item == ItemKeys.Fuel).StockText);
+
+            // Cambian los litros sobre la reserva que escribe, pero no las unidades enteras de «EN BASE».
+            SetStock(ItemKeys.Fuel, keep + 1234.75);
+            model.Refresh(_game);
+            StringAssert.StartsWith("GASÓLEO PARA CISTERNAS: 1235 L", model.FuelText);
+            Assert.AreEqual(stock, model.Manifest.Single(r => r.Item == ItemKeys.Fuel).StockText);
+            fuel = model.FuelText;
+
+            // Cambian las unidades enteras, y no los litros escritos.
+            SetStock(ItemKeys.Fuel, keep + 1235);
+            model.Refresh(_game);
+            Assert.AreEqual(fuel, model.FuelText);
+            Assert.AreEqual("EN BASE: " + FleetSystem.L(keep + 1235), model.Manifest.Single(r => r.Item == ItemKeys.Fuel).StockText);
+
+            // En todo el barrido, lo mismo que con la cuenta exacta de siempre.
+            int compared = 0;
+            for (double have = keep - 3; have < keep + 60; have += 0.137)
+            {
+                SetStock(ItemKeys.Fuel, have);
+                model.Refresh(_game);
+                double exact = Amount(ItemKeys.Fuel);
+                StringAssert.StartsWith("GASÓLEO PARA CISTERNAS: " + FleetSystem.L(Math.Max(0, exact - keep)) + " L (", model.FuelText, "Con " + exact);
+                ManifestRow r = model.Manifest.SingleOrDefault(m => m.Item == ItemKeys.Fuel);
+                if (exact < 1) Assert.IsNull(r);
+                else Assert.AreEqual("EN BASE: " + FleetSystem.L(Math.Floor(exact + 1e-9)), r.StockText, "Con " + exact);
+                compared++;
+            }
+
+            Assert.AreEqual(460, compared);
         }
     }
 }

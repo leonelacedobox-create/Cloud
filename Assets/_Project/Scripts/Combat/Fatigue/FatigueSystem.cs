@@ -8,6 +8,7 @@ using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Persistence;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data.Definitions;
 
@@ -167,6 +168,15 @@ namespace Retaguardia.Combat.Fatigue
 
             if (d.Collapse > 0) _text.Append(". RIESGO DE BAJAS POR AGOTAMIENTO");
             Report(LogChannel.Combat, (Precedence)Math.Max(0, Math.Min(3, d.Precedence)), _text.ToString());
+        }
+
+        /// <summary>El mismo texto que <see cref="Effects"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddEffects(TextComposer into, FatigueLevelDefinition d)
+        {
+            if (d == null || (d.Fire >= 1 - 1e-9 && d.Ammo <= 1 + 1e-9 && d.Risk <= 1 + 1e-9)) return into.Add("SIN EFECTO EN EL COMBATE");
+            PerimeterState.AddPercent(into.Add("FUEGO −"), 1 - d.Fire).Add(", CONSUMO DE MUNICIÓN +");
+            PerimeterState.AddPercent(into, d.Ammo - 1).Add(", BAJAS EN CONTACTO +");
+            return PerimeterState.AddPercent(into, d.Risk - 1);
         }
 
         /// <summary>"FUEGO −22 %, MUNICIÓN +30 %, BAJAS +25 %".</summary>

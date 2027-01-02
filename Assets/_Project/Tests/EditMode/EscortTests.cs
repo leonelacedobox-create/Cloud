@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Retaguardia.Composition;
@@ -118,6 +119,19 @@ namespace Retaguardia.Tests
             FleetUnit escort = BuildEscort(callsign, 20);
             Until(() => escort.Ready && escort.Ammo >= escort.Loadout, 120, "Escolta repostada y con la dotación completa.");
             return escort;
+        }
+
+        /// <summary>Da de alta un camión blindado (30 h de nave) sin munición 7.62 en Base Central y espera a que esté listo.</summary>
+        private FleetUnit BuildArmored()
+        {
+            Grant("unl.fleet.armored");
+            SetStock(ItemKeys.Scrap, 2400);
+            SetStock(ItemKeys.Brass, 200);
+            SetStock(ItemKeys.SpareParts, 120);
+            SetStock(Box, 0);
+            Assert.AreEqual(FleetOrderResult.Done, Run(new OrderVehicleCommand("veh.armored")).Result);
+            Until(() => Unit("BLD-01") != null && Unit("BLD-01").Ready, 32 * 60, "Camión blindado de alta y repostado.");
+            return Unit("BLD-01");
         }
 
         private static InMemoryCatalogSource ProjectCopy() => new InMemoryCatalogSource(new DirectoryCatalogSource(CatalogLocator.FindDirectory()));
@@ -264,7 +278,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(ConvoyOrderResult.Done, first.Result);
             Assert.AreEqual(0, first.AddedEscorts);
             LogEntry bare = Latest("SALE SIN ESCOLTA: NINGUNA ESCOLTA LISTA");
-            Assert.IsTrue(bare.IsValid);
+            Assert.AreEqual("CONVOY " + first.Number + " A PN: SALE SIN ESCOLTA: NINGUNA ESCOLTA LISTA EN BC (RIESGO 100 %).", bare.Message);
             Assert.AreEqual(Precedence.Priority, bare.Precedence);
             Factor(StatKeys.LogisticsRisk, 0);
 
@@ -294,8 +308,8 @@ namespace Retaguardia.Tests
             Assert.AreSame(esc, ConvoyHazards.Escort(_fleet, escorted.Serials));
             Assert.AreEqual(1, ConvoyHazards.EscortCount(_fleet, escorted.Serials));
             LogEntry formed = Latest("CONVOY " + always.Number + " EN FORMACIÓN");
-            StringAssert.Contains(" KM · ESCOLTA: ESC-01", formed.Message);
-            StringAssert.Contains("ESCOLTA INCOMPLETA: 1 DE 3", Latest("CONVOY " + always.Number + " A ").Message);
+            Assert.AreEqual("CONVOY " + always.Number + " EN FORMACIÓN PARA PUENTE NORTE (PN): LIG-01, LIG-02, ESC-01 · 4 PALÉS (1.2 T) · SALIDA EN 15 MIN POR BC › DIN › PN, 18 KM · ESCOLTA: ESC-01.", formed.Message);
+            Assert.AreEqual("CONVOY " + always.Number + " A PN: ESCOLTA INCOMPLETA: 1 DE 3 (RIESGO 0 %).", Latest("CONVOY " + always.Number + " A ").Message);
             Assert.AreEqual(ConvoySystem.MassOf(_eco.Catalog, escorted.Cargo) + escorted.TareKg, escorted.UnitLoadKg.Sum(), 1e-6);
 
             // Nunca: los despachos rápidos salen sin escolta automática.
@@ -424,6 +438,144 @@ namespace Retaguardia.Tests
             {
                 load.Game?.Dispose();
             }
+        }
+
+        [Test]
+        public void AnArmouredTruckWithoutAmmunitionIsNotListedAsEscortInTheFormationReport()
+        {
+            // 0.0.96: las escoltas del parte de formación se componen en un búfer; un blindado lleva carga y puede salir sin
+            // munición, y entonces no figura como escolta, como cuando se concatenaban.
+            Form();
+            Factor(StatKeys.LogisticsBreakdown, 0);
+            Factor(StatKeys.LogisticsRisk, 0);
+            FleetUnit armored = BuildArmored();
+            Assert.AreEqual(0, armored.Ammo, 1e-12);
+            Assert.IsFalse(armored.Armed);
+            SetStock(Plt, 4);
+            DispatchConvoyCommand bare = Run(new DispatchConvoyCommand(Pn, new[] { armored.Serial }, new[] { (Plt, 2.0) }));
+            Assert.AreEqual(ConvoyOrderResult.Done, bare.Result, bare.Detail);
+            Assert.AreEqual("CONVOY " + bare.Number + " EN FORMACIÓN PARA PUENTE NORTE (PN): BLD-01 · 2 PALÉS (576 KG) · SALIDA EN 15 MIN POR BC › DIN › PN, 18 KM.", Latest("CONVOY " + bare.Number + " EN FORMACIÓN").Message);
+
+            Until(() => armored.Ready, 24 * 60, "Blindado de vuelta y listo.");
+            SetStock(Box, 20);
+            Until(() => armored.Ready && armored.Ammo >= armored.Loadout, 120, "Blindado con la dotación completa.");
+            DispatchConvoyCommand armed = Run(new DispatchConvoyCommand(Pn, new[] { armored.Serial }, new[] { (Plt, 2.0) }));
+            Assert.AreEqual(ConvoyOrderResult.Done, armed.Result, armed.Detail);
+            Assert.AreEqual("CONVOY " + armed.Number + " EN FORMACIÓN PARA PUENTE NORTE (PN): BLD-01 · 2 PALÉS (576 KG) · SALIDA EN 15 MIN POR BC › DIN › PN, 18 KM · ESCOLTA: BLD-01.", Latest("CONVOY " + armed.Number + " EN FORMACIÓN").Message);
+        }
+
+        [Test]
+        public void AConvoyWithTwoEscortsIsFormedWordForWordAsBefore()
+        {
+            // 0.0.96: el parte de formación y el aviso de escolta se componen en un búfer y dicen lo mismo que cuando se
+            // concatenaban: con la escolta elegida y ninguna más lista (el aviso es de escolta incompleta, no de salida sin
+            // escolta) y con dos escoltas que se suman (la lista de indicativos).
+            Form();
+            Factor(StatKeys.LogisticsBreakdown, 0);
+            Factor(StatKeys.LogisticsRisk, 0);
+            FleetUnit lead = ReadyEscort("ESC-01");
+            Assert.AreEqual(ConvoyOrderResult.Done, Run(new SetEscortPolicyCommand(EscortPolicy.Always, 3)).Result);
+            SetStock(Plt, 12);
+            Factor(StatKeys.LogisticsRisk, 1000);
+            Minutes(1);
+
+            // Con su escolta elegida y ninguna más lista, el aviso es de escolta incompleta, no de salida sin escolta.
+            DispatchConvoyCommand chosen = Run(new DispatchConvoyCommand(Pn, new[] { Unit("TTE-01").Serial, lead.Serial }, new[] { (Plt, 4.0) }, true));
+            Assert.AreEqual(ConvoyOrderResult.Done, chosen.Result, chosen.Detail);
+            Assert.AreEqual(0, chosen.AddedEscorts);
+            Assert.AreEqual("CONVOY " + chosen.Number + " EN FORMACIÓN PARA PUENTE NORTE (PN): TTE-01, ESC-01 · 4 PALÉS (1.2 T) · SALIDA EN 18 MIN POR BC › PN, 21 KM · ESCOLTA: ESC-01.", Latest("CONVOY " + chosen.Number + " EN FORMACIÓN").Message);
+            Assert.AreEqual("CONVOY " + chosen.Number + " A PN: ESCOLTA INCOMPLETA: 1 DE 3 (RIESGO 100 %).", Latest("CONVOY " + chosen.Number + " A ").Message);
+            Factor(StatKeys.LogisticsRisk, 0);
+
+            ReadyEscort("ESC-02");
+            Until(() => lead.Ready && lead.Ammo >= lead.Loadout, 240, "ESC-01 de vuelta y lista.");
+            SetStock(Plt, 12);
+            Factor(StatKeys.LogisticsRisk, 1000);
+            Minutes(1);
+            QuickConvoyCommand cmd = Run(new QuickConvoyCommand(Pn, ConvoyKind.Pallets));
+            Assert.AreEqual(ConvoyOrderResult.Done, cmd.Result);
+            Assert.AreEqual(2, cmd.AddedEscorts);
+            Assert.AreEqual("CONVOY " + cmd.Number + " EN FORMACIÓN PARA PUENTE NORTE (PN): TTE-01, ESC-01, ESC-02 · 12 PALÉS (3.5 T) · SALIDA EN 34 MIN POR BC › PN, 21 KM · ESCOLTA: ESC-01, ESC-02.", Latest("CONVOY " + cmd.Number + " EN FORMACIÓN").Message);
+            Assert.AreEqual("CONVOY " + cmd.Number + " A PN: ESCOLTA INCOMPLETA: 2 DE 3 (RIESGO 100 %).", Latest("CONVOY " + cmd.Number + " A ").Message);
+        }
+
+        [Test]
+        public void ReadyEscortsInAReusedListAreTheSameAndInTheSameOrder()
+        {
+            // 0.0.96: el panel lee las escoltas listas en una lista que reutiliza. Con ESC-01 de vuelta de un combate con menos
+            // munición que ESC-02, el orden ya no es el de los números.
+            Form();
+            Factor(StatKeys.LogisticsBreakdown, 0);
+            Factor(StatKeys.LogisticsRisk, 0);
+            var into = new List<FleetUnit> { Unit("TTE-01") };
+            int compared = 0;
+            bool reordered = false;
+            RouteNodeDefinition din = _catalog.RouteNodes.Require("node.depot_north");
+            void Same(string what)
+            {
+                foreach (double factor in new[] { 0, 0.5, 1, 3 })
+                {
+                    foreach (double range in new[] { 0, 50, 1e6 })
+                    {
+                        foreach (RouteNodeDefinition home in new[] { null, din })
+                        {
+                            List<FleetUnit> expected = ConvoyHazards.ReadyEscorts(_fleet, range, factor, home);
+                            Assert.AreSame(into, ConvoyHazards.ReadyEscorts(_fleet, range, factor, home, into), what);
+                            CollectionAssert.AreEqual(expected, into, what + " ×" + factor + " " + range + " KM");
+                            compared++;
+                            for (int i = 1; i < into.Count; i++) reordered |= into[i - 1].Serial > into[i].Serial;
+                        }
+                    }
+                }
+            }
+
+            var model = new ConvoyModel();
+            void Panel(string what)
+            {
+                model.Refresh(_game);
+                List<FleetUnit> ready = ConvoyHazards.ReadyEscorts(_fleet, 0, 1);
+                Assert.AreEqual("ESCOLTAS LISTAS: " + string.Join(", ", ready.Select(u => u.Callsign + " (" + ConvoyModel.AmmoOf(u) + ")"))
+                    + " · POTENCIA DE FUEGO " + ready.Sum(u => ConvoyHazards.UnitFirepower(u, 1, 1)).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture),
+                    model.EscortText, what);
+            }
+
+            Same("sin escoltas");
+            FleetUnit first = ReadyEscort("ESC-01");
+            Same("una escolta");
+            FleetUnit second = ReadyEscort("ESC-02");
+            Same("dos escoltas llenas");
+            Panel("dos escoltas llenas");
+            StringAssert.StartsWith("ESCOLTAS LISTAS: ESC-01 (8/8 CAJAS), ESC-02 (8/8 CAJAS) · POTENCIA DE FUEGO 2.0", model.EscortText);
+            Assert.AreEqual(ConvoyOrderResult.Done, Run(new SetEscortPolicyCommand(EscortPolicy.Always, 1)).Result);
+            SetStock(Plt, 12);
+            Factor(StatKeys.LogisticsRisk, 1000);
+            QuickConvoyCommand cmd = Run(new QuickConvoyCommand(Pn, ConvoyKind.Pallets));
+            Assert.AreEqual(ConvoyOrderResult.Done, cmd.Result);
+            Convoy c = _convoys.Find(cmd.Number);
+            Assert.IsTrue(c.Serials.Contains(first.Serial), "Sale la de menor número con la misma dotación.");
+            SetStock(Box, 0);
+            for (int i = 0; i < 240 && c.EscortBoxes <= 0; i++)
+            {
+                Minutes(1);
+                Same("en marcha, minuto " + i);
+            }
+
+            Assert.Greater(c.EscortBoxes, 0, "La escolta combate.");
+            Factor(StatKeys.LogisticsRisk, 0);
+            int number = c.Number;
+            for (int i = 0; i < 3000 && !(_convoys.Find(number) == null && first.Ready); i++)
+            {
+                Minutes(1);
+                if (i % 10 == 0) Same("de vuelta, minuto " + i);
+            }
+
+            Assert.IsTrue(first.Ready, "ESC-01 de vuelta y lista.");
+            Assert.Less(first.Ammo, second.Ammo);
+            Same("de vuelta con menos munición");
+            Panel("de vuelta con menos munición");
+            StringAssert.StartsWith("ESCOLTAS LISTAS: ESC-02 (8/8 CAJAS), ESC-01 (", model.EscortText);
+            Assert.IsTrue(reordered, "Alguna vez la de más munición va delante de la de menor número.");
+            Assert.Greater(compared, 1000);
         }
 
         [Test]

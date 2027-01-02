@@ -1,6 +1,10 @@
+using System;
+using System.Globalization;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
+using Retaguardia.Core.Logging;
+using Retaguardia.Core.Numerics;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -12,6 +16,7 @@ using Retaguardia.Industry.Fuel;
 using Retaguardia.Industry.Lines;
 using Retaguardia.Industry.Power;
 using Retaguardia.Industry.Recycling;
+using Retaguardia.Industry.Telemetry;
 using Retaguardia.Presentation;
 using Retaguardia.Progression.Unlocks;
 using Retaguardia.SaveSystem;
@@ -105,6 +110,15 @@ namespace Retaguardia.Tests
         }
 
         private bool Logged(string text) => _game.Log.FindLatestContaining(text).IsValid;
+
+        /// <summary>El último parte del jefe de red que contiene <paramref name="text"/>, entero (0.0.96).</summary>
+        private string GridSaid(string text)
+        {
+            var e = _game.Log.FindLatestContaining(text);
+            Assert.IsTrue(e.IsValid, text);
+            Assert.AreEqual(PowerSystem.GridCallsign, e.Origin, text);
+            return e.Message;
+        }
 
         /// <summary>
         /// Red autorizada con un grupo de 60 KW y tres líneas: fundición (45 KW, NORMAL),
@@ -210,7 +224,8 @@ namespace Retaguardia.Tests
             Assert.IsTrue(_grid.FuelOut);
             Assert.AreEqual(39, Amount(ItemKeys.Fuel), 1e-9, "La reserva de flota no se quema.");
             Assert.AreEqual(FuelState.DefaultReserve, _grid.FuelFloor, 1e-12);
-            Assert.IsTrue(Logged("GRUPOS ELECTRÓGENOS PARADOS: GASÓLEO EN RESERVA DE FLOTA (40 L)"));
+            Assert.AreEqual("GRUPOS ELECTRÓGENOS PARADOS: GASÓLEO EN RESERVA DE FLOTA (40 L). LA RED QUEDA CON LA ACOMETIDA CIVIL.", GridSaid("GRUPOS ELECTRÓGENOS PARADOS"));
+            Assert.AreEqual(Precedence.Flash, _game.Log.FindLatestContaining("GRUPOS ELECTRÓGENOS PARADOS").Precedence);
             Assert.IsTrue(_fuel.ReserveBreached);
             Assert.IsTrue(Logged("GASÓLEO POR DEBAJO DE LA RESERVA DE FLOTA: 39 L DE 40 L"));
 
@@ -316,8 +331,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(16.8, liaison.Liters, 1e-9);
             Assert.AreEqual(16.8, Counter(ProductionCounters.FleetFuel), 1e-9);
             Assert.AreEqual(30, Counter(ProductionCounters.RationLiters) - 60, 1e-9);
-            Assert.IsTrue(Logged("CUPO DE GASÓLEO DEL ALTO MANDO RECIBIDO: 30 L"));
-            Assert.IsTrue(Logged("(ENLACE: 16.8 L)"));
+            Assert.AreEqual("CUPO DE GASÓLEO DEL ALTO MANDO RECIBIDO: 30 L (ENLACE: 16.8 L).", GridSaid("CUPO DE GASÓLEO DEL ALTO MANDO RECIBIDO"));
 
             SetAmount(ItemKeys.Fuel, 10);
             double rations = Counter(ProductionCounters.FuelRations);
@@ -515,6 +529,277 @@ namespace Retaguardia.Tests
             Assert.IsFalse(dashboard.FuelAlert);
         }
 
+        /// <summary>
+        /// 0.0.96: el panel de combustible y las líneas del tablero componen sus textos y solo crean la cadena del que dice
+        /// otra cosa. En cada minuto dicen lo mismo que unos recién creados y lo que no cambia es la misma cadena, con
+        /// regímenes automáticos y por orden, reserva de flota, refinería, salidas y taller.
+        /// </summary>
+        [Test]
+        public void TheFuelPanelSignsTheLitresAsTheyAreWritten()
+        {
+            // Antes de la 0.0.96 la firma anotaba Math.Round de los litros (al par) y el texto los escribe con "0" (lejos
+            // de cero): de 244,4 a 244,5 L la firma seguía en 244 y el texto se quedaba en 244 cuando uno nuevo decía 245.
+            // El porcentaje del parque no se anotaba: con los mismos litros redondeados podía pasar del 31 % al 30 %.
+            ProductionLine a, b, r;
+            GridLoad(out a, out b, out r);
+            Grant(FuelState.Unlock);
+            Build("line.diesel");
+            var model = new FuelModel();
+            int moved = 0;
+            string last = null;
+            foreach (double liters in new[] { 244.4, 244.5, 244.6, 245.5, 246.4, 246.5, 244.0, 244.4, 0.4, 0.5, 1.5, 2.5, 2.4, 120.5, 121.5, 80.0 })
+            {
+                SetAmount(ItemKeys.Fuel, liters);
+                SetAmount(ItemKeys.Crude, liters / 2);
+                model.Refresh(_game);
+                var fresh = new FuelModel();
+                fresh.Refresh(_game);
+                string what = "combustible con " + liters.ToString(System.Globalization.CultureInfo.InvariantCulture) + " L: ";
+                PanelTexts.AreEqual(PanelTexts.Of(fresh), PanelTexts.Of(model), what);
+                if (last != null && last != model.StockText) moved++;
+                last = model.StockText;
+            }
+
+            Assert.Greater(moved, 10, "Las existencias cambian con cada cantidad.");
+        }
+
+        [Test]
+        public void ThePerimeterLineFollowsItsYieldStepByStep()
+        {
+            // El rendimiento del perímetro baja a escalones de 5 puntos que no caen en litros enteros: de 618,6 a 619,0 L el
+            // texto de los litros sigue diciendo 619 y el rendimiento pasa del 100 % al 95 % («VEHÍCULOS AGOTÁNDOSE»). La firma
+            // anota el rendimiento como se escribe y sus tramos (0.0.96); el texto, con la concatenación de siempre.
+            ProductionLine a, b, r;
+            GridLoad(out a, out b, out r);
+            Grant(FuelState.Unlock);
+            Seconds(1);
+            var model = new FuelModel();
+            var seen = new System.Collections.Generic.HashSet<string>();
+            int yieldOnly = 0;
+            string lastText = null;
+            double lastYield = -1;
+            for (double siphoned = 590; siphoned < 1230; siphoned += 0.37)
+            {
+                Core.Json.JsonObject saved = _fuel.CaptureState();
+                saved.Set("siphoned", siphoned);
+                _fuel.RestoreState(saved, new Core.Persistence.RestoreContext(_game.Context));
+                model.Refresh(_game);
+                var fresh = new FuelModel();
+                fresh.Refresh(_game);
+                string what = "trasvase de " + siphoned.ToString("0.00", CultureInfo.InvariantCulture) + " L: ";
+                Assert.AreEqual(fresh.PerimeterText, model.PerimeterText, what);
+                Assert.AreEqual(FuelAsBefore()[".PerimeterText"], model.PerimeterText, what + "como antes");
+                if (lastText != null && _fuel.PerimeterYield != lastYield && L0(siphoned) == L0(siphoned - 0.37)) yieldOnly++;
+                lastText = model.PerimeterText;
+                lastYield = _fuel.PerimeterYield;
+                seen.Add(model.PerimeterText.Substring(model.PerimeterText.IndexOf("RENDIMIENTO", StringComparison.Ordinal)));
+            }
+
+            Assert.IsTrue(seen.Contains("RENDIMIENTO 95 % · VEHÍCULOS AGOTÁNDOSE"), string.Join(" | ", seen));
+            Assert.IsTrue(seen.Contains("RENDIMIENTO 20 % · PERÍMETRO AGOTADO"), string.Join(" | ", seen));
+            Assert.Greater(yieldOnly, 0, "Algún escalón cae sin que cambien los litros escritos.");
+        }
+
+        [Test]
+        public void WithoutTheAuthorizationTheDutiesRunOnHighCommandFuel()
+        {
+            // Una refinería sin la autorización (una partida guardada antes de concederla): el panel se ve, sin racionar, y
+            // las salidas dicen que van con gasóleo del alto mando.
+            ProductionLine a, b, r;
+            GridLoad(out a, out b, out r);
+            UnlockState unlocks = _game.Context.Services.Get<UnlockState>();
+            Core.Json.JsonObject withoutIt = unlocks.CaptureState();
+            Grant(FuelState.Unlock);
+            Build("line.diesel");
+            unlocks.RestoreState(withoutIt, new Core.Persistence.RestoreContext(_game.Context));
+            Assert.IsFalse(FuelState.IsActive(_game.Context));
+            var model = new FuelModel();
+            for (int minute = 0; minute < 3; minute++)
+            {
+                Seconds(1);
+                model.Refresh(_game);
+                Assert.IsTrue(model.Visible);
+                Assert.IsFalse(model.Active);
+                var texts = PanelTexts.Of(model);
+                foreach (var kv in FuelAsBefore()) Assert.AreEqual(kv.Value, texts[kv.Key], "minuto " + minute + ": " + kv.Key + " como antes");
+                Assert.AreEqual(2, model.Duties.Count);
+                for (int i = 0; i < model.Duties.Count; i++) StringAssert.EndsWith(" · GASÓLEO DEL ALTO MANDO", model.Duties[i].NextText);
+            }
+        }
+
+        [Test]
+        public void TheFuelPanelAndTheDashboardKeepWhatSaysTheSame()
+        {
+            ProductionLine a, b, r;
+            GridLoad(out a, out b, out r);
+            Grant(FuelState.Unlock, RecyclingState.Unlock, "unl.lines.workshop");
+            ProductionLine diesel = Build("line.diesel");
+            Build("line.workshop");
+            var model = new FuelModel();
+            var dashboard = new ProductionDashboardModel();
+            var workshop = new WorkshopModel();
+            var composer = new Core.Text.TextComposer();
+            System.Collections.Generic.Dictionary<string, string> before = null, dashBefore = null;
+            var moved = new System.Collections.Generic.HashSet<string>();
+            int kept = 0, changed = 0;
+            for (int minute = 0; minute < 300; minute++)
+            {
+                if (minute == 30) SetAmount(ItemKeys.Fuel, 40 + 12 * 2.5); // Autonomía baja: régimen automático.
+                if (minute == 90) Run(new SetFuelRegimeCommand(FuelRegime.Free)); // Por orden.
+                if (minute == 120) Run(new SetFleetReserveCommand(80));
+                if (minute == 150)
+                {
+                    // La refinería pasa de bombear crudo a destilarlo.
+                    Assert.AreEqual(LineOrderStatus.Done, Run(new RetoolLineCommand(diesel.Key, "rec.auto.diesel")).Status);
+                    SetAmount(ItemKeys.Crude, 200);
+                }
+
+                if (minute == 180) Run(new SetFuelRegimeCommand(FuelRegime.Rationed, true));
+                if (minute == 220) SetAmount(ItemKeys.Fuel, 400);
+                Seconds(1);
+                string what = "Combustible, minuto " + minute + ": ";
+                var fresh = new FuelModel();
+                var freshDashboard = new ProductionDashboardModel();
+                model.Refresh(_game);
+                dashboard.Refresh(_game);
+                fresh.Refresh(_game);
+                freshDashboard.Refresh(_game);
+                var now = PanelTexts.Of(model);
+                var dashNow = PanelTexts.Of(dashboard);
+                var freshTexts = PanelTexts.Of(fresh);
+                PanelTexts.AreEqual(freshTexts, now, what);
+                foreach (var kv in FuelAsBefore()) Assert.AreEqual(kv.Value, freshTexts[kv.Key], what + kv.Key + " como antes");
+                PanelTexts.AreEqual(PanelTexts.Of(freshDashboard), dashNow, "Tablero, minuto " + minute + ": ");
+                PanelTexts.Kept(before, now, what, ref kept, ref changed);
+                PanelTexts.Kept(dashBefore, dashNow, "Tablero, minuto " + minute + ": ", ref kept, ref changed);
+                foreach (var kv in now)
+                {
+                    string previous;
+                    if (before != null && before.TryGetValue(kv.Key, out previous) && previous != kv.Value) moved.Add(kv.Key);
+                }
+
+                foreach (var kv in dashNow)
+                {
+                    string previous;
+                    if (dashBefore != null && dashBefore.TryGetValue(kv.Key, out previous) && previous != kv.Value) moved.Add("tablero" + kv.Key);
+                }
+
+                before = now;
+                dashBefore = dashNow;
+                workshop.Refresh(_game);
+                Assert.AreEqual(workshop.DashboardText(_eco.Base), workshop.AddDashboardText(composer.Begin(), _eco.Base).ToString(), "Taller, minuto " + minute);
+            }
+
+            foreach (string text in new[] { ".StockText", ".BalanceText", ".AutonomyText", ".RegimeText", ".ReserveText", ".RefineryText", ".Duties[0].NextText", "tablero.FuelText" })
+            {
+                Assert.IsTrue(moved.Contains(text), text + " cambia en la prueba. Cambiaron: " + string.Join(", ", moved));
+            }
+
+            StringAssert.StartsWith("TALLER: ", dashboard.WorkshopText);
+            Assert.Greater(kept, 10000, "Textos compuestos que se conservaron (13.515 al escribir la prueba).");
+            Assert.Greater(changed, 900, "Textos que cambiaron (1.216 al escribir la prueba).");
+        }
+
+        private static string L0(double v) => v.ToString("0", CultureInfo.InvariantCulture);
+
+        private static string L1(double v) => v.ToString("0.0", CultureInfo.InvariantCulture);
+
+        /// <summary>Los textos del panel de combustible con las concatenaciones de antes de la 0.0.96, leídos de la partida.</summary>
+        private System.Collections.Generic.Dictionary<string, string> FuelAsBefore()
+        {
+            var x = new System.Collections.Generic.Dictionary<string, string>();
+            ItemId fuel = _eco.Catalog.Require(ItemKeys.Fuel);
+            Stockpile stock = _eco.Base;
+            double liters = stock.Get(fuel), cap = stock.Capacity(fuel);
+            ItemId crude;
+            bool hasCrude = _eco.Catalog.TryGet(ItemKeys.Crude, out crude);
+            Facility depot = stock.Layout.FacilityOf(fuel);
+            x[".StockText"] = "GASÓLEO " + L0(liters) + "/" + L0(cap) + " L"
+                + (hasCrude ? " · CRUDO " + L0(stock.Get(crude)) + "/" + L0(stock.Capacity(crude)) + " L" : string.Empty)
+                + " · " + depot.Definition.Name + " " + L0(depot.Used) + "/" + L0(depot.Capacity) + " L (" + NumberFormatter.FormatPercent(depot.Fill) + ")";
+            ProductionTelemetry telemetry = _game.Context.Services.Get<ProductionTelemetry>();
+            if (telemetry.Samples >= 2)
+            {
+                double inflow = telemetry.InflowPerHour(fuel), outflow = telemetry.OutflowPerHour(fuel);
+                double ration = telemetry.CounterPerHour(ProductionCounters.RationLiters), burned = telemetry.CounterPerHour(ProductionCounters.FuelBurned);
+                double fleet = telemetry.CounterPerHour(ProductionCounters.FleetFuel), net = inflow - outflow;
+                x[".BalanceText"] = "ÚLTIMA HORA: ENTRADAS +" + L1(inflow) + " L/H (CUPO +" + L1(ration) + " · PRODUCCIÓN Y TRASVASE +" + L1(Math.Max(0, inflow - ration))
+                    + ") · SALIDAS −" + L1(outflow) + " L/H (GRUPOS −" + L1(Math.Min(burned, outflow)) + " · FLOTA −" + L1(fleet) + ") · NETO "
+                    + (net >= 0 ? "+" : "−") + L1(Math.Abs(net)) + " L/H";
+            }
+            else
+            {
+                x[".BalanceText"] = "ÚLTIMA HORA: SIN MUESTRAS";
+            }
+
+            bool active = FuelState.IsActive(_game.Context);
+            double projected = _grid.ProjectedFuelPerHour;
+            x[".AutonomyText"] = "AUTONOMÍA DE GRUPOS " + FuelSystem.Hours(active ? _fuel.AutonomyHours : projected > 1e-9 ? liters / projected : double.PositiveInfinity)
+                + (active ? " SOBRE LA RESERVA" : string.Empty) + " · CONSUMO SIN RACIONAR " + L1(projected) + " L/H · EN CURSO " + L1(_grid.FuelPerHour) + " L/H";
+            DutyRecord liaison = _fuel.Of(DutyService.Ration);
+            double perLiaison = liaison != null ? FuelState.LitersFor(liaison.Definition, _game.Context.Modifiers) : 0;
+            x[".ReserveText"] = active
+                ? "RESERVA DE FLOTA " + L0(_fuel.FleetReserve) + " L" + (perLiaison > 0 ? " · " + L0(Math.Floor(_fuel.FleetReserve / perLiaison + 1e-9)) + " SALIDAS DE ENLACE" : string.Empty)
+                  + (_fuel.ReserveBreached ? " · COMPROMETIDA: GASÓLEO POR DEBAJO" : string.Empty)
+                : "FLOTA ABASTECIDA POR EL ALTO MANDO · SIN RESERVA PROPIA";
+            x[".RegimeText"] = !active
+                ? "RÉGIMEN LIBRE · RACIONAMIENTO PENDIENTE DE AUTORIZACIÓN DEL ALTO MANDO"
+                : "RÉGIMEN " + FuelState.Label(_fuel.Effective) + (_fuel.Auto ? " (AUTOMÁTICO)" : " (POR ORDEN)") + " · " + FuelState.Scope(_fuel.Effective)
+                  + (_grid.RationedLines > 0 ? " · " + _grid.RationedLines + (_grid.RationedLines == 1 ? " LÍNEA SIN GRUPOS" : " LÍNEAS SIN GRUPOS") : string.Empty);
+            int dieselLines = 0, dieselMachines = 0;
+            double crudePerHour = 0, fuelPerHour = 0;
+            for (int i = 0; i < _lines.Lines.Count; i++)
+            {
+                ProductionLine l = _lines.Lines[i];
+                if (l.Definition.Station != RecipeStation.Distillery) continue;
+                dieselLines++;
+                dieselMachines += l.Machines;
+                if (!l.Enabled) continue;
+                double cycle = l.EffectiveCycleSeconds;
+                double cyclesPerHour = cycle > 0 && !double.IsInfinity(cycle) ? 60.0 / cycle * l.Machines : 0;
+                for (int k = 0; k < l.Recipe.Outputs.Count; k++)
+                {
+                    if (l.Recipe.Outputs[k].Item == fuel) fuelPerHour += l.Recipe.Outputs[k].Amount * l.YieldFactor * cyclesPerHour;
+                    else if (_eco.Catalog[l.Recipe.Outputs[k].Item].Id == ItemKeys.Crude) crudePerHour += l.Recipe.Outputs[k].Amount * l.YieldFactor * cyclesPerHour;
+                }
+            }
+
+            x[".RefineryText"] = dieselLines == 0
+                ? "SIN REFINERÍA DE DIÉSEL · CONSTRUIR EN LÍNEAS AUTOMÁTICAS"
+                : "REFINERÍA DE DIÉSEL: " + dieselLines + (dieselLines == 1 ? " LÍNEA, " : " LÍNEAS, ") + dieselMachines + (dieselMachines == 1 ? " MÁQUINA" : " MÁQUINAS")
+                  + " · BOMBEO " + L1(crudePerHour) + " L/H DE CRUDO · DESTILACIÓN " + L1(fuelPerHour) + " L/H DE GASÓLEO";
+            double perimeter = _fuel.PerimeterYield;
+            x[".PerimeterText"] = "TRASVASE DEL PERÍMETRO: " + L0(_fuel.Siphoned) + " L RECUPERADOS · RENDIMIENTO " + L0(perimeter * 100) + " %"
+                + (perimeter <= FuelState.PerimeterFloor ? " · PERÍMETRO AGOTADO" : perimeter < 1 ? " · VEHÍCULOS AGOTÁNDOSE" : string.Empty);
+            UnlockState unlocks = _game.Context.Services.Get<UnlockState>();
+            for (int i = 0; i < _fuel.Duties.Count; i++)
+            {
+                DutyRecord d = _fuel.Duties[i];
+                double need = FuelState.LitersFor(d.Definition, _game.Context.Modifiers);
+                bool selfSupplied = string.IsNullOrEmpty(d.Definition.RequiredUnlock) || unlocks.IsUnlocked(d.Definition.RequiredUnlock);
+                string next = string.Empty;
+                if (d.Definition.Service == DutyService.Ration)
+                {
+                    next = !unlocks.IsUnlocked(PowerGridState.GridUnlock) ? "SIN CUPO ASIGNADO"
+                        : "PRÓXIMA SALIDA EN " + L1(Math.Max(0, PowerGridState.RationIntervalSeconds - _grid.RationSeconds) / 60.0) + " H · TRAE EL CUPO DE GASÓLEO";
+                }
+                else if (d.Definition.Service == DutyService.Casings)
+                {
+                    RecyclingState recycling = _game.Context.Services.Get<RecyclingState>();
+                    next = !unlocks.IsUnlocked(RecyclingState.Unlock) ? "PROGRAMA DE VAINAS NO AUTORIZADO"
+                        : !recycling.Accepting ? "REMESAS SUSPENDIDAS · SIN SALIDAS"
+                        : "PRÓXIMA SALIDA EN " + L1(Math.Max(0, recycling.NextRemesaIn) / 60.0) + " H · TRAE LA REMESA DE VAINAS";
+                }
+
+                string row = ".Duties[" + i + "].";
+                x[row + "VehicleText"] = d.Definition.Vehicle.Name + " · " + L0(d.Definition.DistanceKm) + " KM · " + L1(need) + " L POR SALIDA";
+                x[row + "NextText"] = next + (selfSupplied ? string.Empty : " · GASÓLEO DEL ALTO MANDO");
+                x[row + "StatsText"] = d.Runs + (d.Runs == 1 ? " SALIDA" : " SALIDAS") + " · " + d.Missed + (d.Missed == 1 ? " CANCELADA" : " CANCELADAS") + " · " + L1(d.Liters) + " L";
+            }
+
+            return x;
+        }
+
         [Test]
         public void RationingRecommendsTheDieselChainAndItsProtectedPriority()
         {
@@ -530,7 +815,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(RootCause.Power, d.Root);
             Assert.AreEqual(PowerCut.Rationed, d.RootCut);
             Assert.AreEqual(RemedyKind.Build, d.Remedy, "Sin refinería de diésel: construirla con el utillaje que da gasóleo.");
-            Assert.AreEqual("CONSTRUIR REFINERÍA DE DIÉSEL CON UTILLAJE DESTILACIÓN DE GASÓLEO", DiagnosisText.Remedy(d, _eco.Catalog));
+            Assert.AreEqual("CONSTRUIR REFINERÍA DE DIÉSEL CON UTILLAJE DESTILACIÓN DE GASÓLEO", LinePanelTexts.Remedy(d, _eco.Catalog));
             Funds();
             Assert.AreEqual(LineOrderStatus.Done, Run(new ApplyRemedyCommand(b.Key)).Status);
             Assert.AreEqual(1, _lines.CountOf("line.diesel"));
@@ -545,7 +830,7 @@ namespace Retaguardia.Tests
             d = diag.Of(b);
             Assert.AreEqual(RemedyKind.Priority, d.Remedy);
             Assert.AreSame(dsl, d.RemedyLine);
-            Assert.AreEqual("PRIORIDAD ELÉCTRICA ALTA PARA " + dsl.Callsign, DiagnosisText.Remedy(d, _eco.Catalog));
+            Assert.AreEqual("PRIORIDAD ELÉCTRICA ALTA PARA " + dsl.Callsign, LinePanelTexts.Remedy(d, _eco.Catalog));
             Assert.AreEqual(LineOrderStatus.Done, Run(new ApplyRemedyCommand(b.Key)).Status);
             Assert.AreEqual(PowerPriority.High, dsl.Priority);
 
@@ -556,7 +841,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(LineBrake.Material, diag.Of(dsl).Brake);
             d = diag.Of(b);
             Assert.AreEqual(RemedyKind.Build, d.Remedy);
-            Assert.AreEqual("CONSTRUIR REFINERÍA DE DIÉSEL CON UTILLAJE BOMBEO DE CRUDO DE RECUPERACIÓN", DiagnosisText.Remedy(d, _eco.Catalog));
+            Assert.AreEqual("CONSTRUIR REFINERÍA DE DIÉSEL CON UTILLAJE BOMBEO DE CRUDO DE RECUPERACIÓN", LinePanelTexts.Remedy(d, _eco.Catalog));
         }
     }
 }

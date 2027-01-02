@@ -5,6 +5,7 @@ using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Json;
+using Retaguardia.Core.Logging;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data;
@@ -12,6 +13,7 @@ using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Logistics;
 using Retaguardia.Logistics.Dock;
+using Retaguardia.Logistics.Map;
 using Retaguardia.Logistics.Routes;
 using Retaguardia.Presentation;
 using Retaguardia.Progression.Unlocks;
@@ -223,6 +225,32 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void ModelKeepsWhatItComposedUntilARouteGetsHostile()
+        {
+            // Desde la 0.0.86 de la base, el centro de rutas abre con la primera línea y las primeras cajas, no con el muelle.
+            Grant();
+            Minutes(5);
+            var model = new RouteMapModel();
+            model.Refresh(_game);
+            Assert.IsTrue(model.Visible);
+            RouteEdgeView edge = model.Edges.Single(e => e.Id == "rt.n1");
+            string risk = edge.RiskText, status = model.StatusText;
+            Assert.IsFalse(edge.Hostile);
+            int compositions = model.Compositions;
+            model.Refresh(_game);
+            Assert.AreEqual(compositions, model.Compositions, "Sin ciclo ni orden de por medio, el mapa no recompone.");
+            Assert.AreSame(risk, edge.RiskText, "Sin ciclo ni orden de por medio, el mapa conserva lo que compuso.");
+            Assert.AreSame(status, model.StatusText);
+
+            // La actividad enemiga de un tramo sube sin revisión de la red: el mapa la muestra.
+            _routes.RaiseActivity(_routes.Edge("rt.n1"), 0.9);
+            model.Refresh(_game);
+            edge = model.Edges.Single(e => e.Id == "rt.n1");
+            Assert.IsTrue(edge.Hostile);
+            Assert.AreNotEqual(risk, edge.RiskText);
+        }
+
+        [Test]
         public void PlannerMatchesExhaustiveSearchForEveryCriterionAndNetworkState()
         {
             Grant();
@@ -277,6 +305,373 @@ namespace Retaguardia.Tests
             Assert.IsFalse(hc.Legs.Any(e => e.Definition.Id == "rt.a3" || e.Definition.Id == "rt.n1"));
             _game.Step(_tps * 60 * 4);
             check();
+        }
+
+        [Test]
+        public void ConnectivityAndPlansShareTheSearchBuffersWithoutMixingResults()
+        {
+            // 0.0.96: Connected y Plan recorren con los búferes de la red. Alternados, para todo par
+            // de nodos y sin cada ruta, dan lo mismo que un recorrido independiente.
+            Grant();
+            Minutes(2);
+            double speed = RouteNetworkSystem.ReferenceSpeed(_routes);
+            Action check = () =>
+            {
+                foreach (RouteNodeDefinition from in _catalog.RouteNodes)
+                {
+                    foreach (RouteNodeDefinition to in _catalog.RouteNodes)
+                    {
+                        bool reachable = Reachable(from, to, null);
+                        RoutePlan plan = RoutePlanner.Plan(_routes, from, to, speed, RouteCriterion.Balanced);
+                        Assert.AreEqual(reachable, RoutePlanner.Connected(_routes, from, to), from.Id + " → " + to.Id);
+                        Assert.AreEqual(reachable, plan.Reachable, from.Id + " → " + to.Id);
+                        foreach (RouteEdgeState without in _routes.Edges)
+                        {
+                            Assert.AreEqual(Reachable(from, to, without), RoutePlanner.Connected(_routes, from, to, null, without),
+                                from.Id + " → " + to.Id + " sin " + without.Definition.Id);
+                        }
+                    }
+                }
+            };
+
+            check();
+            Run(new SetRouteClosedCommand("rt.bridge", true));
+            Run(new SetRouteClosedCommand("rt.canal", true));
+            check();
+            Run(new SetRouteClosedCommand("rt.riverside", true));
+            check();
+        }
+
+        /// <summary>Recorrido independiente del planificador, con sus propias colecciones.</summary>
+        private bool Reachable(RouteNodeDefinition from, RouteNodeDefinition to, RouteEdgeState without)
+        {
+            var seen = new HashSet<RouteNodeDefinition> { from };
+            var queue = new Queue<RouteNodeDefinition>();
+            queue.Enqueue(from);
+            while (queue.Count > 0)
+            {
+                RouteNodeDefinition at = queue.Dequeue();
+                if (at == to) return true;
+                foreach (RouteEdgeState e in _routes.EdgesOf(at))
+                {
+                    if (e == without || !e.Passable) continue;
+                    RouteNodeDefinition next = e.Definition.Other(at);
+                    if (seen.Add(next)) queue.Enqueue(next);
+                }
+            }
+
+            return false;
+        }
+
+        [Test]
+        public void PlanIntoGivesThePlansItineraryAndSumsInTheListsItIsGiven()
+        {
+            // 0.0.96: el mapa pide el itinerario sin crear el plan. Para todo par de nodos, todo criterio y la red
+            // abierta, con cortes, daños, avistamientos y cierres, da los mismos nodos, tramos, kilómetros, horas
+            // y riesgo, bit a bit, en las mismas listas de cada vez.
+            Grant();
+            Minutes(2);
+            double speed = RouteNetworkSystem.ReferenceSpeed(_routes);
+            var nodes = new List<RouteNodeDefinition> { _catalog.BaseNode };
+            var legs = new List<RouteEdgeState> { _routes.Edges[0] };
+            int reachable = 0, unreachable = 0;
+            Action check = () =>
+            {
+                foreach (RouteCriterion criterion in new[] { RouteCriterion.Fastest, RouteCriterion.Balanced, RouteCriterion.Safest })
+                {
+                    foreach (RouteNodeDefinition from in _catalog.RouteNodes)
+                    {
+                        foreach (RouteNodeDefinition to in _catalog.RouteNodes)
+                        {
+                            RoutePlan plan = RoutePlanner.Plan(_routes, from, to, speed, criterion);
+                            bool found = RoutePlanner.PlanInto(_routes, from, to, speed, criterion, nodes, legs, out double km, out double hours, out double risk);
+                            string where = criterion + " " + from.Id + " → " + to.Id;
+                            Assert.AreEqual(plan.Reachable, found, where);
+                            CollectionAssert.AreEqual(plan.Nodes.ToList(), nodes, where);
+                            CollectionAssert.AreEqual(plan.Legs.ToList(), legs, where);
+                            Assert.AreEqual(BitConverter.DoubleToInt64Bits(plan.DistanceKm), BitConverter.DoubleToInt64Bits(km), where);
+                            Assert.AreEqual(BitConverter.DoubleToInt64Bits(plan.Hours), BitConverter.DoubleToInt64Bits(hours), where);
+                            Assert.AreEqual(BitConverter.DoubleToInt64Bits(plan.Risk), BitConverter.DoubleToInt64Bits(risk), where);
+                            if (found) reachable++;
+                            else unreachable++;
+                        }
+                    }
+                }
+            };
+
+            check();
+            RouteIncidents.Block(_game.Context, _routes, Edge("rt.industrial"), 240, 0);
+            RouteIncidents.Degrade(_game.Context, _routes, Edge("rt.n2"), 600, 1);
+            for (int i = 0; i < 4; i++) RouteIncidents.Sighting(_game.Context, _routes, Edge("rt.containment"), RouteNetworkState.SightingActivity);
+            check();
+            Run(new SetRouteClosedCommand("rt.bridge", true));
+            Run(new SetRouteClosedCommand("rt.canal", true));
+            Run(new SetRouteClosedCommand("rt.riverside", true));
+            check();
+            Assert.Greater(reachable, 0);
+            Assert.Greater(unreachable, 0, "Con los cierres algún nodo queda sin ruta: sin plan, las listas quedan vacías.");
+        }
+
+        /// <summary>La situación de una ruta como la concatenaba la 0.0.86.</summary>
+        internal static string OldStatusOf(RouteEdgeState e)
+        {
+            if (!e.Opened) return "VÍA SECUNDARIA SIN ABRIR: PENDIENTE DE OBRA DE APERTURA";
+            string physical;
+            switch (e.Status)
+            {
+                case RouteStatus.Degraded:
+                    physical = "FIRME DAÑADO: " + RouteNetworkState.DamageCauses[e.Cause] + " · REPARACIÓN " + RouteNetworkSystem.Hours(e.RepairMinutes);
+                    break;
+                case RouteStatus.Blocked:
+                    physical = "BLOQUEADA: " + RouteNetworkState.BlockCauses[e.Cause] + " · DESPEJE " + OldF0(e.ClearFraction * 100) + " % · RESTAN "
+                        + RouteNetworkSystem.Hours(e.ClearMinutes) + (e.Clearing ? " (ZAPADORES TRABAJANDO)" : " (EN ESPERA DE ZAPADORES)");
+                    break;
+                default:
+                    physical = "ABIERTA";
+                    break;
+            }
+
+            return e.Closed ? "CERRADA POR EL MANDO · " + physical : physical;
+        }
+
+        private static string OldF0(double v) => v.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>Los textos del mapa de rutas como los concatenaba la 0.0.86, a partir del estado de la red.</summary>
+        private static List<string> OldRouteTexts(RouteNetworkState state)
+        {
+            var texts = new List<string>();
+            double speed = RouteNetworkSystem.ReferenceSpeed(state);
+            foreach (RouteNodeDefinition d in state.Catalog.RouteNodes)
+            {
+                texts.Add(d.Name + (string.IsNullOrEmpty(d.Description) ? string.Empty : ": " + d.Description.ToUpperInvariant()));
+            }
+
+            foreach (OutpostLink link in state.Outposts)
+            {
+                RouteNodeDefinition node = link.Node;
+                RoutePlan plan = RoutePlanner.Plan(state, state.Base, node, speed);
+                if (!plan.Reachable)
+                {
+                    texts.Add("SIN RUTA");
+                    texts.Add("SIN RUTA TERRESTRE DESDE BASE CENTRAL");
+                    continue;
+                }
+
+                double minimum = node.Sector != null ? node.Sector.DistanceKm : plan.DistanceKm;
+                bool detour = plan.DistanceKm > minimum + 0.5, shortcut = plan.DistanceKm < minimum - 0.5;
+                texts.Add(plan.Path);
+                texts.Add(RouteNetworkSystem.Km(plan.DistanceKm) + " · " + RouteNetworkSystem.Hours(plan.Hours * 60) + " · RIESGO " + RouteNetworkSystem.Percent(plan.Risk)
+                    + (detour ? " · DESVÍO +" + RouteNetworkSystem.Km(plan.DistanceKm - minimum) : string.Empty)
+                    + (shortcut ? " · ATAJO POR VÍA SECUNDARIA −" + RouteNetworkSystem.Km(minimum - plan.DistanceKm) : string.Empty));
+            }
+
+            foreach (RouteEdgeState e in state.Edges)
+            {
+                RouteDefinition d = e.Definition;
+                texts.Add(d.From.Callsign + "–" + d.To.Callsign);
+                texts.Add(RoadClasses.Label(e.Road) + " · " + RouteNetworkSystem.Km(d.DistanceKm) + (e.Road != d.Road ? " · AFIRMADA" : string.Empty)
+                    + (e.Fortification < 1 - 1e-9 ? " · PUESTOS DE CONTROL" : string.Empty));
+                texts.Add(OldStatusOf(e));
+                texts.Add("RIESGO " + RouteNetworkSystem.Percent(state.Risk(e)) + (e.Activity >= 0.05 ? " · ACTIVIDAD HOSTIL " + OldF0(e.Activity * 100) + " %" : string.Empty));
+            }
+
+            int blocked = state.Count(RouteStatus.Blocked), isolated = state.IsolatedCount, closed = state.ClosedCount, unopened = state.UnopenedCount;
+            texts.Add(state.Count(RouteStatus.Open) + " ABIERTAS · " + state.Count(RouteStatus.Degraded) + " DEGRADADAS · " + blocked + " BLOQUEADAS"
+                + (closed > 0 ? " · " + closed + " CERRADAS POR EL MANDO" : string.Empty)
+                + (unopened > 0 ? " · " + unopened + (unopened == 1 ? " VÍA SECUNDARIA SIN ABRIR" : " VÍAS SECUNDARIAS SIN ABRIR") : string.Empty)
+                + (isolated > 0 ? " · " + isolated + " SECTOR(ES) SIN RUTA" : string.Empty)
+                + " · " + state.Phase.ToLabel() + ": RIESGO ×" + RouteNetworkState.PhaseRisk(state.Phase).ToString("0.0#", System.Globalization.CultureInfo.InvariantCulture));
+            VehicleDefinition reference = RoutePlanner.ReferenceVehicle(state.Catalog.Vehicles);
+            texts.Add((reference != null ? "TIEMPOS PARA " + reference.Name + " (" + OldF0(reference.SpeedKmh) + " KM/H)" : "TIEMPOS PARA 50 KM/H")
+                + " · CRITERIO " + RoutePlanner.Label(state.Criterion));
+            string head = "ZAPADORES (" + state.Engineers + (state.Engineers == 1 ? " SECCIÓN" : " SECCIONES") + "): ";
+            var working = new System.Text.StringBuilder();
+            int waiting = 0;
+            foreach (RouteEdgeState e in state.Edges)
+            {
+                if (e.Status != RouteStatus.Blocked) continue;
+                if (!e.Clearing)
+                {
+                    waiting++;
+                    continue;
+                }
+
+                if (working.Length > 0) working.Append(" · ");
+                working.Append("DESPEJANDO ").Append(RouteNetworkSystem.Label(e)).Append(' ').Append(OldF0(e.ClearFraction * 100)).Append(" %, RESTAN ")
+                    .Append(RouteNetworkSystem.Hours(e.ClearMinutes));
+                if (state.ClearingPriority == e) working.Append(" (PRIORIDAD DEL MANDO)");
+            }
+
+            if (working.Length == 0 && waiting == 0) texts.Add(head + "SIN BLOQUEOS QUE DESPEJAR");
+            else
+            {
+                if (working.Length == 0) working.Append("SIN TAREA");
+                texts.Add(head + working + (waiting > 0 ? " · " + waiting + " BLOQUEO(S) EN COLA" : string.Empty));
+            }
+
+            texts.Add("EN CAMPAÑA: " + state.TotalBlocks + " BLOQUEOS · " + state.TotalCleared + " DESPEJES · " + state.TotalDamage + " DAÑOS EN FIRME · "
+                + state.TotalSightings + " AVISTAMIENTOS");
+            return texts;
+        }
+
+        /// <summary>Las rutas por las que pasa el itinerario de algún sector, en el orden de la red.</summary>
+        private static List<string> OldOnRoute(RouteNetworkState state)
+        {
+            double speed = RouteNetworkSystem.ReferenceSpeed(state);
+            var legs = new HashSet<RouteEdgeState>();
+            foreach (OutpostLink link in state.Outposts)
+            {
+                RoutePlan plan = RoutePlanner.Plan(state, state.Base, link.Node, speed);
+                if (plan.Reachable) legs.UnionWith(plan.Legs);
+            }
+
+            return state.Edges.Where(legs.Contains).Select(e => e.Definition.Id).ToList();
+        }
+
+        /// <summary>Los mismos textos, leídos del modelo, en el mismo orden.</summary>
+        private static List<string> RouteTexts(RouteMapModel model)
+        {
+            var texts = new List<string>();
+            foreach (RouteNodeView v in model.Nodes) texts.Add(v.Hint);
+            foreach (SectorRouteRow row in model.Sectors)
+            {
+                texts.Add(row.Path);
+                texts.Add(row.Text);
+            }
+
+            foreach (RouteEdgeView v in model.Edges)
+            {
+                texts.Add(v.Ends);
+                texts.Add(v.RoadText);
+                texts.Add(v.StatusText);
+                texts.Add(v.RiskText);
+            }
+
+            texts.Add(model.StatusText);
+            texts.Add(model.ReferenceText);
+            texts.Add(model.EngineersText);
+            texts.Add(model.SummaryText);
+            return texts;
+        }
+
+        /// <summary>Abre las primeras <paramref name="count"/> vías secundarias del catálogo, como al terminar su obra.</summary>
+        private void OpenSecondary(int count)
+        {
+            JsonObject state = _routes.CaptureState();
+            JsonArray edges = state.GetArray("edges", true);
+            int opened = 0;
+            foreach (RouteDefinition d in _catalog.Routes)
+            {
+                if (!d.Secondary || opened++ >= count) continue;
+                for (int i = 0; i < edges.Count; i++)
+                {
+                    JsonObject o = edges[i].AsObject();
+                    if (o.GetString("id", string.Empty) == d.Id) o.Set("opened", true);
+                }
+            }
+
+            _routes.RestoreState(JsonReader.ParseObject(JsonWriter.Write(state)), new Core.Persistence.RestoreContext(_game.Context));
+        }
+
+        [Test]
+        public void TheRouteMapComposesWhatTheOldConcatenationsSaidAndKeepsWhatDoesNotChange()
+        {
+            // 0.0.96: el mapa de rutas compone sus textos. Con la red abierta, cortada, dañada, cerrada, con zapadores
+            // trabajando, en cola y con prioridad, de día y de noche, dice lo mismo que las concatenaciones de la 0.0.86,
+            // también en las situaciones de cada ruta. Lo que no cambia de una recomposición a otra conserva su cadena.
+            Grant();
+            Minutes(2);
+            var model = new RouteMapModel();
+            int kept = 0, changed = 0, checks = 0, offRoute = 0, blockedSeen = 0, degradedSeen = 0, closedSeen = 0, clearingSeen = 0, waitingSeen = 0, isolatedSeen = 0;
+            var saw = new HashSet<string>();
+            List<string> before = null;
+            Action check = () =>
+            {
+                model.Refresh(_game);
+                List<string> now = RouteTexts(model);
+                CollectionAssert.AreEqual(OldRouteTexts(_routes), now, "Minuto " + _routes.Minute);
+                List<string> onRoute = OldOnRoute(_routes);
+                CollectionAssert.AreEqual(onRoute, model.Edges.Where(v => v.OnRoute).Select(v => v.Id).ToList(), "Minuto " + _routes.Minute);
+                offRoute += model.Edges.Count - onRoute.Count;
+                foreach (RouteEdgeState e in _routes.Edges)
+                {
+                    var into = new Core.Text.TextComposer().Add("» ");
+                    Assert.AreEqual("» " + OldStatusOf(e), RouteMapModel.AddStatusOf(into, e).ToString(), e.Definition.Id);
+                    Assert.AreEqual(OldStatusOf(e), RouteMapModel.StatusOf(e), e.Definition.Id);
+                    if (e.Status == RouteStatus.Blocked) blockedSeen++;
+                    if (e.Status == RouteStatus.Blocked && e.Clearing) clearingSeen++;
+                    if (e.Status == RouteStatus.Blocked && !e.Clearing) waitingSeen++;
+                    if (e.Status == RouteStatus.Degraded) degradedSeen++;
+                    if (e.Closed) closedSeen++;
+                }
+
+                if (_routes.IsolatedCount > 0) isolatedSeen++;
+                if (before != null && before.Count == now.Count)
+                {
+                    for (int i = 0; i < now.Count; i++)
+                    {
+                        if (string.Equals(before[i], now[i], StringComparison.Ordinal))
+                        {
+                            Assert.AreSame(before[i], now[i], "Lo que dice lo mismo conserva su cadena: " + now[i]);
+                            kept++;
+                        }
+                        else changed++;
+                    }
+                }
+
+                foreach (string t in now) saw.Add(t);
+                before = now;
+                checks++;
+            };
+
+            check();
+            // Dos secciones de zapadores para tres bloqueos: una ruta queda en cola.
+            _game.Context.Modifiers.SetSource("test.engineers", new[] { new StatModifier(StatKeys.LogisticsEngineers, ModifierKind.Add, 1) });
+            Minutes(1);
+            Assert.AreEqual(2, _routes.Engineers);
+            check();
+            RouteIncidents.Block(_game.Context, _routes, Edge("rt.industrial"), 240, 0);
+            RouteIncidents.Block(_game.Context, _routes, Edge("rt.n1"), 180, 1);
+            RouteIncidents.Block(_game.Context, _routes, Edge("rt.a3"), 300, 0);
+            RouteIncidents.Degrade(_game.Context, _routes, Edge("rt.n2"), 600, 1);
+            for (int i = 0; i < 4; i++) RouteIncidents.Sighting(_game.Context, _routes, Edge("rt.containment"), RouteNetworkState.SightingActivity);
+            check();
+            Assert.AreEqual(RouteOrderResult.Done, Run(new PrioritizeClearingCommand("rt.a3")).Result);
+            Run(new SetRouteClosedCommand("rt.bridge", true));
+            Run(new SetRouteClosedCommand("rt.canal", true));
+            Run(new SetRouteClosedCommand("rt.riverside", true));
+            Run(new SetRouteClosedCommand("rt.n1", true));
+            check();
+            Run(new SetRouteCriterionCommand(RouteCriterion.Safest));
+            for (int m = 0; m < 24 * 60; m += 37)
+            {
+                Minutes(37);
+                check();
+            }
+
+            // Las vías secundarias: con una sola sin abrir, y con todas abiertas, que dan atajos.
+            Assert.AreEqual(5, _routes.UnopenedCount);
+            Run(new SetRouteCriterionCommand(RouteCriterion.Fastest));
+            OpenSecondary(4);
+            Assert.AreEqual(1, _routes.UnopenedCount);
+            check();
+            StringAssert.Contains(" · 1 VÍA SECUNDARIA SIN ABRIR · ", model.StatusText);
+            OpenSecondary(5);
+            check();
+            Assert.IsFalse(model.StatusText.Contains("SIN ABRIR"));
+            Assert.IsTrue(saw.Any(t => t.Contains(" · ATAJO POR VÍA SECUNDARIA −")), "Algún atajo por vía secundaria.");
+            Assert.Greater(offRoute, 0, "Rutas fuera de los itinerarios.");
+
+            Assert.Greater(blockedSeen, 0);
+            Assert.Greater(clearingSeen, 0, "Con zapadores trabajando.");
+            Assert.Greater(waitingSeen, 0, "Con bloqueos en cola.");
+            Assert.Greater(degradedSeen, 0);
+            Assert.Greater(closedSeen, 0);
+            Assert.Greater(isolatedSeen, 0, "Con algún sector sin ruta.");
+            Assert.IsTrue(saw.Any(t => t.Contains("(PRIORIDAD DEL MANDO)")), "Con la prioridad del mando.");
+            Assert.IsTrue(saw.Any(t => t.StartsWith("CERRADA POR EL MANDO · BLOQUEADA", StringComparison.Ordinal)), "Una ruta cerrada y bloqueada.");
+            Assert.Greater(kept, changed, "En " + checks + " recomposiciones casi todo dice lo mismo.");
+            Assert.Greater(changed, 0);
         }
 
         [Test]
@@ -442,6 +837,205 @@ namespace Retaguardia.Tests
             _game.Context.Modifiers.SetSource("test.risk", new[] { new StatModifier(StatKeys.LogisticsRisk, ModifierKind.Multiply, 0.5) });
             Minutes(1);
             Assert.AreEqual(before * 0.5, _routes.Risk(Edge("rt.n1")), 1e-12);
+        }
+
+        private static readonly string[] ControlKinds =
+        {
+            "CENTRO DE CONTROL DE RUTAS EN SERVICIO", "SECCIÓN DE ZAPADORES PASA A", "ZAPADORES DESPEJAN", "CUADRILLA DE VÍAS REPARA", "SECTOR ",
+            "RUTA TERRESTRE A", "PARTE DE RUTAS", "ACTIVIDAD HOSTIL ELEVADA", "BLOQUEO EN", "FIRME DAÑADO EN", "EL MANDO CIERRA AL TRÁFICO",
+            "EL MANDO REABRE AL TRÁFICO", "EL MANDO ORDENA DESPEJAR PRIMERO",
+        };
+
+        private static string ControlKind(string m)
+        {
+            foreach (string k in ControlKinds)
+            {
+                if (!m.StartsWith(k, StringComparison.Ordinal)) continue;
+                if (k == "BLOQUEO EN") return m.Contains(" · ZAPADORES OCUPADOS: ") ? k + " OCUPADOS" : k;
+                if (k == "ZAPADORES DESPEJAN") return m.Contains("LA RUTA SIGUE CERRADA POR EL MANDO") ? k + " CERRADA" : k;
+                if (k != "PARTE DE RUTAS") return k.Trim();
+                return k + (m.Contains(" CERRADAS POR EL MANDO") ? " CERRADAS" : string.Empty) + (m.Contains(". SIN RUTA TERRESTRE: ") ? " AISLADO" : string.Empty)
+                    + (m.Contains(". MAYOR RIESGO: ") ? string.Empty : " SIN RIESGO");
+            }
+
+            int colon = m.IndexOf(':');
+            return colon > 0 ? m.Substring(0, colon) : m;
+        }
+
+        /// <summary>
+        /// 0.0.96: los partes del centro de control de rutas y los rótulos que deja en el plano dicen palabra por palabra lo
+        /// que decía su concatenación: en tres días de red, con dos bloqueos en cola y uno priorizado por el mando, las tres
+        /// rutas de PN y las dos de AD cerradas hasta aislarlos, un bloqueo despejado en una ruta cerrada, la reapertura del
+        /// puente de PN y avistamientos en la carretera de contención hasta la alerta, los tres primeros de cada clase y
+        /// cuántos hay de cada una.
+        /// </summary>
+        [Test]
+        public void TheControlCentresReportsSayWordForWordWhatTheirConcatenationSaid()
+        {
+            var sink = new ListLogSink();
+            _game.Log.AddSink(sink);
+            MapIncidentLog map = _game.Context.Services.Get<MapIncidentLog>();
+            var said = new List<string>();
+            var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
+            int seen = 0, number = map.NextNumber;
+            void Take()
+            {
+                for (; seen < sink.Entries.Count; seen++)
+                {
+                    LogEntry e = sink.Entries[seen];
+                    if (e.Origin != RouteNetworkSystem.ControlCallsign) continue;
+                    string kind = ControlKind(e.Message);
+                    counts.TryGetValue(kind, out int n);
+                    counts[kind] = n + 1;
+                    if (n < 3) said.Add(e.Precedence + " · " + e.Message);
+                }
+
+                foreach (MapIncident m in map.Incidents)
+                {
+                    if (m.Number < number) continue;
+                    number = m.Number + 1;
+                    string kind = "PLANO " + m.Kind;
+                    counts.TryGetValue(kind, out int n);
+                    counts[kind] = n + 1;
+                    if (n < 3) said.Add("PLANO " + m.Kind + " " + m.Precedence + " " + m.EdgeId + m.NodeId + " · " + m.Text);
+                }
+            }
+
+            void Go(int minutes)
+            {
+                for (int i = 0; i < minutes; i++)
+                {
+                    Minutes(1);
+                    Take();
+                }
+            }
+
+            Grant();
+            Go(60 * 24 * 3);
+            RouteIncidents.Block(_game.Context, _routes, Edge("rt.industrial"), 60, 0);
+            Go(1);
+            RouteIncidents.Block(_game.Context, _routes, Edge("rt.hospital"), 30, 2);
+            Go(4);
+            Run(new PrioritizeClearingCommand("rt.hospital"));
+            Take();
+            Go(1);
+            Run(new SetRouteClosedCommand("rt.bridge", true));
+            Run(new SetRouteClosedCommand("rt.canal", true));
+            Run(new SetRouteClosedCommand("rt.riverside", true));
+            Run(new SetRouteClosedCommand("rt.salt_flats", true));
+            Run(new SetRouteClosedCommand("rt.airfield", true));
+            Take();
+            RouteIncidents.Block(_game.Context, _routes, Edge("rt.canal"), 30, 1);
+            Take();
+            Go(360);
+            Run(new SetRouteClosedCommand("rt.bridge", false));
+            Take();
+            Go(2);
+            for (int i = 0; i < 6 && !Edge("rt.containment").Alerted; i++) RouteIncidents.Sighting(_game.Context, _routes, Edge("rt.containment"), RouteNetworkState.SightingActivity);
+            Take();
+            CollectionAssert.AreEqual(new[]
+            {
+                "Routine · CENTRO DE CONTROL DE RUTAS EN SERVICIO: 17 RUTAS Y 6 PUESTOS AVANZADOS BAJO VIGILANCIA, 5 VÍAS SECUNDARIAS SIN ABRIR. CRITERIO DE "
+                    + "RUTA EQUILIBRADA.",
+                "PLANO Sighting Routine rt.salt_flats · AVISTAMIENTO EN PISTA DE LAS SALINAS (BC–AD)",
+                "Routine · PARTE DE RUTAS: 17 ABIERTAS, 0 DEGRADADAS, 0 BLOQUEADAS. EN 6 H: 0 BLOQUEOS, 0 DESPEJES, 0 DAÑOS EN FIRME, 1 AVISTAMIENTOS. MAYOR "
+                    + "RIESGO: CE 16.5 % POR BC › DIE › ZI › CE. CRITERIO EQUILIBRADA.",
+                "PLANO Sighting Routine rt.landfill · AVISTAMIENTO EN CAMINO DEL VERTEDERO (HC–CE)",
+                "PLANO Sighting Routine rt.hospital · AVISTAMIENTO EN AVENIDA DEL HOSPITAL (DIE–HC)",
+                "Routine · PARTE DE RUTAS: 17 ABIERTAS, 0 DEGRADADAS, 0 BLOQUEADAS. EN 6 H: 0 BLOQUEOS, 0 DESPEJES, 0 DAÑOS EN FIRME, 4 AVISTAMIENTOS. MAYOR "
+                    + "RIESGO: CE 21.9 % POR BC › DIE › ZI › CE. CRITERIO EQUILIBRADA.",
+                "Routine · PARTE DE RUTAS: 17 ABIERTAS, 0 DEGRADADAS, 0 BLOQUEADAS. EN 6 H: 0 BLOQUEOS, 0 DESPEJES, 0 DAÑOS EN FIRME, 3 AVISTAMIENTOS. MAYOR "
+                    + "RIESGO: CE 32.1 % POR BC › DIE › ZI › CE. CRITERIO EQUILIBRADA.",
+                "Priority · BLOQUEO EN CARRETERA DE CONTENCIÓN (ZI–CE): ARRASTRE DE ESCOMBROS EN PASO INFERIOR. DESPEJE ESTIMADO 4 H 40 MIN DE ZAPADORES.",
+                "PLANO Block Priority rt.containment · BLOQUEO EN CARRETERA DE CONTENCIÓN (ZI–CE): ARRASTRE DE ESCOMBROS EN PASO INFERIOR",
+                "Routine · ZAPADORES DESPEJAN CARRETERA DE CONTENCIÓN (ZI–CE) TRAS 4 H 40 MIN DE CORTE. TRÁFICO RESTABLECIDO.",
+                "Priority · BLOQUEO EN RONDA URBANA (HC–ZI): DERRUMBE DE ESTRUCTURA SOBRE LA VÍA. DESPEJE ESTIMADO 7 H DE ZAPADORES.",
+                "PLANO Block Priority rt.ring · BLOQUEO EN RONDA URBANA (HC–ZI): DERRUMBE DE ESTRUCTURA SOBRE LA VÍA",
+                "Routine · ZAPADORES DESPEJAN RONDA URBANA (HC–ZI) TRAS 7 H DE CORTE. TRÁFICO RESTABLECIDO.",
+                "Routine · FIRME DAÑADO EN CAMINO DEL CANAL (BC–PN): CUNETA DESBORDADA. CIRCULACIÓN LENTA DURANTE 10 H 40 MIN.",
+                "PLANO Damage Routine rt.canal · FIRME DAÑADO EN CAMINO DEL CANAL (BC–PN): CUNETA DESBORDADA",
+                "Routine · FIRME DAÑADO EN PISTA DE LAS SALINAS (BC–AD): CUNETA DESBORDADA. CIRCULACIÓN LENTA DURANTE 9 H 10 MIN.",
+                "PLANO Damage Routine rt.salt_flats · FIRME DAÑADO EN PISTA DE LAS SALINAS (BC–AD): CUNETA DESBORDADA",
+                "Routine · CUADRILLA DE VÍAS REPARA EL FIRME DE CAMINO DEL CANAL (BC–PN). CIRCULACIÓN NORMAL.",
+                "Priority · BLOQUEO EN CARRETERA INDUSTRIAL (DIE–ZI): VEHÍCULOS ABANDONADOS SOBRE LA CALZADA. DESPEJE ESTIMADO 1 H DE ZAPADORES.",
+                "PLANO Block Priority rt.industrial · BLOQUEO EN CARRETERA INDUSTRIAL (DIE–ZI): VEHÍCULOS ABANDONADOS SOBRE LA CALZADA",
+                "Priority · BLOQUEO EN AVENIDA DEL HOSPITAL (DIE–HC): DERRUMBE DE ESTRUCTURA SOBRE LA VÍA. DESPEJE ESTIMADO 30 MIN DE ZAPADORES · ZAPADORES "
+                    + "OCUPADOS: 1 BLOQUEO(S) POR DELANTE.",
+                "Routine · EL MANDO ORDENA DESPEJAR PRIMERO AVENIDA DEL HOSPITAL (DIE–HC): RESTAN 30 MIN DE TRABAJO.",
+                "Routine · SECCIÓN DE ZAPADORES PASA A AVENIDA DEL HOSPITAL (DIE–HC): RESTAN 30 MIN DE DESPEJE.",
+                "Routine · EL MANDO CIERRA AL TRÁFICO ACCESO AL PUENTE (DIN–PN). LOS ITINERARIOS SE CALCULAN SIN ELLA.",
+                "Routine · EL MANDO CIERRA AL TRÁFICO CAMINO DEL CANAL (BC–PN). LOS ITINERARIOS SE CALCULAN SIN ELLA.",
+                "Routine · EL MANDO CIERRA AL TRÁFICO RIBERA DEL RÍO (PN–DF). LOS ITINERARIOS SE CALCULAN SIN ELLA.",
+                "Priority · BLOQUEO EN CAMINO DEL CANAL (BC–PN): CONCENTRACIÓN DE INFECTADOS SOBRE LA CALZADA. DESPEJE ESTIMADO 30 MIN DE ZAPADORES · "
+                    + "ZAPADORES OCUPADOS: 2 BLOQUEO(S) POR DELANTE.",
+                "Immediate · SECTOR PUENTE NORTE (PN) SIN RUTA TERRESTRE DESDE BASE CENTRAL. TODAS SUS RUTAS CORTADAS O CERRADAS.",
+                "Immediate · SECTOR AERÓDROMO (AD) SIN RUTA TERRESTRE DESDE BASE CENTRAL. TODAS SUS RUTAS CORTADAS O CERRADAS.",
+                "PLANO Isolated Immediate node.outpost_pn · PN SIN RUTA TERRESTRE DESDE BASE CENTRAL",
+                "PLANO Isolated Immediate node.outpost_ad · AD SIN RUTA TERRESTRE DESDE BASE CENTRAL",
+                "Routine · ZAPADORES DESPEJAN AVENIDA DEL HOSPITAL (DIE–HC) TRAS 34 MIN DE CORTE. TRÁFICO RESTABLECIDO.",
+                "Routine · SECCIÓN DE ZAPADORES PASA A CARRETERA INDUSTRIAL (DIE–ZI): RESTAN 55 MIN DE DESPEJE.",
+                "Routine · CUADRILLA DE VÍAS REPARA EL FIRME DE PISTA DE LAS SALINAS (BC–AD). CIRCULACIÓN NORMAL.",
+                "Routine · SECCIÓN DE ZAPADORES PASA A CAMINO DEL CANAL (BC–PN): RESTAN 30 MIN DE DESPEJE.",
+                "Routine · ZAPADORES DESPEJAN CAMINO DEL CANAL (BC–PN) TRAS 1 H 54 MIN DE CORTE. LA RUTA SIGUE CERRADA POR EL MANDO.",
+                "Priority · PARTE DE RUTAS: 17 ABIERTAS, 0 DEGRADADAS, 0 BLOQUEADAS, 5 CERRADAS POR EL MANDO. EN 6 H: 3 BLOQUEOS, 3 DESPEJES, 0 DAÑOS EN "
+                    + "FIRME, 3 AVISTAMIENTOS. MAYOR RIESGO: CE 16.8 % POR BC › DIE › ZI › CE. SIN RUTA TERRESTRE: PN, AD. CRITERIO EQUILIBRADA.",
+                "Routine · EL MANDO REABRE AL TRÁFICO ACCESO AL PUENTE (DIN–PN).",
+                "Priority · RUTA TERRESTRE A PUENTE NORTE RESTABLECIDA TRAS 6 H: BC › DIN › PN, 18 KM.",
+                "Priority · ACTIVIDAD HOSTIL ELEVADA EN CARRETERA DE CONTENCIÓN (ZI–CE): AVISTAMIENTOS REPETIDOS. RIESGO EN RUTA 23.6 %.",
+            }, said);
+            Assert.AreEqual("ACTIVIDAD HOSTIL ELEVADA=1 BLOQUEO EN=3 BLOQUEO EN OCUPADOS=2 CENTRO DE CONTROL DE RUTAS EN SERVICIO=1 CUADRILLA DE VÍAS "
+                + "REPARA=2 EL MANDO CIERRA AL TRÁFICO=5 EL MANDO ORDENA DESPEJAR PRIMERO=1 EL MANDO REABRE AL TRÁFICO=1 FIRME DAÑADO EN=2 PARTE DE RUTAS=12 "
+                + "PARTE DE RUTAS CERRADAS AISLADO=1 PLANO Block=5 PLANO Damage=2 PLANO Isolated=2 PLANO Sighting=50 RUTA TERRESTRE A=1 SECCIÓN DE ZAPADORES "
+                + "PASA A=3 SECTOR=2 ZAPADORES DESPEJAN=4 ZAPADORES DESPEJAN CERRADA=1", string.Join(" ", counts.Select(c => c.Key + "=" + c.Value)));
+        }
+
+        /// <summary>
+        /// 0.0.96: con el riesgo logístico a cero todos los puestos avanzados empatan a 0 %, y el parte de rutas da como mayor
+        /// riesgo el primero de la lista, PN, con su camino, como cuando se quedaba con el primer plan de mayor riesgo; también
+        /// con AD aislado por el mando, que sale aparte sin ruta terrestre.
+        /// </summary>
+        [Test]
+        public void WhenEveryOutpostTiesTheReportNamesTheFirstAsTheWorst()
+        {
+            var sink = new ListLogSink();
+            _game.Log.AddSink(sink);
+            _game.Context.Modifiers.SetSource("test.risk", new[] { new StatModifier(StatKeys.LogisticsRisk, ModifierKind.Multiply, 0) });
+            Grant();
+            Minutes(RouteNetworkState.ReportMinutes);
+            Run(new SetRouteClosedCommand("rt.salt_flats", true));
+            Run(new SetRouteClosedCommand("rt.airfield", true));
+            Minutes(RouteNetworkState.ReportMinutes);
+            string[] reports = sink.Entries.Where(e => e.Origin == RouteNetworkSystem.ControlCallsign && e.Message.StartsWith("PARTE DE RUTAS", StringComparison.Ordinal))
+                .Select(e => e.Message.Substring(e.Message.IndexOf(". MAYOR RIESGO", StringComparison.Ordinal))).ToArray();
+            CollectionAssert.AreEqual(new[]
+            {
+                ". MAYOR RIESGO: PN 0 % POR BC › DIN › PN. CRITERIO EQUILIBRADA.",
+                ". MAYOR RIESGO: PN 0 % POR BC › DIN › PN. SIN RUTA TERRESTRE: AD. CRITERIO EQUILIBRADA.",
+            }, reports);
+        }
+
+        /// <summary>
+        /// 0.0.96: los avistamientos de una misma ruta comparten su rótulo en el plano, que se compone con el primero; los de
+        /// otra ruta tienen el suyo.
+        /// </summary>
+        [Test]
+        public void SightingsOfTheSameRouteShareTheirChartText()
+        {
+            Grant();
+            Minutes(2);
+            MapIncidentLog map = _game.Context.Services.Get<MapIncidentLog>();
+            RouteEdgeState containment = Edge("rt.containment"), n1 = Edge("rt.n1");
+            int from = map.NextNumber;
+            RouteIncidents.Sighting(_game.Context, _routes, containment, 0.01);
+            RouteIncidents.Sighting(_game.Context, _routes, n1, 0.01);
+            RouteIncidents.Sighting(_game.Context, _routes, containment, 0.01);
+            MapIncident[] sightings = map.Incidents.Where(m => m.Number >= from).ToArray();
+            Assert.AreEqual(3, sightings.Length);
+            Assert.IsTrue(sightings.All(m => m.Kind == MapIncidentKind.Sighting));
+            Assert.AreEqual("AVISTAMIENTO EN CARRETERA DE CONTENCIÓN (ZI–CE)", sightings[0].Text);
+            Assert.AreEqual("AVISTAMIENTO EN " + RouteNetworkSystem.Label(n1), sightings[1].Text);
+            Assert.AreSame(sightings[0].Text, sightings[2].Text, "La misma ruta, el mismo rótulo.");
+            Assert.AreNotEqual(sightings[0].Text, sightings[1].Text);
         }
 
         [Test]

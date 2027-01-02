@@ -11,6 +11,7 @@ using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
 using Retaguardia.Core.Stats;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -628,13 +629,21 @@ namespace Retaguardia.Combat.Honours
 
         internal HonourProposal Propose(HonourDefinition medal, int serial, string name, string detail, string citation, double merit, long now)
         {
-            if (medal == null || medal.Automatic || _proposals.Count >= MaxProposals) return null;
-            if (Holds(medal, serial) || Proposed(medal, serial) || Dismissed(medal, serial)) return null;
+            if (!CanPropose(medal, serial)) return null;
             var p = new HonourProposal { Id = NextId++, Medal = medal, Serial = serial, Name = name, Detail = detail, Citation = citation, Merit = merit, Raised = now };
             _proposals.Add(p);
             Touch();
             return p;
         }
+
+        /// <summary>
+        /// Si una propuesta de <paramref name="medal"/> para <paramref name="serial"/> entraría en la relación:
+        /// medalla a propuesta con cupo de relación, y el hombre sin ella, sin propuesta y sin desestimar.
+        /// La revisión horaria la consulta antes de componer el texto (0.0.96): los ya propuestos no asignan memoria.
+        /// </summary>
+        private bool CanPropose(HonourDefinition medal, int serial)
+            => medal != null && !medal.Automatic && _proposals.Count < MaxProposals
+               && !Holds(medal, serial) && !Proposed(medal, serial) && !Dismissed(medal, serial);
 
         /// <summary>Cada hora en punto: combates en línea y días en el oficio desde el umbral.</summary>
         internal void ScanDeeds(long now, List<HonourProposal> raised)
@@ -646,7 +655,7 @@ namespace Retaguardia.Combat.Honours
                 for (int i = 0; i < list.Count; i++)
                 {
                     Soldier s = list[i];
-                    if (s.Engagements < combat.Threshold) continue;
+                    if (s.Engagements < combat.Threshold || !CanPropose(combat, s.Serial)) continue;
                     HonourProposal p = Propose(combat, s.Serial, s.Name, PostOf(s), s.Engagements + " COMBATES EN LÍNEA", s.Engagements, now);
                     if (p != null) raised.Add(p);
                 }
@@ -660,7 +669,7 @@ namespace Retaguardia.Combat.Honours
                 {
                     RearStaffMember m = staff[i];
                     double days = m.ExperienceDays;
-                    if (days < service.Threshold) continue;
+                    if (days < service.Threshold || !CanPropose(service, m.Serial)) continue;
                     string trade = TradeName(m.Trade);
                     HonourProposal p = Propose(service, m.Serial, m.Name, trade, Math.Floor(days).ToString("0", CultureInfo.InvariantCulture) + " DÍAS EN SU OFICIO DE " + trade, days, now);
                     if (p != null) raised.Add(p);
@@ -818,12 +827,15 @@ namespace Retaguardia.Combat.Honours
             return a.Id.CompareTo(b.Id);
         }
 
+        /// <summary>La misma comparación, creada una vez (0.0.96): <c>Sort(Precedence)</c> creaba un delegado en cada llamada.</summary>
+        private static readonly Comparison<HonourProposal> PrecedenceOrder = Precedence;
+
         /// <summary>Propuestas en el orden en que las resolvería la junta.</summary>
         public void InOrder(List<HonourProposal> into)
         {
             into.Clear();
             into.AddRange(_proposals);
-            into.Sort(Precedence);
+            into.Sort(PrecedenceOrder);
         }
 
         // ---------------------------------------------------------------- Suerte
@@ -1391,6 +1403,19 @@ namespace Retaguardia.Combat.Honours
                 default: return n.ToString(CultureInfo.InvariantCulture);
             }
         }
+
+        /// <summary>El mismo texto que <see cref="When"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddWhen(TextComposer into, long minute) => RearPersonnelState.AddWhen(into, minute);
+
+        /// <summary>El mismo texto que <see cref="Number"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddNumber(TextComposer into, double v)
+        {
+            int start = into.Length;
+            return into.Add(v, "#,0").Replace(start, ',', ' ');
+        }
+
+        /// <summary>El mismo texto que <see cref="Roman"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddRoman(TextComposer into, int n) => n >= 1 && n <= 5 ? into.Add(Roman(n)) : into.Add((double)n, "0");
 
         public static string FateText(HonourFate f)
         {

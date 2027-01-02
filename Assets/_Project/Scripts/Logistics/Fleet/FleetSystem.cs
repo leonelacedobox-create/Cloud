@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
@@ -28,8 +29,6 @@ namespace Retaguardia.Logistics.Fleet
     public sealed class FleetSystem : SimulationSystemBase
     {
         public const string SystemId = "log.fleet";
-
-        private static readonly IComparer<FleetUnit> RefuelOrder = new RefuelComparer();
 
         private FleetState _state;
         private EconomyState _economy;
@@ -221,7 +220,7 @@ namespace Retaguardia.Logistics.Fleet
                 return;
             }
 
-            pending.Sort(RefuelOrder);
+            FleetState.SortForRefuel(pending);
             double budget = _state.PumpRate;
             Stockpile stock = _economy.Base;
             bool own = _state.OwnFuel;
@@ -287,8 +286,10 @@ namespace Retaguardia.Logistics.Fleet
         private void Rearm()
         {
             Stockpile stock = _economy.Base;
-            bool short_ = false;
-            string shortText = null;
+            // Primera escolta a la que no llega la munición: el aviso se da una vez, y su texto solo
+            // se compone entonces (0.0.96). Cada unidad se rearma una vez por minuto, así que su
+            // dotación al final del bucle es la de ese momento.
+            FleetUnit shortUnit = null;
             for (int i = 0; i < _state.Units.Count; i++)
             {
                 FleetUnit u = _state.Units[i];
@@ -306,17 +307,16 @@ namespace Retaguardia.Logistics.Fleet
                     _state.Touch();
                 }
 
-                if (take + 1e-9 < want && !short_)
-                {
-                    short_ = true;
-                    shortText = _economy.Catalog[ammo].Name + " PARA " + u.Callsign + " (" + Count(u.Ammo) + "/" + u.Loadout + ")";
-                }
+                if (take + 1e-9 < want && shortUnit == null) shortUnit = u;
             }
+
+            bool short_ = shortUnit != null;
 
             if (short_ && !_state.AmmoAlerted)
             {
                 _state.AmmoAlerted = true;
                 _state.Touch();
+                string shortText = _economy.Catalog[shortUnit.Definition.Escort.Ammo].Name + " PARA " + shortUnit.Callsign + " (" + Count(shortUnit.Ammo) + "/" + shortUnit.Loadout + ")";
                 Report(LogChannel.Logistics, Precedence.Priority, "SIN MUNICIÓN EN BASE CENTRAL PARA COMPLETAR LAS DOTACIONES DE ESCOLTA: FALTAN " + shortText
                     + ". LA ESCOLTA NO SALE CON MENOS DE LA MITAD DE SU DOTACIÓN");
             }
@@ -383,6 +383,21 @@ namespace Retaguardia.Logistics.Fleet
             if (!first) sb.Append(')');
         }
 
+        /// <summary>Lo mismo que <see cref="Composition"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddComposition(TextComposer into, FleetState state)
+        {
+            bool first = true;
+            foreach (VehicleDefinition def in state.Catalog.Vehicles)
+            {
+                int n = state.Count(def);
+                if (n == 0) continue;
+                into.Add(first ? " (" : ", ").Add(n).Add(' ').Add(def.Code);
+                first = false;
+            }
+
+            return first ? into : into.Add(')');
+        }
+
         /// <summary>"12 H" / "3 H 20 MIN" a partir de minutos.</summary>
         public static string Hours(double minutes)
         {
@@ -395,7 +410,23 @@ namespace Retaguardia.Logistics.Fleet
 
         public static string L(double liters) => Math.Max(0, liters).ToString("0", CultureInfo.InvariantCulture);
 
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddHours(TextComposer into, double minutes)
+        {
+            long total = (long)Math.Ceiling(Math.Max(0, minutes) - 1e-9);
+            long h = total / 60;
+            long m = total % 60;
+            if (h == 0) return into.Add(m).Add(" MIN");
+            return m == 0 ? into.Add(h).Add(" H") : into.Add(h).Add(" H ").Add(m).Add(" MIN");
+        }
+
+        /// <summary>El mismo texto que <see cref="L"/>, compuesto sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddL(TextComposer into, double liters) => into.Add(Math.Max(0, liters), "0");
+
         public static string Percent(double fraction) => (Math.Max(0, Math.Min(1, fraction)) * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
+
+        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddPercent(TextComposer into, double fraction) => into.Add(Math.Max(0, Math.Min(1, fraction)) * 100, "0").Add(" %");
 
         /// <summary>"6.6 T" / "800 KG".</summary>
         public static string Tonnes(double kg)
@@ -404,13 +435,7 @@ namespace Retaguardia.Logistics.Fleet
             return (kg / 1000).ToString("0.#", CultureInfo.InvariantCulture) + " T";
         }
 
-        private sealed class RefuelComparer : IComparer<FleetUnit>
-        {
-            public int Compare(FleetUnit a, FleetUnit b)
-            {
-                int c = a.FuelFraction.CompareTo(b.FuelFraction);
-                return c != 0 ? c : a.Serial.CompareTo(b.Serial);
-            }
-        }
+        /// <summary>El mismo texto que <see cref="Tonnes"/>, compuesto sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddTonnes(TextComposer into, double kg) => kg < 1000 ? into.Add(kg, "0").Add(" KG") : into.Add(kg / 1000, "0.#").Add(" T");
     }
 }

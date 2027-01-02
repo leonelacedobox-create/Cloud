@@ -126,6 +126,222 @@ namespace Retaguardia.Tests.EditMode
             Assert.AreEqual("3", NoticeTrayModel.Number(3));
         }
 
+        /// <summary>El titular como lo componía la bandeja hasta la 0.0.96: cada marca recortada en una cadena.</summary>
+        private static string FormatBefore(string template, string name = null, string detail = null, string n = null, string amount = null,
+            string unit = null, string when = null, string left = null)
+        {
+            var sb = new System.Text.StringBuilder(template.Length + 32);
+            int i = 0;
+            while (i < template.Length)
+            {
+                char c = template[i];
+                if (c != '{')
+                {
+                    sb.Append(c);
+                    i++;
+                    continue;
+                }
+
+                int close = template.IndexOf('}', i + 1);
+                if (close < 0)
+                {
+                    sb.Append(template, i, template.Length - i);
+                    break;
+                }
+
+                switch (template.Substring(i + 1, close - i - 1))
+                {
+                    case "name": sb.Append(name); break;
+                    case "detail": sb.Append(detail); break;
+                    case "n": sb.Append(n); break;
+                    case "amount": sb.Append(amount); break;
+                    case "unit": sb.Append(unit); break;
+                    case "when": sb.Append(when); break;
+                    case "left": sb.Append(left); break;
+                }
+
+                i = close + 1;
+            }
+
+            return sb.ToString();
+        }
+
+        /// <summary>La hora como la concatenaba la bandeja hasta la 0.0.96.</summary>
+        private static string WhenBefore(long minute)
+        {
+            long day = Math.Max(0, minute) / 1440;
+            long m = Math.Max(0, minute) % 1440;
+            return "D+" + day.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + (m / 60).ToString("00", System.Globalization.CultureInfo.InvariantCulture)
+                   + ":" + (m % 60).ToString("00", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        private static long SizeOf(string text) => string.IsNullOrEmpty(text) ? 0 : (22 + 2 * text.Length + 7) / 8 * 8;
+
+        /// <summary>Lo que puede asignar un texto de un barrido: su cadena si cambió de texto; si dice lo mismo, es la misma.</summary>
+        private static long Changed(string was, string now, int minute)
+        {
+            if (!string.Equals(was, now, StringComparison.Ordinal)) return SizeOf(now);
+            Assert.AreSame(was, now, "minuto " + minute + ": «" + now + "» dice lo mismo y conserva su cadena");
+            return 0;
+        }
+
+        /// <summary>
+        /// Los titulares (0.0.96: las marcas se comparan en el propio titular, en un búfer reutilizado) y la hora dicen lo que
+        /// decían, con marcas repetidas, vacías, sin cerrar, dobles, en mayúsculas, con espacios o casi iguales a una marca, y
+        /// horas de minutos negativos a años; y cada uno asigna solo la cadena que devuelve.
+        /// </summary>
+        [Test]
+        public void TitlesAndTimesReadAsTheyAlwaysDidWithoutCuttingTheirMarks()
+        {
+            var templates = new[]
+            {
+                "", "{", "}", "{}", "{name}", "{name", "a{name}b{detail}c", "{n}{amount}{unit}{when}{left}", "{{name}}", "{name}}", "{NAME}",
+                "{nam}", "{names}", "{ name}", "x{left}", "{detail}{zzz}{unit}", "ÁÉ {when} Ñ", "{n}{n}", "{amountx}", "{unit", "}{name}{",
+                "OBRA ASEQUIBLE: {name} NIVEL {n}", "PÉRDIDAS DE {name}: {amount} {unit} ({detail})", "{left}{when}{unit}{amount}{n}{detail}{name}",
+            };
+            var values = new[] { null, string.Empty, "N", "DETALLE", "1", "12.5", "kg", "D+1 06:05", "3" };
+            System.Globalization.CultureInfo before = System.Globalization.CultureInfo.CurrentCulture;
+            long spent = 0, expected = 0;
+            int compared = 0;
+            try
+            {
+                foreach (string culture in new[] { "", "de-CH", "ar-SA", "fa-IR" })
+                {
+                    System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo(culture);
+                    for (int t = 0; t < templates.Length; t++)
+                    {
+                        for (int v = 0; v < values.Length; v++)
+                        {
+                            string a = values[v], b = values[(v + 3) % values.Length], c = values[(v + 5) % values.Length];
+                            string old = FormatBefore(templates[t], a, b, c, b, a, c, b);
+                            NoticeTrayModel.Format(templates[t], a, b, c, b, a, c, b);
+                            long b0 = GC.GetAllocatedBytesForCurrentThread();
+                            string now = NoticeTrayModel.Format(templates[t], a, b, c, b, a, c, b);
+                            spent += GC.GetAllocatedBytesForCurrentThread() - b0;
+                            expected += SizeOf(now);
+                            Assert.AreEqual(old, now, templates[t]);
+                            compared++;
+                        }
+                    }
+
+                    foreach (long minute in new long[] { -1440, -5, -1, 0, 1, 59, 60, 61, 599, 600, 1439, 1440, 1440 + 365, 14399, 14400, 143999, 144000, 1439999, 52559999, 525600000 })
+                    {
+                        for (long m = minute; m < minute + 3; m++)
+                        {
+                            string old = WhenBefore(m);
+                            NoticeTrayModel.When(m);
+                            long b0 = GC.GetAllocatedBytesForCurrentThread();
+                            string now = NoticeTrayModel.When(m);
+                            spent += GC.GetAllocatedBytesForCurrentThread() - b0;
+                            expected += SizeOf(now);
+                            Assert.AreEqual(old, now, m.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                            Assert.AreEqual(old, NoticeTrayModel.AppendWhen(new System.Text.StringBuilder("X "), m).ToString().Substring(2));
+                            compared++;
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                System.Globalization.CultureInfo.CurrentCulture = before;
+            }
+
+            Assert.Greater(compared, 1000);
+            Assert.AreEqual(expected, spent, "Solo la cadena que devuelven.");
+        }
+
+        /// <summary>
+        /// Una obra que se puede pagar un minuto y al siguiente no (a cadencia alta, a cada barrido) reabre su aviso sin
+        /// rehacer el titular, que conserva su cadena (0.0.96); el estado, el rótulo y la cabecera dicen lo que decía la
+        /// concatenación de antes, y cada barrido asigna solo las cadenas de los textos que cambian.
+        /// </summary>
+        [Test]
+        public void AWorkThatComesAndGoesKeepsItsTitleAndEachSweepAllocatesOnlyTheTextsThatChange()
+        {
+            var upgrades = _game.Context.Services.Get<UpgradeState>();
+            var economy = _game.Context.Services.Get<EconomyState>();
+            UpgradeDefinition def = upgrades.Definitions.First(d => upgrades.IsOffered(d) && upgrades.CanOrder(d.Id) && !d.BaseCost.IsEmpty);
+            ItemId item = def.BaseCost[0].Item;
+
+            void Cover(bool covered)
+            {
+                for (int i = 0; i < def.BaseCost.Count; i++)
+                {
+                    ItemAmount c = def.BaseCost[i];
+                    double amount = c.Amount * Math.Pow(def.CostGrowth, upgrades.GetLevel(def.Id));
+                    economy.Base.SetAmount(c.Item, covered ? amount + 1 : (c.Item == item ? amount * 0.5 : amount + 1));
+                }
+            }
+
+            Cover(true);
+            Minutes(2);
+            NoticeRow row = Of(NoticeSources.UpgradeReady).Single(r => r.Subject == def.Id);
+            string title = row.Title;
+            Assert.AreEqual("OBRA ASEQUIBLE: " + def.Name + " NIVEL " + (upgrades.GetLevel(def.Id) + 1), title);
+            // Otro aviso sin leer, para que la cabecera cuente distinto los sin leer y los en curso, y una pérdida por
+            // minuto, que se agrupa en su aviso. Empieza con 300 agrupadas: .NET 8 guarda las cadenas de los números
+            // menores y la cuenta del estado (×301, ×302...) no saldría a cuenta en la memoria.
+            _game.Context.Events.Publish(new UnlockGranted("unl.test.cabecera", "PERMISO", "Order"));
+            string key = Catalog.Items.KeyOf(Catalog.Items.DisplayOrder[0]);
+            for (int i = 0; i < 300; i++)
+            {
+                _game.Context.Events.Publish(new ResourceWasted(EconomyState.BaseLocationId, key, 3, "PRUEBA"));
+                if (i % 100 == 99) _tray.Refresh(_game); // la cola de eventos guarda 256
+            }
+
+            Minutes(1);
+            var seen = new Dictionary<NoticeRow, string[]>();
+            long tps = _game.Config.TicksPerSecond;
+            long bytes = 0, expected = 0;
+            int measured = 0, flips = 0;
+            for (int minute = 0; minute < 50; minute++)
+            {
+                bool covered = minute % 2 == 1;
+                Cover(covered);
+                _game.Context.Events.Publish(new ResourceWasted(EconomyState.BaseLocationId, key, 3, "PRUEBA"));
+                _game.Step(tps);
+                seen.Clear();
+                foreach (NoticeRow r in _tray.All) seen[r] = new[] { r.Title, r.State, r.Stamp };
+                string badge = _tray.Badge, header = _tray.Header;
+                long b0 = GC.GetAllocatedBytesForCurrentThread();
+                _tray.Refresh(_game);
+                long spent = GC.GetAllocatedBytesForCurrentThread() - b0;
+
+                Assert.AreEqual(covered, row.Held, "minuto " + minute);
+                Assert.AreSame(title, row.Title, "minuto " + minute + ": el titular reabierto conserva su cadena");
+                Assert.AreEqual(covered ? "EN CURSO" : "RESUELTO " + WhenBefore(row.ResolvedAt), row.State);
+                NoticeRow waste = Of(NoticeSources.Waste).Single(r => r.Subject == key + "|PRUEBA");
+                Assert.AreEqual(301 + minute, waste.Count);
+                Assert.AreEqual("×" + (301 + minute), waste.State);
+                int unread = _tray.All.Count(r => !r.Read), held = _tray.All.Count(r => r.Held);
+                Assert.AreEqual(unread > 0 ? "AVISOS · " + unread : "AVISOS", _tray.Badge);
+                Assert.AreEqual(NoticeTrayModel.Title + " · " + (unread == 0 ? "SIN AVISOS POR LEER" : unread + " SIN LEER") + " · "
+                                + (held == 0 ? "NINGUNO EN CURSO" : held + " EN CURSO"), _tray.Header);
+                flips++;
+                if (_tray.All.Any(r => !seen.ContainsKey(r))) continue; // un aviso nuevo
+                long allowed = 0;
+                foreach (NoticeRow r in _tray.All)
+                {
+                    string[] was = seen[r];
+                    allowed += Changed(was[0], r.Title, minute) + Changed(was[1], r.State, minute) + Changed(was[2], r.Stamp, minute);
+                }
+
+                allowed += Changed(badge, _tray.Badge, minute) + Changed(header, _tray.Header, minute);
+
+                // La pérdida compone además su asunto y su cantidad (una novedad: no es el barrido).
+                allowed += SizeOf(key + "|PRUEBA") + SizeOf(NoticeTrayModel.Number(waste.Amount));
+                bytes += spent;
+                expected += allowed;
+                measured++;
+            }
+
+            Assert.Greater(row.Count, 20, "el mismo aviso, reabierto en cada vuelta");
+            StringAssert.Contains(" · 3 SIN LEER · ", _tray.Header);
+            Assert.Greater(measured, 30);
+            Assert.Greater(flips, 40);
+            Assert.LessOrEqual(bytes, expected, "Solo las cadenas de los textos que cambian.");
+        }
+
         [Test]
         public void AnUnlockOpensAnUnreadNoticeThatLeadsToTheTabItAuthorises()
         {

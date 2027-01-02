@@ -5,6 +5,7 @@ using System.Text;
 using Retaguardia.Combat.Honours;
 using Retaguardia.Core;
 using Retaguardia.Core.Events;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -105,6 +106,11 @@ namespace Retaguardia.Presentation
         private readonly List<NoticeRow> _view = new List<NoticeRow>();
         private readonly List<string> _drop = new List<string>();
         private readonly Dictionary<int, string> _serialKeys = new Dictionary<int, string>();
+
+        // 0.0.96: titulares, estados, rótulo y cabecera se componen aquí y conservan su cadena si dicen lo mismo; los
+        // estáticos (Format, When) usan el suyo y solo asignan la cadena que devuelven.
+        private readonly StringBuilder _sb = new StringBuilder(256);
+        [ThreadStatic] private static StringBuilder s_sb;
         private readonly HashSet<string> _closedFiles = new HashSet<string>(StringComparer.Ordinal);
         private Dictionary<string, NoticeRow>[] _open = Array.Empty<Dictionary<string, NoticeRow>>();
         private int[] _novelties = Array.Empty<int>();
@@ -271,18 +277,44 @@ namespace Retaguardia.Presentation
         public static string Format(string template, string name = null, string detail = null, string n = null, string amount = null,
             string unit = null, string when = null, string left = null)
         {
-            var sb = new StringBuilder(template.Length + 32);
+            StringBuilder sb = Shared.Clear();
             AppendFormat(sb, template, name, detail, n, amount, unit, when, left);
             return sb.ToString();
         }
 
         /// <summary>Hora de campaña de un minuto ("D+1 06:05").</summary>
-        public static string When(long minute)
+        public static string When(long minute) => AppendWhen(Shared.Clear(), minute).ToString();
+
+        /// <summary>La hora de <see cref="When"/>, escrita al final de <paramref name="sb"/> sin crear cadenas (0.0.96).</summary>
+        public static StringBuilder AppendWhen(StringBuilder sb, long minute)
         {
             long day = Math.Max(0, minute) / 1440;
             long m = Math.Max(0, minute) % 1440;
-            return "D+" + day.ToString(CultureInfo.InvariantCulture) + " " + (m / 60).ToString("00", CultureInfo.InvariantCulture) + ":"
-                   + (m % 60).ToString("00", CultureInfo.InvariantCulture);
+            TextCompose.AppendInt(sb.Append("D+"), day).Append(' ');
+            TextCompose.AppendPadded(sb, m / 60, 2).Append(':');
+            return TextCompose.AppendPadded(sb, m % 60, 2);
+        }
+
+        private static StringBuilder Shared => s_sb ?? (s_sb = new StringBuilder(256));
+
+        /// <summary>El titular de la fila con sus marcas; conserva su cadena si dice lo mismo (0.0.96: un aviso reabierto).</summary>
+        private void SetTitle(NoticeRow r, string template, string name = null, string detail = null, string n = null, string amount = null,
+            string unit = null, string when = null, string left = null)
+        {
+            AppendFormat(_sb, template, name, detail, n, amount, unit, when, left);
+            string title = r.Title;
+            TextCompose.Commit(_sb, ref title);
+            r.Title = title;
+        }
+
+        /// <summary>
+        /// Lo compuesto en el búfer del modelo como estado de la fila. No se compara con el anterior: cambia siempre de
+        /// texto (otra cuenta de novedades u otro minuto de resolución).
+        /// </summary>
+        private void CommitState(NoticeRow r)
+        {
+            r.State = _sb.ToString();
+            _sb.Clear();
         }
 
         /// <summary>Cantidad compacta para un titular (1250 → "1250"; 12,5 → "12.5").</summary>
@@ -367,7 +399,7 @@ namespace Retaguardia.Presentation
                 while (_unlocks.TryDequeue(out UnlockGranted e))
                 {
                     NoticeRow r = Raise(kind, e.UnlockId ?? string.Empty, 0);
-                    r.Title = Format(kind.Title, e.Name, KindLabel(e.Kind));
+                    SetTitle(r, kind.Title, e.Name, KindLabel(e.Kind));
                     r.Tab = TabOfUnlock(e.UnlockId) ?? InstructionModel.TabOf(kind.Tab);
                 }
 
@@ -381,7 +413,7 @@ namespace Retaguardia.Presentation
                 {
                     string name = _upgrades != null && _upgrades.Definitions.TryGet(e.UpgradeId, out UpgradeDefinition def) ? def.Name : e.UpgradeId;
                     NoticeRow r = Raise(kind, e.UpgradeId ?? string.Empty, 0);
-                    r.Title = Format(kind.Title, name, null, e.Level.ToString(CultureInfo.InvariantCulture));
+                    SetTitle(r, kind.Title, name, null, e.Level.ToString(CultureInfo.InvariantCulture));
                 }
 
                 Tally();
@@ -396,7 +428,7 @@ namespace Retaguardia.Presentation
                     string subject = (e.ItemKey ?? string.Empty) + "|" + (e.Cause ?? string.Empty);
                     NoticeRow r = Raise(kind, subject, e.Amount);
                     ItemLabel(e.ItemKey, out string name, out string unit);
-                    r.Title = Format(kind.Title, name, e.Cause, null, Number(r.Amount), unit);
+                    SetTitle(r, kind.Title, name, e.Cause, null, Number(r.Amount), unit);
                 }
 
                 Tally();
@@ -433,7 +465,7 @@ namespace Retaguardia.Presentation
                 if (created || r.Version != level)
                 {
                     r.Version = level;
-                    r.Title = Format(kind.Title, def.Name, null, (level + 1).ToString(CultureInfo.InvariantCulture));
+                    SetTitle(r, kind.Title, def.Name, null, (level + 1).ToString(CultureInfo.InvariantCulture));
                     changed = true;
                 }
 
@@ -457,7 +489,7 @@ namespace Retaguardia.Presentation
                     ResearchFile f = s.Files[i];
                     if (!f.Closed || !_closedFiles.Add(f.Id)) continue;
                     NoticeRow r = Raise(closedKind, f.Id, 0);
-                    r.Title = Format(closedKind.Title, f.Title);
+                    SetTitle(r, closedKind.Title, f.Title);
                     changed = true;
                 }
             }
@@ -478,7 +510,7 @@ namespace Retaguardia.Presentation
                     if (created || r.Version != available)
                     {
                         r.Version = available;
-                        r.Title = Format(kind.Title, null, null, available.ToString(CultureInfo.InvariantCulture));
+                        SetTitle(r, kind.Title, null, null, available.ToString(CultureInfo.InvariantCulture));
                         changed = true;
                     }
                 }
@@ -501,7 +533,7 @@ namespace Retaguardia.Presentation
                 if (created || r.Version != o.Deadline)
                 {
                     r.Version = o.Deadline;
-                    r.Title = Format(kind.Title, o.Definition.Name, o.Code, null, null, null, When(o.Deadline));
+                    SetTitle(r, kind.Title, o.Definition.Name, o.Code, null, null, null, When(o.Deadline));
                     changed = true;
                 }
             }
@@ -523,7 +555,7 @@ namespace Retaguardia.Presentation
                 if (created || r.Version != o.ExpiresAt)
                 {
                     r.Version = o.ExpiresAt;
-                    r.Title = Format(kind.Title, o.Definition.Name, null, null, ContractState.Number(o.Amount), o.Definition.Label, When(o.ExpiresAt));
+                    SetTitle(r, kind.Title, o.Definition.Name, null, null, ContractState.Number(o.Amount), o.Definition.Label, When(o.ExpiresAt));
                     changed = true;
                 }
             }
@@ -552,7 +584,7 @@ namespace Retaguardia.Presentation
                 if (created || r.Version != version)
                 {
                     r.Version = version;
-                    r.Title = Format(kind.Title, run.Definition.Name, null, percent.ToString(CultureInfo.InvariantCulture), null, null, null,
+                    SetTitle(r, kind.Title, run.Definition.Name, null, percent.ToString(CultureInfo.InvariantCulture), null, null, null,
                         hours.ToString(CultureInfo.InvariantCulture));
                     changed = true;
                 }
@@ -579,7 +611,7 @@ namespace Retaguardia.Presentation
                 if (created || r.Version != earned)
                 {
                     r.Version = earned;
-                    r.Title = Format(kind.Title, null, "MÁXIMO " + s.PeakEarned + " A LAS " + PrestigeState.Clock(s.PeakAt), earned.ToString(CultureInfo.InvariantCulture));
+                    SetTitle(r, kind.Title, null, "MÁXIMO " + s.PeakEarned + " A LAS " + PrestigeState.Clock(s.PeakAt), earned.ToString(CultureInfo.InvariantCulture));
                     changed = true;
                 }
             }
@@ -606,7 +638,7 @@ namespace Retaguardia.Presentation
                 {
                     r.Version = s.LastAt;
                     string detail = last.Findings.Count > 0 ? last.Findings[0].ToUpperInvariant() : string.Empty;
-                    r.Title = Format(kind.Title, null, detail, last.Faults.ToString(CultureInfo.InvariantCulture), null, null, IntegrityClock(s.LastAt));
+                    SetTitle(r, kind.Title, null, detail, last.Faults.ToString(CultureInfo.InvariantCulture), null, null, IntegrityClock(s.LastAt));
                     changed = true;
                 }
             }
@@ -631,7 +663,7 @@ namespace Retaguardia.Presentation
                 NoticeRow r = Hold(kind, Key(p.Id), gen, out bool created);
                 if (created)
                 {
-                    r.Title = Format(kind.Title, p.Medal.Name, p.Name);
+                    SetTitle(r, kind.Title, p.Medal.Name, p.Name);
                     changed = true;
                 }
             }
@@ -664,7 +696,7 @@ namespace Retaguardia.Presentation
                     if (s.AlertOf(key) != FillAlert.Full) continue;
                     NoticeRow r = Hold(kind, key, gen, out bool created);
                     if (!created) continue;
-                    r.Title = Format(kind.Title, fac.Name, LocationName(stock.LocationId), Percent(fac.Fill));
+                    SetTitle(r, kind.Title, fac.Name, LocationName(stock.LocationId), Percent(fac.Fill));
                     changed = true;
                 }
 
@@ -678,7 +710,7 @@ namespace Retaguardia.Presentation
                     if (s.AlertOf(key) != FillAlert.Full) continue;
                     NoticeRow r = Hold(kind, key, gen, out bool created);
                     if (!created) continue;
-                    r.Title = Format(kind.Title, items[item].Name, LocationName(stock.LocationId), Percent(stock.Get(item) / ceiling));
+                    SetTitle(r, kind.Title, items[item].Name, LocationName(stock.LocationId), Percent(stock.Get(item) / ceiling));
                     changed = true;
                 }
             }
@@ -700,7 +732,8 @@ namespace Retaguardia.Presentation
                 r.Amount += amount;
                 r.Updated = Now;
                 r.Read = false;
-                r.State = "×" + r.Count.ToString(CultureInfo.InvariantCulture);
+                TextCompose.AppendInt(_sb.Append('×'), r.Count);
+                CommitState(r);
                 Coalesced++;
                 Touch(r);
                 return r;
@@ -772,7 +805,8 @@ namespace Retaguardia.Presentation
             if (!r.Held) return;
             r.Held = false;
             r.ResolvedAt = Now;
-            r.State = "RESUELTO " + When(Now);
+            AppendWhen(_sb.Append("RESUELTO "), Now);
+            CommitState(r);
             Resolved++;
             Touch(r);
         }
@@ -845,9 +879,27 @@ namespace Retaguardia.Presentation
                 Unread = unread;
                 UrgentUnread = urgent;
                 HeldCount = held;
-                Badge = unread > 0 ? "AVISOS · " + unread.ToString(CultureInfo.InvariantCulture) : "AVISOS";
-                Header = Title + " · " + (unread == 0 ? "SIN AVISOS POR LEER" : unread + " SIN LEER") + " · "
-                         + (held == 0 ? "NINGUNO EN CURSO" : held + " EN CURSO");
+                if (unread > 0)
+                {
+                    TextCompose.AppendInt(_sb.Append("AVISOS · "), unread);
+                    string badge = Badge;
+                    TextCompose.Commit(_sb, ref badge);
+                    Badge = badge;
+                }
+                else
+                {
+                    Badge = "AVISOS";
+                }
+
+                _sb.Append(Title).Append(" · ");
+                if (unread == 0) _sb.Append("SIN AVISOS POR LEER");
+                else TextCompose.AppendInt(_sb, unread).Append(" SIN LEER");
+                _sb.Append(" · ");
+                if (held == 0) _sb.Append("NINGUNO EN CURSO");
+                else TextCompose.AppendInt(_sb, held).Append(" EN CURSO");
+                string header = Header;
+                TextCompose.Commit(_sb, ref header);
+                Header = header;
             }
 
             Revision++;
@@ -931,6 +983,9 @@ namespace Retaguardia.Presentation
             return id.ToUpperInvariant();
         }
 
+        private static bool Token(string template, int start, int length, string token)
+            => length == token.Length && string.CompareOrdinal(template, start, token, 0, length) == 0;
+
         private static void AppendFormat(StringBuilder sb, string template, string name, string detail, string n, string amount, string unit,
             string when, string left)
         {
@@ -952,18 +1007,15 @@ namespace Retaguardia.Presentation
                     return;
                 }
 
-                string token = template.Substring(i + 1, close - i - 1);
-                switch (token)
-                {
-                    case "name": sb.Append(name); break;
-                    case "detail": sb.Append(detail); break;
-                    case "n": sb.Append(n); break;
-                    case "amount": sb.Append(amount); break;
-                    case "unit": sb.Append(unit); break;
-                    case "when": sb.Append(when); break;
-                    case "left": sb.Append(left); break;
-                }
-
+                // 0.0.96: la marca se compara en el propio titular, sin recortarla en una cadena nueva.
+                int start = i + 1, length = close - start;
+                if (Token(template, start, length, "name")) sb.Append(name);
+                else if (Token(template, start, length, "detail")) sb.Append(detail);
+                else if (Token(template, start, length, "n")) sb.Append(n);
+                else if (Token(template, start, length, "amount")) sb.Append(amount);
+                else if (Token(template, start, length, "unit")) sb.Append(unit);
+                else if (Token(template, start, length, "when")) sb.Append(when);
+                else if (Token(template, start, length, "left")) sb.Append(left);
                 i = close + 1;
             }
         }

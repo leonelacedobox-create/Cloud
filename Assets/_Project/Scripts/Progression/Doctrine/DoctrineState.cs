@@ -7,6 +7,7 @@ using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
 using Retaguardia.Core.Stats;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -74,6 +75,13 @@ namespace Retaguardia.Progression.Doctrine
 
         /// <summary>"DOC-IND-1 PROCEDIMIENTO DE PRENSA MANUAL".</summary>
         public string Title => Definition.Code + " " + Definition.Name;
+
+        /// <summary>El mismo texto que <see cref="Title"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public TextComposer AddTitle(TextComposer into)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            return into.Add(Definition.Code).Add(' ').Add(Definition.Name);
+        }
 
         /// <summary>Horas de redacción acumuladas en esta campaña.</summary>
         public double Progress { get; internal set; }
@@ -272,12 +280,20 @@ namespace Retaguardia.Progression.Doctrine
 
         public double Evidence(DoctrineDocument d) => d.Definition.Evidence != null && _counters != null ? _counters.Get(d.Definition.Evidence.Counter) : 0;
 
-        public bool EvidenceMet(DoctrineDocument d) => d.Definition.Evidence == null || Evidence(d) + 1e-9 >= d.Definition.Evidence.Amount;
+        /// <summary>
+        /// Las pruebas reunidas, como mucho la cifra pedida (0.0.96; el tope no baja de 1e-9). Lo que se muestra, su
+        /// fracción y si alcanzan salen igual que de <see cref="Evidence"/>, y una lectura abierta no cuenta lo que
+        /// sigue subiendo el contador una vez reunidas.
+        /// </summary>
+        public double EvidenceUpTo(DoctrineDocument d) =>
+            d.Definition.Evidence != null && _counters != null ? _counters.UpTo(d.Definition.Evidence.Counter, Math.Max(d.Definition.Evidence.Amount, 1e-9)) : 0;
+
+        public bool EvidenceMet(DoctrineDocument d) => d.Definition.Evidence == null || EvidenceUpTo(d) + 1e-9 >= d.Definition.Evidence.Amount;
 
         public double EvidenceFraction(DoctrineDocument d)
         {
             if (d.Definition.Evidence == null || d.Definition.Evidence.Amount <= 0) return 1;
-            return Math.Max(0, Math.Min(1, Evidence(d) / d.Definition.Evidence.Amount));
+            return Math.Max(0, Math.Min(1, EvidenceUpTo(d) / d.Definition.Evidence.Amount));
         }
 
         public bool RequirementsMet(DoctrineDocument d)
@@ -375,6 +391,67 @@ namespace Retaguardia.Progression.Doctrine
             return DoctrineResult.Ok;
         }
 
+        /// <summary>
+        /// Lo mismo que <see cref="CanDraft(DoctrineDocument, out string)"/>, con el motivo compuesto detrás de lo que ya
+        /// tenga <paramref name="detail"/> (0.0.96); si se puede redactar, no escribe nada.
+        /// </summary>
+        public DoctrineResult CanDraft(DoctrineDocument d, TextComposer detail)
+        {
+            if (detail == null) throw new ArgumentNullException(nameof(detail));
+            if (!Configured) return DoctrineResult.NotReady;
+            if (!Open)
+            {
+                detail.Add("OFICINA DE DOCTRINA SIN CONSTITUIR");
+                return DoctrineResult.OfficeClosed;
+            }
+
+            if (d == null) return DoctrineResult.Unknown;
+            if (d.Codified)
+            {
+                detail.Add("CODIFICADO EN LA CAMPAÑA ").Add(d.CodifiedCampaign);
+                return DoctrineResult.Codified;
+            }
+
+            if (Drafting == d)
+            {
+                detail.Add("YA EN REDACCIÓN");
+                return DoctrineResult.Unchanged;
+            }
+
+            if (!RequirementsMet(d))
+            {
+                AddMissingRequirements(detail.Add("REQUIERE "), d).Add(" CODIFICADO");
+                return DoctrineResult.RequirementMissing;
+            }
+
+            if (d.Progress <= 1e-9 && !EvidenceMet(d))
+            {
+                ResearchEvidence e = d.Definition.Evidence;
+                AddNumber(AddNumber(detail.Add("FALTAN PRUEBAS: "), Evidence(d)).Add(" DE "), e.Amount).Add(' ').Add(e.Label);
+                return DoctrineResult.EvidenceMissing;
+            }
+
+            return DoctrineResult.Ok;
+        }
+
+        /// <summary>El mismo texto que <see cref="MissingRequirements"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public TextComposer AddMissingRequirements(TextComposer into, DoctrineDocument d)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            IReadOnlyList<string> req = d.Definition.Requires;
+            bool first = true;
+            for (int i = 0; i < req.Count; i++)
+            {
+                DoctrineDocument q = Find(req[i]);
+                if (q == null || q.Codified) continue;
+                if (!first) into.Add(", ");
+                into.Add(q.Code);
+                first = false;
+            }
+
+            return into;
+        }
+
         /// <summary>Signaturas de los requisitos sin codificar: "DOC-IND-1".</summary>
         public string MissingRequirements(DoctrineDocument d)
         {
@@ -408,6 +485,23 @@ namespace Retaguardia.Progression.Doctrine
             if (hours < 0) return "—";
             if (hours < 48) return Number(Math.Ceiling(hours * 10) / 10) + " H";
             return Number(Math.Round(hours / 24, 1)) + " DÍAS";
+        }
+
+        /// <summary>El mismo texto que <see cref="Number"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddNumber(TextComposer into, double value)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            double r = Math.Round(value, 1);
+            return into.Add(r, Math.Abs(r - Math.Round(r)) < 1e-9 ? "0" : "0.0");
+        }
+
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddHours(TextComposer into, double hours)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            if (hours < 0) return into.Add("—");
+            if (hours < 48) return AddNumber(into, Math.Ceiling(hours * 10) / 10).Add(" H");
+            return AddNumber(into, Math.Round(hours / 24, 1)).Add(" DÍAS");
         }
 
         public static string Source(DoctrineDefinition d) => SourcePrefix + d.Id;

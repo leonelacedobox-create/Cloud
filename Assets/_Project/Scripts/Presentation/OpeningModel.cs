@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Retaguardia.Core;
 using Retaguardia.Core.Modifiers;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy.Personnel;
@@ -56,6 +57,8 @@ namespace Retaguardia.Presentation
         private readonly List<OpeningMilestoneRow> _milestones = new List<OpeningMilestoneRow>();
         private readonly List<string> _stages = new List<string>();
         private readonly List<string> _journal = new List<string>();
+        private readonly TextComposer _text = new TextComposer(256);
+        private readonly TextLines _journalLines = new TextLines();
         private long _revision = -1;
         private long _minute = -1;
 
@@ -98,6 +101,7 @@ namespace Retaguardia.Presentation
                 _milestones.Clear();
                 _stages.Clear();
                 _journal.Clear();
+                _journalLines.Clear();
                 _revision = -1;
                 _minute = -1;
                 return;
@@ -114,25 +118,28 @@ namespace Retaguardia.Presentation
             Concluded = s.Concluded;
             Waiting = false;
             NextProgress = 0;
+
+            // 0.0.96: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            TextComposer t = _text;
             if (!s.Linked)
             {
-                HeaderText = plan.Plan.Name + " · PENDIENTE DEL ENLACE CON LOS SECTORES";
+                HeaderText = t.Begin().Add(plan.Plan.Name).Add(" · PENDIENTE DEL ENLACE CON LOS SECTORES").Text(HeaderText);
                 OpeningDefinition first = plan.Stages[0];
-                SupportText = "AL ENLAZAR, LA RESERVA DEL ALTO MANDO CUBRE: " + Legend(game, s, first) + ".";
+                SupportText = AddLegend(t.Begin().Add("AL ENLAZAR, LA RESERVA DEL ALTO MANDO CUBRE: "), game, s, first).Add('.').Text(SupportText);
                 NextText = "EL PLAN ENTRA EN VIGOR CON EL CENTRO DE CONTROL DE RUTAS Y EL ENLACE CON LAS GUARNICIONES DEL PERÍMETRO.";
             }
             else
             {
                 OpeningDefinition current = s.Current;
-                HeaderText = plan.Plan.Name + " · FASE " + (s.Stage + 1).ToString(CultureInfo.InvariantCulture) + "/" + total.ToString(CultureInfo.InvariantCulture)
-                    + " " + (current != null ? current.Name : string.Empty);
+                HeaderText = t.Begin().Add(plan.Plan.Name).Add(" · FASE ").Add(s.Stage + 1, "0").Add('/').Add(total, "0").Add(' ').Add(current != null ? current.Name : string.Empty).Text(HeaderText);
                 SupportText = s.InForce && current != null && current.Effects.Count > 0
-                    ? "APOYO DE LA RESERVA: " + Legend(game, s, current) + "."
+                    ? AddLegend(t.Begin().Add("APOYO DE LA RESERVA: "), game, s, current).Add('.').Text(SupportText)
                     : "SIN APOYO DE LA RESERVA: CONSUMO DE LOS PUESTOS Y PRESIÓN SOBRE LOS ACCESOS DE PLENA CAMPAÑA.";
                 OpeningDefinition next = s.Next;
                 if (next == null)
                 {
-                    NextText = "PLAN CONCLUIDO " + RearPersonnelState.When(s.StageSince) + ", " + Elapsed(s.StageSince - s.LinkedAt) + " DESPUÉS DEL ENLACE.";
+                    RearPersonnelState.AddWhen(t.Begin().Add("PLAN CONCLUIDO "), s.StageSince).Add(", ");
+                    NextText = AddElapsed(t, s.StageSince - s.LinkedAt).Add(" DESPUÉS DEL ENLACE.").Text(NextText);
                     NextProgress = 1;
                 }
                 else
@@ -143,21 +150,30 @@ namespace Retaguardia.Presentation
                     double requirement = s.ConditionProgress(next, game.Context);
                     NextProgress = Math.Min(time, requirement);
                     Waiting = now >= at && requirement < 1;
-                    string text = "SIGUIENTE: " + next.Name + " DESDE " + RearPersonnelState.When(at);
-                    text += now < at ? " (EN " + Elapsed(at - now) + ")" : " (VENCIDA)";
-                    if (next.Conditions.Count > 0) text += " CON " + next.Requirement + " (" + Percent(requirement) + ")";
-                    text += ". " + (next.Effects.Count > 0 ? "EL APOYO QUEDA EN " + Legend(game, s, next) : "LA RESERVA SE RETIRA DEL PERÍMETRO") + ".";
-                    NextText = text;
+                    RearPersonnelState.AddWhen(t.Begin().Add("SIGUIENTE: ").Add(next.Name).Add(" DESDE "), at);
+                    if (now < at) AddElapsed(t.Add(" (EN "), at - now).Add(')');
+                    else t.Add(" (VENCIDA)");
+                    if (next.Conditions.Count > 0) AddPercent(t.Add(" CON ").Add(next.Requirement).Add(" ("), requirement).Add(')');
+                    t.Add(". ");
+                    if (next.Effects.Count > 0) AddLegend(t.Add("EL APOYO QUEDA EN "), game, s, next);
+                    else t.Add("LA RESERVA SE RETIRA DEL PERÍMETRO");
+                    NextText = t.Add('.').Text(NextText);
                 }
             }
 
-            _stages.Clear();
+            while (_stages.Count > total) _stages.RemoveAt(_stages.Count - 1);
             for (int i = 0; i < total; i++)
             {
                 OpeningDefinition d = plan.Stages[i];
-                string mark = !s.Linked ? "·" : i < s.Stage ? "■" : i == s.Stage ? "▶" : "·";
-                string when = s.Linked ? "DESDE " + RearPersonnelState.When(s.DueAt(d)) : "ENLACE + " + Elapsed(d.After);
-                _stages.Add(mark + " " + d.Name + " · " + when + " · " + (d.Effects.Count > 0 ? Legend(game, s, d) : "SIN APOYO") + (d.Conditions.Count > 0 ? " · CON " + d.Requirement : string.Empty));
+                t.Begin().Add(!s.Linked ? "·" : i < s.Stage ? "■" : i == s.Stage ? "▶" : "·").Add(' ').Add(d.Name).Add(" · ");
+                if (s.Linked) RearPersonnelState.AddWhen(t.Add("DESDE "), s.DueAt(d));
+                else AddElapsed(t.Add("ENLACE + "), d.After);
+                t.Add(" · ");
+                if (d.Effects.Count > 0) AddLegend(t, game, s, d);
+                else t.Add("SIN APOYO");
+                if (d.Conditions.Count > 0) t.Add(" · CON ").Add(d.Requirement);
+                if (i < _stages.Count) _stages[i] = t.Text(_stages[i]);
+                else _stages.Add(t.ToString());
             }
 
             while (_milestones.Count < plan.Milestones.Count) _milestones.Add(new OpeningMilestoneRow());
@@ -172,20 +188,25 @@ namespace Retaguardia.Presentation
                 r.Abbr = d.Abbreviation;
                 r.Name = d.Name;
                 r.Description = d.Description;
-                r.WhenText = at >= 0 ? "T+" + Clock(elapsed) : "—";
-                r.WindowText = "REF. T+" + Clock(d.From) + " A T+" + Clock(d.To);
+                r.WhenText = at >= 0 ? AddClock(t.Begin().Add("T+"), elapsed).Text(r.WhenText) : "—";
+                r.WindowText = AddClock(AddClock(t.Begin().Add("REF. T+"), d.From).Add(" A T+"), d.To).Text(r.WindowText);
                 r.Mark = at >= 0 ? (elapsed <= d.To ? OpeningMark.OnTime : OpeningMark.Late) : now - origin > d.To ? OpeningMark.Overdue : OpeningMark.Pending;
                 if (at >= 0) reached++;
                 if (r.Mark == OpeningMark.OnTime) onTime++;
             }
 
-            MilestoneSummary = "HITOS DE APERTURA " + reached.ToString(CultureInfo.InvariantCulture) + "/" + plan.Milestones.Count.ToString(CultureInfo.InvariantCulture)
-                + " · " + onTime.ToString(CultureInfo.InvariantCulture) + " EN PLAZO";
-            _journal.Clear();
-            for (int i = 0; i < s.Journal.Count && _journal.Count < MaxJournalRows; i++)
+            MilestoneSummary = t.Begin().Add("HITOS DE APERTURA ").Add(reached, "0").Add('/').Add(plan.Milestones.Count, "0").Add(" · ").Add(onTime, "0").Add(" EN PLAZO").Text(MilestoneSummary);
+
+            // Cada entrada del diario conserva su línea aunque entren otras por delante.
+            TextLines journal = _journalLines;
+            journal.Begin();
+            for (int i = 0; i < s.Journal.Count && i < MaxJournalRows; i++)
             {
-                _journal.Add(RearPersonnelState.When(s.Journal[i].Key) + " · " + s.Journal[i].Value);
+                KeyValuePair<long, string> e = s.Journal[i];
+                if (!journal.Keep(e.Key, e.Value)) journal.Add(e.Key, e.Value, RearPersonnelState.AddWhen(t.Begin(), e.Key).Add(" · ").Add(e.Value).ToString());
             }
+
+            journal.End(_journal);
         }
 
         /// <summary>"15:22": horas y minutos de campaña (a x1, minutos y segundos reales).</summary>
@@ -204,7 +225,24 @@ namespace Retaguardia.Presentation
             return h.ToString(CultureInfo.InvariantCulture) + " H" + (r > 0 ? " " + r.ToString(CultureInfo.InvariantCulture) + " MIN" : string.Empty);
         }
 
-        private static string Percent(double v) => (Math.Max(0, Math.Min(1, v)) * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
+        /// <summary>El mismo texto que <see cref="Clock"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddClock(TextComposer into, long minutes)
+        {
+            long m = Math.Max(0, minutes);
+            return into.Add(m / 60, "00").Add(':').Add(m % 60, "00");
+        }
+
+        /// <summary>El mismo texto que <see cref="Elapsed"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddElapsed(TextComposer into, long minutes)
+        {
+            long m = Math.Max(0, minutes);
+            long h = m / 60, r = m % 60;
+            if (h == 0) return into.Add(r, "0").Add(" MIN");
+            into.Add(h, "0").Add(" H");
+            return r > 0 ? into.Add(' ').Add(r, "0").Add(" MIN") : into;
+        }
+
+        private static TextComposer AddPercent(TextComposer into, double v) => into.Add(Math.Max(0, Math.Min(1, v)) * 100, "0").Add(" %");
 
         /// <summary>
         /// Leyenda del apoyo de una fase (0.0.95): la del catálogo con el escenario de referencia; recortada por el escenario
@@ -225,6 +263,44 @@ namespace Retaguardia.Presentation
             }
 
             return string.Join(", ", parts) + " (" + Math.Round(scale * 100).ToString("0", CultureInfo.InvariantCulture) + " % DEL PLAN)";
+        }
+
+        /// <summary>
+        /// El mismo texto que <see cref="Legend"/>, compuesto en <paramref name="into"/> (0.0.96): con el escenario de
+        /// referencia, la leyenda del catálogo; recortada por otro escenario, sin la lista ni una cadena por efecto.
+        /// </summary>
+        public static TextComposer AddLegend(TextComposer into, GameManager game, OpeningState s, OpeningDefinition stage)
+        {
+            if (stage == null) return into;
+            double scale = s.SupportScale;
+            if (Math.Abs(scale - 1) < 1e-9) return into.Add(stage.Legend);
+            ScenarioCatalog rules = game.Context.Services.Get<GameCatalog>().Scenarios;
+            for (int i = 0; i < stage.Effects.Count; i++)
+            {
+                StatModifier e = stage.Effects[i].Scaled(scale);
+                ScenarioDefinition rule = rules.RuleFor(e.Stat);
+                if (i > 0) into.Add(", ");
+                if (rule != null) into.Add(rule.Name);
+                else into.AddUpperInvariant(e.Stat);
+                AddSigned(into.Add(' '), e, rule != null ? rule.Unit : string.Empty);
+            }
+
+            return into.Add(" (").Add(Math.Round(scale * 100), "0").Add(" % DEL PLAN)");
+        }
+
+        /// <summary>El mismo texto que <see cref="ScenarioCatalog.Signed"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        private static TextComposer AddSigned(TextComposer into, StatModifier effect, string unit)
+        {
+            if (effect.Kind == ModifierKind.Multiply) return into.Add('×').Add(effect.Value, "0.##");
+            double magnitude = Math.Abs(effect.Value);
+            into.Add(effect.Value < 0 ? "−" : "+");
+            if (effect.Kind != ModifierKind.Add) return into.Add(Math.Round(magnitude * 100), "0").Add(" %");
+            into.Add(magnitude, "0.##");
+            if (string.IsNullOrEmpty(unit)) return into;
+            into.Add(' ').Add(unit);
+            if (Math.Abs(magnitude - 1) < 1e-9) return into;
+            char last = unit[unit.Length - 1];
+            return into.Add(last == 'A' || last == 'E' || last == 'O' ? "S" : "ES");
         }
 
         /// <summary>Apoyo vigente de la reserva sobre una estadística (fracción negativa; 0 sin apoyo).</summary>

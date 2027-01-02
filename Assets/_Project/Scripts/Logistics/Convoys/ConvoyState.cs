@@ -231,6 +231,9 @@ namespace Retaguardia.Logistics.Convoys
         public double HandlingMinutes { get; internal set; }
 
         public string Label => ConvoyState.ConvoyPrefix + Number;
+
+        /// <summary>El mismo texto que <see cref="Label"/>, compuesto sin crear cadenas (0.0.96).</summary>
+        public Core.Text.TextComposer AddLabel(Core.Text.TextComposer into) => into.Add(ConvoyState.ConvoyPrefix).Add(Number);
     }
 
     /// <summary>
@@ -855,6 +858,14 @@ namespace Retaguardia.Logistics.Convoys
 
         /// <summary>Prefijo de la asignación de las unidades en convoy.</summary>
         public const string ConvoyPrefix = "CONVOY ";
+
+        private Core.Text.TextComposer _drafting;
+
+        /// <summary>
+        /// Búfer de los partes de las órdenes de despacho (0.0.96), vacío: cada orden compone en él su parte y lo publica
+        /// enseguida. No se guarda ni entra en la huella.
+        /// </summary>
+        internal Core.Text.TextComposer Drafting => (_drafting ??= new Core.Text.TextComposer(256)).Begin();
 
         public void WriteStateHash(StateHasher hasher)
         {

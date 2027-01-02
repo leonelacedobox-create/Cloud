@@ -1,10 +1,13 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
+using Retaguardia.Economy.Storage;
 using Retaguardia.Industry;
 using Retaguardia.Industry.Manual;
 using Retaguardia.Industry.Planning;
@@ -75,6 +78,54 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void TwoBottlenecksAreSortedByStations()
+        {
+            // La pólvora, cuyo puesto va antes que los de cajas y puntas, se para por los reactivos; cajas y puntas, por la
+            // chatarra. Se encuentran en ese orden y se muestran al revés: primero el artículo que para más puestos.
+            _eco.Base.SetAmount(Id(ItemKeys.Scrap), 0);
+            _eco.Base.SetAmount(Id("res.chemicals"), 0);
+            _game.Enqueue(new ManualOrderCommand("rec.manual.powder", 1));
+            _game.Enqueue(new ManualOrderCommand("rec.manual.crate", 1));
+            _game.Enqueue(new ManualOrderCommand("rec.manual.bullet.light", 1));
+            Seconds(1);
+            var results = new List<Bottleneck>();
+            BottleneckAnalysis.Analyze(_manual, _eco.Base, _game.Context.Services.Get<ProductionPlanning>().Graph, results);
+            string found = string.Join(", ", results.Select(r => _eco.Catalog[r.Item].Id + " " + r.Stations));
+            Assert.AreEqual(2, results.Count, found);
+            Assert.AreEqual(Id(ItemKeys.Scrap).Index, results[0].Item.Index, found);
+            Assert.AreEqual(2, results[0].Stations, found);
+            Assert.AreEqual(2.9, results[0].Missing, 1e-9);
+            Assert.AreEqual(Id("res.chemicals").Index, results[1].Item.Index, found);
+            Assert.AreEqual(1, results[1].Stations, found);
+            Assert.AreEqual(1.5, results[1].Missing, 1e-9);
+        }
+
+        [Test]
+        public void EqualBottlenecksPutTheLowerTierFirst()
+        {
+            // La prensa, cuyo puesto va antes, se para por las vainas (escalón 1); el reacondicionado, por las vainas gastadas
+            // (materia prima), que van detrás en el catálogo. A igualdad de puestos, primero el escalón más bajo.
+            ManualStation recondition = _manual.Stations.First(s => s.Recipe.Id == "rec.manual.recondition.light");
+            _game.Context.Services.Get<Progression.Unlocks.UnlockState>().GrantSilently(recondition.Recipe.RequiredUnlock);
+            foreach (string key in new[] { "cmp.bullet.light", "cmp.primer", "res.powder", "res.chemicals" }) _eco.Base.SetAmount(Id(key), 2000);
+            _eco.Base.SetAmount(Id("cmp.casing.light"), 0);
+            _eco.Base.SetAmount(Id("res.spent.light"), 0);
+            _game.Enqueue(new ManualOrderCommand("rec.manual.press.9mm", 1));
+            _game.Enqueue(new ManualOrderCommand("rec.manual.recondition.light", 1));
+            Seconds(1);
+            RecipeGraph graph = _game.Context.Services.Get<ProductionPlanning>().Graph;
+            ItemId casing = Id("cmp.casing.light"), spent = Id("res.spent.light");
+            Assert.Less(graph.TierOf(spent), graph.TierOf(casing));
+            Assert.Greater(spent.Index, casing.Index, "En el catálogo, las vainas gastadas van detrás.");
+            var results = new List<Bottleneck>();
+            BottleneckAnalysis.Analyze(_manual, _eco.Base, graph, results);
+            string found = string.Join(", ", results.Select(r => _eco.Catalog[r.Item].Id + " " + r.Stations));
+            Assert.AreEqual(2, results.Count, found);
+            Assert.AreEqual(spent.Index, results[0].Item.Index, found);
+            Assert.AreEqual(casing.Index, results[1].Item.Index, found);
+        }
+
+        [Test]
         public void DashboardShowsRatesSupplyBottleneckStorageAndChains()
         {
             var model = new CommandCenterModel();
@@ -108,6 +159,67 @@ namespace Retaguardia.Tests
             model.RefreshSlow(_game, null, null);
             Assert.IsTrue(d.StorageAlert);
             StringAssert.StartsWith("ALMACENES: PATIO DE ACOPIO AL 8", d.StorageText);
+            Assert.AreEqual(OldStorageText(), d.StorageText);
+
+            // Un segundo depósito en alerta (la cámara de víveres, que las raciones llenan solas): los dos, separados.
+            _eco.Base.SetAmount(Id(ItemKeys.Rations), _eco.Base.Capacity(Id(ItemKeys.Rations)));
+            Seconds(1);
+            model.RefreshSlow(_game, null, null);
+            Assert.AreEqual(OldStorageText(), d.StorageText);
+            StringAssert.Contains("% · ", d.StorageText, "Dos depósitos en alerta.");
+        }
+
+        /// <summary>La línea de almacenes del tablero tal como se escribía antes de 0.0.96.</summary>
+        private string OldStorageText()
+        {
+            StorageState storage = _game.Context.Services.Get<StorageState>();
+            var sb = new StringBuilder();
+            foreach (StorageLayout layout in storage.Layouts)
+            {
+                foreach (Facility f in layout.Facilities)
+                {
+                    FillAlert alert = storage.AlertOf(StorageState.FacilityKey(f));
+                    if (alert == FillAlert.Clear) continue;
+                    if (sb.Length > 0) sb.Append(" · ");
+                    sb.Append(f.Name).Append(alert == FillAlert.Full ? " COMPLETO" : " AL ")
+                        .Append(alert == FillAlert.Full ? string.Empty : (f.Fill * 100).ToString("0", CultureInfo.InvariantCulture) + " %");
+                }
+            }
+
+            return sb.Length > 0 ? "ALMACENES: " + sb : "ALMACENES SIN ALERTAS";
+        }
+
+        [Test]
+        public void DashboardKeepsWhatItComposedUntilACyclePassesOrTheStockChanges()
+        {
+            var d = new ProductionDashboardModel();
+            d.Refresh(_game);
+            string stations = d.StationsText, readiness = d.ReadinessText;
+            Assert.AreEqual("CAJAS LISTAS PARA EXPEDICIÓN: 13 · 158 KG", readiness);
+            d.Refresh(_game);
+            Assert.AreSame(stations, d.StationsText, "Sin un ciclo de por medio se conserva lo compuesto.");
+            Assert.AreSame(readiness, d.ReadinessText);
+
+            // Las existencias de Base cambian fuera de un ciclo: el tablero las sigue.
+            ItemId nine = Id(d.Supply[0].BoxKey);
+            _eco.Base.SetAmount(nine, _eco.Base.Get(nine) + 3);
+            d.Refresh(_game);
+            StringAssert.StartsWith("CAJAS LISTAS PARA EXPEDICIÓN: 16 · ", d.ReadinessText);
+            Assert.AreEqual("7", d.Supply[0].StockText);
+
+            // Un ciclo recompone (0.0.96): lo que dice lo mismo sigue siendo la misma cadena; lo que cambia, otra.
+            stations = d.StationsText;
+            _game.Step(1);
+            d.Refresh(_game);
+            Assert.AreSame(stations, d.StationsText, "Los mismos puestos en espera.");
+            _game.Enqueue(new ManualOrderCommand("rec.manual.scrap", 1));
+            _game.Step(1);
+            d.Refresh(_game);
+            Assert.AreNotEqual(stations, d.StationsText);
+            StringAssert.StartsWith("PUESTOS: 1 EN CURSO · ", d.StationsText);
+            var fresh = new ProductionDashboardModel();
+            fresh.Refresh(_game);
+            PanelTexts.AreEqual(PanelTexts.Of(fresh), PanelTexts.Of(d), "Tras la orden");
         }
     }
 }

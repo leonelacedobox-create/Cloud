@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using Retaguardia.Core;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
@@ -124,6 +125,8 @@ namespace Retaguardia.Presentation
         private readonly List<FleetOrderRow> _orders = new List<FleetOrderRow>();
         private readonly double[] _bayFree = new double[FleetState.MaxBays];
         private int _shape = -1;
+        private readonly RefreshGate _gate = new RefreshGate();
+        private readonly TextComposer _text = new TextComposer(256);
 
         public bool Visible { get; private set; }
 
@@ -152,6 +155,9 @@ namespace Retaguardia.Presentation
         /// <summary>Cambia cuando cambia el número de filas (la vista reconstruye sus líneas).</summary>
         public int StructureRevision { get; private set; }
 
+        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.96): la puerta de refresco lo deja en su sitio si nada cambia.</summary>
+        public int Compositions { get; private set; }
+
         public void Refresh(GameManager game)
         {
             FleetState state;
@@ -159,12 +165,26 @@ namespace Retaguardia.Presentation
             if (game == null || !game.Context.Services.TryGet(out state) || !state.HasFleet || !game.Context.Services.TryGet(out economy))
             {
                 Visible = false;
+                _gate.Reset();
                 return;
             }
 
             Visible = FleetSystem.IsUnlocked(game.Context) && state.Issued;
-            if (!Visible) return;
+            if (!Visible)
+            {
+                _gate.Reset();
+                return;
+            }
+
+            // Puerta de refresco (0.0.96): la firma común de la logística.
+            _gate.Begin(game);
+            LogisticsSignature.Add(_gate, game.Context);
+            if (!_gate.End()) return;
+            using RefreshGate.Reading reads = _gate.Record();
+            Compositions++;
             SimulationContext context = game.Context;
+            // Al recomponer, los textos se componen en un búfer y conservan la cadena que dice lo mismo (0.0.96).
+            TextComposer t = _text;
             BindUnits(state);
             BindTypes(context, state, economy);
             BindOrders(state);
@@ -177,30 +197,39 @@ namespace Retaguardia.Presentation
 
             int ready = state.ReadyCount;
             Alert = state.DryAlerted || (state.Units.Count > 0 && ready == 0);
-            StatusText = "PARQUE MÓVIL: " + state.Occupied + "/" + state.Capacity + " PLAZAS · " + state.Bays
-                + (state.Bays == 1 ? " NAVE DE PREPARACIÓN" : " NAVES DE PREPARACIÓN") + " · SURTIDOR " + F0(state.PumpRate) + " L/MIN";
+            t.Begin().Add("PARQUE MÓVIL: ").Add(state.Occupied).Add('/').Add(state.Capacity).Add(" PLAZAS · ").Add(state.Bays)
+                .Add(state.Bays == 1 ? " NAVE DE PREPARACIÓN" : " NAVES DE PREPARACIÓN").Add(" · SURTIDOR ");
+            StatusText = AddF0(t, state.PumpRate).Add(" L/MIN").Text(StatusText);
             double liters, capacity;
             state.TankTotals(out liters, out capacity);
-            string tanks = "EN DEPÓSITOS " + F0(liters) + "/" + F0(capacity) + " L";
             if (state.OwnFuel)
             {
-                FuelText = "REPOSTAJE DEL DEPÓSITO DE BASE CENTRAL: " + F0(Math.Floor(economy.Base.Get(state.FuelItem) + 1e-9)) + " L DISPONIBLES · " + tanks
-                    + (state.DryAlerted ? " · SIN GASÓLEO PARA REPOSTAR" : string.Empty);
+                // Los litros enteros: el panel no recompone por cada fracción que quemen los grupos electrógenos.
+                AddTanks(AddF0(t.Begin().Add("REPOSTAJE DEL DEPÓSITO DE BASE CENTRAL: "), economy.Base.View(state.FuelItem, Stockpile.Whole)).Add(" L DISPONIBLES · "), liters, capacity);
+                if (state.DryAlerted) t.Add(" · SIN GASÓLEO PARA REPOSTAR");
             }
             else
             {
-                FuelText = "REPOSTAJE ABASTECIDO POR EL ALTO MANDO · " + tanks;
+                AddTanks(t.Begin().Add("REPOSTAJE ABASTECIDO POR EL ALTO MANDO · "), liters, capacity);
             }
 
+            FuelText = t.Text(FuelText);
             double payload;
             int slots;
             state.ReadyLift(out payload, out slots);
-            LiftText = "LISTOS " + ready + "/" + state.Units.Count + " · CAPACIDAD LISTA " + FleetSystem.Tonnes(payload) + " / " + slots + " POSICIONES";
-            AttachedText = AttachedOf(context, state);
-            SummaryText = "EN CAMPAÑA: " + state.TotalAcquired + (state.TotalAcquired == 1 ? " ALTA · " : " ALTAS · ") + state.TotalDecommissioned
-                + (state.TotalDecommissioned == 1 ? " BAJA · " : " BAJAS · ") + F0(state.FuelDrawn) + " L DEL DEPÓSITO PROPIO · "
-                + F0(state.FuelSupplied) + " L DEL ALTO MANDO";
+            FleetSystem.AddTonnes(t.Begin().Add("LISTOS ").Add(ready).Add('/').Add(state.Units.Count).Add(" · CAPACIDAD LISTA "), payload);
+            LiftText = t.Add(" / ").Add(slots).Add(" POSICIONES").Text(LiftText);
+            AddAttached(t.Begin(), context, state);
+            AttachedText = t.Length > 0 ? t.Text(AttachedText) : string.Empty;
+            t.Begin().Add("EN CAMPAÑA: ").Add(state.TotalAcquired).Add(state.TotalAcquired == 1 ? " ALTA · " : " ALTAS · ").Add(state.TotalDecommissioned)
+                .Add(state.TotalDecommissioned == 1 ? " BAJA · " : " BAJAS · ");
+            AddF0(AddF0(t, state.FuelDrawn).Add(" L DEL DEPÓSITO PROPIO · "), state.FuelSupplied);
+            SummaryText = t.Add(" L DEL ALTO MANDO").Text(SummaryText);
         }
+
+        /// <summary>"EN DEPÓSITOS 120/160 L".</summary>
+        private static TextComposer AddTanks(TextComposer into, double liters, double capacity)
+            => AddF0(AddF0(into.Add("EN DEPÓSITOS "), liters).Add('/'), capacity).Add(" L");
 
         private void BindUnits(FleetState state)
         {
@@ -220,41 +249,61 @@ namespace Retaguardia.Presentation
                 row.Unserviceable = u.Unserviceable;
                 row.FuelFill = u.FuelFraction;
                 row.ConditionFill = u.Condition;
-                row.StatusText = StatusOf(u);
-                string range = double.IsInfinity(u.RangeKm) ? string.Empty : " · AUTONOMÍA " + F0(u.RangeKm) + " KM";
-                row.FuelText = "DEPÓSITO " + F0(u.Fuel) + "/" + F0(u.TankLiters) + " L" + range;
-                row.RecordText = F0(u.Odometer) + " KM · " + u.Trips + (u.Trips == 1 ? " SALIDA" : " SALIDAS") + " · CHASIS " + FleetSystem.Percent(u.Condition);
+                TextComposer t = _text;
+                row.StatusText = AddStatusOf(t.Begin(), u).Text(row.StatusText);
+                AddF0(AddF0(t.Begin().Add("DEPÓSITO "), u.Fuel).Add('/'), u.TankLiters).Add(" L");
+                if (!double.IsInfinity(u.RangeKm)) AddF0(t.Add(" · AUTONOMÍA "), u.RangeKm).Add(" KM");
+                row.FuelText = t.Text(row.FuelText);
+                AddF0(t.Begin(), u.Odometer).Add(" KM · ").Add(u.Trips).Add(u.Trips == 1 ? " SALIDA" : " SALIDAS").Add(" · CHASIS ");
+                row.RecordText = FleetSystem.AddPercent(t, u.Condition).Text(row.RecordText);
                 EscortProfile escort = u.Definition.Escort;
                 row.Escort = escort != null;
                 row.AmmoFill = u.AmmoFraction;
                 row.AmmoLow = escort != null && u.AmmoFraction + 1e-9 < FleetState.ReadyAmmoFraction;
-                row.AmmoText = escort != null
-                    ? "DOTACIÓN " + F0(Math.Floor(u.Ammo + 1e-9)) + "/" + u.Loadout + " " + state.Catalog.Items[escort.Ammo].Name + " · POTENCIA DE FUEGO "
-                        + escort.Firepower.ToString("0.0", CultureInfo.InvariantCulture)
-                    : string.Empty;
+                if (escort != null)
+                {
+                    AddF0(t.Begin().Add("DOTACIÓN "), Math.Floor(u.Ammo + 1e-9)).Add('/').Add(u.Loadout).Add(' ').Add(state.Catalog.Items[escort.Ammo].Name)
+                        .Add(" · POTENCIA DE FUEGO ").Add(escort.Firepower, "0.0");
+                    row.AmmoText = t.Text(row.AmmoText);
+                }
+                else
+                {
+                    row.AmmoText = string.Empty;
+                }
+
                 row.CanDecommission = u.Status == FleetUnitStatus.InBase && !u.Stationed;
                 row.Stationed = u.Stationed;
-                row.HomeText = u.Stationed ? "DESTACADO EN " + u.Home.Callsign : "PARQUE DE BASE CENTRAL";
-                row.SalvageText = "EL DESGUACE RECUPERA: " + FleetState.Salvage(u).Describe(state.Catalog.Items);
+                row.HomeText = u.Stationed ? t.Begin().Add("DESTACADO EN ").Add(u.Home.Callsign).Text(row.HomeText) : "PARQUE DE BASE CENTRAL";
+                // Lo que daba FleetState.Salvage(u).Describe, sin crear el lote escalado.
+                double salvage = FleetState.SalvageFraction * Math.Max(0, Math.Min(1, u.Condition));
+                row.SalvageText = u.Definition.Cost.AddDescribeScaled(t.Begin().Add("EL DESGUACE RECUPERA: "), state.Catalog.Items, salvage).Text(row.SalvageText);
             }
         }
 
-        internal static string StatusOf(FleetUnit u)
+        /// <summary>
+        /// "LISTO EN DIN · REPOSTANDO 40 %", "EN SERVICIO: CONVOY 3", "EN BASE · CHASIS FUERA DE SERVICIO"…, compuesto en
+        /// <paramref name="into"/> sin crear cadenas (0.0.96); lo usan el parque y el taller.
+        /// </summary>
+        internal static TextComposer AddStatusOf(TextComposer into, FleetUnit u)
         {
             switch (u.Status)
             {
-                case FleetUnitStatus.Assigned: return "EN SERVICIO: " + u.Assignment;
-                case FleetUnitStatus.Workshop: return "EN TALLER";
+                case FleetUnitStatus.Assigned: return into.Add("EN SERVICIO: ").Add(u.Assignment);
+                case FleetUnitStatus.Workshop: return into.Add("EN TALLER");
             }
 
-            string at = u.Stationed ? "EN " + u.Home.Callsign : "EN BASE";
-            if (u.Unserviceable) return at + " · CHASIS FUERA DE SERVICIO";
-            if (!u.Refueling && !u.Rearming) return u.Ready ? (u.Stationed ? "LISTO EN " + u.Home.Callsign : "LISTO") : at;
-            var sb = new StringBuilder(u.Ready ? (u.Stationed ? "LISTO EN " + u.Home.Callsign + " · " : "LISTO · ") : u.Stationed ? at + " · " : string.Empty);
-            if (u.Refueling) sb.Append("REPOSTANDO ").Append(FleetSystem.Percent(u.FuelFraction));
-            if (u.Rearming) sb.Append(u.Refueling ? " · " : string.Empty).Append("REMUNICIONANDO ").Append(ConvoyModel.AmmoOf(u));
-            return sb.ToString();
+            if (u.Unserviceable) return AddAt(into, u).Add(" · CHASIS FUERA DE SERVICIO");
+            if (!u.Refueling && !u.Rearming) return u.Ready ? (u.Stationed ? into.Add("LISTO EN ").Add(u.Home.Callsign) : into.Add("LISTO")) : AddAt(into, u);
+            if (u.Ready && u.Stationed) into.Add("LISTO EN ").Add(u.Home.Callsign).Add(" · ");
+            else if (u.Ready) into.Add("LISTO · ");
+            else if (u.Stationed) AddAt(into, u).Add(" · ");
+            if (u.Refueling) FleetSystem.AddPercent(into.Add("REPOSTANDO "), u.FuelFraction);
+            if (u.Rearming) ConvoyModel.AddAmmoOf(into.Add(u.Refueling ? " · " : string.Empty).Add("REMUNICIONANDO "), u);
+            return into;
         }
+
+        /// <summary>"EN DIN" o "EN BASE".</summary>
+        private static TextComposer AddAt(TextComposer into, FleetUnit u) => u.Stationed ? into.Add("EN ").Add(u.Home.Callsign) : into.Add("EN BASE");
 
         private void BindTypes(SimulationContext context, FleetState state, EconomyState economy)
         {
@@ -269,29 +318,33 @@ namespace Retaguardia.Presentation
                 row.Name = v.Name;
                 row.Code = v.Code;
                 row.Description = v.Description;
-                row.SpecText = SpecOf(v);
-                row.CostText = v.Cost.Describe(state.Catalog.Items) + " · MONTAJE " + FleetSystem.Hours(Math.Max(1, v.BuildHours * 60));
+                TextComposer t = _text;
+                row.SpecText = AddSpecOf(t.Begin(), v).Text(row.SpecText);
+                row.CostText = FleetSystem.AddHours(v.Cost.AddDescribe(t.Begin(), state.Catalog.Items).Add(" · MONTAJE "), Math.Max(1, v.BuildHours * 60)).Text(row.CostText);
                 int count = state.Count(v);
                 int ordered = state.Ordered(v);
-                row.CountText = "EN PARQUE " + count + (ordered > 0 ? " · EN PREPARACIÓN " + ordered : string.Empty);
+                t.Begin().Add("EN PARQUE ").Add(count);
+                if (ordered > 0) t.Add(" · EN PREPARACIÓN ").Add(ordered);
+                row.CountText = t.Text(row.CountText);
                 row.Authorized = FleetSystem.Authorized(context, v);
-                row.BlockText = BlockOf(state, economy, v, row.Authorized);
+                AddBlockOf(t.Begin(), state, economy, v, row.Authorized);
+                row.BlockText = t.Length > 0 ? t.Text(row.BlockText) : string.Empty;
                 row.CanOrder = row.BlockText.Length == 0;
             }
         }
 
-        private static string BlockOf(FleetState state, EconomyState economy, VehicleDefinition v, bool authorized)
+        private static TextComposer AddBlockOf(TextComposer into, FleetState state, EconomyState economy, VehicleDefinition v, bool authorized)
         {
             if (!authorized)
             {
                 UnlockDefinition unlock;
-                return "REQUIERE AUTORIZACIÓN: " + (state.Catalog.Unlocks.TryGet(v.Unlock, out unlock) ? unlock.Name : v.Unlock);
+                return into.Add("REQUIERE AUTORIZACIÓN: ").Add(state.Catalog.Unlocks.TryGet(v.Unlock, out unlock) ? unlock.Name : v.Unlock);
             }
 
-            if (state.FreeSlots <= 0) return "PARQUE COMPLETO (" + state.Occupied + "/" + state.Capacity + " PLAZAS)";
-            if (state.Queue.Count >= FleetState.MaxQueue) return "COLA DE ALTAS COMPLETA";
-            if (!economy.Base.CanAfford(v.Cost)) return "MATERIAL INSUFICIENTE";
-            return string.Empty;
+            if (state.FreeSlots <= 0) return into.Add("PARQUE COMPLETO (").Add(state.Occupied).Add('/').Add(state.Capacity).Add(" PLAZAS)");
+            if (state.Queue.Count >= FleetState.MaxQueue) return into.Add("COLA DE ALTAS COMPLETA");
+            if (!economy.Base.CanAfford(v.Cost)) return into.Add("MATERIAL INSUFICIENTE");
+            return into;
         }
 
         /// <summary>"800 KG · 4 POS · 70 KM/H · 14 L/100 KM · DEPÓSITO 80 L · BLINDAJE 5 %".</summary>
@@ -312,6 +365,20 @@ namespace Retaguardia.Presentation
             return sb.ToString();
         }
 
+        /// <summary>El mismo texto que <see cref="SpecOf"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddSpecOf(TextComposer into, VehicleDefinition v)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            if (v.Cargo == CargoRestriction.None) into.Add("SIN CARGA");
+            else if (v.Cargo == CargoRestriction.LiquidOnly) AddF0(into, v.PayloadKg).Add(" L DE CARGA LÍQUIDA");
+            else FleetSystem.AddTonnes(into, v.PayloadKg).Add(" · ").Add(v.CargoSlots).Add(" POS");
+            AddF0(AddF0(AddF0(into.Add(" · "), v.SpeedKmh).Add(" KM/H · "), v.FuelPer100Km).Add(" L/100 KM · DEPÓSITO "), v.TankLiters).Add(" L");
+            if (v.Armor >= 0.1) FleetSystem.AddPercent(into.Add(" · BLINDAJE "), v.Armor);
+            if (v.Airborne) into.Add(" · AÉREO");
+            if (v.Escort != null) into.Add(" · POTENCIA DE FUEGO ").Add(v.Escort.Firepower, "0.0").Add(" · DOTACIÓN ").Add(v.Escort.Loadout).Add(" CAJAS");
+            return into;
+        }
+
         private void BindOrders(FleetState state)
         {
             int n = state.Queue.Count;
@@ -327,7 +394,9 @@ namespace Retaguardia.Presentation
                 row.Name = q.Definition.Name;
                 row.Progress = q.Progress;
                 row.InBay = i < bays;
-                row.RefundText = "SE RECUPERA: " + FleetState.Refund(q).Describe(state.Catalog.Items);
+                TextComposer t = _text;
+                // Lo que daba FleetState.Refund(q).Describe, sin crear el lote escalado.
+                row.RefundText = q.Definition.Cost.AddDescribeScaled(t.Begin().Add("SE RECUPERA: "), state.Catalog.Items, 1 - q.Progress).Text(row.RefundText);
                 int bay = 0;
                 for (int b = 1; b < bays; b++)
                 {
@@ -336,24 +405,25 @@ namespace Retaguardia.Presentation
 
                 double eta = _bayFree[bay] + q.Remaining;
                 _bayFree[bay] = eta;
-                row.Text = row.InBay
-                    ? "NAVE " + (bay + 1) + " · " + FleetSystem.Percent(q.Progress) + " · QUEDAN " + FleetSystem.Hours(q.Remaining)
-                    : "EN ESPERA DE NAVE · ALTA ESTIMADA EN " + FleetSystem.Hours(eta);
+                if (row.InBay) FleetSystem.AddHours(FleetSystem.AddPercent(t.Begin().Add("NAVE ").Add(bay + 1).Add(" · "), q.Progress).Add(" · QUEDAN "), q.Remaining);
+                else FleetSystem.AddHours(t.Begin().Add("EN ESPERA DE NAVE · ALTA ESTIMADA EN "), eta);
+                row.Text = t.Text(row.Text);
             }
         }
 
-        private static string AttachedOf(SimulationContext context, FleetState state)
+        /// <summary>Los vehículos adscritos a servicios fijos autorizados (nada si no hay ninguno).</summary>
+        private static TextComposer AddAttached(TextComposer into, SimulationContext context, FleetState state)
         {
             IUnlockQuery unlocks;
             context.Services.TryGet(out unlocks);
-            var sb = new StringBuilder();
+            int start = into.Length;
             foreach (MotorPoolDutyDefinition d in state.Catalog.MotorPool)
             {
                 if (!string.IsNullOrEmpty(d.RequiredUnlock) && (unlocks == null || !unlocks.IsUnlocked(d.RequiredUnlock))) continue;
-                sb.Append(sb.Length == 0 ? string.Empty : ", ").Append(d.Name).Append(" (").Append(d.Vehicle.Name).Append(')');
+                into.Add(into.Length == start ? "ADSCRITOS A SERVICIOS FIJOS, FUERA DE LA FLOTA DE CONVOYES: " : ", ").Add(d.Name).Add(" (").Add(d.Vehicle.Name).Add(')');
             }
 
-            return sb.Length == 0 ? string.Empty : "ADSCRITOS A SERVICIOS FIJOS, FUERA DE LA FLOTA DE CONVOYES: " + sb;
+            return into;
         }
 
         /// <summary>Ordena el alta del tipo de la fila.</summary>
@@ -382,19 +452,21 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>"FLOTA: 3 VEHÍCULOS (2 LIG, 1 TTE) · 3 LISTOS · 1 ALTA EN PREPARACIÓN".</summary>
-        public static string DashboardText(GameManager game)
+        public static string DashboardText(GameManager game) => AddDashboardText(new TextComposer(), game).ToString();
+
+        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddDashboardText(TextComposer into, GameManager game)
         {
             FleetState state;
-            if (game == null || !game.Context.Services.TryGet(out state) || !state.HasFleet || !state.Issued || !FleetSystem.IsUnlocked(game.Context)) return string.Empty;
-            var sb = new StringBuilder("FLOTA: ");
-            sb.Append(state.Units.Count).Append(state.Units.Count == 1 ? " VEHÍCULO" : " VEHÍCULOS");
-            FleetSystem.Composition(sb, state);
-            sb.Append(" · ").Append(state.ReadyCount).Append(" LISTOS");
+            if (game == null || !game.Context.Services.TryGet(out state) || !state.HasFleet || !state.Issued || !FleetSystem.IsUnlocked(game.Context)) return into;
+            into.Add("FLOTA: ").Add(state.Units.Count).Add(state.Units.Count == 1 ? " VEHÍCULO" : " VEHÍCULOS");
+            FleetSystem.AddComposition(into, state);
+            into.Add(" · ").Add(state.ReadyCount).Add(" LISTOS");
             int assigned = state.Count(FleetUnitStatus.Assigned);
-            if (assigned > 0) sb.Append(" · ").Append(assigned).Append(" EN SERVICIO");
-            if (state.Queue.Count > 0) sb.Append(" · ").Append(state.Queue.Count).Append(state.Queue.Count == 1 ? " ALTA EN PREPARACIÓN" : " ALTAS EN PREPARACIÓN");
-            if (state.DryAlerted) sb.Append(" · SIN GASÓLEO PARA REPOSTAR");
-            return sb.ToString();
+            if (assigned > 0) into.Add(" · ").Add(assigned).Add(" EN SERVICIO");
+            if (state.Queue.Count > 0) into.Add(" · ").Add(state.Queue.Count).Add(state.Queue.Count == 1 ? " ALTA EN PREPARACIÓN" : " ALTAS EN PREPARACIÓN");
+            if (state.DryAlerted) into.Add(" · SIN GASÓLEO PARA REPOSTAR");
+            return into;
         }
 
         public static bool DashboardAlert(GameManager game)
@@ -405,5 +477,7 @@ namespace Retaguardia.Presentation
         }
 
         private static string F0(double v) => v.ToString("0", CultureInfo.InvariantCulture);
+
+        private static TextComposer AddF0(TextComposer into, double v) => into.Add(v, "0");
     }
 }

@@ -5,6 +5,7 @@ using System.Text;
 using Retaguardia.Core;
 using Retaguardia.Core.Systems;
 using Retaguardia.Core.Timing;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy;
@@ -123,6 +124,7 @@ namespace Retaguardia.Presentation
         private readonly List<AirTargetRow> _targets = new List<AirTargetRow>();
         private readonly List<SortieRow> _sorties = new List<SortieRow>();
         private int _shape = -1;
+        private readonly RefreshGate _gate = new RefreshGate();
 
         /// <summary>Panel visible: helicóptero autorizado o en el parque y centro de convoyes en servicio.</summary>
         public bool Visible { get; private set; }
@@ -167,6 +169,7 @@ namespace Retaguardia.Presentation
                 || !game.Context.Services.TryGet(out network) || !game.Context.Services.TryGet(out economy))
             {
                 Visible = false;
+                _gate.Reset();
                 return;
             }
 
@@ -174,7 +177,17 @@ namespace Retaguardia.Presentation
             IUnlockQuery unlocks;
             bool authorized = context.Services.TryGet(out unlocks) && unlocks.IsUnlocked(AirliftState.Unlock);
             Visible = AirOps.IsActive(context) && (authorized || CountAircraft(fleet) > 0);
-            if (!Visible) return;
+            if (!Visible)
+            {
+                _gate.Reset();
+                return;
+            }
+
+            // Puerta de refresco (0.0.96): la firma común de la logística.
+            _gate.Begin(game);
+            LogisticsSignature.Add(_gate, game.Context);
+            if (!_gate.End()) return;
+            using RefreshGate.Reading reads = _gate.Record();
             DockState dock;
             OutpostState outposts;
             context.Services.TryGet(out dock);
@@ -459,13 +472,16 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>"PUENTE AÉREO: 1 VUELO EN CURSO · 2 HELICÓPTEROS LISTOS · AISLADOS: PN" (vacío sin puente aéreo).</summary>
-        public static string DashboardText(GameManager game)
+        public static string DashboardText(GameManager game) => AddDashboardText(new TextComposer(), game).ToString();
+
+        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddDashboardText(TextComposer into, GameManager game)
         {
             AirliftState air;
             FleetState fleet;
             RouteNetworkState network;
             if (game == null || !game.Context.Services.TryGet(out air) || !game.Context.Services.TryGet(out fleet) || !game.Context.Services.TryGet(out network)
-                || !AirOps.IsActive(game.Context)) return string.Empty;
+                || !AirOps.IsActive(game.Context)) return into;
             int total = 0, ready = 0;
             for (int i = 0; i < fleet.Units.Count; i++)
             {
@@ -475,20 +491,22 @@ namespace Retaguardia.Presentation
                 if (u.Ready && !u.Stationed) ready++;
             }
 
-            if (total == 0 && air.TotalSorties == 0) return string.Empty;
-            var sb = new StringBuilder("PUENTE AÉREO: ").Append(air.Sorties.Count).Append(air.Sorties.Count == 1 ? " VUELO EN CURSO · " : " VUELOS EN CURSO · ")
-                .Append(ready).Append('/').Append(total).Append(" HELICÓPTEROS LISTOS");
-            var isolated = new StringBuilder();
+            if (total == 0 && air.TotalSorties == 0) return into;
+            into.Add("PUENTE AÉREO: ").Add(air.Sorties.Count).Add(air.Sorties.Count == 1 ? " VUELO EN CURSO · " : " VUELOS EN CURSO · ")
+                .Add(ready).Add('/').Add(total).Add(" HELICÓPTEROS LISTOS");
+            int mark = into.Length;
+            into.Add(" · AISLADOS: ");
+            int isolated = into.Length;
             for (int i = 0; i < network.Outposts.Count; i++)
             {
                 if (!network.Outposts[i].Isolated) continue;
-                if (isolated.Length > 0) isolated.Append(", ");
-                isolated.Append(network.Outposts[i].Node.Callsign);
+                if (into.Length > isolated) into.Add(", ");
+                into.Add(network.Outposts[i].Node.Callsign);
             }
 
-            if (isolated.Length > 0) sb.Append(" · AISLADOS: ").Append(isolated);
-            if (air.Policy != AirPolicy.Off) sb.Append(" · AUTOMÁTICO");
-            return sb.ToString();
+            if (into.Length == isolated) into.Truncate(mark);
+            if (air.Policy != AirPolicy.Off) into.Add(" · AUTOMÁTICO");
+            return into;
         }
 
         /// <summary>Alerta: algún puesto con el puente automático en espera o aislado con poca autonomía.</summary>

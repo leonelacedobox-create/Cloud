@@ -19,8 +19,10 @@ namespace Retaguardia.Industry.Power
 
         public int Serial { get; }
 
-        /// <summary>Clave persistente ("gen.diesel.60#1").</summary>
-        public string Key => Definition.Id + "#" + Serial.ToString(CultureInfo.InvariantCulture);
+        private string _key;
+
+        /// <summary>Clave persistente ("gen.diesel.60#1"). Tipo y número no cambian: se compone una vez (0.0.96).</summary>
+        public string Key => _key ?? (_key = Definition.Id + "#" + Serial.ToString(CultureInfo.InvariantCulture));
 
         /// <summary>Indicativo ("GE-1"; la acometida usa su abreviatura).</summary>
         public string Callsign { get; }

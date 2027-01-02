@@ -61,8 +61,10 @@ namespace Retaguardia.Economy
         private readonly double[] _lifetimeIn;
         private readonly double[] _lifetimeOut;
         private readonly double[] _lifetimeWasted;
+        private readonly long[] _itemRevision;
         private int _windowCursor;
         private int _windowFilled;
+        private StockReads _reads;
 
         public Stockpile(string locationId, string displayName, ItemCatalog catalog)
         {
@@ -81,6 +83,7 @@ namespace Retaguardia.Economy
             _lifetimeIn = new double[n];
             _lifetimeOut = new double[n];
             _lifetimeWasted = new double[n];
+            _itemRevision = new long[n];
         }
 
         public string LocationId { get; }
@@ -92,24 +95,34 @@ namespace Retaguardia.Economy
         /// <summary>Se incrementa en cada cambio de cantidad o capacidad (refresco de vistas).</summary>
         public long Revision { get; private set; }
 
-        public double Get(ItemId item) => _amount[item.Index];
+        /// <summary>
+        /// Revisión del artículo (0.0.96): el valor de <see cref="Revision"/> la última vez que cambió su cantidad,
+        /// capacidad, límite o desperdicio. Las tasas cambian además al cerrar cada segundo de simulación. No entra
+        /// en la huella ni en el guardado.
+        /// </summary>
+        public long RevisionOf(ItemId item) => _itemRevision[item.Index];
+
+        /// <summary>Verdadero mientras hay una lectura abierta (<see cref="BeginReads"/>).</summary>
+        public bool Reading => _reads != null;
+
+        public double Get(ItemId item) => Read(item.Index, _amount[item.Index]);
 
         /// <summary>Árbol de depósitos de la ubicación (null = solo capacidad por artículo).</summary>
         public StorageLayout Layout { get; private set; }
 
         /// <summary>Capacidad propia del artículo (catálogo × obras), sin límite de stock ni depósito.</summary>
-        public double Capacity(ItemId item) => _capacity[item.Index];
+        public double Capacity(ItemId item) => Read(item.Index, _capacity[item.Index]);
 
         /// <summary>Límite de stock fijado por el mando (+∞ si no hay).</summary>
-        public double Limit(ItemId item) => _limit[item.Index];
+        public double Limit(ItemId item) => Read(item.Index, _limit[item.Index]);
 
-        public bool HasLimit(ItemId item) => !double.IsPositiveInfinity(_limit[item.Index]);
+        public bool HasLimit(ItemId item) => Read(item.Index, !double.IsPositiveInfinity(_limit[item.Index]));
 
         /// <summary>Tope del artículo: mínimo entre su capacidad y su límite de stock.</summary>
-        public double Ceiling(ItemId item) => Math.Min(_capacity[item.Index], _limit[item.Index]);
+        public double Ceiling(ItemId item) => Read(item.Index, Math.Min(_capacity[item.Index], _limit[item.Index]));
 
         /// <summary>Hueco propio del artículo (capacidad y límite), sin contar el depósito compartido.</summary>
-        public double BinFree(ItemId item) => Math.Max(0, Ceiling(item) - _amount[item.Index]);
+        public double BinFree(ItemId item) => Read(item.Index, Math.Max(0, Ceiling(item) - _amount[item.Index]));
 
         /// <summary>Lo que aún puede entrar: hueco propio y, si hay depósitos, hueco que la prioridad deja en el suyo.</summary>
         public double Free(ItemId item)
@@ -124,10 +137,10 @@ namespace Retaguardia.Economy
         }
 
         /// <summary>Existencias más lo que aún cabe: el tope real en este momento.</summary>
-        public double EffectiveCapacity(ItemId item) => _amount[item.Index] + Free(item);
+        public double EffectiveCapacity(ItemId item) => Read(item.Index, _amount[item.Index] + Free(item));
 
         /// <summary>Ocupación [0,1] respecto del tope propio (0 si no hay capacidad).</summary>
-        public double FillRatio(ItemId item) => SafeNumber.Clamp01(SafeNumber.SafeDivide(_amount[item.Index], Ceiling(item)));
+        public double FillRatio(ItemId item) => Read(item.Index, SafeNumber.Clamp01(SafeNumber.SafeDivide(_amount[item.Index], Ceiling(item))));
 
         /// <summary>Motivo por el que no cabe más (None si hay hueco).</summary>
         public RoomLimit NoRoomReason(ItemId item)
@@ -146,7 +159,7 @@ namespace Retaguardia.Economy
                 : SafeNumber.SanitizeNonNegative(limit);
             if (value == _limit[item.Index]) return;
             _limit[item.Index] = value;
-            Revision++;
+            Changed(item.Index);
         }
 
         public void AttachLayout(StorageLayout layout)
@@ -157,16 +170,44 @@ namespace Retaguardia.Economy
             }
 
             Layout = layout;
-            Revision++;
+            ChangedAll();
         }
 
-        public bool Has(ItemId item, double amount) => _amount[item.Index] + SafeNumber.Epsilon >= amount;
+        /// <summary>
+        /// Verdadero si hay al menos <paramref name="amount"/> del artículo. Una lectura abierta anota la comprobación,
+        /// no el artículo (0.0.96): solo cuenta como cambio que la respuesta sea otra.
+        /// </summary>
+        public bool Has(ItemId item, double amount)
+        {
+            int i = item.Index;
+            bool has = _amount[i] + SafeNumber.Epsilon >= amount;
+            if (_reads != null) Check(i, amount, has);
+            return has;
+        }
 
-        public double LifetimeIn(ItemId item) => _lifetimeIn[item.Index];
+        /// <summary>Unidades enteras que hay del artículo, con el margen de <see cref="Has"/>: <c>⌊cantidad + ε⌋</c>.</summary>
+        public static readonly StockView Whole = (amount, unusedA, unusedB) => Math.Floor(amount + SafeNumber.Epsilon);
 
-        public double LifetimeOut(ItemId item) => _lifetimeOut[item.Index];
+        /// <summary>
+        /// Lo que <paramref name="view"/> muestra del artículo, con sus parámetros <paramref name="a"/> y
+        /// <paramref name="b"/>. Una lectura abierta anota la vista y su resultado, no el artículo (0.0.96): solo cuenta
+        /// como cambio que la vista dé otro resultado. La vista ha de ser una función pura de lo que hay y de sus
+        /// parámetros.
+        /// </summary>
+        public double View(ItemId item, StockView view, double a = 0, double b = 0)
+        {
+            Guard.NotNull(view, nameof(view));
+            int i = item.Index;
+            double result = view(_amount[i], a, b);
+            if (_reads != null) View(i, view, a, b, result);
+            return result;
+        }
 
-        public double LifetimeWasted(ItemId item) => _lifetimeWasted[item.Index];
+        public double LifetimeIn(ItemId item) => Read(item.Index, _lifetimeIn[item.Index]);
+
+        public double LifetimeOut(ItemId item) => Read(item.Index, _lifetimeOut[item.Index]);
+
+        public double LifetimeWasted(ItemId item) => Read(item.Index, _lifetimeWasted[item.Index]);
 
         /// <summary>Ingresa hasta llenar la capacidad. Devuelve lo aceptado; el resto se pierde y se contabiliza.</summary>
         public double Add(ItemId item, double amount)
@@ -185,13 +226,15 @@ namespace Retaguardia.Economy
                 _amount[i] = SafeNumber.SanitizeNonNegative(_amount[i] + accepted);
                 _secondIn[i] += accepted;
                 _lifetimeIn[i] = SafeNumber.SaturatingAdd(_lifetimeIn[i], accepted);
-                Revision++;
             }
 
             if (wasted > 0)
             {
                 _lifetimeWasted[i] = SafeNumber.SaturatingAdd(_lifetimeWasted[i], wasted);
             }
+
+            // El desperdicio también cambia lo que se muestra (0.0.96): antes no subía la revisión.
+            Changed(i);
 
             return accepted;
         }
@@ -210,7 +253,7 @@ namespace Retaguardia.Economy
             _amount[i] = SafeNumber.SanitizeNonNegative(_amount[i] - removed);
             _secondOut[i] += removed;
             _lifetimeOut[i] = SafeNumber.SaturatingAdd(_lifetimeOut[i], removed);
-            Revision++;
+            Changed(i);
             return removed;
         }
 
@@ -312,7 +355,7 @@ namespace Retaguardia.Economy
                 _amount[i] = _capacity[i];
             }
 
-            Revision++;
+            Changed(i);
             return lost;
         }
 
@@ -320,7 +363,7 @@ namespace Retaguardia.Economy
         public void SetAmount(ItemId item, double amount)
         {
             _amount[item.Index] = Math.Min(SafeNumber.SanitizeNonNegative(amount), _capacity[item.Index]);
-            Revision++;
+            Changed(item.Index);
         }
 
         /// <summary>
@@ -377,7 +420,7 @@ namespace Retaguardia.Economy
                 if (v.Count >= 6 && v[5].AsDouble() >= 0) _limit[item.Index] = SafeNumber.SanitizeNonNegative(v[5].AsDouble());
             }
 
-            Revision++;
+            ChangedAll();
         }
 
         /// <summary>Restaura totales de vida (carga de partida).</summary>
@@ -391,6 +434,7 @@ namespace Retaguardia.Economy
         /// <summary>Tasa media de entrada/salida en la ventana móvil (por segundo de simulación).</summary>
         public FlowRate Rate(ItemId item)
         {
+            Read(item.Index, 0.0);
             if (_windowFilled == 0)
             {
                 return new FlowRate(0, 0);
@@ -425,6 +469,126 @@ namespace Retaguardia.Economy
             {
                 _windowFilled++;
             }
+        }
+
+        /// <summary>
+        /// Abre una lectura (0.0.96): hasta <see cref="EndReads"/>, cada consulta de un artículo queda anotada en
+        /// <paramref name="reads"/> y en las lecturas abiertas antes. Se cierran en orden inverso.
+        /// </summary>
+        public void BeginReads(StockReads reads)
+        {
+            Guard.NotNull(reads, nameof(reads));
+            if (reads.Open != null) throw new InvalidOperationException("La lectura ya está abierta.");
+            reads.Clear(_amount.Length);
+            reads.Open = this;
+            reads.Outer = _reads;
+            _reads = reads;
+        }
+
+        /// <summary>Cierra la última lectura abierta y guarda la revisión con la que se leyó.</summary>
+        public void EndReads(StockReads reads)
+        {
+            Guard.NotNull(reads, nameof(reads));
+            if (!ReferenceEquals(_reads, reads)) throw new InvalidOperationException("Las lecturas se cierran en orden inverso.");
+            _reads = reads.Outer;
+            reads.Outer = null;
+            reads.Open = null;
+            reads.Source = this;
+            reads.Revision = Revision;
+        }
+
+        /// <summary>
+        /// Verdadero si alguno de los artículos leídos ha cambiado desde que se cerró la lectura, alguna comprobación
+        /// daría ahora otro resultado, o la lectura no se hizo en estas existencias. No anota nada.
+        /// </summary>
+        public bool ChangedSince(StockReads reads)
+        {
+            Guard.NotNull(reads, nameof(reads));
+            if (!ReferenceEquals(reads.Source, this)) return true;
+            for (int i = 0; i < reads.Count; i++)
+            {
+                if (_itemRevision[reads[i]] > reads.Revision) return true;
+            }
+
+            for (int k = 0; k < reads.CheckCount; k++)
+            {
+                int i = reads.CheckAt(k);
+                if (reads.IsMarked(i)) continue;
+
+                // La misma cuenta que Has: lo que había sigue habiendo y lo que faltaba sigue faltando.
+                double have = _amount[i] + SafeNumber.Epsilon;
+                if (!(have >= reads.AtLeast(i)) || !(have < reads.Below(i))) return true;
+            }
+
+            for (int k = 0; k < reads.ViewCount; k++)
+            {
+                int i = reads.ViewItem(k);
+                if (reads.IsMarked(i)) continue;
+                double now = reads.ViewOf(k)(_amount[i], reads.ViewA(k), reads.ViewB(k));
+                if (BitConverter.DoubleToInt64Bits(now) != BitConverter.DoubleToInt64Bits(reads.ViewResult(k))) return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Anota en las lecturas abiertas los artículos de una lectura anterior: un panel que no recompone dentro de
+        /// otro sigue mostrando lo que leyó, y el de fuera depende de ello.
+        /// </summary>
+        public void Replay(StockReads reads)
+        {
+            Guard.NotNull(reads, nameof(reads));
+            if (_reads == null || !ReferenceEquals(reads.Source, this)) return;
+            for (int i = 0; i < reads.Count; i++) Mark(reads[i]);
+            for (int k = 0; k < reads.CheckCount; k++)
+            {
+                int i = reads.CheckAt(k);
+                for (StockReads r = _reads; r != null; r = r.Outer) r.Merge(i, reads.AtLeast(i), reads.Below(i));
+            }
+
+            for (int k = 0; k < reads.ViewCount; k++)
+            {
+                View(reads.ViewItem(k), reads.ViewOf(k), reads.ViewA(k), reads.ViewB(k), reads.ViewResult(k));
+            }
+        }
+
+        private double Read(int index, double value)
+        {
+            if (_reads != null) Mark(index);
+            return value;
+        }
+
+        private bool Read(int index, bool value)
+        {
+            if (_reads != null) Mark(index);
+            return value;
+        }
+
+        private void Mark(int index)
+        {
+            for (StockReads r = _reads; r != null; r = r.Outer) r.Mark(index);
+        }
+
+        private void Check(int index, double amount, bool reached)
+        {
+            for (StockReads r = _reads; r != null; r = r.Outer) r.Check(index, amount, reached);
+        }
+
+        private void View(int index, StockView view, double a, double b, double result)
+        {
+            for (StockReads r = _reads; r != null; r = r.Outer) r.View(index, view, a, b, result);
+        }
+
+        private void Changed(int index)
+        {
+            Revision++;
+            _itemRevision[index] = Revision;
+        }
+
+        private void ChangedAll()
+        {
+            Revision++;
+            for (int i = 0; i < _itemRevision.Length; i++) _itemRevision[i] = Revision;
         }
 
         public void WriteStateHash(StateHasher hasher)

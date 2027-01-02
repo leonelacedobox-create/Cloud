@@ -322,11 +322,138 @@ namespace Retaguardia.Tests
                 model.Refresh(game);
                 Assert.AreSame(spend, line.SpendText, "Sin disparos nuevos el texto no se recompone.");
                 ammo.Engage(ec, hmg.Post, mass, 17, false, new StringBuilder());
+                // El frente recompone en el minuto o por una orden (0.0.96): lo disparado fuera de un ciclo se ve al pasar el minuto.
+                game.Step(game.Config.TicksPerSecond);
                 model.Refresh(game);
                 Assert.AreNotSame(spend, line.SpendText);
                 GarrisonFormRow form = model.Garrison.Forms.First(f => f.Id == "sqd.mortar");
                 StringAssert.StartsWith("EMPLEO: ", form.RoleText);
                 Assert.AreEqual(string.Empty, model.Garrison.Forms.First(f => f.Id == "sqd.rifle").RoleText);
+            }
+            finally
+            {
+                game.Dispose();
+            }
+        }
+
+        [Test]
+        public void TheSpendOfEachHeavySquadWritesAsTheConcatenationAndKeepsItsString()
+        {
+            // 0.0.96: el gasto de campaña de cada escuadra pesada se compone en el búfer del panel. En cada sector, mientras
+            // se dispara contra masas de distintos tamaños, dice lo mismo que la concatenación de la base, y lo que dice lo
+            // mismo (otro sector sin escuadras ni disparos, o un refresco sin cambios) es la misma cadena.
+            GameManager game = GameComposition.CreateGame(TestGames.Config());
+            try
+            {
+                game.Start();
+                game.Context.Modifiers.SetSource("test.threat", new[] { new StatModifier(StatKeys.CombatThreat, ModifierKind.Multiply, 0) });
+                UnlockState unlocks = game.Context.Services.Get<UnlockState>();
+                unlocks.GrantSilently(RouteNetworkState.Unlock);
+                unlocks.GrantSilently(PerimeterState.Unlock);
+                AmmunitionState ammo = game.Context.Services.Get<AmmunitionState>();
+                for (int i = 0; i < 5 && !ammo.Active; i++) game.Step(60L * game.Config.TicksPerSecond);
+                Assert.IsTrue(ammo.Active);
+                PerimeterState perimeter = game.Context.Services.Get<PerimeterState>();
+                ArmamentAppraisal appraisal = game.Context.Services.Get<ArmamentAppraisal>();
+                InfectedDefinition mass = game.Context.Services.Get<GameCatalog>().InfectedOf(InfectedKind.Mass);
+                var model = new PerimeterModel();
+                var previous = new string[appraisal.Rows.Count];
+                var counts = new System.Collections.Generic.HashSet<int>();
+                int checks = 0, kept = 0, changed = 0, formed = 0;
+                long most = 0;
+                int[] sizes = { 3, 17, 40, 120, 600 };
+                void CheckAll(string when)
+                {
+                    foreach (FrontSector s in perimeter.Sectors) CheckSector(s, when);
+                }
+
+                void CheckSector(FrontSector s, string when)
+                {
+                    {
+                        model.Select(s.Sector.Id);
+                        for (int pass = 0; pass < 2; pass++)
+                        {
+                            model.Refresh(game);
+                            AmmunitionPanel panel = model.Ammunition;
+                            Assert.AreEqual(appraisal.Rows.Count, panel.Armament.Count);
+                            for (int i = 0; i < panel.Armament.Count; i++)
+                            {
+                                SquadDefinition d = appraisal.Rows[i].Squad;
+                                int squads = s.Squads.Count(q => q.Definition == d);
+                                AmmoCaliber c = ammo.Of(d.Caliber);
+                                long fired = c != null ? c.FiredIn(s) : 0;
+                                string expected = "EN EL SECTOR: " + (squads == 0 ? "NINGUNA" : squads + (squads == 1 ? " ESCUADRA" : " ESCUADRAS")) + " · DESDE EL ENLACE "
+                                    + AmmunitionState.Num(fired) + " DISPAROS DE " + d.Caliber.ShortName + ", " + AmmunitionState.Num(fired * appraisal.Rows[i].MinutesPerRound) + " MIN DE MÁQUINA";
+                                string at = when + " · " + s.Sector.Id + " · " + d.Id + " · pasada " + pass;
+                                string now = panel.Armament[i].SpendText;
+                                Assert.AreEqual(expected, now, at);
+                                Assert.AreEqual(squads > 0, panel.Armament[i].InSector, at);
+                                if (previous[i] != null && previous[i] == now)
+                                {
+                                    Assert.AreSame(previous[i], now, at + ": dice lo mismo y es otra cadena");
+                                    kept++;
+                                }
+                                else if (previous[i] != null) changed++;
+
+                                previous[i] = now;
+                                counts.Add(squads);
+                                most = Math.Max(most, fired);
+                                checks++;
+                            }
+                        }
+                    }
+                }
+
+                for (int round = 0; round < 24; round++)
+                {
+                    CheckAll("vuelta " + round);
+                    if (round == 8)
+                    {
+                        // Otra escuadra pesada del mismo tipo en un sector que ya tiene una: «2 ESCUADRAS».
+                        EconomyState eco = game.Context.Services.Get<EconomyState>();
+                        foreach (string key in new[] { ItemKeys.Scrap, ItemKeys.SpareParts })
+                        {
+                            ItemId item = eco.Catalog.Require(key);
+                            eco.Base.SetCapacity(item, 1e7);
+                            eco.Base.SetAmount(item, 5000);
+                        }
+
+                        foreach (FrontSector s in perimeter.Sectors)
+                        {
+                            foreach (ArmamentRow row in appraisal.Rows)
+                            {
+                                if (s.Squads.Count(q => q.Definition == row.Squad) != 1) continue;
+                                CheckSector(s, "antes de formar");
+                                var form = new FormSquadCommand(s.Sector.Id, row.Squad.Id);
+                                game.Enqueue(form);
+                                game.Step(1);
+                                if (form.Result == GarrisonResult.Done) formed++;
+
+                                // El mismo sector sin disparos de por medio: solo cambia el número de escuadras.
+                                CheckSector(s, "tras formar");
+                            }
+                        }
+                    }
+
+                    // Cada escuadra pesada tira contra una masa en su acceso; el frente lo ve al pasar el minuto.
+                    foreach (FrontSector s in perimeter.Sectors)
+                    {
+                        foreach (Squad q in s.Squads.Where(q => q.Definition.WeaponTeam && q.Post != null).ToArray())
+                        {
+                            ammo.Engage(s, q.Post, mass, sizes[(round + s.Index) % sizes.Length], round % 3 == 0, new StringBuilder());
+                        }
+                    }
+
+                    game.Step(game.Config.TicksPerSecond);
+                }
+
+                Assert.Greater(checks, 500, "Textos comprobados.");
+                Assert.Greater(formed, 0, "Escuadras pesadas formadas junto a otra del mismo tipo.");
+                Assert.IsTrue(counts.Contains(0) && counts.Contains(1) && counts.Contains(2), "Sectores sin escuadras, con una y con dos.");
+                Assert.GreaterOrEqual(most, 1000, "Disparos con separador de millares.");
+                Assert.Greater(changed, 50, "Textos que cambian.");
+                Assert.Greater(kept, 100, "Textos que dicen lo mismo.");
+                TestContext.WriteLine($"GASTO: {checks} textos · {kept} conservados · {changed} cambiados · hasta {most} disparos · {formed} formadas · escuadras {string.Join(",", counts.OrderBy(n => n))}");
             }
             finally
             {

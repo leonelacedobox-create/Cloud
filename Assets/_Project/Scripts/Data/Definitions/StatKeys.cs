@@ -236,24 +236,32 @@ namespace Retaguardia.Data.Definitions
         /// <summary>Vigilancia de los accesos de un sector, multiplicativa (0.0.67: información de la Sección de Reconocimiento).</summary>
         public static string SectorWatch(string sectorId) => "combat.watch." + sectorId;
 
-        /// <summary>Clave de capacidad de una familia de almacenamiento; precalculada (0.0.91): el refresco de capacidades no asigna.</summary>
+        /// <summary>
+        /// Capacidad de almacenamiento de una familia ("storage.cap.bulk"). Las claves de las familias
+        /// declaradas se componen una sola vez (0.0.96): la economía las pide para cada artículo del
+        /// catálogo al cambiar los modificadores.
+        /// </summary>
         public static string StorageCapacity(StorageClass storageClass)
         {
             int i = (int)storageClass;
-            string[] keys = _storageKeys;
-            if (keys != null && i >= 0 && i < keys.Length) return keys[i];
-            return StoragePrefix + storageClass.ToString().ToLowerInvariant();
+            return i >= 0 && i < StorageCapacityKeys.Length && StorageCapacityKeys[i] != null ? StorageCapacityKeys[i] : ComposeStorageCapacity(storageClass);
         }
 
-        private static readonly string[] _storageKeys = BuildStorageKeys();
+        private static readonly string[] StorageCapacityKeys = BuildStorageCapacityKeys();
 
-        private static string[] BuildStorageKeys()
+        private static string ComposeStorageCapacity(StorageClass storageClass) => StoragePrefix + storageClass.ToString().ToLowerInvariant();
+
+        private static string[] BuildStorageCapacityKeys()
         {
             Array values = Enum.GetValues(typeof(StorageClass));
             int max = -1;
             foreach (object v in values) max = Math.Max(max, (int)v);
             var keys = new string[max + 1];
-            for (int i = 0; i < keys.Length; i++) keys[i] = StoragePrefix + ((StorageClass)i).ToString().ToLowerInvariant();
+            foreach (object v in values)
+            {
+                if ((int)v >= 0) keys[(int)v] = ComposeStorageCapacity((StorageClass)v);
+            }
+
             return keys;
         }
 

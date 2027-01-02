@@ -412,6 +412,362 @@ namespace Retaguardia.Tests
             Assert.AreEqual(1.25, _game.Context.Modifiers.Factor(StatKeys.FortificationRepair), 1e-12);
         }
 
+        /// <summary>
+        /// 0.0.96: los partes del mando del perímetro dicen palabra por palabra lo que decía su concatenación. En casi cuatro
+        /// días (la trinchera y los proyectores del parque, la amenaza multiplicada por 6 durante 16 h, un día de calma, la
+        /// amenaza por 3 durante un día y otro de calma) salen el enlace, el material recibido, las dos clases de posición
+        /// construida, reparaciones, posiciones a menos de la mitad e inutilizadas, la solidez perdida y recuperada,
+        /// contactos a corta distancia con bajas y sin ellas, uno a distancia con bajas, infiltraciones con el control del
+        /// interior, oleadas de horda, las alertas de las escuadras y los partes de situación, el último con un sector en
+        /// postura reforzada y otro en máxima: los tres primeros de cada clase, el primero y el último de situación, y
+        /// cuántos hay de cada una.
+        /// </summary>
+        [Test]
+        public void ThePerimetersPartsSayWordForWordWhatTheirConcatenationSaid()
+        {
+            var sink = new ListLogSink();
+            _game.Log.AddSink(sink);
+            Link();
+            SetAmount(ItemKeys.Scrap, 200);
+            SetAmount("cmp.pallet", 20);
+            SetAmount(ItemKeys.SpareParts, 20);
+            SetAmount(ItemKeys.Fuel, 60);
+            Run(new OrderFortificationCommand(ParkTrench));
+            Run(new OrderFortificationCommand(ParkLight));
+            Until(() => HcSector.Find(ParkTrench).Built && HcSector.Find(ParkLight).Built, 60 * 60, "Trinchera y proyectores.");
+            Run(new SetAutoReplaceCommand(false));
+            Threat(6);
+            Minutes(16 * 60);
+            Threat(1);
+            Minutes(24 * 60);
+            Threat(3);
+            Minutes(24 * 60);
+            Threat(1);
+            Minutes(24 * 60);
+            Assert.AreEqual(PerimeterResult.Done, Run(new SetSectorPostureCommand(Hc, SectorPosture.Reinforced)).Result);
+            Assert.AreEqual(PerimeterResult.Done, Run(new SetSectorPostureCommand(_perimeter.Sectors.First(x => x.Callsign == "CE").Sector.Id, SectorPosture.Maximum)).Result);
+            Minutes(12 * 60);
+
+            var counts = new System.Collections.Generic.SortedDictionary<string, int>(StringComparer.Ordinal);
+            var said = new System.Collections.Generic.List<string>();
+            string sitrep = null;
+            foreach (LogEntry e in sink.Entries.Where(e => e.Origin == PerimeterState.Callsign))
+            {
+                string kind = ReportKind(e.Message);
+                if (kind == null) continue;
+                counts[kind] = counts.TryGetValue(kind, out int n) ? n + 1 : 1;
+                if (kind == "SITUACIÓN") sitrep = e.Precedence + " · " + e.Message;
+                if (counts[kind] <= (kind == "SITUACIÓN" ? 1 : 3)) said.Add(e.Precedence + " · " + e.Message);
+            }
+
+            said.Add(sitrep);
+
+            Assert.AreEqual("ALERTA=14 CONSTRUIDA=2 CORTA=121 CORTA CON BAJAS=58 DISTANCIA CON BAJAS=1 ENLACE=1 HORDA=7 INFILTRACIÓN=24 INUTILIZADA=6 MATERIAL=2 MITAD=16 "
+                + "REPARADA=12 SITUACIÓN=9 SOLIDEZ PERDIDA=4 SOLIDEZ RECUPERADA=2",
+                string.Join(" ", counts.Select(kv => kv.Key + "=" + kv.Value)));
+            CollectionAssert.AreEqual(new[]
+            {
+                "Routine · ENLACE ESTABLECIDO CON LAS GUARNICIONES DEL PERÍMETRO: 6 SECTORES, 5550 M DE FRENTE, 20 ACCESOS, 32 DE 44 POSICIONES CONSTRUIDAS. SECTOR "
+                    + "MÁS DÉBIL: HC (SOLIDEZ 28 %, PARQUE DEL PABELLÓN ESTE 0 %). LOS ZAPADORES DE CADA SECTOR REPARAN LAS POSICIONES POR DEBAJO DEL 70 %.",
+                "Routine · HC: MATERIAL PARA TRINCHERA DEL PARQUE RECIBIDO EN EL SECTOR.",
+                "Routine · HC: MATERIAL PARA PROYECTORES DEL PATIO RECIBIDO EN EL SECTOR.",
+                "Routine · PN: CONTACTO A CORTA DISTANCIA EN TABLERO DEL PUENTE. GRUPO DE 5 CORREDORES ABATIDO. DAÑOS: BARRICADA DEL TABLERO 99 %, BÚNKER DEL ESTRIBO "
+                    + "NORTE 100 %.",
+                "Priority · CE: CONTACTO A CORTA DISTANCIA EN PUERTA DE LA ESCLUSA. MASA DE 19 CAMINANTES ABATIDO. DAÑOS: BÚNKER DE LA ESCLUSA 96 %. BAJAS: CBO. "
+                    + "CRESPO MOYA, J. (JEFE DE EQUIPO DE ACC-3/CE) MUERTO.",
+                "Priority · CE: ACC-3/CE: CBO. DOMÍNGUEZ MENDOZA, T. ASUME EL MANDO ACCIDENTAL SIN DEJAR SU PUESTO.",
+                "Routine · HC: POSICIÓN CONSTRUIDA: TRINCHERA DEL PARQUE. SOLIDEZ DE PARQUE DEL PABELLÓN ESTE 0 % › 0 %; DEL SECTOR 27 % › 27 %.",
+                "Routine · PARTE DE SITUACIÓN DEL PERÍMETRO: PN 41 % · DF 33 % · HC 27 % · ZI 40 % · AD 32 % · CE 45 %. EN 12 H: 10 CONTACTOS, 2 A CORTA DISTANCIA, "
+                    + "105 INFECTADOS ABATIDOS. ACCESO MÁS DÉBIL: HC · PARQUE DEL PABELLÓN ESTE (0 %). POSICIONES: 33 DE 44 CONSTRUIDAS; 1 OBRA EN CURSO. GUARNICIÓN: 152 DE "
+                    + "152 HOMBRES EN POSICIÓN, 0 PLAZAS SIN CUBRIR, 0 EN EL PUESTO DE SOCORRO; RESERVA 11. BAJAS DESDE EL ENLACE: 1 MUERTOS, 0 HERIDOS. AMENAZA: FASE 1 DE "
+                    + "5 (AMENAZA DISPERSA). MUNICIÓN: TODAS LAS ESCUADRAS CON MUNICIÓN NORMAL; GASTO 24 H: 9MM 42, 5.56 4 810, 7.62 6 228, 12.7 1 061, AT 4, MRT 7. ESTADO "
+                    + "DE LOS SECTORES: PN VERDE 99 % · DF VERDE 93 % · HC VERDE 88 % · ZI VERDE 99 % · AD VERDE 92 % · CE VERDE 99 %. TIEMPO RESTANTE DE COMBATE: PN SIN "
+                    + "LÍMITE, DF SIN LÍMITE, HC SIN LÍMITE, ZI SIN LÍMITE, AD SIN LÍMITE, CE SIN LÍMITE. FATIGA DE LA GUARNICIÓN: 26 EN POSICIÓN OPERATIVAS O MEJOR, 0 "
+                    + "CANSADAS, 0 AGOTADAS, 0 EXTENUADAS; 0 EN DESCANSO. ROTACIÓN AUTOMÁTICA EN 0 SECTORES. SECTORES SOSTENIDOS: PN ESTABLECIDO 75 % · DF ESTABLECIDO 75 % "
+                    + "· HC ESTABLECIDO 75 % · ZI ESTABLECIDO 75 % · AD ESTABLECIDO 75 % · CE ESTABLECIDO 75 %. BONIFICACIÓN MEDIA 75 %; DESDE EL ENLACE 98 KG DE CHATARRA "
+                    + "DE ZI. ALERTAS: SIN ALERTAS ABIERTAS. JEFATURA DE OPERACIONES: FRENTE ESTABLE (ÍNDICE 1), AD EL MÁS COMPROMETIDO (2), 5 PROPUESTAS PENDIENTES.",
+                "Routine · ZI: CONTACTO A CORTA DISTANCIA EN NAVES DEL POLÍGONO SUR. GRUPO DE 9 CAMINANTES ABATIDO. DAÑOS: ALAMBRADA DEL POLÍGONO 91 %, TRINCHERA DE "
+                    + "LAS NAVES 97 %.",
+                "Routine · ZI: CONTACTO A CORTA DISTANCIA EN PUERTA PRINCIPAL. GRUPO DE 10 CAMINANTES ABATIDO. DAÑOS: BARRICADA DE CONTENEDORES 96 %, BÚNKER DE LA "
+                    + "PUERTA PRINCIPAL 99 %.",
+                "Routine · CE: CONTACTO A CORTA DISTANCIA EN TRAMO NORTE DESCUBIERTO. MASA DE 21 CAMINANTES ABATIDO. DAÑOS: ALAMBRADA DEL TRAMO NORTE 65 %. BAJAS: "
+                    + "SDO. 1.º IBÁÑEZ ARROYO, M. (FUSILERO DE FUS-4/CE) HERIDO GRAVE, EVACUADO A RETAGUARDIA.",
+                "Priority · PN: CONTACTO A CORTA DISTANCIA EN TABLERO DEL PUENTE. MASA DE 16 CAMINANTES ABATIDO. DAÑOS: BARRICADA DEL TABLERO 90 %, BÚNKER DEL ESTRIBO "
+                    + "NORTE 98 %, TORRE DEL PILÓN CENTRAL 99 %. BAJAS: CBO. 1.º CAMPOS GALLEGO, E. (TIRADOR DE AMP-1/PN) MUERTO.",
+                "Routine · HC: POSICIÓN CONSTRUIDA: PROYECTORES DEL PATIO. VIGILANCIA DE PARQUE DEL PABELLÓN ESTE 56 % DE DÍA Y 44 % DE NOCHE.",
+                "Priority · ZI: PARAPETO DEL PUENTE DEL CANAL, POR DEBAJO DE LA MITAD DE SU INTEGRIDAD (49 %).",
+                "Priority · AD: ALAMBRADA DE LA VALLA OESTE, POR DEBAJO DE LA MITAD DE SU INTEGRIDAD (35 %).",
+                "Priority · HC: INFILTRACIÓN POR PARQUE DEL PABELLÓN ESTE, ACCESO SIN GUARNECER. MASA DE 16 CAMINANTES ABATIDO EN EL INTERIOR DEL SECTOR. DAÑOS: "
+                    + "PARAPETO DE URGENCIAS 96 %, NIDO DEL PABELLÓN A 93 %, TRINCHERA DEL PARQUE 99 %. BAJAS: SDO. 1.º IGLESIAS RAMÍREZ, E. (CARGADOR DE AMT-2/HC) HERIDO "
+                    + "GRAVE, EVACUADO A RETAGUARDIA. CONTROL DEL INTERIOR 84 % (−16 %).",
+                "Priority · HC: SOLIDEZ 18 %, POR DEBAJO DEL MÍNIMO. EXPUESTOS EL FLANCO DERECHO DE DF Y EL IZQUIERDO DE CE: MÁS PRESIÓN SOBRE LOS ACCESOS DE ESE "
+                    + "LADO. ACCESO MÁS DÉBIL: PARQUE DEL PABELLÓN ESTE (0 %).",
+                "Priority · AD: SOLIDEZ 20 %, POR DEBAJO DEL MÍNIMO. EXPUESTOS EL FLANCO DERECHO DE ZI Y EL IZQUIERDO DE PN: MÁS PRESIÓN SOBRE LOS ACCESOS DE ESE "
+                    + "LADO. ACCESO MÁS DÉBIL: HANGARES DEL ESTE (13 %).",
+                "Priority · DF: FUS-2/DF: CBO. ROMERO REYES, F. ASUME EL MANDO DE LA ESCUADRA.",
+                "Priority · HC: INFILTRACIÓN POR PARQUE DEL PABELLÓN ESTE, ACCESO SIN GUARNECER. GRUPO DE 5 CAMINANTES ABATIDO EN EL INTERIOR DEL SECTOR. DAÑOS: "
+                    + "PARAPETO DE URGENCIAS 95 %, NIDO DEL PABELLÓN A 89 %, TRINCHERA DEL PARQUE 98 %. CONTROL DEL INTERIOR 95 % (−5 %).",
+                "Priority · HC: AMT-2/HC: SIN TIRADOR NI CARGADOR. AMETRALLADORA MEDIA 7.62 SOBRE TRÍPODE A FUEGO DISCONTINUO.",
+                "Routine · ZI: POSICIÓN REPARADA: ALAMBRADA DEL POLÍGONO (226 PUNTOS DE INTEGRIDAD).",
+                "Priority · AD: PARAPETO DE LOS HANGARES, POR DEBAJO DE LA MITAD DE SU INTEGRIDAD (47 %).",
+                "Priority · HC: INFILTRACIÓN POR PARQUE DEL PABELLÓN ESTE, ACCESO SIN GUARNECER. GRUPO DE 7 CORREDORES ABATIDO EN EL INTERIOR DEL SECTOR. DAÑOS: "
+                    + "PARAPETO DE URGENCIAS 92 %, NIDO DEL PABELLÓN A 65 %, TRINCHERA DEL PARQUE 96 %. BAJAS: SDO. 1.º MARTÍN CARRASCO, P. (FUSILERO DE FUS-1/HC) HERIDO "
+                    + "GRAVE, EVACUADO A RETAGUARDIA. CONTROL DEL INTERIOR 90 % (−10 %).",
+                "Routine · ZI: POSICIÓN REPARADA: PARAPETO DEL PUENTE DEL CANAL (357 PUNTOS DE INTEGRIDAD).",
+                "Routine · HC: POSICIÓN REPARADA: REJA DEL COLECTOR (283 PUNTOS DE INTEGRIDAD).",
+                "Routine · AD: SOLIDEZ RECUPERADA (24 %). FLANCOS DE ZI Y PN CUBIERTOS.",
+                "Priority · AD: POSICIÓN INUTILIZADA: PARAPETO DE LOS HANGARES. HANGARES DEL ESTE PIERDE UNA POSICIÓN DE TIRO. LOS ZAPADORES LA REPARAN EN CUANTO "
+                    + "QUEDEN LIBRES.",
+                "Priority · AD: SOLIDEZ 15 %, POR DEBAJO DEL MÍNIMO. EXPUESTOS EL FLANCO DERECHO DE ZI Y EL IZQUIERDO DE PN: MÁS PRESIÓN SOBRE LOS ACCESOS DE ESE "
+                    + "LADO. ACCESO MÁS DÉBIL: CABECERA SUR DE LA PISTA (7 %).",
+                "Priority · HC: POSICIÓN INUTILIZADA: PARAPETO DE URGENCIAS. AVENIDA DE URGENCIAS PIERDE UNA POSICIÓN DE TIRO. LOS ZAPADORES LA REPARAN EN CUANTO "
+                    + "QUEDEN LIBRES.",
+                "Priority · ZI: POSICIÓN INUTILIZADA: PARAPETO DEL PUENTE DEL CANAL. CANAL DE DESAGÜE PIERDE UNA POSICIÓN DE TIRO. LOS ZAPADORES LA REPARAN EN CUANTO "
+                    + "QUEDEN LIBRES.",
+                "Routine · AD: CONTACTO EN HANGARES DEL ESTE. MASA DE 39 INFECTADOS ABATIDO. DAÑOS: PARAPETO DE LOS HANGARES 55 %. BAJAS: SDO. 1.º NÚÑEZ SÁEZ, J. "
+                    + "(FUSILERO DE FUS-4/AD) HERIDO GRAVE, EVACUADO A RETAGUARDIA.",
+                "Routine · CE: HORDA, OLEADA 1. CONTACTO EN LIENZO DEL MURO DE CONTENCIÓN. MASA DE 25 INFECTADOS ABATIDO. DAÑOS: MURO DE CONTENCIÓN 73 %, TRINCHERA "
+                    + "DEL CAMINO DE RONDA 78 %.",
+                "Routine · CE: HORDA, OLEADA 1. CONTACTO EN LIENZO DEL MURO DE CONTENCIÓN. GRUPO DE 5 CAMINANTES ABATIDO. DAÑOS: MURO DE CONTENCIÓN 73 %, TRINCHERA "
+                    + "DEL CAMINO DE RONDA 78 %.",
+                "Routine · CE: HORDA, OLEADA 2. CONTACTO EN LIENZO DEL MURO DE CONTENCIÓN. MASA DE 15 INFECTADOS ABATIDO. DAÑOS: MURO DE CONTENCIÓN 72 %, TRINCHERA "
+                    + "DEL CAMINO DE RONDA 79 %.",
+                "Routine · CE: SOLIDEZ RECUPERADA (24 %). FLANCOS DE HC Y ZI CUBIERTOS.",
+                "Routine · PARTE DE SITUACIÓN DEL PERÍMETRO: PN 39 % · DF 25 % · HC 7 % (REFORZADA) · ZI 33 % · AD 0 % · CE 24 % (MÁXIMA). EN 12 H: 4 CONTACTOS, 3 A "
+                    + "CORTA DISTANCIA, 36 INFECTADOS ABATIDOS. ACCESO MÁS DÉBIL: HC · MANZANAS DEL ENSANCHE (0 %). POSICIONES: 34 DE 44 CONSTRUIDAS, 5 INUTILIZADAS; 10 "
+                    + "OBRAS EN CURSO. GUARNICIÓN: 85 DE 130 HOMBRES EN POSICIÓN, 43 PLAZAS SIN CUBRIR, 21 EN EL PUESTO DE SOCORRO; RESERVA 31. BAJAS DESDE EL ENLACE: 16 "
+                    + "MUERTOS, 58 HERIDOS. AMENAZA: FASE 2 DE 5 (GRUPOS EN APROXIMACIÓN); PRÓXIMA NOCHE DE HORDA ESTIMADA: DENTRO DE 3 DÍAS. MUNICIÓN: TODAS LAS ESCUADRAS "
+                    + "CON MUNICIÓN NORMAL; GASTO 24 H: 9MM 126, 5.56 11 108, 7.62 9 025, 12.7 816, AT 5, MRT 40. ESTADO DE LOS SECTORES: PN VERDE 95 % · DF VERDE 78 % · HC "
+                    + "ÁMBAR 47 %, CONTROL 55 % · ZI VERDE 87 % · AD CAÍDO · CE ÁMBAR 74 %. SECTORES CAÍDOS: AD, 201 INFECTADOS, SIN OPERACIÓN DE RECAPTURA. TIEMPO RESTANTE "
+                    + "DE COMBATE: PN SIN LÍMITE, DF SIN LÍMITE, HC SIN LÍMITE, ZI SIN LÍMITE, CE SIN LÍMITE. FATIGA DE LA GUARNICIÓN: 14 EN POSICIÓN OPERATIVAS O MEJOR, 3 "
+                    + "CANSADAS, 2 AGOTADAS, 3 EXTENUADAS; 0 EN DESCANSO. DESDE EL ENLACE 0 RELEVOS, 0 DESCANSOS Y 3 BAJAS POR AGOTAMIENTO. ROTACIÓN AUTOMÁTICA EN 0 "
+                    + "SECTORES. SECTORES SOSTENIDOS: PN CONSOLIDADO 100 % · DF CONSOLIDADO 100 % · HC CONSOLIDADO 70 % · ZI CONSOLIDADO 100 % · AD CAÍDO · CE CONSOLIDADO "
+                    + "70 %. BONIFICACIÓN MEDIA 73 %; DESDE EL ENLACE 340 KG DE CHATARRA DE ZI Y 5 VIDAS SALVADAS POR LA ATENCIÓN SANITARIA; 1 BONIFICACIÓN PERDIDA POR "
+                    + "CAÍDA. ALERTAS: 5 ABIERTAS (Z 3, P 2), 5 SIN ACUSE DE RECIBO. JEFATURA DE OPERACIONES: FRENTE DESBORDADO (ÍNDICE 73), AD EL MÁS COMPROMETIDO (100), "
+                    + "12 PROPUESTAS PENDIENTES.",
+            }, said);
+        }
+
+        /// <summary>
+        /// 0.0.96: la alambrada de la ribera oeste de PN, ordenada y construida, dice palabra por palabra como su
+        /// concatenación la orden, el material recibido y cuánto sube la solidez del acceso y la del sector.
+        /// </summary>
+        [Test]
+        public void AnObstacleBuiltSaysHowMuchItRaisesItsApproachAndSectorWordForWord()
+        {
+            var sink = new ListLogSink();
+            _game.Log.AddSink(sink);
+            Link();
+            SetAmount(ItemKeys.Scrap, 200);
+            SetAmount("cmp.pallet", 20);
+            SetAmount(ItemKeys.Fuel, 60);
+            FrontSector pn = _perimeter.Sectors.First(x => x.Callsign == "PN");
+            Run(new OrderFortificationCommand("pos.pn.wire_w"));
+            Until(() => pn.Find("pos.pn.wire_w").Built, 60 * 60, "Alambrada de la ribera oeste.");
+            CollectionAssert.AreEqual(new[]
+            {
+                "Routine · PN: ORDEN DE CONSTRUIR ALAMBRADA DE LA RIBERA OESTE. MATERIAL EN CAMINO DESDE BASE CENTRAL (50 KG CHATARRA), LLEGADA EN 0.6 H; 5 H DE "
+                    + "TRABAJO DE UNA SECCIÓN DE ZAPADORES.",
+                "Routine · PN: MATERIAL PARA ALAMBRADA DE LA RIBERA OESTE RECIBIDO EN EL SECTOR.",
+                "Routine · PN: POSICIÓN CONSTRUIDA: ALAMBRADA DE LA RIBERA OESTE. SOLIDEZ DE RIBERA OESTE 19 % › 35 %; DEL SECTOR 41 % › 45 %.",
+            }, sink.Entries.Where(e => e.Origin == PerimeterState.Callsign && e.Message.StartsWith("PN: ", StringComparison.Ordinal)).Select(e => e.Precedence + " · " + e.Message).ToArray());
+        }
+
+        /// <summary>
+        /// 0.0.96: con el búnker del estribo de PN inutilizado en una partida guardada, su mantenimiento suspendido y la
+        /// amenaza multiplicada por 0,1, los dos primeros partes de situación dicen palabra por palabra lo que decía su
+        /// concatenación: «1 INUTILIZADA» y, en el segundo, «1 CONTACTO».
+        /// </summary>
+        [Test]
+        public void AQuietSitrepSaysItsSingleContactWordForWord()
+        {
+            Link();
+            var storage = new MemorySaveStorage();
+            var saves = new SaveGameService(storage, new SaveOptions { ApplyOfflineProgress = false });
+            Assert.IsTrue(saves.Save(_game, SaveReason.Manual));
+            string text;
+            Assert.IsTrue(storage.TryRead("save", out text));
+            JsonObject doc = JsonReader.ParseObject(text);
+            JsonObject g = doc.GetObject("game");
+            JsonArray sectors = g.GetObject("participants").GetObject("cmb.perimeter").GetArray("sectors");
+            int edited = 0;
+            for (int i = 0; i < sectors.Count; i++)
+            {
+                JsonObject o = sectors[i].AsObject();
+                if (o.GetString("id", string.Empty) != "sec.north_bridge") continue;
+                o.Set("auto", false);
+                JsonArray positions = o.GetArray("positions");
+                for (int k = 0; k < positions.Count; k++)
+                {
+                    JsonObject po = positions[k].AsObject();
+                    if (po.GetString("id", string.Empty) != "pos.pn.bunker") continue;
+                    po.Set("integrity", 0);
+                    edited++;
+                }
+            }
+
+            Assert.AreEqual(1, edited);
+            doc.Set("checksum", SaveDocument.Checksum(g));
+            storage.Overwrite("save", JsonWriter.Write(doc));
+            LoadOutcome load = saves.Load(cfg => GameComposition.CreateGame(cfg), TestGames.Config());
+            try
+            {
+                Assert.AreEqual(LoadStatus.Loaded, load.Status, load.Error);
+                TestGames.NoUpkeep(load.Game);
+                load.Game.Context.Modifiers.SetSource("test.threat", new[] { new StatModifier(StatKeys.CombatThreat, ModifierKind.Multiply, 0.1) });
+                var sink = new ListLogSink();
+                load.Game.Log.AddSink(sink);
+                var said = new System.Collections.Generic.List<string>();
+                for (int i = 0; i < 24 * 60 && said.Count < 2; i++)
+                {
+                    int before = sink.Entries.Count;
+                    load.Game.Step(_tps);
+                    foreach (LogEntry e in sink.Entries.Skip(before))
+                        if (e.Origin == PerimeterState.Callsign && (e.Message.StartsWith("PARTE DE SITUACIÓN DEL PERÍMETRO: ", StringComparison.Ordinal) || e.Message.StartsWith("PN: ", StringComparison.Ordinal))) said.Add(e.Precedence + " · " + e.Message);
+                }
+
+                CollectionAssert.AreEqual(new[]
+                {
+                    "Routine · PARTE DE SITUACIÓN DEL PERÍMETRO: PN 32 % · DF 33 % · HC 27 % · ZI 40 % · AD 32 % · CE 45 %. EN 12 H: 2 CONTACTOS, 0 A CORTA DISTANCIA, 22 "
+                        + "INFECTADOS ABATIDOS. ACCESO MÁS DÉBIL: HC · PARQUE DEL PABELLÓN ESTE (0 %). POSICIONES: 32 DE 44 CONSTRUIDAS, 1 INUTILIZADA; 0 OBRAS EN CURSO. "
+                        + "GUARNICIÓN: 152 DE 152 HOMBRES EN POSICIÓN, 0 PLAZAS SIN CUBRIR, 0 EN EL PUESTO DE SOCORRO; RESERVA 12. BAJAS DESDE EL ENLACE: 0 MUERTOS, 0 HERIDOS. "
+                        + "AMENAZA: FASE 1 DE 5 (AMENAZA DISPERSA). MUNICIÓN: TODAS LAS ESCUADRAS CON MUNICIÓN NORMAL; GASTO 24 H: 9MM 42, 5.56 4 114, 7.62 5 748, 12.7 861, MRT "
+                        + "7. ESTADO DE LOS SECTORES: PN VERDE 86 % · DF VERDE 93 % · HC VERDE 89 % · ZI VERDE 99 % · AD VERDE 92 % · CE VERDE 99 %. TIEMPO RESTANTE DE COMBATE: "
+                        + "PN SIN LÍMITE, DF SIN LÍMITE, HC SIN LÍMITE, ZI SIN LÍMITE, AD SIN LÍMITE, CE SIN LÍMITE. FATIGA DE LA GUARNICIÓN: 26 EN POSICIÓN OPERATIVAS O MEJOR, "
+                        + "0 CANSADAS, 0 AGOTADAS, 0 EXTENUADAS; 0 EN DESCANSO. ROTACIÓN AUTOMÁTICA EN 0 SECTORES. SECTORES SOSTENIDOS: PN ESTABLECIDO 75 % · DF ESTABLECIDO 75 "
+                        + "% · HC ESTABLECIDO 75 % · ZI ESTABLECIDO 75 % · AD ESTABLECIDO 75 % · CE ESTABLECIDO 75 %. BONIFICACIÓN MEDIA 75 %; DESDE EL ENLACE 98 KG DE CHATARRA "
+                        + "DE ZI. ALERTAS: SIN ALERTAS ABIERTAS. JEFATURA DE OPERACIONES: FRENTE ESTABLE (ÍNDICE 0), 4 PROPUESTAS PENDIENTES.",
+                    "Routine · PARTE DE SITUACIÓN DEL PERÍMETRO: PN 32 % · DF 33 % · HC 27 % · ZI 40 % · AD 32 % · CE 45 %. EN 12 H: 1 CONTACTO, 0 A CORTA DISTANCIA, 20 "
+                        + "INFECTADOS ABATIDOS. ACCESO MÁS DÉBIL: HC · PARQUE DEL PABELLÓN ESTE (0 %). POSICIONES: 32 DE 44 CONSTRUIDAS, 1 INUTILIZADA; 0 OBRAS EN CURSO. "
+                        + "GUARNICIÓN: 152 DE 152 HOMBRES EN POSICIÓN, 0 PLAZAS SIN CUBRIR, 0 EN EL PUESTO DE SOCORRO; RESERVA 12. BAJAS DESDE EL ENLACE: 0 MUERTOS, 0 HERIDOS. "
+                        + "AMENAZA: FASE 1 DE 5 (AMENAZA DISPERSA). MUNICIÓN: TODAS LAS ESCUADRAS CON MUNICIÓN NORMAL; GASTO 24 H: 9MM 42, 5.56 9 826, 7.62 14 208, 12.7 2 155, "
+                        + "MRT 18. ESTADO DE LOS SECTORES: PN VERDE 86 % · DF VERDE 93 % · HC VERDE 88 % · ZI VERDE 99 % · AD VERDE 92 % · CE VERDE 99 %. TIEMPO RESTANTE DE "
+                        + "COMBATE: PN SIN LÍMITE, DF SIN LÍMITE, HC SIN LÍMITE, ZI SIN LÍMITE, AD SIN LÍMITE, CE SIN LÍMITE. FATIGA DE LA GUARNICIÓN: 26 EN POSICIÓN OPERATIVAS "
+                        + "O MEJOR, 0 CANSADAS, 0 AGOTADAS, 0 EXTENUADAS; 0 EN DESCANSO. ROTACIÓN AUTOMÁTICA EN 0 SECTORES. SECTORES SOSTENIDOS: PN ESTABLECIDO 75 % · DF "
+                        + "ESTABLECIDO 75 % · HC ESTABLECIDO 75 % · ZI ESTABLECIDO 75 % · AD ESTABLECIDO 75 % · CE ESTABLECIDO 75 %. BONIFICACIÓN MEDIA 75 %; DESDE EL ENLACE "
+                        + "206 KG DE CHATARRA DE ZI. ALERTAS: SIN ALERTAS ABIERTAS. JEFATURA DE OPERACIONES: FRENTE ESTABLE (ÍNDICE 0), 4 PROPUESTAS PENDIENTES.",
+                }, said);
+            }
+            finally
+            {
+                load.Game?.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// 0.0.96: con el mantenimiento automático de CE suspendido y la amenaza multiplicada por 6, el primer parte de
+        /// cada clase dice palabra por palabra lo que decía su concatenación: la posición de tiro y el obstáculo
+        /// inutilizados con los zapadores en marcha y con el mantenimiento suspendido, un contacto que deja una posición
+        /// fuera de servicio, otro sin daños, la infiltración por un acceso sin posiciones en servicio y el parte de
+        /// situación con una sola plaza sin cubrir.
+        /// </summary>
+        [Test]
+        public void TheDisabledPositionsSayWhatTheyLoseAndWhoRepairsThemWordForWord()
+        {
+            var sink = new ListLogSink();
+            _game.Log.AddSink(sink);
+            Link();
+            string ce = _perimeter.Sectors.First(x => x.Callsign == "CE").Sector.Id;
+            Assert.AreEqual(PerimeterResult.Done, Run(new SetAutoRepairCommand(ce, false)).Result);
+            Threat(6);
+            var seen = new System.Collections.Generic.HashSet<string>();
+            var said = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < 4 * 24 * 60 && seen.Count < 8; i++)
+            {
+                int before = sink.Entries.Count;
+                Minutes(1);
+                foreach (LogEntry e in sink.Entries.Skip(before))
+                {
+                    string m = e.Message;
+                    if (e.Origin != PerimeterState.Callsign) continue;
+                    string kind;
+                    if (m.Contains(": POSICIÓN INUTILIZADA: ")) kind = (m.Contains(" PIERDE SU OBSTÁCULO") ? "obstáculo" : m.Contains(" PIERDE SU VIGILANCIA") ? "vigilancia" : "tiro") + (m.Contains("SUSPENDIDO") ? " suspendido" : string.Empty);
+                    else if (m.StartsWith("PARTE DE SITUACIÓN DEL PERÍMETRO: ", StringComparison.Ordinal) && m.Contains(" 1 PLAZA SIN CUBRIR, ")) kind = "situación con una plaza";
+                    else if (m.Contains(", ACCESO SIN POSICIONES EN SERVICIO. ")) kind = "sin posiciones";
+                    else if (m.Contains(". DAÑOS: SIN DAÑOS")) kind = "sin daños";
+                    else if (m.Contains(". DAÑOS: ") && m.Contains(" FUERA DE SERVICIO")) kind = "fuera de servicio";
+                    else continue;
+                    if (seen.Add(kind)) said.Add(e.Precedence + " · " + m);
+                }
+            }
+
+            CollectionAssert.AreEqual(new[]
+            {
+                "Priority · ZI: POSICIÓN INUTILIZADA: PARAPETO DEL PUENTE DEL CANAL. CANAL DE DESAGÜE PIERDE UNA POSICIÓN DE TIRO. LOS ZAPADORES LA REPARAN EN CUANTO "
+                    + "QUEDEN LIBRES.",
+                "Routine · ZI: CONTACTO A CORTA DISTANCIA EN CANAL DE DESAGÜE. MASA DE 20 CAMINANTES ABATIDO. DAÑOS: PARAPETO DEL PUENTE DEL CANAL FUERA DE SERVICIO.",
+                "Priority · CE: POSICIÓN INUTILIZADA: ALAMBRADA DEL TRAMO NORTE. TRAMO NORTE DESCUBIERTO PIERDE SU OBSTÁCULO. MANTENIMIENTO AUTOMÁTICO SUSPENDIDO: "
+                    + "ORDENE SU REPARACIÓN.",
+                "Priority · CE: INFILTRACIÓN POR TRAMO NORTE DESCUBIERTO, ACCESO SIN POSICIONES EN SERVICIO. MASA DE 32 CAMINANTES ABATIDO EN EL INTERIOR DEL SECTOR. "
+                    + "DAÑOS: TRINCHERA DEL CAMINO DE RONDA 84 %, BÚNKER DE LA ESCLUSA 76 %, PARAPETO DE LA ESCOMBRERA 27 %. BAJAS: CBO. 1.º CALVO HERNÁNDEZ, S. (JEFE DE "
+                    + "EQUIPO DE FUS-4/CE) MUERTO. CONTROL DEL INTERIOR 80 % (−20 %).",
+                "Priority · CE: POSICIÓN INUTILIZADA: PARAPETO DE LA ESCOMBRERA. ESCOMBRERA SUR PIERDE UNA POSICIÓN DE TIRO. MANTENIMIENTO AUTOMÁTICO SUSPENDIDO: "
+                    + "ORDENE SU REPARACIÓN.",
+                "Priority · ZI: POSICIÓN INUTILIZADA: ALAMBRADA DEL POLÍGONO. NAVES DEL POLÍGONO SUR PIERDE SU OBSTÁCULO. LOS ZAPADORES LA REPARAN EN CUANTO QUEDEN "
+                    + "LIBRES.",
+                "Priority · PN: CONTACTO A CORTA DISTANCIA EN RIBERA OESTE. GRUPO DE 10 CAMINANTES ABATIDO. DAÑOS: SIN DAÑOS. BAJAS: SDO. 1.º CANO GUTIÉRREZ, R. "
+                    + "(FUSILERO DE FUS-3/PN) MUERTO.",
+                "Routine · PARTE DE SITUACIÓN DEL PERÍMETRO: PN 18 % · DF 0 % · HC 0 % · ZI 0 % · AD 0 % · CE 0 %. EN 12 H: 37 CONTACTOS, 19 A CORTA DISTANCIA, 321 "
+                    + "INFECTADOS ABATIDOS. ACCESO MÁS DÉBIL: DF · TRINCHERA FERROVIARIA (0 %). POSICIONES: 32 DE 44 CONSTRUIDAS, 28 INUTILIZADAS; 4 OBRAS EN CURSO. "
+                    + "GUARNICIÓN: 21 DE 22 HOMBRES EN POSICIÓN, 1 PLAZA SIN CUBRIR, 54 EN EL PUESTO DE SOCORRO; RESERVA 19. BAJAS DESDE EL ENLACE: 43 MUERTOS, 109 HERIDOS. "
+                    + "AMENAZA: FASE 2 DE 5 (GRUPOS EN APROXIMACIÓN); PRÓXIMA NOCHE DE HORDA ESTIMADA: DENTRO DE 4 DÍAS. MUNICIÓN: TODAS LAS ESCUADRAS CON MUNICIÓN NORMAL; "
+                    + "GASTO 24 H: 5.56 18 926, 7.62 13 643, 12.7 2 706. ESTADO DE LOS SECTORES: PN ÁMBAR 70 %, CONTROL 62 % · DF CAÍDO · HC CAÍDO · ZI CAÍDO · AD CAÍDO · "
+                    + "CE CAÍDO. SECTORES CAÍDOS: DF, 234 INFECTADOS, SIN OPERACIÓN DE RECAPTURA · HC, 300 INFECTADOS, SIN OPERACIÓN DE RECAPTURA · ZI, 324 INFECTADOS, SIN "
+                    + "OPERACIÓN DE RECAPTURA · AD, 360 INFECTADOS, SIN OPERACIÓN DE RECAPTURA · CE, 432 INFECTADOS, SIN OPERACIÓN DE RECAPTURA. TIEMPO RESTANTE DE COMBATE: "
+                    + "PN SIN LÍMITE. FATIGA DE LA GUARNICIÓN: 0 EN POSICIÓN OPERATIVAS O MEJOR, 0 CANSADAS, 1 AGOTADA, 3 EXTENUADAS; 0 EN DESCANSO. DESDE EL ENLACE 0 "
+                    + "RELEVOS, 0 DESCANSOS Y 39 BAJAS POR AGOTAMIENTO. ROTACIÓN AUTOMÁTICA EN 0 SECTORES. SECTORES SOSTENIDOS: PN CONSOLIDADO 70 % · DF CAÍDO · HC CAÍDO · "
+                    + "ZI CAÍDO · AD CAÍDO · CE CAÍDO. BONIFICACIÓN MEDIA 12 %; DESDE EL ENLACE 444 KG DE CHATARRA DE ZI Y 2 VIDAS SALVADAS POR LA ATENCIÓN SANITARIA; 5 "
+                    + "BONIFICACIONES PERDIDAS POR CAÍDA. ALERTAS: 8 ABIERTAS (Z 6, P 2), 8 SIN ACUSE DE RECIBO. JEFATURA DE OPERACIONES: FRENTE DESBORDADO (ÍNDICE 96), DF "
+                    + "EL MÁS COMPROMETIDO (100), 3 PROPUESTAS PENDIENTES.",
+            }, said);
+        }
+
+        /// <summary>
+        /// 0.0.96: el texto del grupo de un contacto se crea una vez por clase y tamaño: los contactos recientes del mismo
+        /// grupo guardan la misma cadena, y cada una dice lo que dice <see cref="PerimeterSystem.GroupText"/>.
+        /// </summary>
+        [Test]
+        public void ContactsOfTheSameGroupKeepOneString()
+        {
+            Link();
+            Threat(6);
+            int repeated = 0;
+            for (int hour = 0; hour < 16; hour++)
+            {
+                Minutes(60);
+                foreach (var same in _perimeter.RecentContacts.GroupBy(c => c.What))
+                {
+                    PerimeterContact first = same.First();
+                    Assert.IsTrue(same.All(c => ReferenceEquals(c.What, first.What)), same.Key);
+                    if (same.Count() > 1) repeated++;
+                }
+            }
+
+            Assert.Greater(repeated, 0, "Algún grupo se repite entre los contactos recientes.");
+            Assert.IsTrue(_perimeter.RecentContacts.All(c => c.What.StartsWith("GRUPO DE ", StringComparison.Ordinal) || c.What.StartsWith("MASA DE ", StringComparison.Ordinal)));
+        }
+
+        /// <summary>Clase de un parte del mando del perímetro, o null si lo da otro servicio con su indicativo.</summary>
+        private static string ReportKind(string m)
+        {
+            if (m.StartsWith("ENLACE ESTABLECIDO", StringComparison.Ordinal)) return "ENLACE";
+            if (m.StartsWith("PARTE DE SITUACIÓN", StringComparison.Ordinal)) return "SITUACIÓN";
+            if (m.Contains("HORDA, OLEADA")) return "HORDA";
+            if (m.Contains(": INFILTRACIÓN POR ")) return "INFILTRACIÓN";
+            if (m.Contains(": CONTACTO A CORTA DISTANCIA EN ")) return m.Contains(". BAJAS: ") ? "CORTA CON BAJAS" : "CORTA";
+            if (m.Contains(": CONTACTO EN ")) return "DISTANCIA CON BAJAS";
+            if (m.Contains(": POSICIÓN INUTILIZADA: ")) return "INUTILIZADA";
+            if (m.Contains(", POR DEBAJO DE LA MITAD DE SU INTEGRIDAD (")) return "MITAD";
+            if (m.Contains(": MATERIAL PARA ")) return "MATERIAL";
+            if (m.Contains(": POSICIÓN CONSTRUIDA: ")) return "CONSTRUIDA";
+            if (m.Contains(": POSICIÓN REPARADA: ")) return "REPARADA";
+            if (m.Contains(", POR DEBAJO DEL MÍNIMO. EXPUESTOS")) return "SOLIDEZ PERDIDA";
+            if (m.Contains(": SOLIDEZ RECUPERADA (")) return "SOLIDEZ RECUPERADA";
+            if (System.Text.RegularExpressions.Regex.IsMatch(m, "^[A-Z]{2}: [A-Z]{3}-[0-9]+/[A-Z]{2}")) return "ALERTA";
+            if (System.Text.RegularExpressions.Regex.IsMatch(m, "^[A-Z]{3}-[0-9]+/[A-Z]{2}")) return "ALERTA DE FUEGOS";
+            return null;
+        }
+
         // ---------------------------------------------------------------- Guardado
 
         [Test]
@@ -529,6 +885,64 @@ namespace Retaguardia.Tests
             Assert.IsTrue(cancel.Refunded);
             Assert.Greater(model.Contacts.Count, 0);
             StringAssert.StartsWith("DESDE EL ENLACE: ", model.SummaryText);
+        }
+
+        [Test]
+        public void FrontRefreshKeepsWhatItComposedUntilSomethingItShowsChanges()
+        {
+            var model = new PerimeterModel();
+            Link();
+            Minutes(240);
+            model.Select(Hc);
+            model.Refresh(_game);
+            string status = model.StatusText, summary = model.SummaryText, title = model.Selected.Title;
+            string cost = model.Positions.First(p => p.Id == ParkTrench).CostText;
+            int composed = model.Compositions;
+
+            // Sin ciclo ni orden de por medio: se conserva lo compuesto (los mismos textos, sin recomponer).
+            model.Refresh(_game);
+            Assert.AreEqual(composed, model.Compositions, "Sin nada nuevo, no recompone.");
+            Assert.AreSame(status, model.StatusText);
+            Assert.AreSame(summary, model.SummaryText);
+            Assert.AreSame(title, model.Selected.Title);
+            Assert.AreSame(cost, model.Positions.First(p => p.Id == ParkTrench).CostText);
+
+            // La selección recompone el detalle.
+            string other = model.Sectors.First(r => r.Id != Hc).Id;
+            model.Select(other);
+            model.Refresh(_game);
+            Assert.AreEqual(other, model.Selected.Id);
+            model.Select(Hc);
+            model.Refresh(_game);
+            Assert.AreEqual(Hc, model.Selected.Id);
+
+            // Las existencias de la base central cambian entre minutos: el material que falta para la obra.
+            SetAmount(ItemKeys.Scrap, 0);
+            model.Refresh(_game);
+            StringAssert.StartsWith("FALTA EN BASE CENTRAL", model.Positions.First(p => p.Id == ParkTrench).OrderBlock);
+
+            // Una orden ejecutada en un ciclo entre minutos: la postura del sector.
+            Assert.AreNotEqual(0, (_game.CurrentTick + 1) % _tps, "El ciclo de la orden no es de minuto.");
+            SetSectorPostureCommand posture = PerimeterModel.SetPosture(_game, model.Selected, SectorPosture.Reinforced);
+            _game.Step(1);
+            Assert.AreEqual(PerimeterResult.Done, posture.Result);
+            model.Refresh(_game);
+            Assert.AreEqual("ALERTA REFORZADA", model.Selected.PostureText);
+
+            // El minuto recompone; desde la 0.0.96, lo que dice lo mismo conserva su cadena.
+            status = model.StatusText;
+            title = model.Selected.Title;
+            composed = model.Compositions;
+            Minutes(1);
+            model.Refresh(_game);
+            Assert.AreEqual(composed + 1, model.Compositions, "El minuto recompone.");
+            StringAssert.StartsWith("PERÍMETRO: 6 SECTORES", model.StatusText);
+            if (model.StatusText == status) Assert.AreSame(status, model.StatusText, "La línea de estado dice lo mismo: la misma cadena.");
+            Assert.AreSame(title, model.Selected.Title, "El título del sector no cambia en un minuto.");
+            var fresh = new PerimeterModel();
+            fresh.Select(model.SelectedId);
+            fresh.Refresh(_game);
+            PanelTexts.AreEqual(PanelTexts.Of(fresh), PanelTexts.Of(model), "frente recompuesto en el minuto");
         }
     }
 }

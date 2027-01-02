@@ -1,6 +1,5 @@
 using System;
 using System.Globalization;
-using System.Text;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
 using Retaguardia.Data.Definitions;
@@ -8,6 +7,7 @@ using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Industry.Fuel;
 using Retaguardia.Industry.Lines;
+using Retaguardia.Core.Text;
 
 namespace Retaguardia.Industry.Power
 {
@@ -161,12 +161,12 @@ namespace Retaguardia.Industry.Power
             _grid.CivilRestricted = restricted;
             if (restricted)
             {
-                Context.Log.Priority(LogChannel.Industry, GridCallsign, "SUBESTACIÓN MUNICIPAL SATURADA: " + g.Definition.Name + " RESTRINGIDA A " + Kw(g.CapacityKw)
-                    + ". LA DEMANDA RESTANTE DEBE CUBRIRSE CON GRUPOS ELECTRÓGENOS");
+                Report(LogChannel.Industry, Precedence.Priority, AddKw(Draft().Add("SUBESTACIÓN MUNICIPAL SATURADA: ").Add(g.Definition.Name).Add(" RESTRINGIDA A "), g.CapacityKw)
+                    .Add(". LA DEMANDA RESTANTE DEBE CUBRIRSE CON GRUPOS ELECTRÓGENOS"));
             }
             else
             {
-                Context.Log.Routine(LogChannel.Industry, GridCallsign, g.Definition.Name + " RESTITUIDA A " + Kw(g.CapacityKw));
+                Report(LogChannel.Industry, Precedence.Routine, AddKw(Draft().Add(g.Definition.Name).Add(" RESTITUIDA A "), g.CapacityKw));
             }
         }
 
@@ -175,14 +175,20 @@ namespace Retaguardia.Industry.Power
             if (anyGenerator && !fuelAvailable && !_grid.FuelOut)
             {
                 _grid.FuelOut = true;
-                Context.Log.Flash(LogChannel.Industry, GridCallsign, floor > 0 && _economy.Base.Get(_fuel) > 1e-9
-                    ? "GRUPOS ELECTRÓGENOS PARADOS: GASÓLEO EN RESERVA DE FLOTA (" + Liters(floor) + "). LA RED QUEDA CON LA ACOMETIDA CIVIL"
-                    : "GRUPOS ELECTRÓGENOS PARADOS: SIN GASÓLEO EN BASE CENTRAL. LA RED QUEDA CON LA ACOMETIDA CIVIL");
+                if (floor > 0 && _economy.Base.Get(_fuel) > 1e-9)
+                {
+                    Report(LogChannel.Industry, Precedence.Flash, AddLiters(Draft().Add("GRUPOS ELECTRÓGENOS PARADOS: GASÓLEO EN RESERVA DE FLOTA ("), floor)
+                        .Add("). LA RED QUEDA CON LA ACOMETIDA CIVIL"));
+                }
+                else
+                {
+                    Report(LogChannel.Industry, Precedence.Flash, "GRUPOS ELECTRÓGENOS PARADOS: SIN GASÓLEO EN BASE CENTRAL. LA RED QUEDA CON LA ACOMETIDA CIVIL.");
+                }
             }
             else if (fuelAvailable && _grid.FuelOut)
             {
                 _grid.FuelOut = false;
-                Context.Log.Priority(LogChannel.Industry, GridCallsign, "GASÓLEO REPUESTO. GRUPOS ELECTRÓGENOS EN SERVICIO");
+                Report(LogChannel.Industry, Precedence.Priority, "GASÓLEO REPUESTO. GRUPOS ELECTRÓGENOS EN SERVICIO.");
             }
         }
 
@@ -194,7 +200,7 @@ namespace Retaguardia.Industry.Power
             _grid.Tripped = false;
             _grid.TripRemaining = 0;
             _grid.OverloadSeconds = 0;
-            Context.Log.Priority(LogChannel.Industry, GridCallsign, "DISYUNTOR GENERAL REARMADO. RED DE RETAGUARDIA RESTABLECIDA");
+            Report(LogChannel.Industry, Precedence.Priority, "DISYUNTOR GENERAL REARMADO. RED DE RETAGUARDIA RESTABLECIDA.");
         }
 
         /// <summary>Con el disyuntor abierto solo la barra ALTA sigue en servicio, si la capacidad la sostiene.</summary>
@@ -268,9 +274,8 @@ namespace Retaguardia.Industry.Power
             _grid.OverloadSeconds = 0;
             _grid.Trips++;
             Context.Counters.Increment(ProductionCounters.PowerTrips);
-            Context.Log.Flash(LogChannel.Industry, GridCallsign, "SOBRECARGA EN RED DE RETAGUARDIA: DEMANDA " + Kw(demand) + " SOBRE " + Kw(capacity)
-                + ". DISYUNTOR GENERAL ABIERTO. APAGÓN DE " + PowerGridState.BlackoutSeconds.ToString("0", CultureInfo.InvariantCulture)
-                + " MIN EN LÍNEAS SIN PRIORIDAD ALTA");
+            Report(LogChannel.Industry, Precedence.Flash, AddKw(AddKw(Draft().Add("SOBRECARGA EN RED DE RETAGUARDIA: DEMANDA "), demand).Add(" SOBRE "), capacity)
+                .Add(". DISYUNTOR GENERAL ABIERTO. APAGÓN DE ").Add(PowerGridState.BlackoutSeconds, "0").Add(" MIN EN LÍNEAS SIN PRIORIDAD ALTA"));
         }
 
         /// <summary>Informa al activarse el deslastre y cuando lleva unos minutos sin cortar.</summary>
@@ -281,15 +286,16 @@ namespace Retaguardia.Industry.Power
                 _grid.ShedQuiet = 0;
                 if (_grid.ShedActive) return;
                 _grid.ShedActive = true;
-                var sb = new StringBuilder();
+                TextComposer t = AddKw(AddKw(Draft().Add("DESLASTRE AUTOMÁTICO: DEMANDA "), demand).Add(" SOBRE "), capacity).Add(". DESCONECTADAS: ");
+                int start = t.Length;
                 for (int i = 0; i < _lines.Lines.Count; i++)
                 {
                     if (_lines.Lines[i].Cut != PowerCut.Shed) continue;
-                    if (sb.Length > 0) sb.Append(", ");
-                    sb.Append(_lines.Lines[i].Callsign);
+                    if (t.Length > start) t.Add(", ");
+                    t.Add(_lines.Lines[i].Callsign);
                 }
 
-                Context.Log.Priority(LogChannel.Industry, GridCallsign, "DESLASTRE AUTOMÁTICO: DEMANDA " + Kw(demand) + " SOBRE " + Kw(capacity) + ". DESCONECTADAS: " + sb);
+                Report(LogChannel.Industry, Precedence.Priority, t);
                 return;
             }
 
@@ -298,7 +304,7 @@ namespace Retaguardia.Industry.Power
             if (_grid.ShedQuiet + 1e-9 < PowerGridState.ShedQuietSeconds) return;
             _grid.ShedActive = false;
             _grid.ShedQuiet = 0;
-            Context.Log.Routine(LogChannel.Industry, GridCallsign, "DESLASTRE CONCLUIDO: CARGA RESTABLECIDA EN TODAS LAS LÍNEAS");
+            Report(LogChannel.Industry, Precedence.Routine, "DESLASTRE CONCLUIDO: CARGA RESTABLECIDA EN TODAS LAS LÍNEAS.");
         }
 
         /// <summary>La acometida cubre primero; el resto se reparte entre los grupos según su capacidad.</summary>
@@ -351,13 +357,18 @@ namespace Retaguardia.Industry.Power
             double accepted = ProductionDelivery.Deliver(Context, _economy, null, "ration.fuel", _fuel, liters, false);
             Context.Counters.Increment(ProductionCounters.FuelRations);
             Context.Counters.Add(ProductionCounters.RationLiters, accepted);
-            Context.Log.Routine(LogChannel.Logistics, GridCallsign, "CUPO DE GASÓLEO DEL ALTO MANDO RECIBIDO: " + Liters(accepted)
-                + (trip > 0 ? " (ENLACE: " + Liters(trip) + ")" : string.Empty)
-                + (liters - accepted > 1e-6 ? ". " + Liters(liters - accepted) + " PERDIDOS: TANQUES LLENOS" : string.Empty));
+            TextComposer t = AddLiters(Draft().Add("CUPO DE GASÓLEO DEL ALTO MANDO RECIBIDO: "), accepted);
+            if (trip > 0) AddLiters(t.Add(" (ENLACE: "), trip).Add(')');
+            if (liters - accepted > 1e-6) AddLiters(t.Add(". "), liters - accepted).Add(" PERDIDOS: TANQUES LLENOS");
+            Report(LogChannel.Logistics, Precedence.Routine, t);
         }
 
         public static string Kw(double kw) => kw.ToString("0", CultureInfo.InvariantCulture) + " KW";
 
-        private static string Liters(double l) => l.ToString("0.#", CultureInfo.InvariantCulture) + " L";
+        /// <summary>El mismo texto que <see cref="Kw"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddKw(TextComposer into, double kw) => into.Add(kw, "0").Add(" KW");
+
+        /// <summary>Litros como <c>l.ToString("0.#", CultureInfo.InvariantCulture) + " L"</c>, compuestos en <paramref name="into"/> (0.0.96).</summary>
+        private static TextComposer AddLiters(TextComposer into, double l) => into.Add(l, "0.#").Add(" L");
     }
 }

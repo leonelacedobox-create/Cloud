@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using NUnit.Framework;
 using Retaguardia.Composition;
@@ -321,8 +324,14 @@ namespace Retaguardia.Tests
             Assert.IsTrue(model.Alert);
             StringAssert.Contains("TERMINADO, SIN POSICIÓN LIBRE", model.Crews[0].Text);
             StringAssert.Contains("SIN POSICIONES LIBRES", DockModel.DashboardText(_game));
+            string positions = model.PositionsText;
+            model.Refresh(_game);
+            Assert.AreSame(positions, model.PositionsText, "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
 
+            // Los palés en muelle cambian fuera del ciclo: el panel cuenta las posiciones.
             SetAmount(ItemKeys.Pallet762, 0);
+            model.Refresh(_game);
+            Assert.AreNotEqual(positions, model.PositionsText);
             Seconds(0.2);
             Assert.AreEqual(14, Amount(ItemKeys.Pallet9), 1e-9, "Con hueco entrega el palé retenido.");
             Assert.AreEqual(0, Amount(ItemKeys.Box9), 1e-9, "Y empieza el siguiente.");
@@ -398,6 +407,51 @@ namespace Retaguardia.Tests
             dashboard.Refresh(_game);
             Assert.AreEqual(DockModel.DashboardText(_game), dashboard.DockText);
             Assert.IsFalse(dashboard.DockAlert);
+        }
+
+        [Test]
+        public void PanelWritesEachCycleOnlyTheTextsThatSayOtherThings()
+        {
+            Grant();
+            Run(new SetEmptyPalletTargetCommand(3));
+            SetAmount(ItemKeys.Pallet9, 5);
+            SetAmount(ItemKeys.EmptyPallet, 2);
+            SetAmount(ItemKeys.Box9, 120);
+            SetAmount(ItemKeys.Scrap, 200);
+            Seconds(1.3);
+            var model = new DockModel();
+            Dictionary<string, string> before = null;
+            int kept = 0, changed = 0;
+            for (int c = 0; c < 3 * _tps; c++)
+            {
+                _game.Step(1);
+                if (c == _tps + 3) SetAmount(ItemKeys.Pallet762, 2);
+                model.Refresh(_game);
+                Dictionary<string, string> now = PanelTexts.Of(model);
+                var fresh = new DockModel();
+                fresh.Refresh(_game);
+                PanelTexts.AreEqual(PanelTexts.Of(fresh), now, "Ciclo " + c);
+                PanelTexts.Kept(before, now, "Ciclo " + c, ref kept, ref changed);
+                before = now;
+
+                // Lo mismo que la concatenación de siempre, con los formatos que devuelven cadena.
+                DockManifest m = DockManifest.Of(_eco.Base, _dock);
+                double fill = m.Capacity > 0 ? Math.Min(1, m.Positions / m.Capacity) : 0;
+                Assert.AreEqual("MUELLE " + m.Positions.ToString("0.#", CultureInfo.InvariantCulture) + " / " + m.Capacity.ToString("0", CultureInfo.InvariantCulture)
+                    + " POSICIONES (" + (fill * 100).ToString("0", CultureInfo.InvariantCulture) + " %)", model.PositionsText, "Ciclo " + c);
+                Assert.AreEqual("CARGA LISTA: " + m.Pallets + " PALÉS · " + DockManifest.Tonnes(m.MassKg) + " T · " + m.Boxes.ToString("0", CultureInfo.InvariantCulture) + " CAJAS",
+                    model.ManifestText, "Ciclo " + c);
+                Assert.AreEqual(DockModel.StatusOf(_dock.Status) + " · " + _dock.BusyCrews + "/" + _dock.Crews.Count + " EQUIPOS OCUPADOS", model.StatusText, "Ciclo " + c);
+                RecipeDefinition frame = _dock.FrameRecipe;
+                ItemDefinition input = _eco.Catalog[frame.Inputs[0].Item];
+                Assert.AreEqual("PALÉS VACÍOS " + _eco.Base.Get(_dock.EmptyPallet).ToString("0", CultureInfo.InvariantCulture) + " / OBJETIVO " + _dock.EmptyTarget + " · "
+                    + frame.Inputs[0].Amount.ToString("0", CultureInfo.InvariantCulture) + " " + input.Unit.ToUpperInvariant() + " DE " + input.Name + " POR PALÉ", model.EmptyText, "Ciclo " + c);
+            }
+
+            TestContext.WriteLine("conservados " + kept + " · cambiados " + changed);
+            Assert.IsTrue(model.Crews.Any(r => r.Busy), "Un equipo trabaja durante el barrido.");
+            Assert.Greater(kept, 4 * 3 * _tps, "Los textos que dicen lo mismo siguen siendo la misma cadena ciclo tras ciclo.");
+            Assert.GreaterOrEqual(changed, 3, "Los minutos que faltan al equipo y los palés en muelle cambian lo escrito.");
         }
 
         [Test]

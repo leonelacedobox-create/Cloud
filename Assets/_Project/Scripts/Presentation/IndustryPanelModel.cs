@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using Retaguardia.Core;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy;
@@ -62,6 +62,10 @@ namespace Retaguardia.Presentation
         public static readonly int[] OrderSizes = { 1, 5, 10 };
 
         private readonly List<StationRow> _rows = new List<StationRow>();
+        private readonly RefreshGate _gate = new RefreshGate();
+
+        // 0.0.96: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa.
+        private readonly TextComposer _text = new TextComposer();
 
         public IReadOnlyList<StationRow> Rows => _rows;
 
@@ -80,6 +84,18 @@ namespace Retaguardia.Presentation
             if (!game.Context.Services.TryGet(out manual) || !game.Context.Services.TryGet(out economy))
             {
                 _rows.Clear();
+                _gate.Reset();
+                return;
+            }
+
+            // Puerta de refresco (0.0.96): los puestos manuales avanzan en cada ciclo, y el resumen lee los contadores.
+            // Sin ciclo de por medio solo se interpola el avance.
+            _gate.Begin(game);
+            _gate.Add(game.CurrentTick);
+            _gate.Add(game.Context.Counters.Revision);
+            if (!_gate.End())
+            {
+                Interpolate(game);
                 return;
             }
 
@@ -89,16 +105,16 @@ namespace Retaguardia.Presentation
             for (int i = 0; i < manual.Stations.Count; i++)
             {
                 if (i == _rows.Count) _rows.Add(new StationRow());
-                Bind(_rows[i], manual.Stations[i], economy, QueueLimit, unlocks);
+                Bind(_rows[i], manual.Stations[i], economy, QueueLimit, unlocks, _text);
             }
 
             if (_rows.Count > manual.Stations.Count) _rows.RemoveRange(manual.Stations.Count, _rows.Count - manual.Stations.Count);
 
-            SummaryText = "CARTUCHOS FABRICADOS " + F0(game.Context.Counters.Get(ProductionCounters.Rounds))
-                + " · CAJAS CERRADAS " + F0(game.Context.Counters.Get(ProductionCounters.Boxes))
-                + " · CHATARRA RECUPERADA " + F0(game.Context.Counters.Get(ProductionCounters.ScrapCollected)) + " KG"
-                + " · CICLOS " + F0(game.Context.Counters.Get(ProductionCounters.ManualCycles))
-                + " · COLA MÁX. " + QueueLimit;
+            SummaryText = _text.Begin().Add("CARTUCHOS FABRICADOS ").Add(game.Context.Counters.Get(ProductionCounters.Rounds), "0")
+                .Add(" · CAJAS CERRADAS ").Add(game.Context.Counters.Get(ProductionCounters.Boxes), "0")
+                .Add(" · CHATARRA RECUPERADA ").Add(game.Context.Counters.Get(ProductionCounters.ScrapCollected), "0").Add(" KG")
+                .Add(" · CICLOS ").Add(game.Context.Counters.Get(ProductionCounters.ManualCycles), "0")
+                .Add(" · COLA MÁX. ").Add(QueueLimit).Text(SummaryText);
             Interpolate(game);
         }
 
@@ -140,7 +156,7 @@ namespace Retaguardia.Presentation
             return cmd;
         }
 
-        private static void Bind(StationRow r, ManualStation s, EconomyState economy, int limit, IUnlockQuery unlocks)
+        private static void Bind(StationRow r, ManualStation s, EconomyState economy, int limit, IUnlockQuery unlocks, TextComposer text)
         {
             RecipeDefinition recipe = s.Recipe;
             if (r.Id != recipe.Id)
@@ -152,7 +168,7 @@ namespace Retaguardia.Presentation
                 r.InputText = recipe.Inputs.IsEmpty ? "SIN CONSUMO" : recipe.Inputs.Describe(economy.Catalog);
             }
 
-            r.OutputText = recipe.Outputs.Scale(s.YieldFactor).Describe(economy.Catalog);
+            r.OutputText = recipe.Outputs.AddDescribeScaled(text.Begin(), economy.Catalog, s.YieldFactor).Text(r.OutputText);
             r.Status = s.Status;
             r.Progress = s.Progress;
             r.ProgressSeconds = s.ProgressSeconds;
@@ -161,18 +177,19 @@ namespace Retaguardia.Presentation
             r.Pending = s.Pending;
             r.QueueLimit = limit;
             r.CompletedSerial = s.CyclesCompleted;
-            r.CycleText = "CICLO " + s.EffectiveCycleSeconds.ToString("0.0", CultureInfo.InvariantCulture) + " S"
-                + (s.SpeedFactor > 1 + 1e-9 ? " (+" + ((s.SpeedFactor - 1) * 100).ToString("0", CultureInfo.InvariantCulture) + " %)" : string.Empty);
-            r.QueueText = "COLA " + s.Pending + "/" + limit;
+            text.Begin().Add("CICLO ").Add(s.EffectiveCycleSeconds, "0.0").Add(" S");
+            if (s.SpeedFactor > 1 + 1e-9) text.Add(" (+").Add((s.SpeedFactor - 1) * 100, "0").Add(" %)");
+            r.CycleText = text.Text(r.CycleText);
+            r.QueueText = text.Begin().Add("COLA ").Add(s.Pending).Add('/').Add(limit).Text(r.QueueText);
             r.CanOrder = s.Unlocked && s.Pending < limit;
             r.CanCancel = s.Queued > 0;
             switch (s.Status)
             {
                 case StationStatus.Running:
-                    r.StatusText = "EN CURSO · FALTAN " + s.SecondsRemaining.ToString("0.0", CultureInfo.InvariantCulture) + " S";
+                    r.StatusText = text.Begin().Add("EN CURSO · FALTAN ").Add(s.SecondsRemaining, "0.0").Add(" S").Text(r.StatusText);
                     break;
                 case StationStatus.Blocked:
-                    r.StatusText = "DETENIDO · " + s.BlockDetail;
+                    r.StatusText = text.Begin().Add("DETENIDO · ").Add(s.BlockDetail).Text(r.StatusText);
                     break;
                 case StationStatus.Locked:
                     r.StatusText = "SIN AUTORIZACIÓN DEL ALTO MANDO";
@@ -182,7 +199,5 @@ namespace Retaguardia.Presentation
                     break;
             }
         }
-
-        private static string F0(double v) => v.ToString("0", CultureInfo.InvariantCulture);
     }
 }

@@ -135,6 +135,63 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void AnAlteredCodeIsRefusedOrGivesTheSameDocumentCharacterForCharacter()
+        {
+            // 0.0.96: DEFLATE admite a veces otro código para el mismo documento (una referencia hacia atrás que apunta a otra
+            // copia de los mismos bytes). El CRC protege la partida, no el código: lo que se admite ha de ser la partida intacta.
+            string save = _service.Serialize(Played(43, 1200), SaveReason.Manual);
+            string code = CampaignCode.Encode(save);
+            const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+            var rng = new Random(0x5A17);
+            int refused = 0, intact = 0;
+            for (int k = 0; k < 3000; k++)
+            {
+                int at = CampaignCode.Prefix.Length + rng.Next(code.Length - CampaignCode.Prefix.Length - 2);
+                char now = alphabet[(alphabet.IndexOf(code[at]) + 1 + rng.Next(alphabet.Length - 1)) % alphabet.Length];
+                string bent = code.Substring(0, at) + now + code.Substring(at + 1);
+                if (!CampaignCode.TryDecode(bent, out string text, out bool raw, out string error))
+                {
+                    StringAssert.StartsWith("CÓDIGO", error);
+                    refused++;
+                    continue;
+                }
+
+                Assert.IsFalse(raw);
+                Assert.AreEqual(save, text, "Un código alterado que se admite da la partida intacta, carácter a carácter (posición " + at + ").");
+                intact++;
+            }
+
+            Assert.AreEqual(3000, refused + intact);
+            Assert.Greater(refused, 2970, "Casi todo carácter alterado se rechaza (" + intact + " dan la partida intacta).");
+
+            // En un documento muy repetitivo el caso aparece a menudo: barrido completo de un código corto.
+            var repeated = new StringBuilder();
+            for (int i = 0; i < 400; i++) repeated.Append("{\"t\":").Append(i % 7).Append(",\"x\":\"AAAA\"},");
+            string doc = repeated.ToString();
+            string shortCode = CampaignCode.Encode(doc);
+            int shortRefused = 0, shortIntact = 0;
+            for (int at = CampaignCode.Prefix.Length + 16; at < shortCode.Length - 2; at++)
+            {
+                foreach (char now in alphabet)
+                {
+                    if (now == shortCode[at]) continue;
+                    string bent = shortCode.Substring(0, at) + now + shortCode.Substring(at + 1);
+                    if (!CampaignCode.TryDecode(bent, out string text, out bool _, out string _))
+                    {
+                        shortRefused++;
+                        continue;
+                    }
+
+                    Assert.AreEqual(doc, text, "Admitido solo con el documento intacto (posición " + at + ", " + now + ").");
+                    shortIntact++;
+                }
+            }
+
+            Assert.Greater(shortIntact, 0, "Hay códigos distintos que dan el mismo documento.");
+            Assert.Greater(shortRefused, 50 * shortIntact);
+        }
+
+        [Test]
         public void InspectionChecksTheCampaignAndRefusesLaterSchemas()
         {
             GameManager game = Played(44, 1500);

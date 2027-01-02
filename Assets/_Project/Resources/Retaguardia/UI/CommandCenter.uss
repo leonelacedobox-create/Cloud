@@ -1,23 +1,30 @@
 /*
  * RETAGUARDIA — Puesto de Mando.
- * Panel de radio militar sobre papel cuadriculado: oliva oscuro, ámbar y rojo de alerta.
+ * Tema Core (0.0.97): azul marino oscuro sobre cuadrícula, tarjetas redondeadas, acento cian
+ * y lima para la orden principal. Ámbar, rojo y verde quedan para los avisos y estados.
+ * Títulos, pestañas, reloj y cifras grandes en Rajdhani; el resto, en IBM Plex Mono.
  * Las variables cuelgan de .cc-root (no de :root) porque la hoja se aplica también
  * directamente al elemento raíz del documento.
  */
 
 .cc-root {
-    --c-bg: #11140E;
-    --c-panel: #191D14;
-    --c-panel-2: #21271A;
-    --c-panel-3: #2A3221;
-    --c-line: #3A4530;
-    --c-line-bright: #56654A;
-    --c-text: #C9D1B5;
-    --c-dim: #909A7C;
-    --c-amber: #E0A63A;
-    --c-red: #EC6455;
-    --c-green: #8FB35A;
-    --c-flash: #5A1612;
+    --c-bg: #0C1218;
+    --c-panel: #111A22;
+    --c-panel-2: #16212B;
+    --c-panel-3: #1D2A36;
+    --c-line: #26394A;
+    --c-line-bright: #3B5870;
+    --c-text: #E4ECF2;
+    --c-dim: #8597A6;
+    --c-amber: #F0B43C;
+    --c-red: #F25A4E;
+    --c-green: #7DD87A;
+    --c-flash: #4A161B;
+    --c-accent: #3DD5EE;
+    --c-accent-soft: #12303B;
+    --c-lime: #C8F23C;
+    --c-lime-bright: #D9FF5E;
+    --c-ink: #0A1016;
 }
 
 .cc-root {
@@ -61,10 +68,10 @@
 }
 
 .cc-title {
-    font-size: 13px;
-    color: var(--c-amber);
-    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
-    letter-spacing: 1px;
+    font-size: 15px;
+    color: var(--c-accent);
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/Rajdhani-Bold");
+    letter-spacing: 1.5px;
     margin-bottom: 6px;
 }
 
@@ -78,7 +85,7 @@
     background-color: var(--c-panel-2);
     border-width: 1px;
     border-color: var(--c-line);
-    border-radius: 0;
+    border-radius: 6px;
     color: var(--c-text);
     padding: 4px 10px;
     margin: 0 0 0 4px;
@@ -103,18 +110,35 @@
 }
 
 .cc-button--selected {
-    background-color: var(--c-amber);
-    border-color: var(--c-amber);
+    background-color: var(--c-accent);
+    border-color: var(--c-accent);
     color: var(--c-bg);
 }
 
 .cc-button--selected:hover {
-    background-color: var(--c-amber);
+    background-color: var(--c-accent);
 }
 
 .cc-button--primary {
-    border-color: var(--c-amber);
-    color: var(--c-amber);
+    border-color: var(--c-lime);
+    color: var(--c-ink);
+    background-color: var(--c-lime);
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/Rajdhani-Bold");
+    font-size: 15px;
+    letter-spacing: 1px;
+}
+
+.cc-button--primary:hover {
+    background-color: var(--c-lime-bright);
+    border-color: var(--c-lime-bright);
+}
+
+.cc-button--primary:active {
+    background-color: var(--c-lime);
+}
+
+.cc-button--primary:disabled {
+    border-color: var(--c-line);
 }
 
 /* Barra superior */
@@ -137,9 +161,9 @@
 }
 
 .ident__name {
-    font-size: 16px;
-    color: var(--c-amber);
-    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    font-size: 22px;
+    color: var(--c-accent);
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/Rajdhani-Bold");
     letter-spacing: 2px;
 }
 
@@ -162,6 +186,7 @@
     background-color: var(--c-panel-2);
     border-width: 1px;
     border-color: var(--c-line);
+    border-radius: 8px;
 }
 
 .chip__head {
@@ -190,19 +215,21 @@
 }
 
 .chip__value {
-    font-size: 15px;
-    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    font-size: 18px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/Rajdhani-Bold");
 }
 
 .chip__bar {
     height: 3px;
     margin-top: 2px;
     background-color: var(--c-line);
+    border-radius: 2px;
 }
 
 .chip__fill {
     height: 100%;
     background-color: var(--c-green);
+    border-radius: 2px;
 }
 
 .chip--warning {
@@ -234,8 +261,9 @@
 }
 
 .clock__time {
-    font-size: 18px;
-    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    font-size: 22px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/Rajdhani-Bold");
+    color: var(--c-accent);
 }
 
 .clock__phase {
@@ -244,7 +272,7 @@
 }
 
 .clock--night .clock__phase {
-    color: var(--c-amber);
+    color: var(--c-accent);
 }
 
 .clock--fault .clock__phase {
@@ -276,11 +304,34 @@
     margin: 0 0 4px 0;
     padding: 8px 10px;
     -unity-text-align: middle-left;
+    background-color: rgba(0, 0, 0, 0);
+    border-color: rgba(0, 0, 0, 0);
+    border-left-width: 3px;
+    border-radius: 8px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/Rajdhani-SemiBold");
+    font-size: 15px;
+    letter-spacing: 1px;
+}
+
+.tab:hover {
+    background-color: var(--c-panel-2);
+    border-color: var(--c-panel-2);
+}
+
+.tab.cc-button--selected {
+    background-color: var(--c-accent-soft);
+    border-color: var(--c-accent-soft);
+    border-left-color: var(--c-accent);
+    color: var(--c-accent);
+}
+
+.tab.cc-button--selected:hover {
+    background-color: var(--c-accent-soft);
 }
 
 .tab--locked {
     color: var(--c-dim);
-    border-color: var(--c-panel-2);
+    border-color: rgba(0, 0, 0, 0);
 }
 
 .page {
@@ -305,6 +356,7 @@
     border-color: var(--c-line);
     padding: 8px 10px;
     margin-bottom: 10px;
+    border-radius: 10px;
 }
 
 .panel--grow {
@@ -318,9 +370,9 @@
 }
 
 .locked__title {
-    font-size: 16px;
-    color: var(--c-amber);
-    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    font-size: 20px;
+    color: var(--c-accent);
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/Rajdhani-Bold");
     letter-spacing: 2px;
 }
 
@@ -377,11 +429,13 @@
     height: 3px;
     margin-top: 3px;
     background-color: var(--c-line);
+    border-radius: 2px;
 }
 
 .progress__fill {
     height: 100%;
-    background-color: var(--c-amber);
+    background-color: var(--c-accent);
+    border-radius: 2px;
 }
 
 .progress--done .progress__fill {
@@ -416,7 +470,7 @@
 .radio {
     height: 30%;
     min-height: 140px;
-    background-color: #0B0D09;
+    background-color: #091017;
     border-top-width: 1px;
     border-color: var(--c-line);
 }
@@ -432,9 +486,9 @@
 
 .radio__title {
     margin-right: 16px;
-    color: var(--c-amber);
-    font-size: 12px;
-    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-accent);
+    font-size: 14px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/Rajdhani-Bold");
     letter-spacing: 1px;
 }
 
@@ -520,6 +574,7 @@
     border-width: 1px;
     border-color: var(--c-line);
     transition-duration: 0.25s;
+    border-radius: 10px;
 }
 
 .station__head {
@@ -529,7 +584,8 @@
 }
 
 .station__name {
-    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/Rajdhani-Bold");
+    font-size: 16px;
 }
 
 .station__queue {
@@ -553,11 +609,13 @@
     background-color: var(--c-bg);
     border-width: 1px;
     border-color: var(--c-line);
+    border-radius: 4px;
 }
 
 .station__fill {
     height: 100%;
     background-color: var(--c-dim);
+    border-radius: 3px;
 }
 
 .station__foot {
@@ -786,8 +844,8 @@
 }
 
 .planner__target--selected {
-    border-color: var(--c-amber);
-    color: var(--c-amber);
+    border-color: var(--c-accent);
+    color: var(--c-accent);
 }
 
 .planner__controls {
@@ -938,6 +996,7 @@
     border-width: 1px;
     border-color: var(--c-line);
     align-items: center;
+    border-radius: 8px;
 }
 
 .supply__cell--empty {
@@ -997,7 +1056,7 @@
 }
 
 .line-card__recipe {
-    color: var(--c-amber);
+    color: var(--c-accent);
     -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
     margin: 2px 0 4px 0;
 }
@@ -1126,7 +1185,7 @@
 .power__source-name {
     width: 260px;
     font-size: 11px;
-    color: var(--c-amber);
+    color: var(--c-accent);
 }
 
 .power__source-bar {
@@ -1170,11 +1229,13 @@
     height: 4px;
     background-color: var(--c-line);
     margin: 2px 0 2px 0;
+    border-radius: 2px;
 }
 
 .line-card__wear-fill {
     height: 100%;
     background-color: var(--c-dim);
+    border-radius: 2px;
 }
 
 .line-card__wear-fill--alert {
@@ -1353,7 +1414,7 @@
 .recycling__row-name {
     width: 260px;
     font-size: 11px;
-    color: var(--c-amber);
+    color: var(--c-accent);
 }
 
 .recycling__row-bar {
@@ -1411,6 +1472,7 @@
     height: 6px;
     background-color: var(--c-line);
     margin: 2px 0 4px 0;
+    border-radius: 3px;
 }
 
 .fuel__fill {
@@ -1418,7 +1480,8 @@
     left: 0;
     top: 0;
     height: 100%;
-    background-color: var(--c-amber);
+    background-color: var(--c-accent);
+    border-radius: 3px;
 }
 
 .fuel__reserve-mark {
@@ -1499,7 +1562,7 @@
 .fuel__duty-name {
     width: 260px;
     font-size: 11px;
-    color: var(--c-amber);
+    color: var(--c-accent);
 }
 
 .fuel__duty-vehicle {
@@ -1588,7 +1651,7 @@
 .workshop__asset-callsign {
     width: 120px;
     font-size: 11px;
-    color: var(--c-amber);
+    color: var(--c-accent);
     -unity-font-style: bold;
 }
 
@@ -1749,7 +1812,7 @@
 .diag__resource-name {
     flex-grow: 1;
     font-size: 12px;
-    color: var(--c-amber);
+    color: var(--c-accent);
     -unity-font-style: bold;
 }
 
@@ -1802,7 +1865,7 @@
 .diag__line-callsign {
     width: 64px;
     font-size: 11px;
-    color: var(--c-amber);
+    color: var(--c-accent);
     -unity-font-style: bold;
 }
 
@@ -1964,7 +2027,7 @@
 }
 
 .stored__section--set .stored__section-text {
-    color: var(--c-amber);
+    color: var(--c-accent);
 }
 
 .stored__section-bar {
@@ -1975,7 +2038,7 @@
 
 .stored__section-fill {
     height: 100%;
-    background-color: var(--c-amber);
+    background-color: var(--c-accent);
 }
 
 /* Logística: muelle de expedición (0.0.19) */
@@ -2217,6 +2280,7 @@
     background-color: var(--c-bg);
     border-width: 1px;
     border-color: var(--c-line);
+    border-radius: 8px;
 }
 
 .flow__canvas {
@@ -2238,6 +2302,7 @@
     background-color: var(--c-panel-2);
     border-width: 1px;
     border-color: var(--c-line);
+    border-radius: 10px;
 }
 
 .flow__inspect-title {
@@ -2278,6 +2343,7 @@
     border-left-width: 4px;
     border-color: var(--c-line);
     padding: 3px 6px;
+    border-radius: 8px;
 }
 
 .flow-node:hover {
@@ -2475,6 +2541,7 @@
     background-color: var(--c-panel-2);
     border-width: 1px;
     border-color: var(--c-line);
+    border-radius: 10px;
 }
 
 .plant--due {
@@ -2905,6 +2972,7 @@
     border-width: 1px;
     border-color: var(--c-line);
     overflow: hidden;
+    border-radius: 10px;
 }
 
 .routes__node {
@@ -2916,6 +2984,7 @@
     border-color: var(--c-line-bright);
     color: var(--c-text);
     padding: 0;
+    border-radius: 6px;
 }
 
 .routes__node--base {
@@ -4420,6 +4489,7 @@
     background-color: var(--c-panel);
     border-left-width: 3px;
     border-color: var(--c-line);
+    border-radius: 6px;
 }
 
 .map__weather--moderate {
@@ -4471,6 +4541,7 @@
     border-width: 1px;
     border-color: var(--c-line-bright);
     overflow: hidden;
+    border-radius: 10px;
 }
 
 .map__frame--night {
@@ -4517,7 +4588,7 @@
 .map__convoy {
     font-size: 10px;
     color: var(--c-green);
-    background-color: rgba(17, 20, 14, 0.75);
+    background-color: rgba(12, 18, 24, 0.8);
 }
 
 .map__convoy--return {
@@ -4535,7 +4606,7 @@
 .map__sortie {
     font-size: 10px;
     color: #8CB4C8;
-    background-color: rgba(17, 20, 14, 0.75);
+    background-color: rgba(12, 18, 24, 0.8);
 }
 
 .map__sortie--hit {
@@ -4548,7 +4619,7 @@
     color: var(--c-text);
     border-width: 1px;
     border-color: var(--c-dim);
-    background-color: rgba(17, 20, 14, 0.75);
+    background-color: rgba(12, 18, 24, 0.8);
     -unity-text-align: middle-center;
 }
 
@@ -4564,7 +4635,7 @@
 .map__team {
     font-size: 10px;
     color: var(--c-green);
-    background-color: rgba(17, 20, 14, 0.75);
+    background-color: rgba(12, 18, 24, 0.8);
     -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
 }
 
@@ -4595,8 +4666,8 @@
 
 .map__mark--selected {
     border-width: 1px;
-    border-color: #D8DCC8;
-    color: #D8DCC8;
+    border-color: #E4ECF2;
+    color: #E4ECF2;
 }
 
 .map__scale {
@@ -4827,7 +4898,7 @@
 
 .works__fill {
     height: 100%;
-    background-color: var(--c-amber);
+    background-color: var(--c-accent);
 }
 
 .works__row--working .works__fill {
@@ -5161,7 +5232,7 @@
 
 .transit__fill {
     height: 100%;
-    background-color: var(--c-amber);
+    background-color: var(--c-accent);
 }
 
 .transit__button {
@@ -5417,7 +5488,7 @@
 .map__relay {
     font-size: 10px;
     color: var(--c-dim);
-    background-color: rgba(17, 20, 14, 0.75);
+    background-color: rgba(12, 18, 24, 0.8);
     -unity-text-align: middle-center;
     -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
 }
@@ -5663,7 +5734,7 @@
 
 .front__job {
     font-size: 10px;
-    color: var(--c-amber);
+    color: var(--c-accent);
     white-space: normal;
 }
 
@@ -5683,7 +5754,7 @@
 }
 
 .front__fill--job {
-    background-color: var(--c-amber);
+    background-color: var(--c-accent);
 }
 
 .front__sitrep {
@@ -5775,11 +5846,11 @@
 
 .front__card--horde {
     border-left-color: var(--c-red);
-    background-color: rgba(208, 69, 58, 0.08);
+    background-color: rgba(242, 90, 78, 0.08);
 }
 
 .front__card-line--intel {
-    color: var(--c-amber);
+    color: var(--c-accent);
     -unity-font-style: bold;
 }
 
@@ -5893,7 +5964,7 @@
 }
 
 .front__fill--factor {
-    background-color: #7F9A7A;
+    background-color: #7FA8A0;
 }
 
 .front__fill--control {
@@ -6058,7 +6129,7 @@
     position: absolute;
     left: 0;
     top: 0;
-    background-color: #5E7A63;
+    background-color: #4F8A78;
 }
 
 .front__fill--rounds {
@@ -6112,7 +6183,7 @@
 }
 
 .front__fatigue-squad--resting {
-    border-left-color: #5E7A63;
+    border-left-color: #4F8A78;
 }
 
 .front__fatigue-squad--resting .front__line {
@@ -6159,7 +6230,7 @@
 
 .front__held-hour-fill {
     width: 100%;
-    background-color: #5E7A63;
+    background-color: #4F8A78;
 }
 
 .front__held-sector {
@@ -6235,6 +6306,7 @@
     background-color: var(--c-panel);
     border-width: 1px;
     border-color: var(--c-line);
+    border-radius: 10px;
 }
 
 .monitor__card--selected {
@@ -6667,7 +6739,7 @@
     margin-bottom: 6px;
     padding: 4px 6px;
     border-width: 1px;
-    border-color: rgba(200, 190, 160, 0.25);
+    border-color: rgba(140, 190, 220, 0.25);
 }
 
 .front__evac-plan--blocked {
@@ -6715,11 +6787,11 @@
     margin-bottom: 4px;
     padding: 3px 6px;
     border-width: 1px;
-    border-color: rgba(200, 190, 160, 0.2);
+    border-color: rgba(140, 190, 220, 0.2);
 }
 
 .front__recon-sector--selected {
-    border-color: rgba(200, 190, 160, 0.6);
+    border-color: rgba(140, 190, 220, 0.6);
 }
 
 .front__recon-sector--current {
@@ -6805,7 +6877,7 @@
 }
 
 .personnel__fill {
-    background-color: #8FA36B;
+    background-color: #6FC2A0;
 }
 
 .personnel__fill.front__sts--amber {
@@ -6853,11 +6925,11 @@
 }
 
 .personnel__grade--1 {
-    background-color: #8FA36B;
+    background-color: #6FC2A0;
 }
 
 .personnel__grade--2 {
-    background-color: #6E8A4E;
+    background-color: #4FA383;
 }
 
 .personnel__grade--3 {
@@ -6874,11 +6946,11 @@
 }
 
 .morale__fill {
-    background-color: #9C9A7A;
+    background-color: #8FA3B0;
 }
 
 .morale__fill.front__sts--green {
-    background-color: #6E8A4E;
+    background-color: #4FA383;
 }
 
 .morale__fill.front__sts--amber {
@@ -6898,15 +6970,15 @@
 }
 
 .morale__level--2 {
-    background-color: #9C9A7A;
+    background-color: #8FA3B0;
 }
 
 .morale__level--3 {
-    background-color: #8FA36B;
+    background-color: #6FC2A0;
 }
 
 .morale__level--4 {
-    background-color: #6E8A4E;
+    background-color: #4FA383;
 }
 
 .morale__sector {
@@ -6971,7 +7043,7 @@
 }
 
 .research__file--closed {
-    border-color: #6E8A4E;
+    border-color: #4FA383;
 }
 
 .research__evidence {
@@ -6979,11 +7051,11 @@
 }
 
 .research__evidence-fill {
-    background-color: var(--c-amber);
+    background-color: var(--c-accent);
 }
 
 .research__evidence-fill--met {
-    background-color: #6E8A4E;
+    background-color: #4FA383;
 }
 
 .research__measures {
@@ -7035,7 +7107,7 @@
 
 /* 0.0.61 · DOCTRINA */
 .doctrine__fill {
-    background-color: #96A070;
+    background-color: #7FB8A8;
 }
 
 /* 0.0.68 · CUADRO DE MANDO DOCTRINAL */
@@ -7048,6 +7120,7 @@
     background-color: var(--c-bg);
     border-width: 1px;
     border-color: var(--c-line);
+    border-radius: 8px;
 }
 
 .board__series--area {
@@ -7063,7 +7136,7 @@
 
 .board__column {
     width: 100%;
-    background-color: #96A070;
+    background-color: #7FB8A8;
 }
 
 .board__tiers {
@@ -7081,7 +7154,7 @@
 }
 
 .board__tier--campaign {
-    background-color: #96A070;
+    background-color: #7FB8A8;
 }
 
 .board__tier--transient {
@@ -7141,7 +7214,7 @@
 
 .staff__proposal {
     border-left-width: 2px;
-    border-left-color: var(--c-amber);
+    border-left-color: var(--c-accent);
     padding-left: 6px;
 }
 
@@ -7175,7 +7248,7 @@
     top: 0;
     right: 0;
     bottom: 0;
-    background-color: rgba(4, 5, 3, 0.78);
+    background-color: rgba(3, 6, 9, 0.8);
     align-items: center;
     justify-content: center;
 }
@@ -7188,6 +7261,7 @@
     border-width: 1px;
     border-color: var(--c-line-bright);
     padding: 12px 14px;
+    border-radius: 12px;
 }
 
 .settings__head {
@@ -7276,11 +7350,13 @@
     height: 4px;
     margin: 4px 0 2px 38%;
     background-color: var(--c-panel-3);
+    border-radius: 2px;
 }
 
 .settings__fill {
     height: 100%;
     background-color: var(--c-green);
+    border-radius: 2px;
 }
 
 .settings__description {
@@ -7301,7 +7377,7 @@
 }
 
 .settings__feedback {
-    color: var(--c-amber);
+    color: var(--c-accent);
     white-space: normal;
 }
 
@@ -7339,7 +7415,7 @@
     align-items: center;
     flex-wrap: wrap;
     padding: 2px 8px;
-    background-color: #10130D;
+    background-color: #0E161D;
     border-bottom-width: 1px;
     border-color: var(--c-line);
 }
@@ -7366,24 +7442,24 @@
 
 .radio__search .unity-text-field__input,
 .radio__search TextInput {
-    background-color: #070806;
+    background-color: #070C11;
     border-width: 1px;
     border-color: var(--c-line);
-    color: var(--c-amber);
+    color: var(--c-accent);
     font-size: 11px;
     padding: 1px 4px;
     -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Regular");
 }
 
 .radio__search:focus .unity-text-field__input {
-    border-color: var(--c-amber);
+    border-color: var(--c-accent);
 }
 
 .radio__origin {
     font-size: 10px;
     padding: 1px 6px;
-    color: var(--c-amber);
-    border-color: var(--c-amber);
+    color: var(--c-accent);
+    border-color: var(--c-accent);
 }
 
 .radio__book {
@@ -7425,7 +7501,7 @@
 }
 
 .radio__line--selected {
-    background-color: #24301C;
+    background-color: #12303B;
 }
 
 .radio__jump {
@@ -7434,8 +7510,8 @@
     bottom: 6px;
     font-size: 11px;
     background-color: var(--c-panel);
-    color: var(--c-amber);
-    border-color: var(--c-amber);
+    color: var(--c-accent);
+    border-color: var(--c-accent);
 }
 
 .radio__detail {
@@ -7502,7 +7578,7 @@
 }
 
 .trends__row--selected {
-    background-color: #24301C;
+    background-color: #12303B;
     border-color: var(--c-green);
 }
 
@@ -7635,7 +7711,7 @@
     top: 0;
     right: 0;
     bottom: 0;
-    background-color: rgba(4, 5, 3, 0.78);
+    background-color: rgba(3, 6, 9, 0.8);
     align-items: center;
     justify-content: center;
 }
@@ -7648,6 +7724,7 @@
     border-width: 1px;
     border-color: var(--c-line-bright);
     padding: 12px 14px;
+    border-radius: 12px;
 }
 
 .help__head {
@@ -7678,13 +7755,13 @@
     align-items: center;
     padding: 4px 6px;
     margin-bottom: 6px;
-    background-color: #14120A;
+    background-color: #0F2029;
     border-left-width: 3px;
-    border-color: var(--c-amber);
+    border-color: var(--c-accent);
 }
 
 .help__context-label {
-    color: var(--c-amber);
+    color: var(--c-accent);
     font-size: 11px;
     margin-right: 8px;
 }
@@ -7711,7 +7788,7 @@
 }
 
 .help__section--tab {
-    border-color: var(--c-amber);
+    border-color: var(--c-accent);
 }
 
 .help__body {
@@ -7748,17 +7825,17 @@
 
 .help__search .unity-text-field__input,
 .help__search TextInput {
-    background-color: #070806;
+    background-color: #070C11;
     border-width: 1px;
     border-color: var(--c-line);
-    color: var(--c-amber);
+    color: var(--c-accent);
     font-size: 12px;
     padding: 2px 4px;
     -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Regular");
 }
 
 .help__search:focus .unity-text-field__input {
-    border-color: var(--c-amber);
+    border-color: var(--c-accent);
 }
 
 .help__list-header {
@@ -7786,7 +7863,7 @@
 
 .help__row--context {
     border-left-width: 3px;
-    border-color: var(--c-amber);
+    border-color: var(--c-accent);
 }
 
 .help__detail {
@@ -7906,7 +7983,7 @@
     padding: 0 5px;
     margin: 0 3px 0 0;
     min-width: 28px;
-    color: var(--c-amber);
+    color: var(--c-accent);
 }
 
 /* ------------------------------------------------------------------ */
@@ -7918,8 +7995,8 @@
 }
 
 .tab--instruction {
-    border-color: var(--c-amber);
-    color: var(--c-amber);
+    border-color: var(--c-lime);
+    color: var(--c-lime);
 }
 
 .instruction {
@@ -7932,7 +8009,8 @@
     border-width: 1px;
     border-left-width: 3px;
     border-color: var(--c-line-bright);
-    border-left-color: var(--c-amber);
+    border-left-color: var(--c-accent);
+    border-radius: 10px;
 }
 
 .instruction__head {
@@ -7941,7 +8019,7 @@
 }
 
 .instruction__title {
-    color: var(--c-amber);
+    color: var(--c-accent);
     margin-right: 8px;
 }
 
@@ -7960,11 +8038,13 @@
     height: 3px;
     margin: 5px 0 6px 0;
     background-color: var(--c-panel-3);
+    border-radius: 2px;
 }
 
 .instruction__bar {
     height: 3px;
-    background-color: var(--c-amber);
+    background-color: var(--c-accent);
+    border-radius: 2px;
 }
 
 .instruction__name {
@@ -7983,7 +8063,7 @@
 }
 
 .instruction__where--link {
-    color: var(--c-amber);
+    color: var(--c-accent);
     border-color: var(--c-line);
 }
 
@@ -8033,7 +8113,7 @@
 
 .instruction__goal-progress {
     font-size: 11px;
-    color: var(--c-amber);
+    color: var(--c-accent);
     -unity-text-align: middle-right;
 }
 
@@ -8041,11 +8121,13 @@
     height: 2px;
     margin: 2px 0 0 14px;
     background-color: var(--c-panel-3);
+    border-radius: 1px;
 }
 
 .instruction__goal-bar {
     height: 2px;
-    background-color: var(--c-amber);
+    background-color: var(--c-accent);
+    border-radius: 1px;
 }
 
 .instruction__goal--met .instruction__goal-mark,
@@ -8074,7 +8156,7 @@
     font-size: 10px;
     padding: 0 5px;
     margin: 0 3px 2px 0;
-    color: var(--c-amber);
+    color: var(--c-accent);
 }
 
 .instruction__summary {
@@ -8136,6 +8218,7 @@
     border-width: 1px;
     border-color: var(--c-line-bright);
     padding: 10px 12px;
+    border-radius: 12px;
 }
 
 .notices__head {
@@ -8179,6 +8262,7 @@
     border-width: 1px;
     border-color: var(--c-line);
     background-color: var(--c-bg);
+    border-radius: 8px;
 }
 
 .notices__empty {
@@ -8262,6 +8346,7 @@
     border-width: 1px;
     border-color: var(--c-line);
     background-color: var(--c-panel-2);
+    border-radius: 8px;
 }
 
 .notices__detail-title {
@@ -8300,6 +8385,7 @@
     border-width: 1px;
     border-color: var(--c-line-bright);
     padding: 10px 12px;
+    border-radius: 12px;
 }
 
 .palette__head {
@@ -8326,7 +8412,7 @@
 
 .palette__prompt {
     font-size: 11px;
-    color: var(--c-amber);
+    color: var(--c-accent);
     letter-spacing: 1px;
     margin-right: 6px;
 }
@@ -8338,10 +8424,10 @@
 
 .palette__query .unity-text-field__input,
 .palette__query TextInput {
-    background-color: #070806;
+    background-color: #070C11;
     border-width: 1px;
     border-color: var(--c-line-bright);
-    color: var(--c-amber);
+    color: var(--c-accent);
     font-size: 15px;
     padding: 4px 6px;
     -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Regular");
@@ -8354,6 +8440,7 @@
     border-width: 1px;
     border-color: var(--c-line);
     background-color: var(--c-bg);
+    border-radius: 8px;
 }
 
 .palette__empty {
@@ -8397,7 +8484,7 @@
 }
 
 .palette__row--recent .palette__section {
-    color: var(--c-amber);
+    color: var(--c-accent);
 }
 
 .palette__state {
@@ -8505,7 +8592,7 @@
 
 .record__card--pace {
     border-width: 1px 1px 1px 3px;
-    border-color: var(--c-amber);
+    border-color: var(--c-accent);
 }
 
 .record__card-name {
@@ -8530,7 +8617,7 @@
 }
 
 .record__blank {
-    color: var(--c-amber);
+    color: var(--c-accent);
 }
 
 .record__row {
@@ -8795,6 +8882,7 @@
     border-width: 1px;
     border-color: var(--c-line-bright);
     padding: 10px 12px;
+    border-radius: 12px;
 }
 
 .inspect__head {
@@ -8859,6 +8947,7 @@
     border-width: 1px;
     border-color: var(--c-line);
     background-color: var(--c-bg);
+    border-radius: 8px;
 }
 
 .inspect__section {
@@ -8937,6 +9026,7 @@
     border-width: 1px;
     border-color: var(--c-line);
     background-color: var(--c-bg);
+    border-radius: 8px;
 }
 
 .inspect__note {

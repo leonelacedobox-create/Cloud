@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
@@ -42,6 +42,13 @@ namespace Retaguardia.Logistics.Orders
         private ISectorEndurance _endurance;
         private ISectorEvacuation _evacuation;
         private readonly Dictionary<string, string> _evacText = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        // Despacho sin asignaciones en los reintentos: la orden rápida se ejecuta en el acto y no se
+        // guarda, así que la mesa reutiliza la misma (con su cupo y su carga suelta) en cada intento.
+        private readonly QuickConvoyCommand _dispatch = new QuickConvoyCommand(string.Empty, ConvoyKind.Pallets);
+        private readonly ConvoyLoad[] _extras = new ConvoyLoad[1];
+        private readonly TextComposer _text = new TextComposer();
+        private int[] _quota;
 
         public override string Id => SystemId;
 
@@ -180,13 +187,13 @@ namespace Retaguardia.Logistics.Orders
                 o.Risk = ConvoyHazards.RoundTrip(ConvoyHazards.PathRisk(_network, plan.Legs));
                 if (o.MaxRisk > 0 && o.Risk > o.MaxRisk + 1e-9)
                 {
-                    Hold(o, RouteOrderHold.Risk, "RIESGO DE CONTACTO " + Percent(o.Risk) + " SOBRE EL LÍMITE DE " + Percent(o.MaxRisk));
+                    Hold(o, RouteOrderHold.Risk, _text.Begin().Add("RIESGO DE CONTACTO ").Add(Pct(o.Risk), "0").Add(" % SOBRE EL LÍMITE DE ").Add(Pct(o.MaxRisk), "0").Add(" %").Text(o.HoldDetail));
                     return;
                 }
 
                 if (o.RequireEscort && !EscortReady(o, plan))
                 {
-                    Hold(o, RouteOrderHold.NoEscort, "NINGUNA ESCOLTA LISTA EN " + o.Origin.Callsign);
+                    Hold(o, RouteOrderHold.NoEscort, _text.Begin().Add("NINGUNA ESCOLTA LISTA EN ").Add(o.Origin.Callsign).Text(o.HoldDetail));
                     return;
                 }
             }
@@ -198,26 +205,32 @@ namespace Retaguardia.Logistics.Orders
         {
             o.LastAttempt = _state.Minute;
             string origin = o.Origin.Kind == RouteNodeKind.Base ? null : o.Origin.Id;
-            double keep = 0;
-            var cmd = new QuickConvoyCommand(o.Target.Id, o.Kind, 0, origin);
+            double keep = o.Kind == ConvoyKind.Fuel ? o.ReserveLiters + (o.Origin.Kind == RouteNodeKind.Depot ? DepotSystem.GarrisonReserve(_fleet, o.Origin) : 0) : 0;
+            QuickConvoyCommand cmd = _dispatch.Reset(o.Target.Id, o.Kind, keep, origin);
             double send = 0;
             if (o.Kind == ConvoyKind.Fuel)
             {
-                keep = o.ReserveLiters + (o.Origin.Kind == RouteNodeKind.Depot ? DepotSystem.GarrisonReserve(_fleet, o.Origin) : 0);
-                cmd = new QuickConvoyCommand(o.Target.Id, o.Kind, keep, origin) { MaxLiters = Gauge.FuelRoom(_convoys, _depots, _fleet, o.Target) };
+                cmd.MaxLiters = Gauge.FuelRoom(_convoys, _depots, _fleet, o.Target);
             }
             else if (o.Target.Kind == RouteNodeKind.Outpost)
             {
-                cmd.PalletQuota = Gauge.PalletQuota(_convoys, _dock, o.Target, _outposts);
+                int[] quota = Gauge.PalletQuota(_convoys, _dock, o.Target, _outposts, _quota);
+                if (quota != null) _quota = quota;
+                cmd.PalletQuota = quota;
                 ItemId parts = Gauge.PartsItem(o.Target, _economy.Catalog);
                 Stockpile from = parts.IsValid ? ConvoyNodes.StockAt(_depots, _economy, o.Origin) : null;
                 send = from != null ? Math.Min(partsWant, Math.Floor(from.Get(parts) + 1e-9)) : 0;
-                if (send >= 1) cmd.Extras = new[] { new ConvoyLoad(parts, send) };
+                if (send >= 1)
+                {
+                    _extras[0] = new ConvoyLoad(parts, send);
+                    cmd.Extras = _extras;
+                }
+
                 if (cmd.PalletQuota != null && Sum(cmd.PalletQuota) == 0 && send < 1)
                 {
                     if (partsWant >= 1 && o.Trigger != RouteOrderTrigger.Interval && !StockDue(o))
                     {
-                        Refuse(o, "SIN REPUESTOS EN " + o.Origin.Callsign + " PARA " + o.Target.Callsign);
+                        Refuse(o, NoPartsText(o));
                         return;
                     }
 
@@ -236,13 +249,15 @@ namespace Retaguardia.Logistics.Orders
             if (cmd.Result != ConvoyOrderResult.Done)
             {
                 bool forParts = o.Trigger != RouteOrderTrigger.Interval && !StockDue(o) && partsWant >= 1 && send < 1;
+                // Mismos textos que antes, compuestos sin asignar: en los reintentos el motivo suele ser el que ya tiene la orden.
                 string reason = cmd.Result == ConvoyOrderResult.NoStock && forParts
-                    ? "SIN REPUESTOS EN " + o.Origin.Callsign + " PARA " + o.Target.Callsign
+                    ? NoPartsText(o)
                     : cmd.Result == ConvoyOrderResult.NoStock && o.Kind == ConvoyKind.Pallets && cmd.PalletQuota != null
-                    ? (DockSystem.IsUnlocked(Context) ? "SIN PALÉS NI CAJAS DE LOS CALIBRES QUE CONSUME EL PUESTO EN " : "SIN CAJAS DE LOS CALIBRES QUE CONSUME EL PUESTO EN ") + o.Origin.Callsign
+                    ? _text.Begin().Add(DockSystem.IsUnlocked(Context) ? "SIN PALÉS NI CAJAS DE LOS CALIBRES QUE CONSUME EL PUESTO EN " : "SIN CAJAS DE LOS CALIBRES QUE CONSUME EL PUESTO EN ")
+                        .Add(o.Origin.Callsign).Text(o.HoldDetail)
                     : cmd.Result == ConvoyOrderResult.NoStock && o.Kind == ConvoyKind.Fuel
-                        ? "GASÓLEO DE " + o.Origin.Callsign + " " + BelowReserve + " (" + FleetSystem.L(keep) + " L)"
-                        : ConvoyOrderResults.Label(cmd.Result) + (cmd.Detail.Length > 0 ? ": " + cmd.Detail : string.Empty);
+                        ? _text.Begin().Add("GASÓLEO DE ").Add(o.Origin.Callsign).Add(" ").Add(BelowReserve).Add(" (").Add(Math.Max(0, keep), "0").Add(" L)").Text(o.HoldDetail)
+                        : _text.Begin().Add(ConvoyOrderResults.Label(cmd.Result)).Add(cmd.Detail.Length > 0 ? ": " : string.Empty).Add(cmd.Detail).Text(o.HoldDetail);
 
                 Refuse(o, reason);
                 return;
@@ -255,18 +270,22 @@ namespace Retaguardia.Logistics.Orders
             if (o.Trigger == RouteOrderTrigger.Interval) o.NextDue = _state.Minute + o.IntervalHours * 60L;
             _state.TotalDispatched++;
             Context.Counters.Increment(LogisticsCounters.OrdersDispatched);
-            string why = o.Trigger == RouteOrderTrigger.Interval
-                ? "SERVICIO CADA " + o.IntervalHours + " H"
-                : o.Trigger == RouteOrderTrigger.Endurance && !double.IsNaN(o.Endurance) && CombatDue(o)
-                    ? "TIEMPO RESTANTE DE COMBATE DE " + o.Target.Sector.Callsign + " " + RouteOrders.Hours(o.Endurance) + LimitText(o) + ", MÍNIMO " + RouteOrders.Hours(o.CombatHours)
-                : StockDue(o)
-                    ? WhatIsLow(o, critical) + " AL " + Percent(o.Fill) + ", MÍNIMO " + Percent(o.Threshold)
-                    : "REPUESTOS DE " + o.Target.Callsign + " PARA " + OutpostSystem.Days(partsDays) + ", MÍNIMO " + OutpostSystem.Days(OutpostState.LowDays);
+            // 0.0.96: el parte, con su motivo, se compone en el búfer del sistema y se publica con una sola cadena (el mismo texto).
+            TextComposer report = o.AddLabel(Draft()).Add(": ").Add(ConvoyState.ConvoyPrefix).Add(cmd.Number).Add(" EN FORMACIÓN POR ");
+            if (o.Trigger == RouteOrderTrigger.Interval) report.Add("SERVICIO CADA ").Add(o.IntervalHours).Add(" H");
+            else if (o.Trigger == RouteOrderTrigger.Endurance && !double.IsNaN(o.Endurance) && CombatDue(o))
+            {
+                RouteOrders.AddHours(report.Add("TIEMPO RESTANTE DE COMBATE DE ").Add(o.Target.Sector.Callsign).Add(' '), o.Endurance);
+                RouteOrders.AddHours(AddLimit(report, o).Add(", MÍNIMO "), o.CombatHours);
+            }
+            else if (StockDue(o)) AddPercent(AddPercent(AddWhatIsLow(report, o, critical).Add(" AL "), o.Fill).Add(", MÍNIMO "), o.Threshold);
+            else OutpostSystem.AddDays(OutpostSystem.AddDays(report.Add("REPUESTOS DE ").Add(o.Target.Callsign).Add(" PARA "), partsDays).Add(", MÍNIMO "), OutpostState.LowDays);
+
             Set(o, RouteOrderHold.None, string.Empty);
             o.DueSince = -1;
             o.Escalated = false;
             _state.Touch();
-            Report(LogChannel.Logistics, Precedence.Routine, o.Label + ": " + ConvoyState.ConvoyPrefix + cmd.Number + " EN FORMACIÓN POR " + why);
+            Report(LogChannel.Logistics, Precedence.Routine, report);
         }
 
         /// <summary>
@@ -277,11 +296,11 @@ namespace Retaguardia.Logistics.Orders
 
         private static bool CombatDue(StandingRouteOrder o) => double.IsNaN(o.Endurance) ? o.Fill + 1e-9 < o.Threshold : o.Endurance < o.CombatHours;
 
-        /// <summary>" (LIMITA 7.62)".</summary>
-        private string LimitText(StandingRouteOrder o)
+        /// <summary>" (LIMITA 7.62)", compuesto en <paramref name="into"/> (nada si ninguna munición limita).</summary>
+        private TextComposer AddLimit(TextComposer into, StandingRouteOrder o)
         {
             string critical = _endurance != null && !double.IsNaN(o.Endurance) ? _endurance.CriticalOf(o.Target.Sector) : string.Empty;
-            return critical.Length > 0 ? " (LIMITA " + critical + ")" : string.Empty;
+            return critical.Length > 0 ? into.Add(" (LIMITA ").Add(critical).Add(')') : into;
         }
 
         /// <summary>Negativa al despacho: una por episodio (los reintentos con el mismo motivo no se vuelven a contar).</summary>
@@ -303,8 +322,8 @@ namespace Retaguardia.Logistics.Orders
         /// </summary>
         private void NoRoom(StandingRouteOrder o)
         {
-            string detail = (o.Target.Kind == RouteNodeKind.Outpost ? "PUESTO " : "DEPÓSITO ") + o.Target.Callsign
-                + (o.Kind == ConvoyKind.Fuel ? " SIN HUECO PARA GASÓLEO" : " SIN HUECO PARA LOS CALIBRES QUE CONSUME");
+            string detail = _text.Begin().Add(o.Target.Kind == RouteNodeKind.Outpost ? "PUESTO " : "DEPÓSITO ").Add(o.Target.Callsign)
+                .Add(o.Kind == ConvoyKind.Fuel ? " SIN HUECO PARA GASÓLEO" : " SIN HUECO PARA LOS CALIBRES QUE CONSUME").Text(o.HoldDetail);
             if (o.Trigger != RouteOrderTrigger.Interval)
             {
                 Refuse(o, detail);
@@ -316,8 +335,12 @@ namespace Retaguardia.Logistics.Orders
             o.Escalated = false;
             Set(o, RouteOrderHold.NotDue, string.Empty);
             _state.Touch();
-            Report(LogChannel.Logistics, Precedence.Routine, o.Label + ": SERVICIO OMITIDO, " + detail + ". PRÓXIMO EN " + o.IntervalHours + " H");
+            Report(LogChannel.Logistics, Precedence.Routine, o.AddLabel(Draft()).Add(": SERVICIO OMITIDO, ").Add(detail).Add(". PRÓXIMO EN ").Add(o.IntervalHours).Add(" H"));
         }
+
+        /// <summary>"SIN REPUESTOS EN BC PARA HC" (sin asignar si es el motivo que la orden ya tiene).</summary>
+        private string NoPartsText(StandingRouteOrder o)
+            => _text.Begin().Add("SIN REPUESTOS EN ").Add(o.Origin.Callsign).Add(" PARA ").Add(o.Target.Callsign).Text(o.HoldDetail);
 
         private static int Sum(int[] values)
         {
@@ -326,13 +349,13 @@ namespace Retaguardia.Logistics.Orders
             return n;
         }
 
-        /// <summary>"7.62MM DEL PUESTO" / "GASÓLEO DEL PUESTO" / "PALÉS DEL DEPÓSITO".</summary>
-        private string WhatIsLow(StandingRouteOrder o, ItemId critical)
+        /// <summary>"7.62MM DE PN" / "GASÓLEO DE PN" / "PALÉS DE DIN", compuesto en <paramref name="into"/>.</summary>
+        private TextComposer AddWhatIsLow(TextComposer into, StandingRouteOrder o, ItemId critical)
         {
-            string where = " DE " + o.Target.Callsign;
-            if (o.Kind == ConvoyKind.Fuel) return "GASÓLEO" + where;
-            if (o.Target.Kind == RouteNodeKind.Outpost && critical.IsValid) return _economy.Catalog[critical].Name + where;
-            return "PALÉS" + where;
+            if (o.Kind == ConvoyKind.Fuel) into.Add("GASÓLEO");
+            else if (o.Target.Kind == RouteNodeKind.Outpost && critical.IsValid) into.Add(_economy.Catalog[critical].Name);
+            else into.Add("PALÉS");
+            return into.Add(" DE ").Add(o.Target.Callsign);
         }
 
         /// <summary>Retira los convoyes de la orden que ya descargaron o se cerraron.</summary>
@@ -400,7 +423,7 @@ namespace Retaguardia.Logistics.Orders
             {
                 Context.Counters.Increment(LogisticsCounters.OrdersHeld);
                 _state.Touch();
-                Report(LogChannel.Logistics, Precedence.Routine, o.Label + " EN ESPERA: " + detail);
+                Report(LogChannel.Logistics, Precedence.Routine, o.AddLabel(Draft()).Add(" EN ESPERA: ").Add(detail));
             }
 
             Escalate(o);
@@ -411,8 +434,10 @@ namespace Retaguardia.Logistics.Orders
             if (o.Escalated || o.DueSince < 0 || _state.Minute - o.DueSince < RouteOrderState.EscalateHours * 60L) return;
             o.Escalated = true;
             _state.Touch();
-            Report(LogChannel.Logistics, Precedence.Priority, o.Label + " VENCIDA Y SIN CUMPLIR DESDE HACE " + FleetSystem.Hours(_state.Minute - o.DueSince)
-                + ": " + o.HoldDetail + ". " + (o.Target.Kind == RouteNodeKind.Outpost ? "EL PUESTO " + o.Target.Callsign + " SIGUE CONSUMIENDO" : "EL DEPÓSITO " + o.Target.Callsign + " NO SE REPONE"));
+            TextComposer late = FleetSystem.AddHours(o.AddLabel(Draft()).Add(" VENCIDA Y SIN CUMPLIR DESDE HACE "), _state.Minute - o.DueSince).Add(": ").Add(o.HoldDetail).Add(". ");
+            if (o.Target.Kind == RouteNodeKind.Outpost) late.Add("EL PUESTO ").Add(o.Target.Callsign).Add(" SIGUE CONSUMIENDO");
+            else late.Add("EL DEPÓSITO ").Add(o.Target.Callsign).Add(" NO SE REPONE");
+            Report(LogChannel.Logistics, Precedence.Priority, late);
         }
 
         private static void Set(StandingRouteOrder o, RouteOrderHold hold, string detail)
@@ -421,7 +446,11 @@ namespace Retaguardia.Logistics.Orders
             o.HoldDetail = detail ?? string.Empty;
         }
 
-        private static string Percent(double fraction) => (Math.Max(0, fraction) * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
+        /// <summary>"40 %", compuesto en <paramref name="into"/>.</summary>
+        private static TextComposer AddPercent(TextComposer into, double fraction) => into.Add(Pct(fraction), "0").Add(" %");
+
+        /// <summary>La cifra de <see cref="AddPercent"/> sin el signo.</summary>
+        private static double Pct(double fraction) => Math.Max(0, fraction) * 100;
 
         /// <summary>
         /// Existencias de un destino para una carga, contando lo que ya va en camino (convoyes en
@@ -568,6 +597,14 @@ namespace Retaguardia.Logistics.Orders
             /// caja que consume (todas las cajas si no consume ninguna), descontando lo que va en camino.
             /// </summary>
             public static int[] PalletQuota(ConvoyState convoys, DockState dock, RouteNodeDefinition target, OutpostState outposts = null)
+                => PalletQuota(convoys, dock, target, outposts, null);
+
+            /// <summary>
+            /// Como <see cref="PalletQuota(ConvoyState, DockState, RouteNodeDefinition, OutpostState)"/>, pero
+            /// escribe el cupo en <paramref name="buffer"/> si tiene una casilla por regla del muelle (si no,
+            /// en una tabla nueva): la mesa de movimientos lo calcula en cada intento sin asignar memoria.
+            /// </summary>
+            public static int[] PalletQuota(ConvoyState convoys, DockState dock, RouteNodeDefinition target, OutpostState outposts, int[] buffer)
             {
                 if (dock == null || convoys == null || target == null || target.Sector == null) return null;
                 Stockpile stock = convoys.Depot(target.Sector);
@@ -576,7 +613,8 @@ namespace Retaguardia.Logistics.Orders
                 bool any = false;
                 for (int i = 0; i < sector.Upkeep.Count; i++) any |= stock.Catalog[sector.Upkeep[i].Item].Category == ItemCategory.Supply;
                 Outpost outpost = outposts != null ? outposts.Of(sector) : null;
-                var quota = new int[dock.Rules.Count];
+                int[] quota = buffer != null && buffer.Length == dock.Rules.Count ? buffer : new int[dock.Rules.Count];
+                Array.Clear(quota, 0, quota.Length);
                 for (int r = 0; r < dock.Rules.Count; r++)
                 {
                     PalletRule rule = dock.Rules[r];

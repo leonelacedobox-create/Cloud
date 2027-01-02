@@ -8,6 +8,7 @@ using Retaguardia.Combat.Threat;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
@@ -353,7 +354,17 @@ namespace Retaguardia.Combat.Recovery
 
         public static string Ratio(double r) => r.ToString("0.0", CultureInfo.InvariantCulture);
 
+        /// <summary>El mismo texto que <see cref="Ratio"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddRatio(TextComposer into, double r)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            return into.Add(r, "0.0");
+        }
+
         public static string Count(double v) => Math.Round(Math.Max(0, v)).ToString("0", CultureInfo.InvariantCulture);
+
+        /// <summary>El mismo texto que <see cref="Count"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddCount(TextComposer into, double v) => into.Add(Math.Round(Math.Max(0, v)), "0");
 
         public static string PhaseText(RecapturePhase phase)
         {

@@ -1,8 +1,14 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
+using Retaguardia.Core.Json;
+using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
@@ -217,6 +223,90 @@ namespace Retaguardia.Tests
             Assert.AreEqual(1, _dir.WorksDone);
             Assert.IsTrue(Noted("OBRA CON MATERIAL ACOPIADO: AMPLIAR FUN-1"));
             Assert.IsTrue(Noted("ACOPIO COMPLETADO"));
+        }
+
+        [Test]
+        public void TheDashboardComposesItsDirectorateLineFromTheStateAsThePanelSaysIt()
+        {
+            // El cuadro de mando compone su línea desde el estado (0.0.96), sin refrescar un panel de dirección entero con su diario:
+            // dice lo que diría un panel recién creado, conserva la cadena que dice lo mismo y solo asigna la nueva.
+            var t = new Core.Text.TextComposer();
+            var dashboard = new ProductionDashboardModel();
+            var seen = new HashSet<string>();
+            string line = string.Empty;
+            int kept = 0, composed = 0, acopio = 0;
+            Assert.AreEqual(0, DirectorateModel.AddDashboardText(t.Begin(), null).Length);
+            Assert.IsFalse(DirectorateModel.DashboardAlert(null));
+
+            void Check(string what)
+            {
+                _game.Step(1); // Un ciclo de por medio: la puerta del cuadro de mando no recompone lo que cambia fuera de un ciclo.
+                var panel = new DirectorateModel();
+                panel.Refresh(_game);
+                string expected = panel.Visible ? panel.DashboardText : string.Empty;
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                string now = DirectorateModel.AddDashboardText(t.Begin(), _game).Text(line);
+                bool alert = DirectorateModel.DashboardAlert(_game);
+                long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+                Assert.AreEqual(expected, now, what);
+                Assert.AreEqual(panel.Visible && panel.AcopioActive, alert, what + ": la alerta");
+                if (ReferenceEquals(now, line))
+                {
+                    Assert.AreEqual(0, bytes, what + ": sin cambios no asigna");
+                    kept++;
+                }
+                else
+                {
+                    Assert.LessOrEqual(bytes, Math.Max(24, (22 + 2 * now.Length + 7) / 8 * 8), what + ": solo la cadena nueva");
+                    composed++;
+                }
+
+                line = now;
+                string shown = dashboard.DirectorateText;
+                dashboard.Refresh(_game);
+                Assert.AreEqual(expected, dashboard.DirectorateText, what + ": el cuadro de mando");
+                Assert.AreEqual(alert, dashboard.DirectorateAlert, what + ": la alerta del cuadro de mando");
+                if (shown == expected) Assert.AreSame(shown, dashboard.DirectorateText, what + ": conserva la cadena");
+                if (alert) acopio++;
+                seen.Add(expected);
+            }
+
+            ProductionLine foundry = Build(Foundry, SmeltBrass, 1);
+            Build(Press, Press556, 4);
+            _brass = false;
+            SetAmount(ItemKeys.Brass, 0);
+            Check("Sin autorizar la dirección");
+            Minutes(240);
+            Check("Sin autorizar, cuatro horas después");
+            Authorize();
+            Check("Autorizada, sin competencias");
+            Delegate(Delegation.Works);
+            for (int minute = 0; minute < 80; minute++)
+            {
+                Minutes(1);
+                Check("Obras, minuto " + minute);
+            }
+
+            Assert.AreEqual(2, foundry.Machines, "La obra del acopio se hizo.");
+            Delegate(Delegation.Orders);
+            Check("Órdenes y obras");
+            Delegate(Delegation.Balance);
+            for (int minute = 0; minute < 20; minute++)
+            {
+                Minutes(1);
+                Check("Las tres competencias, minuto " + minute);
+            }
+
+            Assert.AreEqual(LineOrderStatus.Done, Run(new SetDelegationCommand(Delegation.Works, false)).Status);
+            Check("Sin obras");
+            Assert.AreEqual(LineOrderStatus.Done, Run(new SetDelegationCommand(Delegation.Orders, false)).Status);
+            Assert.AreEqual(LineOrderStatus.Done, Run(new SetDelegationCommand(Delegation.Balance, false)).Status);
+            Check("Sin competencias otra vez");
+
+            Assert.Greater(acopio, 20, "Con acopio en curso.");
+            Assert.Greater(kept, 70);
+            Assert.Greater(composed, 12);
+            Assert.Greater(seen.Count, 12, string.Join(" | ", seen));
         }
 
         [Test]
@@ -461,7 +551,7 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("DIRECCIÓN DE PRODUCCIÓN: 2 COMPETENCIAS DELEGADAS", model.SummaryText);
 
             var lines = new LinesModel();
-            lines.Refresh(_game);
+            LinePanelTexts.Refresh(lines, _game);
             Assert.IsTrue(lines.Cards.Any(c => c.TargetText.StartsWith("TOPE DE EQUILIBRIO ", StringComparison.Ordinal) && c.TargetText.EndsWith("LO FIJA LA DIRECCIÓN DE PRODUCCIÓN", StringComparison.Ordinal)));
 
             DirectorateModel.CycleCoverage(_game, model.CoverageHours);
@@ -621,7 +711,7 @@ namespace Retaguardia.Tests
             SetAmount(ItemKeys.Scrap, 100);
             SetAmount(ItemKeys.Brass, 60);
             var linesModel = new LinesModel();
-            linesModel.Refresh(_game);
+            LinePanelTexts.Refresh(linesModel, _game);
             LineBuildOption option = linesModel.BuildOptions.First(o => o.TypeId == Foundry);
             Assert.IsFalse(option.CanBuild);
             Assert.IsTrue(option.CanCommission);
@@ -632,7 +722,7 @@ namespace Retaguardia.Tests
             string what = DirectorateState.CommissionText(_lines.Definitions.Require(Foundry), _lines.Recipes.Require(SmeltBrass));
             StringAssert.StartsWith("CONSTRUIR FUNDICIÓN DE METALES CON UTILLAJE ", what);
             Assert.IsTrue(Noted("EL MANDO ENCARGA A LA DIRECCIÓN: " + what));
-            linesModel.Refresh(_game);
+            LinePanelTexts.Refresh(linesModel, _game);
             option = linesModel.BuildOptions.First(o => o.TypeId == Foundry);
             Assert.IsTrue(option.Commissioned);
             Assert.IsFalse(option.CanCommission);
@@ -695,6 +785,639 @@ namespace Retaguardia.Tests
             Assert.AreEqual(LineOrderStatus.Done, Run(new SetDelegationCommand(Delegation.Works, false)).Status);
             Assert.IsFalse(_dir.HasCommission);
             Assert.IsTrue(Noted("ENCARGO DE OBRA ANULADO AL RETIRAR LAS OBRAS"));
+        }
+
+        /// <summary>Vuelve a empezar con una partida nueva, como la de cada prueba.</summary>
+        private void Again()
+        {
+            TearDown();
+            SetUp();
+        }
+
+        [Test]
+        public void TheComposedDirectorateTextsSayWhatTheStringsSaid()
+        {
+            var t = new TextComposer();
+            double[] values =
+            {
+                0, -0.0, 0.04, 0.05, 0.049999, 0.95, 0.96, 1, 1.04, 1.05, 2.5, 9.95, 12.3456, 42, 99.94, 99.95, 99.96, 100, 100.4, 100.5, 999.5,
+                1000, 1234.5, 99999.5, 1e6, 123456789, -0.04, -0.05, -1.25, -99.95, -100, -1234.5, double.NaN, double.PositiveInfinity, double.NegativeInfinity,
+            };
+            foreach (double v in values)
+            {
+                Assert.AreEqual(DirectorateModel.Number(v), DirectorateModel.AddNumber(t.Begin(), v).ToString(), "cantidad " + v.ToString("R", CultureInfo.InvariantCulture));
+                Assert.AreEqual("X, Y " + DirectorateModel.Number(v), DirectorateModel.AddNumber(t.Begin().Add("X, Y "), v).ToString(), "cantidad tras otro texto con coma " + v.ToString("R", CultureInfo.InvariantCulture));
+                Assert.AreEqual(DirectorateModel.Hours(v), DirectorateModel.AddHours(t.Begin(), v).ToString(), "horas " + v.ToString("R", CultureInfo.InvariantCulture));
+            }
+
+            foreach (double h in DirectorateState.CoverageSteps) Assert.AreEqual(DirectorateModel.Hours(h), DirectorateModel.AddHours(t.Begin(), h).ToString());
+            foreach (long m in new long[] { long.MinValue, -61, -1, 0, 1, 9, 59, 60, 61, 69, 70, 119, 120, 125, 599, 600, 1439, 1440, 1441, 100000, long.MaxValue })
+            {
+                Assert.AreEqual(DirectorateModel.Age(m), DirectorateModel.AddAge(t.Begin(), m).ToString(), "edad " + m);
+            }
+
+            int commissions = 0;
+            foreach (LineDefinition type in _lines.Definitions)
+            {
+                Assert.AreEqual(DirectorateState.CommissionText(type, null), DirectorateState.AddCommissionText(t.Begin(), type, null).ToString(), type.Id);
+                foreach (RecipeDefinition recipe in _lines.Recipes)
+                {
+                    Assert.AreEqual(DirectorateState.CommissionText(type, recipe), DirectorateState.AddCommissionText(t.Begin().Add("> "), type, recipe).ToString().Substring(2), type.Id + " · " + recipe.Id);
+                    commissions++;
+                }
+            }
+
+            Assert.Greater(commissions, 20);
+            Assert.Throws<ArgumentNullException>(() => DirectorateModel.AddNumber(null, 1));
+            Assert.Throws<ArgumentNullException>(() => DirectorateModel.AddHours(null, 1));
+            Assert.Throws<ArgumentNullException>(() => DirectorateModel.AddAge(null, 1));
+            Assert.Throws<ArgumentNullException>(() => DirectorateState.AddCommissionText(null, _lines.Definitions.Require(Foundry), null));
+        }
+
+        [Test]
+        public void TheDirectoratePanelComposesWhatItShowedAndKeepsTheStringsThatSayTheSame()
+        {
+            var seen = new HashSet<string>();
+            var check = new DirectoratePanelCheck(seen);
+            void Look(string where) => check.Check(_game, where);
+            void Walk(string where, int minutes)
+            {
+                for (int m = 0; m < minutes; m += 5)
+                {
+                    Minutes(5);
+                    Look(where + " +" + (m + 5) + " MIN");
+                }
+            }
+
+            // Sin lo que falta, un acopio con su prensa parada; con el equilibrio, el tope de FUN-1 y su diario.
+            ProductionLine foundry = Build(Foundry, SmeltBrass, 1);
+            ProductionLine press = Build(Press, Press556, 4);
+            _brass = false;
+            SetAmount(ItemKeys.Brass, 0);
+            Minutes(240);
+            Authorize();
+            Look("sin competencias");
+            DirectorateModel.SetDelegation(_game, Delegation.Works, true);
+            _game.Step(1);
+            Look("obras");
+            DirectorateModel.SetDelegation(_game, Delegation.Balance, true);
+            _game.Step(1);
+            Look("obras y equilibrio");
+            Walk("hacia el acopio", 10);
+            Assert.IsTrue(_dir.AcopioActive);
+            Assert.AreEqual(LineOrderStatus.Done, Run(new CommissionBuildCommand(Press)).Status);
+            Look("encargo durante el acopio");
+
+            // Un guardado cuya primera línea parada ya no existe: el panel la salta y nombra la otra.
+            Assert.AreEqual(1, _dir.Paused.Count);
+            JsonObject saved = _dir.CaptureState();
+            var paused = new JsonArray().Add("line.gone");
+            foreach (string key in _dir.Paused) paused.Add(key);
+            saved.GetObject("acopio").Set("paused", paused);
+            _dir.RestoreState(saved, new RestoreContext(_game.Context));
+            Assert.AreEqual("line.gone", _dir.Paused[0]);
+            Look("guardado con una línea parada que ya no existe");
+            StringAssert.StartsWith("PARADAS HASTA REUNIRLO: ", check.Model.PausedText);
+            seen.Add("parada que ya no existe");
+            paused = new JsonArray();
+            for (int i = 1; i < _dir.Paused.Count; i++) paused.Add(_dir.Paused[i]);
+            saved.GetObject("acopio").Set("paused", paused);
+            _dir.RestoreState(saved, new RestoreContext(_game.Context));
+            Assert.AreEqual(1, _dir.Paused.Count);
+            Look("guardado sin ella");
+            Walk("acopio", 40);
+            check.Hidden();
+            Look("vuelve a mostrarse");
+            Walk("acopio y después", 60);
+            DirectorateModel.CycleCoverage(_game, check.Model.CoverageHours);
+            _game.Step(1);
+            Look("cobertura de 4 h");
+            Walk("horas después", 180);
+            Assert.AreEqual(LineOrderStatus.Done, Run(new SetDelegationCommand(Delegation.Balance, false)).Status);
+            Look("sin el equilibrio");
+            Walk("sin el equilibrio", 20);
+            Assert.AreEqual(LineOrderStatus.Done, Run(new SetDelegationCommand(Delegation.Works, false)).Status);
+            Look("sin competencias otra vez");
+
+            // Un encargo sin material, en acopio y levantado.
+            Again();
+            Authorize();
+            Delegate(Delegation.Works);
+            Look("obras sin líneas");
+            Build(Foundry, "rec.auto.salvage", 1);
+            _scrap = -1;
+            _brass = false;
+            SetAmount(ItemKeys.Scrap, 100);
+            SetAmount(ItemKeys.Brass, 60);
+            Assert.AreEqual(LineOrderStatus.Done, Run(new CommissionBuildCommand(Foundry, SmeltBrass)).Status);
+            Look("encargo sin material");
+            Walk("encargo", 240);
+            Assert.AreEqual(1, _dir.CommissionsBuilt);
+            _scrap = 500;
+            _brass = true;
+            Minutes(2);
+            Assert.AreEqual(LineOrderStatus.Done, Run(new CommissionBuildCommand(Press)).Status);
+            Look("encargo con material");
+            Walk("tras el encargo", 30);
+
+            // Una obra aplazada; y el cuello de botella sostenido, la obra y el intervalo hasta la siguiente.
+            Again();
+            Build(Foundry, SmeltBrass, 1);
+            Build(Press, Press556, 4);
+            _brass = false;
+            SetAmount(ItemKeys.Brass, 0);
+            Minutes(240);
+            _scrap = 30;
+            Authorize();
+            Delegate(Delegation.Works);
+            Walk("obra aplazada", 20);
+            Assert.AreEqual(1, _dir.WorksDeferred);
+            Again();
+            Authorize();
+            _primer = false;
+            Build(Press, Press556, 2);
+            Delegate(Delegation.Works);
+            Walk("cuello de botella sostenido", 90);
+            Assert.Greater(_dir.WorksDone, 0);
+
+            // Un guardado con la última obra a un minuto del intervalo y después a cuatro: la próxima obra dice la espera.
+            foreach (int left in new[] { 1, 4 })
+            {
+                JsonObject worked = _dir.CaptureState().Set("lastWork", _dir.Minute - DirectorateState.WorkIntervalMinutes + left);
+                _dir.RestoreState(worked, new RestoreContext(_game.Context));
+                Look("la próxima obra en " + left + " MIN");
+                StringAssert.EndsWith(" · INTERVALO ENTRE OBRAS: " + left + " MIN", check.Model.WorksText);
+            }
+
+            Delegate(Delegation.Balance);
+            Walk("tope de cebadores", 30);
+            ProductionLine primers = _lines.Lines.First(l => l.DirectedTarget && l.Recipe.Outputs[0].Item.Equals(Item(ItemKeys.Primer)));
+
+            // Un octavo del tope: el 12,5 % se redondea al par, como siempre («12 %», no «13 %»).
+            _eco.Base.SetAmount(Item(ItemKeys.Primer), primers.TargetStock * 0.125);
+            Look("un octavo del tope");
+            _eco.Base.SetAmount(Item(ItemKeys.Primer), primers.TargetStock * 0.625);
+            Look("cinco octavos del tope");
+
+            // Órdenes delegadas y un cuello de botella que no se resuelve con obra.
+            Again();
+            Build(Foundry, SmeltBrass, 1);
+            Build(Press, null, 1);
+            _eco.Base.SetCapacity(Item(ItemKeys.Scrap), 600);
+            SetAmount(ItemKeys.Brass, 0);
+            _brass = false;
+            _scrap = 600;
+            Minutes(30);
+            Authorize();
+            Delegate(Delegation.Works);
+            Delegate(Delegation.Orders);
+            Walk("órdenes", 30);
+            Assert.Greater(_dir.OrdersApplied, 0);
+
+            // La cobertura elevada por un tope que frena a un consumidor.
+            Again();
+            Build(Foundry, SmeltBrass, 3);
+            Build(Press, Press556, 3);
+            _brass = false;
+            SetAmount(ItemKeys.Brass, 0);
+            _eco.Base.SetCapacity(Item(ItemKeys.Brass), 8);
+            Authorize();
+            Delegate(Delegation.Balance);
+            Delegate(Delegation.Orders);
+            Delegate(Delegation.Works);
+            Walk("cobertura elevada", 120);
+            Assert.Greater(_dir.CoverageRaises, 0);
+
+            string[] required =
+            {
+                "oculto", "sin competencias", "una competencia", "varias competencias", "tres competencias", "una orden", "una obra", "varias obras",
+                "acopio", "ajustes de tope", "obra aplazada", "encargo levantado", "cobertura", "cobertura elevada", "acopio con coste", "paradas",
+                "encargo en acopio", "encargo a la espera", "encargo con material", "encargo sin material", "sin encargos", "obras en el mando",
+                "obras: acopio en curso", "obra del encargo", "sin cuello", "sin obra", "próxima obra", "sostenido", "intervalo", "tope", "tope con consumo",
+                "tope elevado", "sin unidad", "medio punto", "parada que ya no existe", "intervalo de un minuto", "edad ahora", "edad en minutos", "edad en horas", "diario lleno", "tablero sin competencias",
+                "tablero con acopio", "edad desplazada",
+            };
+            foreach (string r in required) Assert.IsTrue(seen.Contains(r), "Sin pasar por «" + r + "»: " + string.Join(", ", seen.OrderBy(x => x)));
+            string counts = " (" + check.Checks + " comprobaciones, " + check.Held + " sin recomponer, " + check.Kept + " conservadas, " + check.Shifted + " desplazadas, " + check.Reused + " filas)";
+            Assert.Greater(check.Checks, 150, counts);
+            Assert.GreaterOrEqual(check.Held, check.Checks, "Con la misma firma no recompone" + counts);
+            Assert.Greater(check.Kept, 1500, "Lo que dice lo mismo conserva su cadena" + counts);
+            Assert.Greater(check.Shifted, 8, "La edad que ya decía otra fila conserva su cadena" + counts);
+            Assert.Greater(check.Reused, 900, "Las filas se reutilizan" + counts);
+        }
+
+        [Test]
+        public void TheDirectoratePanelRecomposesWithoutAllocatingWhenWhatItSaysHoldsStill()
+        {
+            var model = new DirectorateModel();
+            void HoldsStill(string where, ItemId item, double amount)
+            {
+                _eco.Base.SetAmount(item, amount);
+                model.Refresh(_game);
+                model.Refresh(_game);
+                Dictionary<string, string> before = PanelTexts.Of(model, 4);
+                List<BalanceRow> rows = model.Balance.ToList();
+                List<JournalRow> notes = model.Journal.ToList();
+                int compositions = model.Compositions;
+                long bytes = 0;
+                for (int i = 0; i < 200; i++)
+                {
+                    // Lo reunido de una partida del acopio cambia por encima de lo que pide: "LAT 25/25".
+                    _eco.Base.SetAmount(item, amount + ((i + 1) & 1));
+                    long start = GC.GetAllocatedBytesForCurrentThread();
+                    model.Refresh(_game);
+                    bytes += GC.GetAllocatedBytesForCurrentThread() - start;
+                }
+
+                Assert.AreEqual(compositions + 200, model.Compositions, where + ": recompone en cada refresco.");
+                Dictionary<string, string> now = PanelTexts.Of(model, 4);
+                Assert.AreEqual(before.Count, now.Count, where);
+                foreach (KeyValuePair<string, string> text in before) Assert.AreSame(text.Value, now[text.Key], where + " · " + text.Key);
+                CollectionAssert.AreEqual(rows, model.Balance.ToList(), where + ": las mismas filas.");
+                CollectionAssert.AreEqual(notes, model.Journal.ToList(), where + ": las mismas anotaciones.");
+                Assert.Less(bytes, 64, where + ": sin reservas al recomponer lo que dice lo mismo: " + bytes + " B en 200 recomposiciones.");
+            }
+
+            Build(Foundry, SmeltBrass, 1);
+            Build(Press, Press556, 4);
+            _brass = false;
+            SetAmount(ItemKeys.Brass, 0);
+            Minutes(240);
+            Authorize();
+            Delegate(Delegation.Works);
+            Minutes(10);
+            Assert.IsTrue(_dir.AcopioActive);
+            var cost = new List<ItemAmount>();
+            for (int i = 0; i < _dir.AcopioCost.Count; i++) cost.Add(_dir.AcopioCost[i]);
+            ItemAmount brass = cost.First(a => a.Item.Equals(Item(ItemKeys.Brass)));
+            HoldsStill("acopio", brass.Item, Math.Ceiling(brass.Amount) + 5);
+            StringAssert.Contains(" · ", model.AcopioText);
+            Assert.AreEqual("SIN ENCARGOS DEL MANDO", model.CommissionText);
+
+            // Con un encargo que espera al acopio, el equilibrio delegado y más anotaciones.
+            _eco.Base.SetAmount(brass.Item, 0);
+            Assert.AreEqual(LineOrderStatus.Done, Run(new CommissionBuildCommand(Press)).Status);
+            Delegate(Delegation.Balance);
+            Minutes(11);
+            Assert.IsTrue(_dir.AcopioActive);
+            HoldsStill("acopio con un encargo a la espera", brass.Item, Math.Ceiling(brass.Amount) + 5);
+            StringAssert.Contains("A LA ESPERA DEL ACOPIO EN CURSO", model.CommissionText);
+            StringAssert.StartsWith("DIRECCIÓN: OBRAS · EQUILIBRIO", model.DashboardText);
+            Assert.Greater(model.Journal.Count, 2);
+        }
+    }
+
+    /// <summary>
+    /// La dirección de producción frente a un panel recién creado y a la concatenación de siempre (0.0.96): solo recompone
+    /// cuando cambia su firma, y entonces dice lo mismo; lo que no cambia es la misma cadena y las filas se reutilizan.
+    /// </summary>
+    internal sealed class DirectoratePanelCheck
+    {
+        private Dictionary<string, string> _last;
+        private readonly List<string> _ages = new List<string>();
+        private readonly List<BalanceRow> _rows = new List<BalanceRow>();
+        private readonly List<JournalRow> _notes = new List<JournalRow>();
+        public int Checks;
+        public int Held;
+        public int Kept;
+        public int Changed;
+        public int Shifted;
+        public int Reused;
+        public readonly HashSet<string> Seen;
+
+        public DirectoratePanelCheck(HashSet<string> seen) => Seen = seen;
+
+        public DirectorateModel Model { get; } = new DirectorateModel();
+
+        /// <summary>Sin partida el panel se oculta; al volver recompone.</summary>
+        public void Hidden()
+        {
+            Model.Refresh(null);
+            Assert.IsFalse(Model.Visible);
+            Assert.AreEqual(string.Empty, Model.DashboardText);
+            Seen.Add("oculto");
+            _last = null;
+        }
+
+        public void Check(GameManager game, string where)
+        {
+            int before = Model.Compositions;
+            Model.Refresh(game);
+            Assert.IsTrue(Model.Visible, where);
+            Dictionary<string, string> now = PanelTexts.Of(Model, 4);
+            if (Model.Compositions == before)
+            {
+                // Con la misma firma no recompone: todo sigue siendo la misma cadena.
+                Assert.IsNotNull(_last, where);
+                foreach (KeyValuePair<string, string> kv in now) Assert.AreSame(_last[kv.Key], kv.Value, where + kv.Key);
+                Held++;
+                return;
+            }
+
+            var fresh = new DirectorateModel();
+            fresh.Refresh(game);
+            PanelTexts.AreEqual(PanelTexts.Of(fresh, 4), now, where + " (recién creado) ");
+            AsBefore(game, where);
+            PanelTexts.Kept(_last, now, where + " ", ref Kept, ref Changed);
+            Rows(where);
+            _last = now;
+            Checks++;
+
+            // Otra vez sin ciclo de por medio: la misma firma, nada que recomponer.
+            int composed = Model.Compositions;
+            Model.Refresh(game);
+            Assert.AreEqual(composed, Model.Compositions, where + ": sin cambios no recompone.");
+            foreach (KeyValuePair<string, string> kv in PanelTexts.Of(Model, 4)) Assert.AreSame(now[kv.Key], kv.Value, where + kv.Key);
+            Held++;
+        }
+
+        private void Rows(string where)
+        {
+            for (int i = 0; i < _rows.Count && i < Model.Balance.Count; i++)
+            {
+                Assert.AreSame(_rows[i], Model.Balance[i], where + " · tope [" + i + "]: la fila se reutiliza.");
+                Reused++;
+            }
+
+            for (int i = 0; i < _notes.Count && i < Model.Journal.Count; i++)
+            {
+                Assert.AreSame(_notes[i], Model.Journal[i], where + " · diario [" + i + "]: la fila se reutiliza.");
+                Reused++;
+            }
+
+            // La edad que ya decía otra fila conserva la cadena de aquella.
+            for (int i = 0; i < Model.Journal.Count; i++)
+            {
+                string age = Model.Journal[i].AgeText;
+                bool equal = false;
+                int at = -1;
+                for (int j = 0; j < _ages.Count; j++)
+                {
+                    if (_ages[j] != age) continue;
+                    equal = true;
+                    if (!ReferenceEquals(_ages[j], age)) continue;
+                    at = j;
+                    if (j == i) break;
+                }
+
+                if (!equal) continue;
+                Assert.GreaterOrEqual(at, 0, where + " · edad [" + i + "]: la que ya decía otra fila conserva su cadena: " + age);
+                if (at != i)
+                {
+                    Shifted++;
+                    Seen.Add("edad desplazada");
+                }
+            }
+
+            _rows.Clear();
+            _rows.AddRange(Model.Balance);
+            _notes.Clear();
+            _notes.AddRange(Model.Journal);
+            _ages.Clear();
+            for (int i = 0; i < Model.Journal.Count; i++) _ages.Add(Model.Journal[i].AgeText);
+        }
+
+        /// <summary>La composición de antes (0.0.25–0.0.90), tal cual, frente a lo que dice el panel.</summary>
+        private void AsBefore(GameManager game, string where)
+        {
+            DirectorateState state = game.Context.Services.Get<DirectorateState>();
+            DiagnosticsState diag = game.Context.Services.Get<DiagnosticsState>();
+            EconomyState economy = game.Context.Services.Get<EconomyState>();
+            LineState lines = game.Context.Services.Get<LineState>();
+            ResourceBrake primary = diag.Primary;
+            ItemCatalog catalog = economy.Catalog;
+            Stockpile stock = economy.Base;
+            int delegated = 0;
+            var names = new StringBuilder();
+            for (int i = 0; i < Model.Delegations.Count; i++)
+            {
+                DelegationRow row = Model.Delegations[i];
+                bool on = state.IsDelegated(row.Delegation);
+                Assert.AreEqual(on, row.On, where + " · competencia " + i);
+                Assert.AreEqual(on ? "DELEGADA" : "EN EL MANDO", row.StateText, where);
+                Assert.AreEqual(on ? "RETIRAR" : "DELEGAR", row.ActionText, where);
+                if (!on) continue;
+                delegated++;
+                if (names.Length > 0) names.Append(" · ");
+                names.Append(ShortName(row.Delegation));
+            }
+
+            string summary = delegated == 0
+                ? "DIRECCIÓN DE PRODUCCIÓN: SIN COMPETENCIAS DELEGADAS. EL MANDO DA TODAS LAS ÓRDENES"
+                : "DIRECCIÓN DE PRODUCCIÓN: " + Count(delegated, "COMPETENCIA DELEGADA", "COMPETENCIAS DELEGADAS") + " · " + Count(state.OrdersApplied, "ORDEN", "ÓRDENES")
+                  + " · " + Count(state.WorksDone, "OBRA", "OBRAS") + " · " + Count(state.Acopios, "ACOPIO", "ACOPIOS") + " · " + Count(state.TargetsSet, "AJUSTE DE TOPE", "AJUSTES DE TOPE")
+                  + (state.WorksDeferred > 0 ? " · " + Count(state.WorksDeferred, "OBRA APLAZADA", "OBRAS APLAZADAS") : string.Empty)
+                  + (state.CommissionsBuilt > 0 ? " · " + Count(state.CommissionsBuilt, "ENCARGO LEVANTADO", "ENCARGOS LEVANTADOS") : string.Empty);
+            Assert.AreEqual(summary, Model.SummaryText, where + " · resumen");
+            Assert.AreEqual(state.CoverageHours, Model.CoverageHours, where);
+            int raised = state.RaisedCount;
+            string coverage = "COBERTURA DE EQUILIBRIO: " + Hours(state.CoverageHours) + " DEL CONSUMO NOMINAL"
+                + (raised > 0 ? " · " + Count(raised, "ARTÍCULO ELEVADO", "ARTÍCULOS ELEVADOS") + " POR FRENAR A SUS CONSUMIDORES" : string.Empty);
+            Assert.AreEqual(coverage, Model.CoverageText, where + " · cobertura");
+
+            // Acopio en curso.
+            Assert.AreEqual(state.AcopioActive, Model.AcopioActive, where);
+            string acopio = string.Empty, paused = string.Empty;
+            double progress = 0;
+            if (state.AcopioActive)
+            {
+                var cost = new StringBuilder();
+                double worst = 1;
+                if (state.AcopioCost != null)
+                {
+                    for (int i = 0; i < state.AcopioCost.Count; i++)
+                    {
+                        ItemAmount a = state.AcopioCost[i];
+                        double have = stock.Get(a.Item);
+                        worst = Math.Min(worst, a.Amount > 1e-9 ? Math.Min(1, have / a.Amount) : 1);
+                        if (cost.Length > 0) cost.Append(" · ");
+                        cost.Append(catalog[a.Item].Abbreviation).Append(' ').Append(Num(Math.Min(have, a.Amount))).Append('/').Append(Num(a.Amount));
+                    }
+                }
+
+                progress = worst;
+                acopio = "ACOPIO PARA " + state.AcopioText + (cost.Length > 0 ? ": " + cost : string.Empty) + " · " + (state.Minute - state.AcopioSince) + " DE "
+                         + state.AcopioMinutesAllowed + " MIN";
+                var stopped = new StringBuilder();
+                for (int i = 0; i < state.Paused.Count; i++)
+                {
+                    ProductionLine l;
+                    if (!lines.TryGet(state.Paused[i], out l)) continue;
+                    if (stopped.Length > 0) stopped.Append(", ");
+                    stopped.Append(l.Callsign);
+                }
+
+                paused = stopped.Length > 0 ? "PARADAS HASTA REUNIRLO: " + stopped : "SIN LÍNEAS PARADAS: SE ESPERA A LA FABRICACIÓN";
+                Seen.Add("acopio");
+                if (cost.Length > 0) Seen.Add("acopio con coste");
+                Seen.Add(stopped.Length > 0 ? "paradas" : "sin paradas");
+            }
+
+            Assert.AreEqual(progress, Model.AcopioProgress, where);
+            Assert.AreEqual(acopio, Model.AcopioText, where + " · acopio");
+            Assert.AreEqual(paused, Model.PausedText, where + " · paradas");
+
+            // Encargo del mando.
+            Assert.AreEqual(state.HasCommission, Model.CommissionActive, where);
+            string commission;
+            if (state.HasCommission)
+            {
+                LineDefinition def;
+                RecipeDefinition recipe = null;
+                string what = state.CommissionType;
+                if (lines.Definitions.TryGet(state.CommissionType, out def))
+                {
+                    if (state.CommissionRecipe != null) lines.Recipes.TryGet(state.CommissionRecipe, out recipe);
+                    what = DirectorateState.CommissionText(def, recipe);
+                }
+
+                string status = state.AcopioCommission ? "EN ACOPIO"
+                    : state.AcopioActive ? "A LA ESPERA DEL ACOPIO EN CURSO"
+                    : def != null && stock.CanAfford(def.BuildCost) ? "MATERIAL REUNIDO: SE LEVANTA EN LA PRÓXIMA OBRA"
+                    : "SIN MATERIAL: ACOPIO EN LA PRÓXIMA OBRA";
+                commission = "ENCARGO DEL MANDO: " + what + " · RECIBIDO " + Age(state.Minute - state.CommissionSince) + " · " + status;
+                Seen.Add(state.AcopioCommission ? "encargo en acopio" : state.AcopioActive ? "encargo a la espera" : status.StartsWith("MATERIAL", StringComparison.Ordinal) ? "encargo con material" : "encargo sin material");
+            }
+            else
+            {
+                commission = "SIN ENCARGOS DEL MANDO";
+                Seen.Add("sin encargos");
+            }
+
+            Assert.AreEqual(commission, Model.CommissionText, where + " · encargo");
+
+            // Próxima obra.
+            string works;
+            if (!state.IsDelegated(Delegation.Works))
+            {
+                works = "OBRAS EN EL MANDO: LA DIRECCIÓN NO ORDENA AMPLIACIONES NI CONSTRUCCIONES";
+                Seen.Add("obras en el mando");
+            }
+            else if (state.AcopioActive)
+            {
+                works = "OBRAS: ACOPIO EN CURSO";
+                Seen.Add("obras: acopio en curso");
+            }
+            else if (state.HasCommission)
+            {
+                works = "PRÓXIMA OBRA: ENCARGO DEL MANDO · OBRAS PROPIAS EN ESPERA";
+                Seen.Add("obra del encargo");
+            }
+            else if (primary == null || primary.Worst == null)
+            {
+                works = "OBRAS: SIN CUELLO DE BOTELLA PRINCIPAL";
+                Seen.Add("sin cuello");
+            }
+            else if (!LineDiagnosis.IsWork(primary.Worst.Remedy))
+            {
+                works = "OBRAS: EL CUELLO DE BOTELLA PRINCIPAL NO SE RESUELVE CON OBRA (" + DiagnosisText.Remedy(primary.Worst, catalog) + ")";
+                Seen.Add("sin obra");
+            }
+            else
+            {
+                int sustained = diag.SustainedMinutes(primary);
+                long wait = DirectorateState.WorkIntervalMinutes - (state.Minute - state.LastWorkMinute);
+                works = "PRÓXIMA OBRA: " + DiagnosisText.Remedy(primary.Worst, catalog)
+                        + (sustained < DirectorateState.SustainMinutes ? " · CUELLO DE BOTELLA SOSTENIDO " + sustained + " DE " + DirectorateState.SustainMinutes + " MIN" : string.Empty)
+                        + (wait > 0 ? " · INTERVALO ENTRE OBRAS: " + wait + " MIN" : string.Empty);
+                Seen.Add("próxima obra");
+                if (sustained < DirectorateState.SustainMinutes) Seen.Add("sostenido");
+                if (wait > 0) Seen.Add("intervalo");
+                if (wait == 1) Seen.Add("intervalo de un minuto");
+            }
+
+            Assert.AreEqual(works, Model.WorksText, where + " · obras");
+
+            // Líneas con tope de equilibrio.
+            int n = 0;
+            for (int i = 0; i < lines.Lines.Count; i++)
+            {
+                ProductionLine l = lines.Lines[i];
+                if (!l.DirectedTarget || !l.HasTarget) continue;
+                Assert.Less(n, Model.Balance.Count, where + " · topes");
+                BalanceRow row = Model.Balance[n++];
+                ItemId item = l.Recipe.Outputs[0].Item;
+                double demand = diag.Demand(item), have = stock.Get(item);
+                string unit = Unit(catalog, item);
+                double fill = Math.Min(1, have / Math.Max(1e-9, l.TargetStock));
+                bool high = state.CoverageOf(item) > state.CoverageHours + 1e-9;
+                Assert.AreEqual(l.Key, row.Key, where);
+                Assert.AreEqual(l.Callsign, row.Callsign, where);
+                Assert.AreEqual(catalog[item].Name, row.ItemName, where);
+                Assert.AreEqual(fill, row.Fill, where);
+                Assert.AreEqual(high, row.Raised, where);
+                Assert.AreEqual("TOPE " + Num(l.TargetStock) + unit + (demand > 1e-9 ? " · " + (l.TargetStock / demand).ToString("0.0", CultureInfo.InvariantCulture) + " H DE CONSUMO" : string.Empty)
+                                + (high ? " · COBERTURA ELEVADA A " + Hours(state.CoverageOf(item)) : string.Empty), row.TargetText, where + " · tope " + l.Callsign);
+                Assert.AreEqual("EXISTENCIAS " + Num(have) + unit + " (" + Math.Round(fill * 100).ToString(CultureInfo.InvariantCulture) + " % DEL TOPE)", row.StockText, where + " · existencias " + l.Callsign);
+                Assert.AreEqual("FABRICACIÓN " + Num(diag.Supply(item)) + "/H · CONSUMO " + Num(demand) + "/H", row.FlowText, where + " · flujo " + l.Callsign);
+                Seen.Add("tope");
+                if (demand > 1e-9) Seen.Add("tope con consumo");
+                if (high) Seen.Add("tope elevado");
+                if (unit.Length == 0) Seen.Add("sin unidad");
+                if (fill * 100 % 1 == 0.5) Seen.Add("medio punto");
+            }
+
+            Assert.AreEqual(n, Model.Balance.Count, where + " · topes");
+
+            // Diario, de lo más reciente a lo más antiguo.
+            IReadOnlyList<DirectorateEntry> entries = state.Journal;
+            int shown = Math.Min(DirectorateModel.MaxJournal, entries.Count);
+            Assert.AreEqual(shown, Model.Journal.Count, where + " · diario");
+            for (int i = 0; i < shown; i++)
+            {
+                DirectorateEntry e = entries[entries.Count - 1 - i];
+                JournalRow row = Model.Journal[i];
+                Assert.AreEqual(e.Kind, row.Kind, where);
+                Assert.AreEqual(e.Text, row.Text, where);
+                long age = state.Minute - e.Minute;
+                Assert.AreEqual(Age(age), row.AgeText, where + " · edad [" + i + "]");
+                if (age <= 0) Assert.AreSame("AHORA", row.AgeText, where + " · edad [" + i + "]: la de siempre, sin componerla.");
+                Seen.Add(age <= 0 ? "edad ahora" : age < 60 ? "edad en minutos" : "edad en horas");
+            }
+
+            if (shown == DirectorateModel.MaxJournal) Seen.Add("diario lleno");
+            string dashboard = delegated == 0
+                ? "DIRECCIÓN: SIN COMPETENCIAS DELEGADAS"
+                : "DIRECCIÓN: " + names + " · " + Count(state.OrdersApplied, "ORDEN", "ÓRDENES") + " · " + Count(state.WorksDone, "OBRA", "OBRAS")
+                  + (state.AcopioActive ? " · ACOPIO PARA " + state.AcopioText + " (" + Math.Round(progress * 100).ToString(CultureInfo.InvariantCulture) + " %)" : string.Empty);
+            Assert.AreEqual(dashboard, Model.DashboardText, where + " · tablero");
+
+            Seen.Add(delegated == 0 ? "sin competencias" : delegated == 1 ? "una competencia" : "varias competencias");
+            if (delegated == 3) Seen.Add("tres competencias");
+            if (delegated == 0) Seen.Add("tablero sin competencias");
+            if (delegated > 0 && state.AcopioActive) Seen.Add("tablero con acopio");
+            if (state.OrdersApplied > 0) Seen.Add(state.OrdersApplied == 1 ? "una orden" : "órdenes");
+            if (state.WorksDone > 0) Seen.Add(state.WorksDone == 1 ? "una obra" : "varias obras");
+            if (state.TargetsSet > 0) Seen.Add("ajustes de tope");
+            if (state.WorksDeferred > 0) Seen.Add("obra aplazada");
+            if (state.CommissionsBuilt > 0) Seen.Add("encargo levantado");
+            Seen.Add("cobertura");
+            if (raised > 0) Seen.Add("cobertura elevada");
+        }
+
+        private static string ShortName(Delegation d) => d == Delegation.Orders ? "ÓRDENES" : d == Delegation.Works ? "OBRAS" : "EQUILIBRIO";
+
+        private static string Hours(double hours) => hours.ToString("0.#", CultureInfo.InvariantCulture) + " H";
+
+        private static string Age(long minutes)
+        {
+            if (minutes <= 0) return "AHORA";
+            if (minutes < 60) return "HACE " + minutes + " MIN";
+            return "HACE " + (minutes / 60) + " H " + (minutes % 60).ToString("00", CultureInfo.InvariantCulture);
+        }
+
+        private static string Unit(ItemCatalog catalog, ItemId item)
+        {
+            string unit = catalog[item].Unit;
+            return string.IsNullOrEmpty(unit) ? string.Empty : " " + unit;
+        }
+
+        private static string Count(int n, string one, string many) => n.ToString(CultureInfo.InvariantCulture) + " " + (n == 1 ? one : many);
+
+        private static string Num(double v)
+        {
+            if (Math.Abs(v) >= 100) return Math.Round(v).ToString("#,0", CultureInfo.InvariantCulture).Replace(',', ' ');
+            return v.ToString(Math.Abs(v - Math.Round(v)) < 0.05 ? "0" : "0.0", CultureInfo.InvariantCulture);
         }
     }
 }

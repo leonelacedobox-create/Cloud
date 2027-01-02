@@ -6,6 +6,7 @@ using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
 using Retaguardia.Core.Stats;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -392,6 +393,40 @@ namespace Retaguardia.Progression.Prestige
             return RegroupResult.Ok;
         }
 
+        /// <summary>
+        /// El mismo resultado que <see cref="CanRequest(out string)"/>; con <paramref name="detail"/>, escribe en él el mismo
+        /// motivo sin crear cadenas (0.0.96).
+        /// </summary>
+        public RegroupResult CanRequest(TextComposer detail)
+        {
+            if (!Configured || !Started)
+            {
+                detail?.Add("REPLIEGUE NO DISPONIBLE");
+                return RegroupResult.NotReady;
+            }
+
+            if (Requested)
+            {
+                if (detail != null) AddClock(detail.Add("SOLICITUD YA CURSADA; CONFIRME ANTES DE "), Deadline);
+                return RegroupResult.AlreadyRequested;
+            }
+
+            if (Days < Regroup.MinDays)
+            {
+                detail?.Add("EL ALTO MANDO EXIGE ").Add(Regroup.MinDays).Add(" JORNADAS CERRADAS (").Add(Days).Add(" HASTA AHORA)");
+                return RegroupResult.TooEarly;
+            }
+
+            int earned = Earned;
+            if (earned < Regroup.MinDossiers)
+            {
+                detail?.Add("LA VALORACIÓN (").Add(earned).Add(") NO ALCANZA EL MÍNIMO DE ").Add(Regroup.MinDossiers).Add(" EXPEDIENTES");
+                return RegroupResult.LowValuation;
+            }
+
+            return RegroupResult.Ok;
+        }
+
         /// <summary>Se puede confirmar la solicitud en el minuto dado; si no, el motivo.</summary>
         public RegroupResult CanConfirm(long now, out string detail)
         {
@@ -425,6 +460,45 @@ namespace Retaguardia.Progression.Prestige
             return RegroupResult.Ok;
         }
 
+        /// <summary>
+        /// El mismo resultado que <see cref="CanConfirm(long, out string)"/>; con <paramref name="detail"/>, escribe en él el
+        /// mismo motivo sin crear cadenas (0.0.96).
+        /// </summary>
+        public RegroupResult CanConfirm(long now, TextComposer detail)
+        {
+            if (!Configured || !Started)
+            {
+                detail?.Add("REPLIEGUE NO DISPONIBLE");
+                return RegroupResult.NotReady;
+            }
+
+            if (!Requested)
+            {
+                detail?.Add("NO HAY SOLICITUD DE REPLIEGUE EN CURSO");
+                return RegroupResult.NotRequested;
+            }
+
+            if (!RequestValid(now))
+            {
+                if (detail != null) AddClock(detail.Add("LA SOLICITUD CADUCÓ A LAS "), Deadline);
+                return RegroupResult.Expired;
+            }
+
+            if (!Authorized)
+            {
+                if (Days < Regroup.MinDays)
+                {
+                    detail?.Add("EL ALTO MANDO EXIGE ").Add(Regroup.MinDays).Add(" JORNADAS CERRADAS");
+                    return RegroupResult.TooEarly;
+                }
+
+                detail?.Add("LA VALORACIÓN (").Add(Earned).Add(") NO ALCANZA EL MÍNIMO DE ").Add(Regroup.MinDossiers).Add(" EXPEDIENTES");
+                return RegroupResult.LowValuation;
+            }
+
+            return RegroupResult.Ok;
+        }
+
         /// <summary>Méritos y deméritos con aportación, de mayor a menor peso en valor absoluto.</summary>
         public List<MeritScore> Ranked()
         {
@@ -452,6 +526,43 @@ namespace Retaguardia.Progression.Prestige
             return list;
         }
 
+        /// <summary>
+        /// Los efectos de la bonificación con n expedientes, separados por " · ", como los escribe <see cref="PrestigeCommands.Describe(StatModifier)"/>
+        /// sobre <see cref="BonusFor"/>, compuestos en <paramref name="into"/> sin crear la lista ni las cadenas (0.0.96).
+        /// </summary>
+        public TextComposer AddBonusText(TextComposer into, int n)
+        {
+            if (!Configured || n <= 0) return into;
+            for (int i = 0; i < Regroup.Effects.Count; i++)
+            {
+                if (i > 0) into.Add(" · ");
+                PrestigeCommands.AddDescribe(into, Regroup.Effects[i].Scaled(n));
+            }
+
+            return into;
+        }
+
+        /// <summary>
+        /// Los rótulos de <see cref="Dividend"/> ("12 DE HITOS DEL MANDO"), separados por ", ", compuestos en
+        /// <paramref name="into"/> sin crear cadenas (0.0.96). Devuelve cuántos escribió.
+        /// </summary>
+        public int AddDividendLabels(TextComposer into, IReadOnlyList<object> services)
+        {
+            if (!Configured || services == null) return 0;
+            string id = Economy.Catalog[Item].Id;
+            int n = 0;
+            for (int i = 0; i < services.Count; i++)
+            {
+                if (!(services[i] is IRegroupDividend d)) continue;
+                double amount = d.RegroupDividend(id);
+                if (amount <= 0) continue;
+                if (n++ > 0) into.Add(", ");
+                AddNumber(into, amount).Add(" DE ").Add(d.DividendLabel);
+            }
+
+            return n;
+        }
+
         /// <summary>Aportación de un mérito con una cifra dada del contador.</summary>
         public static double ScoreOf(PrestigeDefinition merit, double value, out bool capped)
         {
@@ -464,6 +575,17 @@ namespace Retaguardia.Progression.Prestige
         }
 
         public static string Number(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
+
+        /// <summary>El mismo texto que <see cref="Number"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddNumber(TextComposer into, double v) => into.Add(v, "0.#");
+
+        /// <summary>El mismo texto que <see cref="Clock"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddClock(TextComposer into, long minute)
+        {
+            if (minute < 0) return into.Add('—');
+            long m = minute % 1440;
+            return into.Add("D+").Add(minute / 1440, "0").Add(' ').Add(m / 60, "00").Add(':').Add(m % 60, "00");
+        }
 
         /// <summary>"D+n HH:MM" de un minuto de campaña.</summary>
         public static string Clock(long minute)

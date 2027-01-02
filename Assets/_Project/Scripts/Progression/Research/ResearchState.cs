@@ -7,6 +7,7 @@ using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
 using Retaguardia.Core.Stats;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy;
@@ -60,6 +61,7 @@ namespace Retaguardia.Progression.Research
             Definition = definition;
             Branch = branch;
             Index = index;
+            Title = definition.Code + " " + definition.Name;
         }
 
         public ResearchDefinition Definition { get; }
@@ -72,8 +74,8 @@ namespace Retaguardia.Progression.Research
 
         public string Code => Definition.Code;
 
-        /// <summary>"INF-01 PATRONES DE ACTIVIDAD NOCTURNA".</summary>
-        public string Title => Definition.Code + " " + Definition.Name;
+        /// <summary>"INF-01 PATRONES DE ACTIVIDAD NOCTURNA" (0.0.96: se compone al crear el expediente; la signatura y el nombre no cambian).</summary>
+        public string Title { get; }
 
         /// <summary>Horas de estudio acumuladas.</summary>
         public double Progress { get; internal set; }
@@ -251,7 +253,15 @@ namespace Retaguardia.Progression.Research
 
         public double Evidence(ResearchFile f) => f.Definition.Evidence != null && _counters != null ? _counters.Get(f.Definition.Evidence.Counter) : 0;
 
-        public bool EvidenceMet(ResearchFile f) => f.Definition.Evidence == null || Evidence(f) + 1e-9 >= f.Definition.Evidence.Amount;
+        /// <summary>
+        /// Las pruebas reunidas, como mucho la cifra pedida (0.0.96; el tope no baja de 1e-9, el divisor de la barra del
+        /// panel). Lo que se muestra y si alcanzan salen igual que de <see cref="Evidence"/>, y una lectura abierta no
+        /// cuenta lo que sigue subiendo el contador una vez reunidas.
+        /// </summary>
+        public double EvidenceUpTo(ResearchFile f) =>
+            f.Definition.Evidence != null && _counters != null ? _counters.UpTo(f.Definition.Evidence.Counter, Math.Max(f.Definition.Evidence.Amount, 1e-9)) : 0;
+
+        public bool EvidenceMet(ResearchFile f) => f.Definition.Evidence == null || EvidenceUpTo(f) + 1e-9 >= f.Definition.Evidence.Amount;
 
         public bool RequirementsMet(ResearchFile f)
         {
@@ -373,6 +383,78 @@ namespace Retaguardia.Progression.Research
             return ResearchResult.Ok;
         }
 
+        /// <summary>
+        /// Lo mismo que <see cref="CanOpen(ResearchFile, out string)"/>, con el motivo compuesto detrás de lo que ya tenga
+        /// <paramref name="detail"/> (0.0.96); si se puede abrir, no escribe nada.
+        /// </summary>
+        public ResearchResult CanOpen(ResearchFile f, TextComposer detail)
+        {
+            if (detail == null) throw new ArgumentNullException(nameof(detail));
+            if (!Configured) return ResearchResult.NotReady;
+            if (f == null) return ResearchResult.Unknown;
+            if (f.Closed)
+            {
+                RearPersonnelState.AddWhen(detail.Add("EXPEDIENTE CERRADO EL "), f.ClosedAt);
+                return ResearchResult.Closed;
+            }
+
+            if (f.Open)
+            {
+                detail.Add(StatusOf(f) == ResearchStatus.Studying ? "EN ESTUDIO" : "EN COLA");
+                return ResearchResult.AlreadyOpen;
+            }
+
+            if (!RequirementsMet(f))
+            {
+                AddMissingRequirements(detail.Add("REQUIERE "), f);
+                return ResearchResult.RequirementMissing;
+            }
+
+            if (!EvidenceMet(f))
+            {
+                ResearchEvidence e = f.Definition.Evidence;
+                AddNumber(AddNumber(detail.Add("FALTAN PRUEBAS: "), Evidence(f)).Add(" DE "), e.Amount).Add(' ').Add(e.Label);
+                return ResearchResult.EvidenceMissing;
+            }
+
+            if (_queue.Count >= QueueCapacity)
+            {
+                detail.Add("COLA COMPLETA (").Add(_queue.Count).Add(" EXPEDIENTES)");
+                return ResearchResult.QueueFull;
+            }
+
+            if (!f.Definition.Cost.IsEmpty)
+            {
+                for (int i = 0; i < f.Definition.Cost.Count; i++)
+                {
+                    if (Economy.Base.Get(f.Definition.Cost[i].Item) + 1e-9 < f.Definition.Cost[i].Amount)
+                    {
+                        f.Definition.Cost.AddDescribe(detail.Add("MATERIAL INSUFICIENTE: "), Economy.Catalog);
+                        return ResearchResult.InsufficientResources;
+                    }
+                }
+            }
+
+            return ResearchResult.Ok;
+        }
+
+        /// <summary>El mismo texto que <see cref="MissingRequirements"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public TextComposer AddMissingRequirements(TextComposer into, ResearchFile f)
+        {
+            IReadOnlyList<string> req = f.Definition.Requires;
+            bool first = true;
+            for (int i = 0; i < req.Count; i++)
+            {
+                ResearchFile q = Find(req[i]);
+                if (q == null || q.Closed) continue;
+                if (!first) into.Add(", ");
+                into.Add(q.Code);
+                first = false;
+            }
+
+            return into;
+        }
+
         /// <summary>Signaturas de los requisitos sin cerrar: "INF-02, INF-03".</summary>
         public string MissingRequirements(ResearchFile f)
         {
@@ -398,6 +480,21 @@ namespace Retaguardia.Progression.Research
             if (hours < 0) return "—";
             if (hours < 48) return Number(Math.Ceiling(hours * 10) / 10) + " H";
             return Number(Math.Round(hours / 24, 1)) + " DÍAS";
+        }
+
+        /// <summary>El mismo texto que <see cref="Number"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddNumber(TextComposer into, double value)
+        {
+            double r = Math.Round(value, 1);
+            return into.Add(r, Math.Abs(r - Math.Round(r)) < 1e-9 ? "0" : "0.0");
+        }
+
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddHours(TextComposer into, double hours)
+        {
+            if (hours < 0) return into.Add("—");
+            if (hours < 48) return AddNumber(into, Math.Ceiling(hours * 10) / 10).Add(" H");
+            return AddNumber(into, Math.Round(hours / 24, 1)).Add(" DÍAS");
         }
 
         public static string Source(ResearchDefinition d) => SourcePrefix + d.Id;

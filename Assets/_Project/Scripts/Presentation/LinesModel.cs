@@ -5,6 +5,7 @@ using Retaguardia.Core;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Numerics;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -15,6 +16,7 @@ using Retaguardia.Industry.Directorate;
 using Retaguardia.Industry.Lines;
 using Retaguardia.Industry.Plants;
 using Retaguardia.Industry.Power;
+using Retaguardia.Progression.Unlocks;
 
 namespace Retaguardia.Presentation
 {
@@ -24,6 +26,8 @@ namespace Retaguardia.Presentation
         public string RecipeId { get; internal set; }
 
         public string Label { get; internal set; }
+
+        internal RecipeDefinition LabelFor;
 
         public bool Current { get; internal set; }
 
@@ -61,6 +65,9 @@ namespace Retaguardia.Presentation
 
         /// <summary>Avance del lote en [0, 1] o cobertura de existencias (1 en continua).</summary>
         public double Fill { get; internal set; }
+
+        internal readonly TextKey TextKey = new TextKey();
+        internal readonly TextKey StateKey = new TextKey();
     }
 
     /// <summary>Línea automática tal como la muestra la pestaña INDUSTRIA.</summary>
@@ -180,6 +187,25 @@ namespace Retaguardia.Presentation
         internal double BaseSeconds;
         internal double SpeedFactor;
         internal bool Advancing;
+
+        // Firmas de los textos (0.0.96): cada uno se compone solo cuando cambian los datos de los que sale.
+        internal readonly TextKey MachinesKey = new TextKey();
+        internal readonly TextKey InputKey = new TextKey();
+        internal readonly TextKey OutputKey = new TextKey();
+        internal readonly TextKey RateKey = new TextKey();
+        internal readonly TextKey TargetKey = new TextKey();
+        internal readonly TextKey CostKey = new TextKey();
+        internal readonly TextKey ExpandKey = new TextKey();
+        internal readonly TextKey HeatKey = new TextKey();
+        internal readonly TextKey QualityKey = new TextKey();
+        internal readonly TextKey SafetyKey = new TextKey();
+        internal readonly TextKey PowerKey = new TextKey();
+        internal readonly TextKey WearKey = new TextKey();
+        internal readonly TextKey PolicyKey = new TextKey();
+        internal readonly TextKey MaintainKey = new TextKey();
+        internal readonly TextKey StatusKey = new TextKey();
+        internal readonly TextKey QueueKey = new TextKey();
+        internal ItemBundle ExpandCost;
     }
 
     /// <summary>Obra de línea disponible (o pendiente) para el mando.</summary>
@@ -202,6 +228,9 @@ namespace Retaguardia.Presentation
 
         /// <summary>Es el encargo pendiente de la dirección.</summary>
         public bool Commissioned { get; internal set; }
+
+        internal readonly TextKey CostKey = new TextKey();
+        internal readonly TextKey StatusKey = new TextKey();
     }
 
     /// <summary>
@@ -216,6 +245,12 @@ namespace Retaguardia.Presentation
         private PlantState _plants;
 
         private DiagnosticsState _diagnostics;
+        private readonly RefreshGate _gate = new RefreshGate();
+        private readonly TextKey _summaryKey = new TextKey();
+
+        // Textos compuestos (0.0.96): el panel recompone en cada ciclo, y lo que cambia con cada ciclo (el desgaste, el calor,
+        // lo entregado, el diagnóstico de cada minuto) se escribe aquí; solo se crea la cadena del texto que dice otra cosa.
+        private readonly TextComposer _text = new TextComposer(256);
 
         public IReadOnlyList<LineCard> Cards => _cards;
 
@@ -225,6 +260,9 @@ namespace Retaguardia.Presentation
         public bool Visible { get; private set; }
 
         public string SummaryText { get; private set; } = string.Empty;
+
+        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.96): en cada ciclo, o cuando cambia lo que lee.</summary>
+        public int Compositions { get; private set; }
 
         /// <summary>Revisión estructural de las líneas (construcción, ampliación, utillaje).</summary>
         public long Revision { get; private set; } = -1;
@@ -242,6 +280,7 @@ namespace Retaguardia.Presentation
                 Visible = false;
                 _cards.Clear();
                 _build.Clear();
+                _gate.Reset();
                 return;
             }
 
@@ -255,6 +294,28 @@ namespace Retaguardia.Presentation
 
             DirectorateState directorate;
             game.Context.Services.TryGet(out directorate);
+
+            // Puerta de refresco (0.0.96): las líneas cambian en cada ciclo, así que el panel firma el ciclo. Sin un
+            // ciclo de por medio (en pausa, o si la interfaz refresca más deprisa que la simulación) no recompone; el
+            // avance visual de las barras sigue. Entran también las revisiones de lo que lee, por si cambia fuera de
+            // un ciclo: líneas, existencias de Base, contadores, autorizaciones, plantas, diagnóstico y dirección.
+            UnlockState granted;
+            _gate.Begin(game);
+            _gate.Add(game.CurrentTick);
+            _gate.Add(lines.Revision);
+            _gate.Add(stock.Revision);
+            _gate.Add(game.Context.Counters.Revision);
+            _gate.Add(game.Context.Services.TryGet(out granted) ? granted.GrantedCount : -1);
+            _gate.Add(_plants != null ? _plants.Revision : -1);
+            _gate.Add(_diagnostics != null ? _diagnostics.Revision : -1);
+            _gate.Add(directorate != null ? directorate.Revision : -1);
+            if (!_gate.End())
+            {
+                Interpolate(game);
+                return;
+            }
+
+            Compositions++;
             bool works = directorate != null && DirectorateState.IsActive(game.Context) && directorate.IsDelegated(Delegation.Works);
             bool anyUnlocked = false;
             int b = 0;
@@ -267,17 +328,33 @@ namespace Retaguardia.Presentation
                 o.TypeId = def.Id;
                 o.Name = def.Name;
                 o.Description = def.Description;
-                o.CostText = def.BuildCost.Describe(items);
+                if (o.CostKey.Begin().AddRef(def).AddRef(items).Changed()) o.CostText = def.BuildCost.Describe(items);
                 int built = lines.CountOf(def.Id);
                 bool room = built < def.MaxInstances;
                 bool affordable = stock.CanAfford(def.BuildCost);
                 o.CanBuild = unlocked && room && affordable;
                 o.Commissioned = works && directorate.CommissionType == def.Id;
                 o.CanCommission = unlocked && room && !affordable && works && !o.Commissioned;
-                o.StatusText = !unlocked ? "PENDIENTE DE AUTORIZACIÓN DEL ALTO MANDO"
-                    : !room ? "NAVE COMPLETA · " + built + "/" + def.MaxInstances + " LÍNEAS"
-                    : built + "/" + def.MaxInstances + " LÍNEAS" + (o.Commissioned ? " · ENCARGADA A LA DIRECCIÓN DE PRODUCCIÓN"
-                        : affordable ? string.Empty : o.CanCommission ? " · RECURSOS INSUFICIENTES: SE PUEDE ENCARGAR A LA DIRECCIÓN" : " · RECURSOS INSUFICIENTES");
+                if (o.StatusKey.Begin().AddRef(def).Add(unlocked).Add(room).Add(built).Add(o.Commissioned).Add(affordable).Add(o.CanCommission).Changed())
+                {
+                    if (!unlocked)
+                    {
+                        o.StatusText = "PENDIENTE DE AUTORIZACIÓN DEL ALTO MANDO";
+                    }
+                    else
+                    {
+                        TextComposer t = _text.Begin();
+                        if (!room) t.Add("NAVE COMPLETA · ");
+                        t.Add(built).Add('/').Add(def.MaxInstances).Add(" LÍNEAS");
+                        if (room)
+                        {
+                            t.Add(o.Commissioned ? " · ENCARGADA A LA DIRECCIÓN DE PRODUCCIÓN"
+                                : affordable ? string.Empty : o.CanCommission ? " · RECURSOS INSUFICIENTES: SE PUEDE ENCARGAR A LA DIRECCIÓN" : " · RECURSOS INSUFICIENTES");
+                        }
+
+                        o.StatusText = t.Text(o.StatusText);
+                    }
+                }
             }
 
             if (_build.Count > b) _build.RemoveRange(b, _build.Count - b);
@@ -299,23 +376,30 @@ namespace Retaguardia.Presentation
             }
 
             if (_cards.Count > lines.Lines.Count) _cards.RemoveRange(lines.Lines.Count, _cards.Count - lines.Lines.Count);
-            SummaryText = lines.Lines.Count == 0
-                ? "SIN LÍNEAS CONSTRUIDAS · LA OBRA INCLUYE LA PRIMERA MÁQUINA"
-                : "LÍNEAS " + lines.Lines.Count + " · MÁQUINAS " + lines.TotalMachines + " · EN MARCHA " + producing
-                    + " · DETENIDAS " + stalled + " · EN TOPE " + held
-                    + (unpowered > 0 ? " · SIN ENERGÍA " + unpowered : string.Empty)
-                    + (broken > 0 ? " · AVERIADAS " + broken : string.Empty)
-                    + (service > 0 ? " · EN MANTENIMIENTO " + service : string.Empty)
-                    + (refit > 0 ? " · EN REFORMA " + refit : string.Empty)
-                    + " · CICLOS AUTOMÁTICOS " + game.Context.Counters.Get(ProductionCounters.AutoCycles).ToString("0", CultureInfo.InvariantCulture)
-                    + Incidents(game);
-            Interpolate(game);
-        }
+            double cycles = game.Context.Counters.Get(ProductionCounters.AutoCycles);
+            double accidents = game.Context.Counters.Get(ProductionCounters.Incidents);
+            if (_summaryKey.Begin().Add(lines.Lines.Count).Add(lines.TotalMachines).Add(producing).Add(stalled).Add(held).Add(unpowered).Add(broken)
+                    .Add(service).Add(refit).Add(cycles).Add(accidents).Changed())
+            {
+                if (lines.Lines.Count == 0)
+                {
+                    SummaryText = "SIN LÍNEAS CONSTRUIDAS · LA OBRA INCLUYE LA PRIMERA MÁQUINA";
+                }
+                else
+                {
+                    TextComposer t = _text.Begin().Add("LÍNEAS ").Add(lines.Lines.Count).Add(" · MÁQUINAS ").Add(lines.TotalMachines)
+                        .Add(" · EN MARCHA ").Add(producing).Add(" · DETENIDAS ").Add(stalled).Add(" · EN TOPE ").Add(held);
+                    if (unpowered > 0) t.Add(" · SIN ENERGÍA ").Add(unpowered);
+                    if (broken > 0) t.Add(" · AVERIADAS ").Add(broken);
+                    if (service > 0) t.Add(" · EN MANTENIMIENTO ").Add(service);
+                    if (refit > 0) t.Add(" · EN REFORMA ").Add(refit);
+                    t.Add(" · CICLOS AUTOMÁTICOS ").Add(cycles, "0");
+                    if (accidents > 0) t.Add(" · ACCIDENTES ").Add(accidents, "0");
+                    SummaryText = t.Text(SummaryText);
+                }
+            }
 
-        private static string Incidents(GameManager game)
-        {
-            double n = game.Context.Counters.Get(ProductionCounters.Incidents);
-            return n > 0 ? " · ACCIDENTES " + n.ToString("0", CultureInfo.InvariantCulture) : string.Empty;
+            Interpolate(game);
         }
 
         /// <summary>Solo avance visual (cada cuadro).</summary>
@@ -351,24 +435,66 @@ namespace Retaguardia.Presentation
             c.RecipeName = r.Name;
             c.Status = line.Status;
             c.Enabled = line.Enabled;
-            c.MachinesText = "MÁQUINAS " + line.Machines + "/" + line.MaxMachines;
+            TextComposer t = _text;
+            if (c.MachinesKey.Begin().Add(line.Machines).Add(line.MaxMachines).Changed())
+            {
+                c.MachinesText = t.Begin().Add("MÁQUINAS ").Add(line.Machines).Add('/').Add(line.MaxMachines).Text(c.MachinesText);
+            }
+
             PlantRecord plant = _plants != null ? _plants.Of(line.Definition) : null;
             BindPlant(c, plant);
-            c.InputText = r.Inputs.IsEmpty ? "SIN CONSUMO" : r.Inputs.Scale(line.Machines).Describe(items);
-            c.OutputText = r.Outputs.Scale(line.YieldFactor * line.Machines).Describe(items);
-            c.RateText = "CAPACIDAD " + NumberFormatter.Format(line.NominalPerHour) + " " + primary.Name + "/H · CICLO "
-                + line.EffectiveCycleSeconds.ToString("0.0", CultureInfo.InvariantCulture) + " MIN · ENTREGADO " + NumberFormatter.Format(line.Produced)
-                + (line.Spilled > 0 ? " · MERMA " + NumberFormatter.Format(line.Spilled) : string.Empty);
+            if (c.InputKey.Begin().AddRef(r).AddRef(items).Add(line.Machines).Changed())
+            {
+                c.InputText = r.Inputs.IsEmpty ? "SIN CONSUMO" : r.Inputs.AddDescribeScaled(t.Begin(), items, line.Machines).Text(c.InputText);
+            }
+
+            if (c.OutputKey.Begin().AddRef(r).AddRef(items).Add(line.Machines).Add(line.YieldFactor).Changed())
+            {
+                c.OutputText = r.Outputs.AddDescribeScaled(t.Begin(), items, line.YieldFactor * line.Machines).Text(c.OutputText);
+            }
+
+            if (c.RateKey.Begin().AddRef(primary).Add(line.NominalPerHour).Add(line.EffectiveCycleSeconds).Add(line.Produced).Add(line.Spilled).Changed())
+            {
+                NumberFormatter.AddFormat(t.Begin().Add("CAPACIDAD "), line.NominalPerHour).Add(' ').Add(primary.Name).Add("/H · CICLO ")
+                    .Add(line.EffectiveCycleSeconds, "0.0").Add(" MIN · ENTREGADO ");
+                NumberFormatter.AddFormat(t, line.Produced);
+                if (line.Spilled > 0) NumberFormatter.AddFormat(t.Add(" · MERMA "), line.Spilled);
+                c.RateText = t.Text(c.RateText);
+            }
+
             c.HasTarget = line.HasTarget;
             RecipeDefinition basis = line.HasQueue && line.StandingRecipe != null ? line.StandingRecipe : r;
-            c.TargetText = line.HasQueue
-                ? (line.HasTarget ? "TOPE PERMANENTE " + LineTargets.Format(line.TargetStock) : "SIN TOPE PERMANENTE") + " · RIGE AL AGOTAR LA COLA"
-                : line.HasTarget
-                    ? (line.DirectedTarget ? "TOPE DE EQUILIBRIO " : "TOPE ") + LineTargets.Format(line.TargetStock) + " · EN BASE " + LineTargets.Format(Math.Floor(economy.Base.Get(basis.Outputs[0].Item) + 1e-9))
-                      + (line.DirectedTarget ? " · LO FIJA LA DIRECCIÓN DE PRODUCCIÓN" : string.Empty)
-                    : "SIN TOPE DE EXISTENCIAS";
-            c.CanExpand = line.CanExpand && economy.Base.CanAfford(line.Definition.CostForMachine(line.Machines));
-            c.ExpandText = line.CanExpand ? "+ MÁQUINA · " + line.Definition.CostForMachine(line.Machines).Describe(items) : "LÍNEA AL MÁXIMO DE MÁQUINAS";
+            double inBase = Math.Floor(economy.Base.Get(basis.Outputs[0].Item) + 1e-9);
+            if (c.TargetKey.Begin().AddRef(basis).Add(line.HasQueue).Add(line.HasTarget).Add(line.TargetStock).Add(line.DirectedTarget).Add(inBase).Changed())
+            {
+                t.Begin();
+                if (line.HasQueue)
+                {
+                    if (line.HasTarget) LineTargets.AddFormat(t.Add("TOPE PERMANENTE "), line.TargetStock);
+                    else t.Add("SIN TOPE PERMANENTE");
+                    c.TargetText = t.Add(" · RIGE AL AGOTAR LA COLA").Text(c.TargetText);
+                }
+                else if (line.HasTarget)
+                {
+                    LineTargets.AddFormat(t.Add(line.DirectedTarget ? "TOPE DE EQUILIBRIO " : "TOPE "), line.TargetStock).Add(" · EN BASE ");
+                    LineTargets.AddFormat(t, inBase);
+                    if (line.DirectedTarget) t.Add(" · LO FIJA LA DIRECCIÓN DE PRODUCCIÓN");
+                    c.TargetText = t.Text(c.TargetText);
+                }
+                else
+                {
+                    c.TargetText = "SIN TOPE DE EXISTENCIAS";
+                }
+            }
+
+            // El coste de la máquina siguiente solo depende del tipo de línea y de sus máquinas.
+            if (c.CostKey.Begin().AddRef(line.Definition).Add(line.Machines).Changed()) c.ExpandCost = line.Definition.CostForMachine(line.Machines);
+            c.CanExpand = line.CanExpand && economy.Base.CanAfford(c.ExpandCost);
+            if (c.ExpandKey.Begin().Add(line.CanExpand).AddRef(c.ExpandCost).AddRef(items).Changed())
+            {
+                c.ExpandText = line.CanExpand ? c.ExpandCost.AddDescribe(t.Begin().Add("+ MÁQUINA · "), items).Text(c.ExpandText) : "LÍNEA AL MÁXIMO DE MÁQUINAS";
+            }
+
             c.CompletedSerial = line.CyclesCompleted;
             c.Progress = line.Status == LineStatus.Retooling ? line.RetoolProgress
                 : line.Status == LineStatus.Refit && plant != null ? plant.ReformProgress
@@ -379,27 +505,70 @@ namespace Retaguardia.Presentation
             c.ProgressSeconds = line.ProgressSeconds;
             c.BaseSeconds = r.Seconds;
             c.SpeedFactor = line.SpeedFactor * line.HeatFactor * line.WearFactor;
-            c.HeatLine = line.Definition.HasHeat ? HeatText(line) : string.Empty;
-            c.QualityLine = line.Definition.RejectRate > 0 ? QualityText(line, modifiers) : string.Empty;
-            c.SafetyLine = line.Definition.HasHazard ? SafetyText(line) : string.Empty;
+
+            if (c.HeatKey.Begin().AddRef(line.Definition).Add(line.Heat).Add(line.HeatFactor).Changed())
+            {
+                c.HeatLine = line.Definition.HasHeat ? AddHeatText(t.Begin(), line).Text(c.HeatLine) : string.Empty;
+            }
+
+            if (c.QualityKey.Begin().AddRef(line.Definition).AddRef(modifiers).Add(modifiers != null ? modifiers.Revision : -1).Add(line.Rejected).Changed())
+            {
+                c.QualityLine = line.Definition.RejectRate > 0 ? AddQualityText(t.Begin(), line, modifiers).Text(c.QualityLine) : string.Empty;
+            }
+
+            if (c.SafetyKey.Begin().AddRef(line.Definition).Add(line.IncidentRisk).Add(line.HazardFactor).Add(line.Incidents).Add(line.Lost).Changed())
+            {
+                c.SafetyLine = line.Definition.HasHazard ? AddSafetyText(t.Begin(), line).Text(c.SafetyLine) : string.Empty;
+            }
+
             c.Priority = line.Priority;
             c.PowerCut = !line.Powered;
-            c.PowerLine = line.Definition.PowerKw > 0 ? PowerText(line) : string.Empty;
+            if (c.PowerKey.Begin().AddRef(line.Definition).Add(line.Powered).Add(line.LoadKw).Add(line.Machines).Add(line.KwPerMachine).Add((int)line.Priority).Changed())
+            {
+                c.PowerLine = line.Definition.PowerKw > 0 ? AddPowerText(t.Begin(), line).Text(c.PowerLine) : string.Empty;
+            }
+
             c.Wear = line.Wear;
-            c.WearLine = line.Definition.HasWear ? WearText(line) : string.Empty;
+            if (c.WearKey.Begin().AddRef(line.Definition).Add(line.Wear).Add(line.WearFactor).Add(line.BreakdownRisk).Add(line.MaintenancePolicy)
+                    .Add(line.MaintenanceOrdered).Add(line.PartsShortReported).Add(line.InService).Add(line.Breakdowns).Changed())
+            {
+                c.WearLine = line.Definition.HasWear ? AddWearText(t.Begin(), line).Text(c.WearLine) : string.Empty;
+            }
+
             c.WearAlert = line.Broken || line.Wear + 1e-9 >= LineDefinition.BreakdownWearStart + 0.3 || line.PartsShortReported;
-            c.PolicyText = line.MaintenancePolicy > 0 ? "AUTO " + NumberFormatter.FormatPercent(line.MaintenancePolicy) : "AUTO NO";
+            if (c.PolicyKey.Begin().Add(line.MaintenancePolicy).Changed())
+            {
+                c.PolicyText = line.MaintenancePolicy > 0 ? NumberFormatter.AddPercent(t.Begin().Add("AUTO "), line.MaintenancePolicy).Text(c.PolicyText) : "AUTO NO";
+            }
+
             c.CanMaintain = line.Definition.HasWear && !line.Broken && !line.InService && !line.MaintenanceOrdered;
-            c.MaintainText = line.Broken ? "AVERIADA"
-                : line.InService ? "EN MANTENIMIENTO"
-                : line.MaintenanceOrdered ? "MANTENIMIENTO ORDENADO"
-                : "MANTENIMIENTO · " + line.PartsForService.ToString(CultureInfo.InvariantCulture) + " REPUESTOS";
-            c.StatusText = line.Status == LineStatus.Starved
-                ? "SIN MATERIAL · FALTA " + Shortfall(economy.Base, r.Inputs).Describe(items) + " POR MÁQUINA"
-                : line.Status == LineStatus.Refit && plant != null && plant.Reforming != null
-                    ? "EN REFORMA · " + plant.Reforming.Name + " · " + NumberFormatter.FormatPercent(plant.ReformProgress) + " · "
-                        + Math.Ceiling(plant.ReformRemaining).ToString("0", CultureInfo.InvariantCulture) + " MIN"
-                : StatusText(line);
+            if (c.MaintainKey.Begin().Add(line.Broken).Add(line.InService).Add(line.MaintenanceOrdered).Add(line.PartsForService).Changed())
+            {
+                c.MaintainText = line.Broken ? "AVERIADA"
+                    : line.InService ? "EN MANTENIMIENTO"
+                    : line.MaintenanceOrdered ? "MANTENIMIENTO ORDENADO"
+                    : t.Begin().Add("MANTENIMIENTO · ").Add(line.PartsForService).Add(" REPUESTOS").Text(c.MaintainText);
+            }
+
+            if (StatusChanged(c, line, r, items, economy.Base, plant))
+            {
+                t.Begin();
+                if (line.Status == LineStatus.Starved)
+                {
+                    AddShortfall(t.Add("SIN MATERIAL · FALTA "), economy.Base, r.Inputs, items).Add(" POR MÁQUINA");
+                }
+                else if (line.Status == LineStatus.Refit && plant != null && plant.Reforming != null)
+                {
+                    NumberFormatter.AddPercent(t.Add("EN REFORMA · ").Add(plant.Reforming.Name).Add(" · "), plant.ReformProgress).Add(" · ")
+                        .Add(Math.Ceiling(plant.ReformRemaining), "0").Add(" MIN");
+                }
+                else
+                {
+                    AddStatusText(t, line);
+                }
+
+                c.StatusText = t.Text(c.StatusText);
+            }
 
             lines.RecipesFor(line.Definition, _recipes);
             List<ToolingOption> tooling = c.ToolingList;
@@ -407,23 +576,43 @@ namespace Retaguardia.Presentation
             {
                 if (i == tooling.Count) tooling.Add(new ToolingOption());
                 RecipeDefinition option = _recipes[i];
-                ToolingOption t = tooling[i];
-                t.RecipeId = option.Id;
-                t.Label = ShortLabel(option, items);
-                t.Current = ReferenceEquals(option, line.HasQueue && line.StandingRecipe != null ? line.StandingRecipe : r);
-                t.Unlocked = (option.RequiredUnlock == null || (unlocks != null && unlocks.IsUnlocked(option.RequiredUnlock)))
+                ToolingOption o = tooling[i];
+                o.RecipeId = option.Id;
+                if (!ReferenceEquals(o.LabelFor, option))
+                {
+                    o.Label = ShortLabel(option, items);
+                    o.LabelFor = option;
+                }
+
+                o.Current = ReferenceEquals(option, line.HasQueue && line.StandingRecipe != null ? line.StandingRecipe : r);
+                o.Unlocked = (option.RequiredUnlock == null || (unlocks != null && unlocks.IsUnlocked(option.RequiredUnlock)))
                     && (option.RequiredPlant == null || (_plants != null && _plants.IsAvailable(option)));
-                t.Available = !t.Current && t.Unlocked;
-                t.Step = QueueStep(option);
+                o.Available = !o.Current && o.Unlocked;
+                o.Step = QueueStep(option);
             }
 
             if (tooling.Count > _recipes.Count) tooling.RemoveRange(_recipes.Count, tooling.Count - _recipes.Count);
-            BindQueue(c, line, items);
-            BindDiagnosis(c, line, items);
+            BindQueue(t, c, line, items);
+            BindDiagnosis(t, c, line, items);
+        }
+
+        /// <summary>Firma del texto de estado: todo lo que leen sus ramas y <see cref="StatusText(ProductionLine)"/>.</summary>
+        private static bool StatusChanged(LineCard c, ProductionLine line, RecipeDefinition r, ItemCatalog items, Stockpile stock, PlantRecord plant)
+        {
+            TextKey k = c.StatusKey.Begin().Add((int)line.Status).AddRef(line.Definition).AddRef(r).AddRef(items).AddRef(line.Detail)
+                .Add(line.WarmingUp).Add(line.Heat).Add(line.HeatFactor).Add(line.Running).Add(line.InService)
+                .Add(line.RetoolProgress).Add(line.RetoolRemaining).Add(line.ServiceProgress).Add(line.ServiceRemaining).Add(line.SafetyRemaining)
+                .AddRef(plant).AddRef(plant != null ? plant.Reforming : null).Add(plant != null ? plant.ReformProgress : 0).Add(plant != null ? plant.ReformRemaining : 0);
+            if (line.Status == LineStatus.Starved)
+            {
+                for (int i = 0; i < r.Inputs.Count; i++) k.Add(stock.Get(r.Inputs[i].Item));
+            }
+
+            return k.Changed();
         }
 
         /// <summary>Diagnóstico de la última hora (0.0.24): solo se recompone con cada análisis.</summary>
-        private void BindDiagnosis(LineCard c, ProductionLine line, ItemCatalog items)
+        private void BindDiagnosis(TextComposer t, LineCard c, ProductionLine line, ItemCatalog items)
         {
             LineDiagnosis d = _diagnostics != null ? _diagnostics.Of(line) : null;
             long revision = _diagnostics != null ? _diagnostics.Revision : -1;
@@ -442,16 +631,19 @@ namespace Retaguardia.Presentation
             c.DiagnosisSeverity = d.Severity;
             c.Constraint = d.Constraint;
             c.BrakeItemName = d.BrakeItem.IsValid && (d.Brake == LineBrake.Material || d.Brake == LineBrake.Parts) ? items[d.BrakeItem].Name : string.Empty;
-            string head = "DIAGNÓSTICO 1H: UTILIZACIÓN " + DiagnosisText.Percent(d.Working);
+            DiagnosisText.AddPercent(t.Begin().Add("DIAGNÓSTICO 1H: UTILIZACIÓN "), d.Working);
             if (d.Brake == LineBrake.None)
             {
-                c.DiagnosisText = head + " · SIN FRENO" + (d.Constraint ? " · CUELLO DE BOTELLA DE " + DiagnosisText.Count(d.Constrains, "LÍNEA", "LÍNEAS") : string.Empty);
-                return;
+                t.Add(" · SIN FRENO");
+            }
+            else
+            {
+                DiagnosisText.AddBrakeWithShare(t.Add(" · FRENO: "), d, items).Add(" · CAUSA RAÍZ: ");
+                DiagnosisText.AddRemedy(DiagnosisText.AddRoot(t, d, items).Add(" · RECOMENDACIÓN: "), d, items);
             }
 
-            c.DiagnosisText = head + " · FRENO: " + DiagnosisText.BrakeWithShare(d, items) + " · CAUSA RAÍZ: " + DiagnosisText.Root(d, items)
-                + " · RECOMENDACIÓN: " + DiagnosisText.Remedy(d, items)
-                + (d.Constraint ? " · CUELLO DE BOTELLA DE " + DiagnosisText.Count(d.Constrains, "LÍNEA", "LÍNEAS") : string.Empty);
+            if (d.Constraint) DiagnosisText.AddCount(t.Add(" · CUELLO DE BOTELLA DE "), d.Constrains, "LÍNEA", "LÍNEAS");
+            c.DiagnosisText = t.Text(c.DiagnosisText);
         }
 
         /// <summary>Nivel de la planta de la línea; el texto solo se recompone si cambia nivel o reforma.</summary>
@@ -478,7 +670,7 @@ namespace Retaguardia.Presentation
             return Math.Max(1, recipe.Outputs[0].Amount * 5);
         }
 
-        private static void BindQueue(LineCard c, ProductionLine line, ItemCatalog items)
+        private static void BindQueue(TextComposer t, LineCard c, ProductionLine line, ItemCatalog items)
         {
             IReadOnlyList<QueueEntry> q = line.Queue;
             List<QueueRow> rows = c.QueueList;
@@ -496,18 +688,29 @@ namespace Retaguardia.Presentation
                 row.Sized = e.Mode != QueueMode.Continuous;
                 row.CanUp = i > 0;
                 row.CanDown = i < q.Count - 1;
+                bool text = row.TextKey.Begin().Add(i).Add((int)e.Mode).AddRef(item).Add(Math.Floor(e.Delivered + 1e-9)).Add(Math.Floor(e.Stock + 1e-9)).Add(e.Amount).Changed();
                 switch (e.Mode)
                 {
                     case QueueMode.Lot:
-                        row.Text = (i + 1) + " · LOTE " + LineTargets.Format(Math.Floor(e.Delivered + 1e-9)) + "/" + LineTargets.Format(e.Amount) + " " + item;
+                        if (text)
+                        {
+                            LineTargets.AddFormat(t.Begin().Add(i + 1).Add(" · LOTE "), Math.Floor(e.Delivered + 1e-9)).Add('/');
+                            row.Text = LineTargets.AddFormat(t, e.Amount).Add(' ').Add(item).Text(row.Text);
+                        }
+
                         row.Fill = e.Amount > 0 ? Math.Min(1, e.Delivered / e.Amount) : 1;
                         break;
                     case QueueMode.Stock:
-                        row.Text = (i + 1) + " · EXISTENCIAS " + LineTargets.Format(Math.Floor(e.Stock + 1e-9)) + "/" + LineTargets.Format(e.Amount) + " " + item;
+                        if (text)
+                        {
+                            LineTargets.AddFormat(t.Begin().Add(i + 1).Add(" · EXISTENCIAS "), Math.Floor(e.Stock + 1e-9)).Add('/');
+                            row.Text = LineTargets.AddFormat(t, e.Amount).Add(' ').Add(item).Text(row.Text);
+                        }
+
                         row.Fill = e.Amount > 0 ? Math.Min(1, e.Stock / e.Amount) : 1;
                         break;
                     default:
-                        row.Text = (i + 1) + " · CONTINUA · " + item;
+                        if (text) row.Text = t.Begin().Add(i + 1).Add(" · CONTINUA · ").Add(item).Text(row.Text);
                         row.Fill = 1;
                         break;
                 }
@@ -515,22 +718,38 @@ namespace Retaguardia.Presentation
                 bool retooling = active && line.Status == LineStatus.Retooling;
                 bool working = active && (line.IsProducing || line.Running);
                 row.Alert = !working && !retooling && (e.State == QueueEntryState.Starved || e.State == QueueEntryState.Blocked || e.State == QueueEntryState.Locked);
-                row.StateText = retooling ? "MONTANDO UTILLAJE"
-                    : working ? "EN CURSO"
-                    : active ? "VIGENTE · " + LineQueue.StateLabel(e.State)
-                    : LineQueue.StateLabel(e.State);
+                if (row.StateKey.Begin().Add(retooling).Add(working).Add(active).Add((int)e.State).Changed())
+                {
+                    row.StateText = retooling ? "MONTANDO UTILLAJE"
+                        : working ? "EN CURSO"
+                        : active ? t.Begin().Add("VIGENTE · ").Add(LineQueue.StateLabel(e.State)).Text(row.StateText)
+                        : LineQueue.StateLabel(e.State);
+                }
             }
 
             if (rows.Count > q.Count) rows.RemoveRange(q.Count, rows.Count - q.Count);
-            string standing = line.StandingRecipe != null ? ShortLabel(line.StandingRecipe, items) : ShortLabel(line.Recipe, items);
-            c.QueueLine = q.Count == 0
-                ? "SIN COLA DE FABRICACIÓN · RÉGIMEN PERMANENTE " + standing + (line.LotsCompleted > 0 ? " · " + LotsText(line.LotsCompleted) : string.Empty)
-                : "COLA " + q.Count + "/" + LineQueue.MaxEntries + (line.QueueActive >= 0 ? " · VIGENTE " + (line.QueueActive + 1) : " · DESPACHANDO")
-                    + " · " + line.QueueSwitches.ToString(CultureInfo.InvariantCulture) + (line.QueueSwitches == 1 ? " CAMBIO" : " CAMBIOS")
-                    + (line.LotsCompleted > 0 ? " · " + LotsText(line.LotsCompleted) : string.Empty) + " · PERMANENTE " + standing;
+            RecipeDefinition permanent = line.StandingRecipe ?? line.Recipe;
+            if (!c.QueueKey.Begin().AddRef(permanent).AddRef(items).Add(q.Count).Add(line.QueueActive).Add(line.QueueSwitches).Add(line.LotsCompleted).Changed()) return;
+            t.Begin();
+            if (q.Count == 0)
+            {
+                AddShortLabel(t.Add("SIN COLA DE FABRICACIÓN · RÉGIMEN PERMANENTE "), permanent, items);
+                if (line.LotsCompleted > 0) AddLots(t.Add(" · "), line.LotsCompleted);
+            }
+            else
+            {
+                t.Add("COLA ").Add(q.Count).Add('/').Add(LineQueue.MaxEntries);
+                if (line.QueueActive >= 0) t.Add(" · VIGENTE ").Add(line.QueueActive + 1);
+                else t.Add(" · DESPACHANDO");
+                t.Add(" · ").Add(line.QueueSwitches).Add(line.QueueSwitches == 1 ? " CAMBIO" : " CAMBIOS");
+                if (line.LotsCompleted > 0) AddLots(t.Add(" · "), line.LotsCompleted);
+                AddShortLabel(t.Add(" · PERMANENTE "), permanent, items);
+            }
+
+            c.QueueLine = t.Text(c.QueueLine);
         }
 
-        private static string LotsText(int n) => n + (n == 1 ? " LOTE CUMPLIDO" : " LOTES CUMPLIDOS");
+        private static TextComposer AddLots(TextComposer into, int n) => into.Add(n).Add(n == 1 ? " LOTE CUMPLIDO" : " LOTES CUMPLIDOS");
 
         public static string StatusText(ProductionLine line)
         {
@@ -568,12 +787,63 @@ namespace Retaguardia.Presentation
             }
         }
 
+        /// <summary>El mismo texto que <see cref="StatusText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddStatusText(TextComposer into, ProductionLine line)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            switch (line.Status)
+            {
+                case LineStatus.Running:
+                    return line.WarmingUp ? AddHeatText(into.Add("PRECALENTANDO · "), line) : into.Add("EN MARCHA");
+                case LineStatus.Partial:
+                    into.Add("MARCHA PARCIAL · ").Add(line.Detail);
+                    return line.WarmingUp ? AddHeatText(into.Add(" · "), line) : into;
+                case LineStatus.Starved:
+                    return into.Add("SIN MATERIAL · ").Add(line.Detail);
+                case LineStatus.OutputBlocked:
+                    return into.Add("SIN ESPACIO · ").Add(line.Detail);
+                case LineStatus.AtTarget:
+                    return into.Add("EN ESPERA · ").Add(line.Detail);
+                case LineStatus.Retooling:
+                    return AddProgress(into.Add("CAMBIO DE UTILLAJE · "), line.RetoolProgress, line.RetoolRemaining);
+                case LineStatus.Off:
+                    return into.Add(line.Running ? "PARADA POR ORDEN · CICLO CARGADO EN PAUSA" : "PARADA POR ORDEN DEL MANDO");
+                case LineStatus.NoPower:
+                    into.Add("SIN ENERGÍA · ").Add(line.Detail);
+                    return line.Running ? into.Add(" · CICLO CONGELADO") : into;
+                case LineStatus.Maintenance:
+                    return AddProgress(into.Add("MANTENIMIENTO PREVENTIVO · "), line.ServiceProgress, line.ServiceRemaining);
+                case LineStatus.Broken:
+                    return line.InService
+                        ? AddProgress(into.Add("AVERIADA · REPARACIÓN "), line.ServiceProgress, line.ServiceRemaining)
+                        : into.Add("AVERIADA · ").Add(line.Detail);
+                case LineStatus.SafetyHold:
+                    return into.Add("PARADA DE SEGURIDAD · ").Add(line.Detail).Add(" · ").Add(Math.Ceiling(line.SafetyRemaining), "0").Add(" MIN");
+                default:
+                    return into.Add("SIN AUTORIZACIÓN · ").Add(line.Detail);
+            }
+        }
+
+        /// <summary>"40% · 12 MIN".</summary>
+        private static TextComposer AddProgress(TextComposer into, double progress, double remaining)
+        {
+            return NumberFormatter.AddPercent(into, progress).Add(" · ").Add(Math.Ceiling(remaining), "0").Add(" MIN");
+        }
+
         /// <summary>"BANCO DE PRUEBAS: RECHAZO 3% · 12 RECHAZADOS".</summary>
         public static string QualityText(ProductionLine line, ModifierRegistry modifiers)
         {
             double rate = Math.Max(0, Math.Min(1, line.Definition.RejectRate * (modifiers != null ? modifiers.Factor(StatKeys.HeavyReject) : 1)));
             return "BANCO DE PRUEBAS: RECHAZO " + NumberFormatter.FormatPercent(rate, 1) + " · "
                 + line.Rejected.ToString("0", CultureInfo.InvariantCulture) + " RECHAZADOS";
+        }
+
+        /// <summary>El mismo texto que <see cref="QualityText"/> (0.0.96).</summary>
+        public static TextComposer AddQualityText(TextComposer into, ProductionLine line, ModifierRegistry modifiers)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            double rate = Math.Max(0, Math.Min(1, line.Definition.RejectRate * (modifiers != null ? modifiers.Factor(StatKeys.HeavyReject) : 1)));
+            return NumberFormatter.AddPercent(into.Add("BANCO DE PRUEBAS: RECHAZO "), rate, 1).Add(" · ").Add(line.Rejected, "0").Add(" RECHAZADOS");
         }
 
         /// <summary>"SEGURIDAD: RIESGO 0.40% POR MÁQUINA Y CICLO · POLVORÍN ×1.0 · 2 ACCIDENTES · LOTES PERDIDOS 8".</summary>
@@ -586,11 +856,30 @@ namespace Retaguardia.Presentation
                       + " · PERDIDO " + NumberFormatter.Format(line.Lost));
         }
 
+        /// <summary>El mismo texto que <see cref="SafetyText"/> (0.0.96).</summary>
+        public static TextComposer AddSafetyText(TextComposer into, ProductionLine line)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            NumberFormatter.AddPercent(into.Add("SEGURIDAD: RIESGO "), line.IncidentRisk, 2).Add(" POR MÁQUINA Y CICLO · POLVORÍN ×")
+                .Add(line.HazardFactor, "0.0").Add(" · ");
+            if (line.Incidents == 0) return into.Add("SIN ACCIDENTES");
+            into.Add(line.Incidents).Add(line.Incidents == 1 ? " ACCIDENTE" : " ACCIDENTES").Add(" · PERDIDO ");
+            return NumberFormatter.AddFormat(into, line.Lost);
+        }
+
         /// <summary>"RED: 12 KW EN CARGA · 24 KW INSTALADOS · PRIORIDAD NORMAL".</summary>
         public static string PowerText(ProductionLine line)
         {
             return "RED: " + PowerSystem.Kw(line.Powered ? line.LoadKw : 0) + " EN CARGA · " + PowerSystem.Kw(line.Machines * line.KwPerMachine)
                 + " INSTALADOS · PRIORIDAD " + SetLinePriorityCommand.Label(line.Priority);
+        }
+
+        /// <summary>El mismo texto que <see cref="PowerText"/> (0.0.96).</summary>
+        public static TextComposer AddPowerText(TextComposer into, ProductionLine line)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            PowerSystem.AddKw(into.Add("RED: "), line.Powered ? line.LoadKw : 0).Add(" EN CARGA · ");
+            return PowerSystem.AddKw(into, line.Machines * line.KwPerMachine).Add(" INSTALADOS · PRIORIDAD ").Add(SetLinePriorityCommand.Label(line.Priority));
         }
 
         /// <summary>"DESGASTE 63% · CADENCIA −8% · AVERÍA 1.20% POR MÁQUINA Y CICLO · MANTENIMIENTO AL 70% · 2 AVERÍAS".</summary>
@@ -604,6 +893,21 @@ namespace Retaguardia.Presentation
                 + (line.MaintenanceOrdered ? " · ORDENADO" : string.Empty)
                 + (line.PartsShortReported && !line.InService ? " · FALTAN REPUESTOS" : string.Empty)
                 + (line.Breakdowns > 0 ? " · " + line.Breakdowns.ToString(CultureInfo.InvariantCulture) + (line.Breakdowns == 1 ? " AVERÍA" : " AVERÍAS") : string.Empty);
+        }
+
+        /// <summary>El mismo texto que <see cref="WearText"/> (0.0.96).</summary>
+        public static TextComposer AddWearText(TextComposer into, ProductionLine line)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            double slow = 1 - line.WearFactor;
+            NumberFormatter.AddPercent(into.Add("DESGASTE "), line.Wear);
+            if (slow > 1e-9) NumberFormatter.AddPercent(into.Add(" · CADENCIA −"), slow);
+            NumberFormatter.AddPercent(into.Add(" · AVERÍA "), line.BreakdownRisk, 2).Add(" POR MÁQUINA Y CICLO · ");
+            if (line.MaintenancePolicy > 0) NumberFormatter.AddPercent(into.Add("MANTENIMIENTO AL "), line.MaintenancePolicy);
+            else into.Add("MANTENIMIENTO POR ORDEN");
+            if (line.MaintenanceOrdered) into.Add(" · ORDENADO");
+            if (line.PartsShortReported && !line.InService) into.Add(" · FALTAN REPUESTOS");
+            return line.Breakdowns > 0 ? into.Add(" · ").Add(line.Breakdowns).Add(line.Breakdowns == 1 ? " AVERÍA" : " AVERÍAS") : into;
         }
 
         public static MaintainLineCommand Maintain(GameManager game, string key)
@@ -631,17 +935,30 @@ namespace Retaguardia.Presentation
                 + " · CADENCIA " + NumberFormatter.FormatPercent(line.HeatFactor);
         }
 
-        /// <summary>Lo que falta en almacén para cargar una máquina (cantidades actuales).</summary>
-        private static ItemBundle Shortfall(Stockpile stock, ItemBundle inputs)
+        /// <summary>El mismo texto que <see cref="HeatText"/> (0.0.96).</summary>
+        public static TextComposer AddHeatText(TextComposer into, ProductionLine line)
         {
-            var missing = new List<ItemAmount>(inputs.Count);
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            NumberFormatter.AddPercent(into.Add(line.Definition.Station == RecipeStation.Refinery ? "REACTORES AL " : "HORNOS AL "), line.Heat);
+            return NumberFormatter.AddPercent(into.Add(" · CADENCIA "), line.HeatFactor);
+        }
+
+        /// <summary>
+        /// Lo que falta en almacén para cargar una máquina (cantidades actuales), como lo describía el lote de lo que falta
+        /// (0.0.96: sin crear el lote). Las entradas de una receta ya van ordenadas y sin repetir, como las deja el lote.
+        /// </summary>
+        private static TextComposer AddShortfall(TextComposer into, Stockpile stock, ItemBundle inputs, ItemCatalog items)
+        {
+            int written = 0;
             for (int i = 0; i < inputs.Count; i++)
             {
                 double gap = inputs[i].Amount - stock.Get(inputs[i].Item);
-                if (gap > 1e-9) missing.Add(new ItemAmount(inputs[i].Item, gap));
+                if (!(gap > 1e-9)) continue;
+                if (written++ > 0) into.Add(", ");
+                ItemBundle.AddDescribeSingle(into, items, inputs[i].Item, gap);
             }
 
-            return new ItemBundle(missing);
+            return written == 0 ? into.Add("NADA") : into;
         }
 
         /// <summary>Etiqueta corta de utillaje: el artículo principal que produce ("9MM", "FULMINANTES", "CAJAS 5.56").</summary>
@@ -651,6 +968,14 @@ namespace Retaguardia.Presentation
             ItemDefinition def = items[r.Outputs[0].Item];
             string name = def.Name;
             return name.StartsWith("CARTUCHOS ", StringComparison.Ordinal) ? name.Substring(10) : name;
+        }
+
+        /// <summary>El mismo texto que <see cref="ShortLabel"/>, sin recortar el nombre en una cadena nueva (0.0.96).</summary>
+        private static TextComposer AddShortLabel(TextComposer into, RecipeDefinition r, ItemCatalog items)
+        {
+            if (r.ShortLabel != null) return into.Add(r.ShortLabel);
+            string name = items[r.Outputs[0].Item].Name;
+            return name.StartsWith("CARTUCHOS ", StringComparison.Ordinal) ? into.Add(name.AsSpan(10)) : into.Add(name);
         }
 
         public static BuildLineCommand Build(GameManager game, string typeId)
@@ -793,6 +1118,13 @@ namespace Retaguardia.Presentation
         public static string Format(double value)
         {
             return value < 1e6 ? value.ToString("0", CultureInfo.InvariantCulture) : NumberFormatter.Format(value);
+        }
+
+        /// <summary>El mismo texto que <see cref="Format"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddFormat(TextComposer into, double value)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            return value < 1e6 ? into.Add(value, "0") : NumberFormatter.AddFormat(into, value);
         }
     }
 }

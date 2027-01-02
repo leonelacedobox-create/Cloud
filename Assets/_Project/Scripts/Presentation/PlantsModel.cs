@@ -5,6 +5,7 @@ using System.Text;
 using Retaguardia.Core;
 using Retaguardia.Core.Numerics;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
@@ -51,7 +52,6 @@ namespace Retaguardia.Presentation
     {
         private readonly List<MilestoneMarkView> _marks = new List<MilestoneMarkView>();
 
-        internal long ProgressKey = -1;
         internal long StatusKey = -1;
         internal int ReformKey = -1;
         internal int AppliedKey = -1;
@@ -119,6 +119,9 @@ namespace Retaguardia.Presentation
     {
         private readonly List<PlantCard> _cards = new List<PlantCard>();
         private readonly StringBuilder _sb = new StringBuilder();
+
+        // 0.0.96: el resumen y el progreso de cada planta se componen aquí; solo se crea la cadena del que dice otra cosa.
+        private readonly TextComposer _text = new TextComposer();
         private int _summaryKey = -1;
 
         public bool Visible { get; private set; }
@@ -152,10 +155,7 @@ namespace Retaguardia.Presentation
             for (int i = 0; i < plants.Plants.Count; i++)
             {
                 PlantRecord p = plants.Plants[i];
-                LineDefinition line = p.Line;
-                bool unlocked = line.RequiredUnlock == null || (unlocks != null && unlocks.IsUnlocked(line.RequiredUnlock));
-                int built = lines.CountOf(line.Id);
-                if (!unlocked && built == 0 && p.Hours <= 0) continue;
+                if (!Shown(p, lines, unlocks)) continue;
                 if (n == _cards.Count) _cards.Add(new PlantCard());
                 PlantCard c = _cards[n++];
                 Bind(c, p, lines, economy, items, game.Context);
@@ -173,10 +173,70 @@ namespace Retaguardia.Presentation
             if (key != _summaryKey)
             {
                 _summaryKey = key;
-                SummaryText = n == 0 ? string.Empty
-                    : "PLANTAS " + n + " · NIVEL MEDIO " + Math.Floor((double)levels / n).ToString("0", CultureInfo.InvariantCulture)
-                        + " · REFORMAS DISPONIBLES " + due + " · EN REFORMA " + reforming + " · CONCLUIDAS " + done;
+                // 0.0.96: compuesto; si la clave cambia y el texto no (el nivel medio redondea), conserva su cadena.
+                SummaryText = n == 0 ? string.Empty : AddSummary(_text.Begin(), n, levels, due, reforming, done).Text(SummaryText);
             }
+        }
+
+        /// <summary>
+        /// <see cref="SummaryText"/> compuesto en <paramref name="into"/> desde el estado de las plantas, sin sus tarjetas (0.0.96): el
+        /// cuadro de mando solo muestra esta línea, y antes guardaba un panel entero que componía cada tarjeta para ella. Sin plantas
+        /// a la vista no añade nada.
+        /// </summary>
+        public static TextComposer AddDashboardText(TextComposer into, GameManager game)
+        {
+            int n, levels, due, reforming, done;
+            return Count(game, out n, out levels, out due, out reforming, out done) && n > 0 ? AddSummary(into, n, levels, due, reforming, done) : into;
+        }
+
+        /// <summary>Alguna planta a la vista tiene un hito alcanzado sin reformar (<see cref="DueCount"/>), sin componer el panel (0.0.96).</summary>
+        public static bool DashboardAlert(GameManager game)
+        {
+            int n, levels, due, reforming, done;
+            return Count(game, out n, out levels, out due, out reforming, out done) && due > 0;
+        }
+
+        /// <summary>Las cuentas del resumen, con las plantas que muestra el panel; false sin plantas, líneas o economía.</summary>
+        private static bool Count(GameManager game, out int n, out int levels, out int due, out int reforming, out int done)
+        {
+            n = levels = due = reforming = done = 0;
+            PlantState plants;
+            LineState lines;
+            EconomyState economy;
+            if (game == null || !game.Context.Services.TryGet(out plants) || !game.Context.Services.TryGet(out lines) || !game.Context.Services.TryGet(out economy))
+            {
+                return false;
+            }
+
+            IUnlockQuery unlocks;
+            game.Context.Services.TryGet(out unlocks);
+            for (int i = 0; i < plants.Plants.Count; i++)
+            {
+                PlantRecord p = plants.Plants[i];
+                if (!Shown(p, lines, unlocks)) continue;
+                n++;
+                levels += p.Level;
+                if (p.ReformAvailable) due++;
+                if (p.InReform) reforming++;
+                done += p.Reforms;
+            }
+
+            return true;
+        }
+
+        /// <summary>El panel muestra las plantas autorizadas y las que ya tienen líneas u horas.</summary>
+        private static bool Shown(PlantRecord p, LineState lines, IUnlockQuery unlocks)
+        {
+            LineDefinition line = p.Line;
+            bool unlocked = line.RequiredUnlock == null || (unlocks != null && unlocks.IsUnlocked(line.RequiredUnlock));
+            return unlocked || lines.CountOf(line.Id) > 0 || p.Hours > 0;
+        }
+
+        /// <summary>"PLANTAS 4 · NIVEL MEDIO 14 · REFORMAS DISPONIBLES 2 · EN REFORMA 1 · CONCLUIDAS 3".</summary>
+        private static TextComposer AddSummary(TextComposer into, int n, int levels, int due, int reforming, int done)
+        {
+            return into.Add("PLANTAS ").Add(n).Add(" · NIVEL MEDIO ").Add(Math.Floor((double)levels / n), "0")
+                .Add(" · REFORMAS DISPONIBLES ").Add(due).Add(" · EN REFORMA ").Add(reforming).Add(" · CONCLUIDAS ").Add(done);
         }
 
         private void Bind(PlantCard c, PlantRecord p, LineState lines, EconomyState economy, ItemCatalog items, SimulationContext context)
@@ -188,7 +248,7 @@ namespace Retaguardia.Presentation
                 c.LineId = def.Line.Id;
                 c.Code = def.Line.Abbreviation;
                 c.Title = def.Name;
-                c.ProgressKey = c.StatusKey = -1;
+                c.StatusKey = -1;
                 c.ReformKey = c.AppliedKey = -1;
                 c.Level = 0;
             }
@@ -209,16 +269,23 @@ namespace Retaguardia.Presentation
                 machines += lines.Lines[i].Machines;
             }
 
-            long progressKey = (((long)Math.Floor(p.Hours * 10) * 128 + p.Level) * 16 + count) * 256 + machines;
-            if (progressKey != c.ProgressKey)
+            // Compuesto en cada refresco y guardado si dice lo mismo (0.0.96). Antes, hasta la 0.0.96, solo se recomponía al
+            // cambiar las décimas enteras de horas, pero el texto las redondea: de x,x5 a la décima siguiente seguía atrasado.
+            TextComposer t = _text.Begin();
+            if (p.AtMaxLevel)
             {
-                c.ProgressKey = progressKey;
-                string crew = count == 0 ? "SIN LÍNEAS" : count + (count == 1 ? " LÍNEA, " : " LÍNEAS, ") + machines + (machines == 1 ? " MÁQUINA" : " MÁQUINAS");
-                c.ProgressText = p.AtMaxLevel
-                    ? "NIVEL MÁXIMO · TOTAL " + Hours(p.Hours) + " H-MÁQUINA · " + crew
-                    : Hours(Math.Max(0, p.LevelDone)) + " / " + Hours(p.LevelSpan) + " H-MÁQUINA AL NIVEL " + (p.Level + 1).ToString(CultureInfo.InvariantCulture)
-                        + " · TOTAL " + Hours(p.Hours) + " H · " + crew;
+                AddHours(t.Add("NIVEL MÁXIMO · TOTAL "), p.Hours).Add(" H-MÁQUINA · ");
             }
+            else
+            {
+                AddHours(t, Math.Max(0, p.LevelDone)).Add(" / ");
+                AddHours(t, p.LevelSpan).Add(" H-MÁQUINA AL NIVEL ").Add(p.Level + 1).Add(" · TOTAL ");
+                AddHours(t, p.Hours).Add(" H · ");
+            }
+
+            if (count == 0) t.Add("SIN LÍNEAS");
+            else t.Add(count).Add(count == 1 ? " LÍNEA, " : " LÍNEAS, ").Add(machines).Add(machines == 1 ? " MÁQUINA" : " MÁQUINAS");
+            c.ProgressText = t.Text(c.ProgressText);
 
             BindMarks(c, p);
             BindReform(c, p, economy, items, context);
@@ -234,13 +301,16 @@ namespace Retaguardia.Presentation
                 if (i == marks.Count) marks.Add(new MilestoneMarkView());
                 MilestoneMarkView v = marks[i];
                 PlantMilestone m = list[i];
-                if (v.Level != m.Level || v.Name == null)
+                if (v.Level != m.Level || v.LevelText == null)
                 {
                     v.Level = m.Level;
                     v.LevelText = "NV " + m.Level.ToString(CultureInfo.InvariantCulture);
-                    v.Name = m.Name;
                     v.Position = (double)(m.Level - 1) / (PlantDefinition.MaxLevel - 1);
                 }
+
+                // El nombre es el del hito, sin más: antes de la 0.0.96 se guardaba con el nivel y, si la tarjeta pasaba a otra
+                // planta con los mismos niveles de hito, seguía con los nombres de la anterior.
+                v.Name = m.Name;
 
                 v.Mark = p.ReformedLevel >= m.Level ? MilestoneMark.Done
                     : p.Reforming == m ? MilestoneMark.Reforming
@@ -282,22 +352,23 @@ namespace Retaguardia.Presentation
             switch (status)
             {
                 case ReformOrderStatus.InProgress:
-                    key = 1_000_000 + (long)Math.Ceiling(p.ReformRemaining);
-                    if (key != c.StatusKey)
-                    {
-                        c.StatusKey = key;
-                        c.ReformStatus = "EN CURSO " + NumberFormatter.FormatPercent(p.ReformProgress) + " · "
-                            + Math.Ceiling(p.ReformRemaining).ToString("0", CultureInfo.InvariantCulture) + " MIN";
-                    }
-
+                    // Compuesto en cada refresco y guardado si dice lo mismo (0.0.96). Antes solo se recomponía al cambiar el
+                    // minuto que falta, y el porcentaje avanza varias veces por minuto: decía «EN CURSO 0 %» hasta el minuto siguiente.
+                    c.StatusKey = 1;
+                    NumberFormatter.AddPercent(_text.Begin().Add("EN CURSO "), p.ReformProgress).Add(" · ").Add(Math.Ceiling(p.ReformRemaining), "0").Add(" MIN");
+                    c.ReformStatus = _text.Text(c.ReformStatus);
                     break;
                 case ReformOrderStatus.NotReached:
                     double left = Math.Max(0, p.Definition.HoursForLevel(m.Level) - p.Hours);
                     key = 2_000_000 + (long)Math.Ceiling(left);
                     if (key != c.StatusKey)
                     {
+                        // 0.0.96: compuesto; asignaba la cadena, el número de horas y la lista de la concatenación cada
+                        // vez que faltaba una hora menos. Si la hora cambia y el texto no (de mil horas arriba se
+                        // escriben en miles), conserva su cadena.
                         c.StatusKey = key;
-                        c.ReformStatus = "REQUIERE NIVEL " + m.Level.ToString(CultureInfo.InvariantCulture) + " · FALTAN " + Hours(Math.Ceiling(left)) + " H-MÁQUINA";
+                        AddHours(_text.Begin().Add("REQUIERE NIVEL ").Add((long)m.Level, "0").Add(" · FALTAN "), Math.Ceiling(left)).Add(" H-MÁQUINA");
+                        c.ReformStatus = _text.Text(c.ReformStatus);
                     }
 
                     break;
@@ -305,8 +376,10 @@ namespace Retaguardia.Presentation
                     key = 3_000_000 + ShortfallKey(economy, m.Cost);
                     if (key != c.StatusKey)
                     {
+                        // 0.0.96: compuesto, sin el lote de lo que falta. Cada clave nueva es otra falta y dice otro texto:
+                        // ninguna reforma pide mil unidades de nada, que se escribirían en miles.
                         c.StatusKey = key;
-                        c.ReformStatus = "RECURSOS INSUFICIENTES · FALTAN " + Shortfall(economy, m.Cost).Describe(items);
+                        c.ReformStatus = AddShortfall(_text.Begin().Add("RECURSOS INSUFICIENTES · FALTAN "), economy, m.Cost, items).ToString();
                     }
 
                     break;
@@ -357,26 +430,35 @@ namespace Retaguardia.Presentation
 
         private static long ShortfallKey(EconomyState economy, ItemBundle cost)
         {
+            // Con el mismo umbral que el texto (0.0.96): una falta de hasta 1e-9 no se escribe, pero Math.Ceiling la contaba como
+            // una unidad; cuando faltaba una de verdad la clave no cambiaba y el texto seguía sin nombrar el artículo.
             long key = 0;
             for (int i = 0; i < cost.Count; i++)
             {
-                double missing = Math.Max(0, cost[i].Amount - economy.Base.Get(cost[i].Item));
-                key = key * 1009 + (long)Math.Ceiling(missing);
+                double missing = cost[i].Amount - economy.Base.Get(cost[i].Item);
+                key = key * 1009 + (missing > 1e-9 ? (long)Math.Ceiling(missing) : 0);
             }
 
             return key & 0xFFFFFFFFFFFL;
         }
 
-        private static ItemBundle Shortfall(EconomyState economy, ItemBundle cost)
+        /// <summary>
+        /// Lo que falta en Base Central para el coste, en unidades enteras: "3 U REPUESTOS, 12 KG LATÓN", o "NADA". Es el
+        /// texto del lote de lo que falta (<c>new ItemBundle(faltas).Describe(items)</c>), compuesto en
+        /// <paramref name="into"/> sin crear el lote ni cadenas (0.0.96); el coste ya viene sin repetidos y en el orden del lote.
+        /// </summary>
+        private static TextComposer AddShortfall(TextComposer into, EconomyState economy, ItemBundle cost, ItemCatalog items)
         {
-            var list = new List<ItemAmount>();
+            int written = 0;
             for (int i = 0; i < cost.Count; i++)
             {
                 double missing = cost[i].Amount - economy.Base.Get(cost[i].Item);
-                if (missing > 1e-9) list.Add(new ItemAmount(cost[i].Item, Math.Ceiling(missing)));
+                if (!(missing > 1e-9)) continue;
+                if (written++ > 0) into.Add(", ");
+                ItemBundle.AddDescribeSingle(into, items, cost[i].Item, Math.Ceiling(missing));
             }
 
-            return new ItemBundle(list);
+            return written == 0 ? into.Add("NADA") : into;
         }
 
         /// <summary>"0.4", "12.6", "212", "1.2 k".</summary>
@@ -384,6 +466,13 @@ namespace Retaguardia.Presentation
         {
             if (hours < 100) return hours.ToString("0.0", CultureInfo.InvariantCulture);
             return NumberFormatter.Format(Math.Floor(hours));
+        }
+
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddHours(TextComposer into, double hours)
+        {
+            if (hours < 100) return into.Add(hours, "0.0");
+            return NumberFormatter.AddFormat(into, Math.Floor(hours));
         }
 
         /// <summary>Ordena la reforma del siguiente hito de la planta.</summary>

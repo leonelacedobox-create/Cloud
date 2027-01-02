@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using Retaguardia.Core;
 using Retaguardia.Core.Numerics;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
@@ -117,6 +117,10 @@ namespace Retaguardia.Presentation
 
         private readonly List<FacilityPanel> _facilities = new List<FacilityPanel>();
         private readonly List<ItemId> _scratch = new List<ItemId>();
+        private readonly RefreshGate _gate = new RefreshGate();
+
+        // 0.0.96: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa.
+        private readonly TextComposer _text = new TextComposer();
 
         public IReadOnlyList<FacilityPanel> Facilities => _facilities;
 
@@ -140,12 +144,24 @@ namespace Retaguardia.Presentation
                     StructureRevision++;
                 }
 
+                _gate.Reset();
                 return;
             }
 
             StorageLayout layout = storage.LayoutOf(BaseLocation);
-            if (layout == null) return;
+            if (layout == null)
+            {
+                _gate.Reset();
+                return;
+            }
+
             Stockpile stock = layout.Stock;
+            // Puerta de refresco (0.0.96): las existencias y los flujos cambian en cada ciclo; los avisos, en el minuto.
+            _gate.Begin(game);
+            _gate.Add(game.CurrentTick);
+            _gate.Add(stock.Revision);
+            _gate.Add((int)Notation);
+            if (!_gate.End()) return;
             LocationName = stock.DisplayName;
             bool structural = _facilities.Count != layout.Facilities.Count;
             while (_facilities.Count < layout.Facilities.Count) _facilities.Add(new FacilityPanel());
@@ -166,13 +182,15 @@ namespace Retaguardia.Presentation
                     panel.Unlimited = facility.Unlimited;
                 }
 
-                BindFacility(panel, facility, storage.AlertOf(StorageState.FacilityKey(facility)), storage.AlertOf(facility.CommonAlertKey));
+                BindFacility(panel, facility, storage.AlertOf(StorageState.FacilityKey(facility)), storage.AlertOf(facility.CommonAlertKey), _text);
                 if (panel.State == FillState.Full) full++;
                 else if (panel.State == FillState.Warning) warning++;
 
                 _scratch.Clear();
-                foreach (ItemId item in facility.Items)
+                IReadOnlyList<ItemId> items = facility.Items;
+                for (int k = 0; k < items.Count; k++)
                 {
+                    ItemId item = items[k];
                     if (Visible(stock, item)) _scratch.Add(item);
                     if (stock.HasLimit(item)) limits++;
                     if (facility.SectionOf(item) > 0) sections++;
@@ -191,12 +209,13 @@ namespace Retaguardia.Presentation
             }
 
             if (structural) StructureRevision++;
-            SummaryText = LocationName + " · DEPÓSITOS " + layout.Facilities.Count
-                + " · EN ALERTA " + warning
-                + " · COMPLETOS " + full
-                + " · LÍMITES DE EXISTENCIAS " + limits
-                + " · SECCIONES " + sections
-                + " · MERMA POR FALTA DE ESPACIO " + NumberFormatter.Format(WastedMass(stock), Notation) + " KG";
+            _text.Begin().Add(LocationName).Add(" · DEPÓSITOS ").Add(layout.Facilities.Count)
+                .Add(" · EN ALERTA ").Add(warning)
+                .Add(" · COMPLETOS ").Add(full)
+                .Add(" · LÍMITES DE EXISTENCIAS ").Add(limits)
+                .Add(" · SECCIONES ").Add(sections)
+                .Add(" · MERMA POR FALTA DE ESPACIO ");
+            SummaryText = NumberFormatter.AddFormat(_text, WastedMass(stock), Notation).Add(" KG").Text(SummaryText);
         }
 
         /// <summary>Se muestran los artículos que existen o existieron en la ubicación, o que tienen órdenes de almacén.</summary>
@@ -262,14 +281,14 @@ namespace Retaguardia.Presentation
             return cmd;
         }
 
-        private static void BindFacility(FacilityPanel panel, Facility facility, FillAlert alert, FillAlert commonAlert)
+        private static void BindFacility(FacilityPanel panel, Facility facility, FillAlert alert, FillAlert commonAlert, TextComposer text)
         {
-            string unit = facility.Definition.MeasureUnit.ToUpperInvariant();
+            string unit = facility.Definition.MeasureUnit;
             panel.Reserved = facility.TotalReserved;
-            panel.SectionsText = string.Empty;
             panel.CommonState = FillState.Normal;
             if (facility.Unlimited)
             {
+                panel.SectionsText = string.Empty;
                 panel.Fill = 0;
                 panel.State = FillState.Normal;
                 panel.FillText = "SIN LÍMITE DE CAPACIDAD";
@@ -284,7 +303,8 @@ namespace Retaguardia.Presentation
                 : alert == FillAlert.Warning ? FillState.Warning
                 : used <= 0 ? FillState.Empty
                 : FillState.Normal;
-            panel.FillText = F0(used) + " / " + F0(capacity) + " " + unit + " (" + F0(panel.Fill * 100) + " %)";
+            panel.FillText = text.Begin().Add(used, "0").Add(" / ").Add(capacity, "0").Add(' ').AddUpperInvariant(unit)
+                .Add(" (").Add(panel.Fill * 100, "0").Add(" %)").Text(panel.FillText);
             switch (alert)
             {
                 case FillAlert.Full:
@@ -298,11 +318,17 @@ namespace Retaguardia.Presentation
                     break;
             }
 
-            if (!facility.HasSections) return;
+            if (!facility.HasSections)
+            {
+                panel.SectionsText = string.Empty;
+                return;
+            }
+
             double commonFill = facility.CommonFill;
             panel.CommonState = commonAlert == FillAlert.Full ? FillState.Full : commonAlert == FillAlert.Warning ? FillState.Warning : FillState.Normal;
-            panel.SectionsText = "SECCIONES " + F0(facility.TotalReserved * 100) + " % · ZONA COMÚN " + F0(facility.CommonCapacity) + " " + unit
-                + ", " + F0(Math.Min(999, commonFill * 100)) + " % OCUPADA";
+            panel.SectionsText = text.Begin().Add("SECCIONES ").Add(facility.TotalReserved * 100, "0").Add(" % · ZONA COMÚN ")
+                .Add(facility.CommonCapacity, "0").Add(' ').AddUpperInvariant(unit)
+                .Add(", ").Add(Math.Min(999, commonFill * 100), "0").Add(" % OCUPADA").Text(panel.SectionsText);
             if (alert == FillAlert.Clear && commonAlert == FillAlert.Full) panel.StatusText = "ZONA COMÚN COMPLETA · SOLO ENTRAN ARTÍCULOS CON SECCIÓN";
         }
 
@@ -321,23 +347,25 @@ namespace Retaguardia.Presentation
             double amount = stock.Get(item);
             double ceiling = stock.EffectiveCapacity(item);
             double rate = stock.Rate(item).Net;
-            row.AmountText = NumberFormatter.Format(amount, Notation);
-            row.CeilingText = NumberFormatter.Format(ceiling, Notation);
+            row.AmountText = NumberFormatter.AddFormat(_text.Begin(), amount, Notation).Text(row.AmountText);
+            row.CeilingText = NumberFormatter.AddFormat(_text.Begin(), ceiling, Notation).Text(row.CeilingText);
             row.Fill = ceiling <= 0 ? 1 : SafeNumber.Clamp01(amount / ceiling);
-            row.RateText = NumberFormatter.FormatRate(rate).ToUpperInvariant();
+            row.RateText = NumberFormatter.AddRate(_text.Begin(), rate).UpperInvariant(0).Text(row.RateText);
             row.RateSign = rate > 0.005 ? 1 : (rate < -0.005 ? -1 : 0);
             row.State = row.Fill >= 1 - 1e-9 ? FillState.Full
                 : row.Fill >= TopBarModel.WarningFill ? FillState.Warning
                 : amount <= 0 ? FillState.Empty
                 : FillState.Normal;
             row.Priority = layout.PriorityOf(item);
-            row.PriorityText = "PRIORIDAD " + row.Priority.ToLabel();
+            row.PriorityText = _text.Begin().Add("PRIORIDAD ").Add(row.Priority.ToLabel()).Text(row.PriorityText);
             row.BinCapacity = stock.Capacity(item);
             row.LimitStep = Math.Max(1, Math.Round(row.BinCapacity * 0.1));
             row.HasLimit = stock.HasLimit(item);
             row.Limit = row.HasLimit ? stock.Limit(item) : double.PositiveInfinity;
-            row.LimitText = row.HasLimit ? "LÍMITE " + NumberFormatter.Format(row.Limit, Notation) + " " + row.Unit : "SIN LÍMITE";
-            row.BlockText = stock.Free(item) > 1e-9 ? string.Empty : BlockText(stock, layout, item);
+            row.LimitText = row.HasLimit
+                ? NumberFormatter.AddFormat(_text.Begin().Add("LÍMITE "), row.Limit, Notation).Add(' ').Add(row.Unit).Text(row.LimitText)
+                : "SIN LÍMITE";
+            row.BlockText = stock.Free(item) > 1e-9 ? string.Empty : BlockText(stock, layout, item, row.BlockText);
             Facility facility = layout.FacilityOf(item);
             row.CanSection = facility != null && !facility.Unlimited;
             row.Section = facility != null ? facility.SectionOf(item) : 0;
@@ -345,17 +373,18 @@ namespace Retaguardia.Presentation
             row.SectionFill = facility != null ? facility.SectionFill(item) : 0;
             row.SectionText = !row.CanSection ? string.Empty
                 : row.Section <= 0 ? "SIN SECCIÓN"
-                : "SECCIÓN " + F0(row.Section * 100) + " % · " + F0(row.Section * facility.Capacity) + " " + facility.Definition.MeasureUnit.ToUpperInvariant();
+                : _text.Begin().Add("SECCIÓN ").Add(row.Section * 100, "0").Add(" % · ").Add(row.Section * facility.Capacity, "0").Add(' ')
+                    .AddUpperInvariant(facility.Definition.MeasureUnit).Text(row.SectionText);
         }
 
-        private static string BlockText(Stockpile stock, StorageLayout layout, ItemId item)
+        private string BlockText(Stockpile stock, StorageLayout layout, ItemId item, string current)
         {
             switch (stock.NoRoomReason(item))
             {
                 case RoomLimit.StockLimit:
                     return "LÍMITE DE EXISTENCIAS ALCANZADO";
                 case RoomLimit.Facility:
-                    return layout.FacilityBlockText(item);
+                    return layout.AddFacilityBlockText(_text.Begin(), item).Text(current);
                 case RoomLimit.Capacity:
                     return "CAPACIDAD MÁXIMA ALCANZADA";
                 default:
@@ -366,15 +395,15 @@ namespace Retaguardia.Presentation
         private static double WastedMass(Stockpile stock)
         {
             double kg = 0;
-            foreach (ItemId item in stock.Catalog.DisplayOrder)
+            IReadOnlyList<ItemId> order = stock.Catalog.DisplayOrder;
+            for (int i = 0; i < order.Count; i++)
             {
+                ItemId item = order[i];
                 double wasted = stock.LifetimeWasted(item);
                 if (wasted > 0) kg += wasted * stock.Catalog[item].UnitMassKg;
             }
 
             return kg;
         }
-
-        private static string F0(double v) => v.ToString("0", CultureInfo.InvariantCulture);
     }
 }

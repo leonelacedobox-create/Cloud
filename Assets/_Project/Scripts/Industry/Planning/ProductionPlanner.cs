@@ -43,6 +43,23 @@ namespace Retaguardia.Industry.Planning
         public int Depth { get; internal set; }
 
         public int Tier { get; internal set; }
+
+        /// <summary>El paso recién abierto para <paramref name="item"/>: todo a cero salvo el artículo, su escalón y su profundidad.</summary>
+        internal void Reset(ItemId item, int tier, int depth)
+        {
+            Item = item;
+            Recipe = null;
+            Required = 0;
+            FromStock = 0;
+            ToProduce = 0;
+            Cycles = 0;
+            Produced = 0;
+            Missing = 0;
+            StationSeconds = 0;
+            LeadSeconds = 0;
+            Depth = depth;
+            Tier = tier;
+        }
     }
 
     /// <summary>Plan completo: pasos de producto final a materia prima.</summary>
@@ -69,6 +86,18 @@ namespace Retaguardia.Industry.Planning
 
         /// <summary>Plazo máximo sin solapar fases (cota superior; los puestos trabajan en paralelo).</summary>
         public double LeadSeconds { get; internal set; }
+
+        /// <summary>El plan vacío de <paramref name="amount"/> de <paramref name="target"/>, antes de calcularlo.</summary>
+        internal void Reset(ItemId target, double amount)
+        {
+            Target = target;
+            Amount = amount;
+            StepList.Clear();
+            MissingList.Clear();
+            TotalCycles = 0;
+            Stations = 0;
+            LeadSeconds = 0;
+        }
 
         public PlanStep StepFor(ItemId item)
         {
@@ -108,6 +137,47 @@ namespace Retaguardia.Industry.Planning
     }
 
     /// <summary>
+    /// Lo que el planificador reutiliza de un plan al siguiente (0.0.96): el plan mismo, sus pasos, los arreglos de demanda y
+    /// existencias y los puestos. Con ellos, <see cref="ProductionPlanner.Plan(PlanningContext, ItemId, double, PlanBuffers)"/>
+    /// reescribe <see cref="Plan"/> en cada llamada sin asignar: un panel que recalcula el plan cuando se mueven las existencias
+    /// lo tiene así sin crear uno nuevo cada vez. El plan anterior deja de valer al calcular el siguiente.
+    /// </summary>
+    public sealed class PlanBuffers
+    {
+        internal double[] Demand = new double[0];
+        internal double[] Satisfied = new double[0];
+        internal double[] Stock = new double[0];
+        internal double[] Credit = new double[0];
+        internal int[] Depth = new int[0];
+        internal PlanStep[] Steps = new PlanStep[0];
+        internal readonly List<PlanStep> Pool = new List<PlanStep>();
+        internal int Used;
+        internal readonly HashSet<string> Stations = new HashSet<string>(StringComparer.Ordinal);
+        internal RecipeGraph OrderGraph;
+        internal Comparison<PlanStep> Order;
+
+        /// <summary>El plan que reescribe cada llamada.</summary>
+        public ProductionPlan Plan { get; } = new ProductionPlan();
+
+        internal void Size(int n)
+        {
+            if (Demand.Length == n) return;
+            Demand = new double[n];
+            Satisfied = new double[n];
+            Stock = new double[n];
+            Credit = new double[n];
+            Depth = new int[n];
+            Steps = new PlanStep[n];
+        }
+
+        internal PlanStep Take()
+        {
+            if (Used == Pool.Count) Pool.Add(new PlanStep());
+            return Pool[Used++];
+        }
+    }
+
+    /// <summary>
     /// Calculadora de lista de materiales: descompone una cantidad de producto en ciclos
     /// exactos por receta, descontando existencias, hasta la materia prima. Recorre los
     /// artículos de mayor a menor escalón para que toda la demanda de un artículo esté
@@ -118,20 +188,50 @@ namespace Retaguardia.Industry.Planning
         private const double Epsilon = 1e-9;
         private const int MaxPasses = 10000;
 
-        public static ProductionPlan Plan(PlanningContext context, ItemId target, double amount)
+        public static ProductionPlan Plan(PlanningContext context, ItemId target, double amount) => Plan(context, target, amount, null);
+
+        /// <summary>
+        /// El plan de <see cref="Plan(PlanningContext, ItemId, double)"/>, escrito en <see cref="PlanBuffers.Plan"/> con lo que
+        /// guarda <paramref name="buffers"/> (0.0.96): el mismo cálculo, en el mismo orden, sin asignar desde que los búferes tienen
+        /// el tamaño del grafo. Sin búferes, un plan nuevo.
+        /// </summary>
+        public static ProductionPlan Plan(PlanningContext context, ItemId target, double amount, PlanBuffers buffers)
         {
             if (context == null) throw new ArgumentNullException(nameof(context));
             RecipeGraph graph = context.Graph;
             int n = graph.Items.Count;
-            var plan = new ProductionPlan { Target = target, Amount = amount };
+            ProductionPlan plan = buffers != null ? buffers.Plan : new ProductionPlan();
+            plan.Reset(target, amount);
             if (!target.IsValid || !(amount > 0) || double.IsInfinity(amount)) return plan;
 
-            var demand = new double[n];
-            var satisfied = new double[n];
-            var stock = new double[n];
-            var credit = new double[n];
-            var depth = new int[n];
-            var steps = new PlanStep[n];
+            double[] demand, satisfied, stock, credit;
+            int[] depth;
+            PlanStep[] steps;
+            if (buffers != null)
+            {
+                buffers.Size(n);
+                buffers.Used = 0;
+                demand = buffers.Demand;
+                satisfied = buffers.Satisfied;
+                stock = buffers.Stock;
+                credit = buffers.Credit;
+                depth = buffers.Depth;
+                steps = buffers.Steps;
+                Array.Clear(demand, 0, n);
+                Array.Clear(satisfied, 0, n);
+                Array.Clear(credit, 0, n);
+                Array.Clear(steps, 0, n);
+            }
+            else
+            {
+                demand = new double[n];
+                satisfied = new double[n];
+                stock = new double[n];
+                credit = new double[n];
+                depth = new int[n];
+                steps = new PlanStep[n];
+            }
+
             for (int i = 0; i < n; i++)
             {
                 stock[i] = context.Available != null ? Math.Max(0, context.Available(new ItemId(i))) : 0;
@@ -150,7 +250,8 @@ namespace Retaguardia.Industry.Planning
                 PlanStep step = steps[item];
                 if (step == null)
                 {
-                    step = new PlanStep { Item = id, Tier = graph.TierOf(id), Depth = Math.Max(0, depth[item]) };
+                    step = buffers != null ? buffers.Take() : new PlanStep();
+                    step.Reset(id, graph.TierOf(id), Math.Max(0, depth[item]));
                     steps[item] = step;
                 }
 
@@ -199,9 +300,21 @@ namespace Retaguardia.Industry.Planning
                 }
             }
 
-            var stations = new HashSet<string>(StringComparer.Ordinal);
-            foreach (ItemId id in graph.ItemsByTier)
+            HashSet<string> stations;
+            if (buffers != null)
             {
+                stations = buffers.Stations;
+                stations.Clear();
+            }
+            else
+            {
+                stations = new HashSet<string>(StringComparer.Ordinal);
+            }
+
+            IReadOnlyList<ItemId> byTier = graph.ItemsByTier;
+            for (int k = 0; k < byTier.Count; k++)
+            {
+                ItemId id = byTier[k];
                 PlanStep step = steps[id.Index];
                 if (step == null) continue;
                 step.LeadSeconds = step.StationSeconds;
@@ -228,15 +341,31 @@ namespace Retaguardia.Industry.Planning
                 if (step != null) plan.StepList.Add(step);
             }
 
-            plan.StepList.Sort((a, b) => a.Depth != b.Depth ? a.Depth.CompareTo(b.Depth)
-                : a.Tier != b.Tier ? b.Tier.CompareTo(a.Tier)
-                : graph.Items[a.Item].DisplayOrder != graph.Items[b.Item].DisplayOrder ? graph.Items[a.Item].DisplayOrder.CompareTo(graph.Items[b.Item].DisplayOrder)
-                : a.Item.Index.CompareTo(b.Item.Index));
+            Comparison<PlanStep> order;
+            if (buffers == null) order = OrderOf(graph);
+            else
+            {
+                if (!ReferenceEquals(buffers.OrderGraph, graph))
+                {
+                    buffers.OrderGraph = graph;
+                    buffers.Order = OrderOf(graph);
+                }
+
+                order = buffers.Order;
+            }
+
+            plan.StepList.Sort(order);
             plan.Stations = stations.Count;
             PlanStep top = steps[target.Index];
             plan.LeadSeconds = top != null ? top.LeadSeconds : 0;
             return plan;
         }
+
+        /// <summary>Orden de los pasos: por profundidad, de mayor a menor escalón, por orden de catálogo y por artículo.</summary>
+        private static Comparison<PlanStep> OrderOf(RecipeGraph graph) => (a, b) => a.Depth != b.Depth ? a.Depth.CompareTo(b.Depth)
+            : a.Tier != b.Tier ? b.Tier.CompareTo(a.Tier)
+            : graph.Items[a.Item].DisplayOrder != graph.Items[b.Item].DisplayOrder ? graph.Items[a.Item].DisplayOrder.CompareTo(graph.Items[b.Item].DisplayOrder)
+            : a.Item.Index.CompareTo(b.Item.Index);
 
         /// <summary>Artículo con demanda sin atender de mayor escalón (desempate: orden de catálogo).</summary>
         private static int NextPending(RecipeGraph graph, double[] demand, double[] satisfied)

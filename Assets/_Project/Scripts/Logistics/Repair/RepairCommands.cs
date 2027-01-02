@@ -6,6 +6,7 @@ using Retaguardia.Core;
 using Retaguardia.Core.Commands;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
@@ -84,6 +85,15 @@ namespace Retaguardia.Logistics.Repair
         public double TotalMinutes => RepairMinutes + ServiceMinutes;
     }
 
+    /// <summary>Por qué la política automática llama al taller a una unidad (0.0.96; antes, su texto).</summary>
+    internal enum RepairReason
+    {
+        None,
+        Unserviceable,
+        Worn,
+        Overdue,
+    }
+
     /// <summary>Reglas del taller del parque compartidas por órdenes, sistema y presentación.</summary>
     public static class RepairOps
     {
@@ -107,9 +117,7 @@ namespace Retaguardia.Logistics.Repair
         {
             if (unit == null) return new RepairPlan(false, false, 0, 0, ItemBundle.Empty);
             VehicleDefinition def = unit.Definition;
-            double deficit = Math.Max(0, 1 - unit.Condition);
-            bool repair = deficit + 1e-9 >= (auto ? RepairState.AutoRepairMinimum : RepairState.MinRepair);
-            bool service = withService && def.NeedsService && (unit.ServiceOverdue || (!auto && !repair));
+            Needs(unit, auto, withService, out double deficit, out bool repair, out bool service);
             double repairMinutes = repair ? Math.Max(RepairState.MinMinutes, Math.Ceiling(deficit * def.RepairHours * 60 - 1e-9)) : 0;
             double serviceMinutes = service ? Math.Max(RepairState.MinMinutes, Math.Ceiling(def.ServiceHours * 60 - 1e-9)) : 0;
             var parts = new List<ItemAmount>();
@@ -133,6 +141,37 @@ namespace Retaguardia.Logistics.Repair
             }
 
             return new RepairPlan(repair, service, repairMinutes, serviceMinutes, rounded.Count == 0 ? ItemBundle.Empty : new ItemBundle(rounded));
+        }
+
+        /// <summary>
+        /// Qué trabajo daría <see cref="Plan(FleetUnit, bool, bool)"/> (daño, reparación y revisión) sin
+        /// componer su material (0.0.96): el taller automático descarta así a las unidades sin trabajo.
+        /// </summary>
+        public static void Needs(FleetUnit unit, bool auto, bool withService, out double deficit, out bool repair, out bool service)
+        {
+            VehicleDefinition def = unit.Definition;
+            deficit = Math.Max(0, 1 - unit.Condition);
+            repair = deficit + 1e-9 >= (auto ? RepairState.AutoRepairMinimum : RepairState.MinRepair);
+            service = withService && def.NeedsService && (unit.ServiceOverdue || (!auto && !repair));
+        }
+
+        /// <summary>
+        /// Si Base Central cubre el material de un trabajo de una sola parte, sin componerlo (0.0.96):
+        /// <paramref name="cost"/> escalado por <paramref name="scale"/> (reparación de chasis por el daño)
+        /// o tal cual (revisión), con el mismo redondeo que el plan. Equivale a
+        /// <c>plan.Cost.IsEmpty || stock.CanAfford(plan.Cost)</c>.
+        /// </summary>
+        public static bool Covers(Stockpile stock, ItemBundle cost, bool scaled, double scale)
+        {
+            for (int i = 0; i < cost.Count; i++)
+            {
+                double amount = scaled ? cost[i].Scale(scale).Amount : cost[i].Amount;
+                if (!(amount > 0)) continue;
+                double need = Math.Ceiling(amount - 1e-9);
+                if (need > 0 && !stock.Has(cost[i].Item, need)) return false;
+            }
+
+            return true;
         }
 
         /// <summary>"REPARACIÓN DE CHASIS 54 % → 100 % Y REVISIÓN (1520/1500 KM)".</summary>
@@ -162,11 +201,52 @@ namespace Retaguardia.Logistics.Repair
         /// <summary>Material del trabajo para partes: "11 REPUESTOS, 115 CHATARRA".</summary>
         public static string CostText(EconomyState economy, ItemBundle cost) => cost == null || cost.IsEmpty ? "SIN MATERIAL" : cost.Describe(economy.Catalog);
 
+        /// <summary>El mismo texto que <see cref="WorkText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddWorkText(TextComposer into, bool repair, bool service, double fromCondition, FleetUnit unit)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            int start = into.Length;
+            if (repair) FleetSystem.AddPercent(into.Add("REPARACIÓN DE CHASIS "), fromCondition).Add(" → 100 %");
+            if (service)
+            {
+                if (into.Length > start) into.Add(" Y ");
+                into.Add(unit != null && !unit.ServiceOverdue ? "REVISIÓN ANTICIPADA" : "REVISIÓN");
+                if (unit != null) AddServiceText(into.Add(" ("), unit).Add(')');
+            }
+
+            return into.Length > start ? into : into.Add("SIN TRABAJO");
+        }
+
+        /// <summary>El mismo texto que <see cref="ServiceText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddServiceText(TextComposer into, FleetUnit unit)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            if (unit == null || !unit.Definition.NeedsService) return into.Add("SIN REVISIÓN OBLIGATORIA");
+            return AddKm(AddKm(into, unit.SinceService).Add('/'), unit.Definition.ServiceKm).Add(" KM");
+        }
+
+        /// <summary>El mismo texto que <see cref="Km"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddKm(TextComposer into, double km) => into.Add(Math.Max(0, km), "0");
+
+        /// <summary>El mismo texto que <see cref="CostText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddCostText(TextComposer into, EconomyState economy, ItemBundle cost)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            return cost == null || cost.IsEmpty ? into.Add("SIN MATERIAL") : cost.AddDescribe(into, economy.Catalog);
+        }
+
         /// <summary>Lo que falta en Base Central para el material (vacío si alcanza).</summary>
         public static string Missing(EconomyState economy, ItemBundle cost)
         {
             if (cost == null || cost.IsEmpty || economy.Base.CanAfford(cost)) return string.Empty;
             return BuildDepotCommand.Missing(economy, cost);
+        }
+
+        /// <summary><see cref="Missing"/> compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddMissing(TextComposer into, EconomyState economy, ItemBundle cost)
+        {
+            if (cost == null || cost.IsEmpty || economy.Base.CanAfford(cost)) return into;
+            return BuildDepotCommand.AddMissing(into, economy, cost);
         }
 
         /// <summary>Tiempo real de foso al ritmo actual del taller.</summary>
@@ -175,8 +255,12 @@ namespace Retaguardia.Logistics.Repair
         /// <summary>
         /// Abre un trabajo y pasa la unidad al taller. Las comprobaciones de orden ya están hechas.
         /// </summary>
-        internal static RepairJob Enter(SimulationContext context, RepairState state, FleetState fleet, EconomyState economy, FleetUnit unit, RepairPlan plan, bool auto, string reason)
+        internal static RepairJob Enter(SimulationContext context, RepairState state, FleetState fleet, EconomyState economy, FleetUnit unit, RepairPlan plan, bool auto,
+            RepairReason reason = RepairReason.None, double threshold = 0)
         {
+            // El parte se empieza antes de abrir el trabajo, con el chasis con que se decidió la entrada (0.0.96).
+            TextComposer t = state.Draft().Add(unit.Callsign).Add(" ENTRA EN EL TALLER");
+            if (reason != RepairReason.None) AddReason(t.Add(" ("), reason, unit.Condition, threshold).Add(')');
             RepairJob job = state.Open(unit);
             job.Repair = plan.Repair;
             job.Service = plan.Service;
@@ -187,12 +271,29 @@ namespace Retaguardia.Logistics.Repair
             job.Cost = plan.Cost;
             fleet.EnterWorkshop(unit);
             if (auto) state.AutoJobs++;
-            var sb = new StringBuilder(unit.Callsign).Append(" ENTRA EN EL TALLER");
-            if (!string.IsNullOrEmpty(reason)) sb.Append(" (").Append(reason).Append(')');
-            sb.Append(": ").Append(WorkText(plan.Repair, plan.Service, unit.Condition, unit)).Append(". MATERIAL: ").Append(CostText(economy, plan.Cost))
-                .Append(" · ").Append(FleetSystem.Hours(RealMinutes(state, plan.TotalMinutes))).Append(" DE FOSO");
-            context.Log.Routine(LogChannel.Logistics, RepairState.Callsign, sb.ToString());
+            AddCostText(AddWorkText(t.Add(": "), plan.Repair, plan.Service, unit.Condition, unit).Add(". MATERIAL: "), economy, plan.Cost);
+            FleetSystem.AddHours(t.Add(" · "), RealMinutes(state, plan.TotalMinutes)).Add(" DE FOSO");
+            context.Log.Post(LogChannel.Logistics, Precedence.Routine, RepairState.Callsign, t);
             return job;
+        }
+
+        /// <summary>
+        /// Motivo de una entrada automática (0.0.96): "AUTOMÁTICO: FUERA DE SERVICIO, CHASIS 20 %", "AUTOMÁTICO: CHASIS 50 %
+        /// BAJO EL 60 %" o "AUTOMÁTICO: REVISIÓN VENCIDA".
+        /// </summary>
+        internal static TextComposer AddReason(TextComposer into, RepairReason reason, double condition, double threshold)
+        {
+            switch (reason)
+            {
+                case RepairReason.Unserviceable:
+                    return FleetSystem.AddPercent(into.Add("AUTOMÁTICO: FUERA DE SERVICIO, CHASIS "), condition);
+                case RepairReason.Worn:
+                    return FleetSystem.AddPercent(FleetSystem.AddPercent(into.Add("AUTOMÁTICO: CHASIS "), condition).Add(" BAJO EL "), threshold);
+                case RepairReason.Overdue:
+                    return into.Add("AUTOMÁTICO: REVISIÓN VENCIDA");
+                default:
+                    return into;
+            }
         }
 
         /// <summary>Por qué la unidad no puede entrar en el taller (vacío si puede).</summary>
@@ -271,7 +372,7 @@ namespace Retaguardia.Logistics.Repair
                 return check;
             }
 
-            RepairOps.Enter(context, state, fleet, economy, unit, plan, false, string.Empty);
+            RepairOps.Enter(context, state, fleet, economy, unit, plan, false);
             Detail = RepairOps.WorkText(plan.Repair, plan.Service, unit.Condition, unit);
             return RepairResult.Done;
         }

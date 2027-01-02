@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
@@ -36,6 +37,9 @@ namespace Retaguardia.Logistics.Chain
         private DepotState _depots;
         private AirliftState _air;
         private RouteNetworkState _network;
+
+        // Motivo del estado logístico, recalculado cada 10 minutos: solo se crea la cadena si cambia (0.0.96).
+        private readonly TextComposer _why = new TextComposer();
         private PalletRule[] _rules = Array.Empty<PalletRule>();
 
         public override string Id => SystemId;
@@ -374,51 +378,57 @@ namespace Retaguardia.Logistics.Chain
             _state.Isolated = isolated;
             ChainItem critical = _state.CriticalItem;
             LogisticsReadiness next;
-            string why;
+            TextComposer why = _why.Begin();
             if (dry != null)
             {
                 next = LogisticsReadiness.Red;
-                why = dry.Callsign + " DESABASTECIDO DE " + _state.Catalog.Items[dryLine.Item].Name;
+                why.Add(dry.Callsign).Add(" DESABASTECIDO DE ").Add(_state.Catalog.Items[dryLine.Item].Name);
             }
             else if (worst != null && worstDays < redDays)
             {
                 next = LogisticsReadiness.Red;
-                why = worst.Callsign + " CON " + OutpostSystem.Days(worstDays) + " DE AUTONOMÍA";
+                OutpostSystem.AddDays(why.Add(worst.Callsign).Add(" CON "), worstDays).Add(" DE AUTONOMÍA");
             }
             else if (worst != null && worstDays < amberDays)
             {
                 next = LogisticsReadiness.Amber;
-                why = worst.Callsign + " CON " + OutpostSystem.Days(worstDays) + " DE AUTONOMÍA";
+                OutpostSystem.AddDays(why.Add(worst.Callsign).Add(" CON "), worstDays).Add(" DE AUTONOMÍA");
             }
             else if (critical != null)
             {
                 next = LogisticsReadiness.Amber;
-                why = "ESLABÓN CRÍTICO: " + WeakText(critical);
+                AddWeakText(why.Add("ESLABÓN CRÍTICO: "), critical);
             }
             else if (isolated > 0)
             {
                 next = LogisticsReadiness.Amber;
-                why = isolated == 1 ? isolatedName + " SIN RUTA TERRESTRE" : isolated + " PUESTOS SIN RUTA TERRESTRE";
+                if (isolated == 1) why.Add(isolatedName).Add(" SIN RUTA TERRESTRE");
+                else why.Add(isolated).Add(" PUESTOS SIN RUTA TERRESTRE");
             }
             else
             {
                 next = LogisticsReadiness.Green;
-                why = worst != null ? "AUTONOMÍA MÍNIMA " + OutpostSystem.Days(worstDays) + " (" + worst.Callsign + "); CADENA CUBIERTA" : "CADENA CUBIERTA";
+                if (worst != null) OutpostSystem.AddDays(why.Add("AUTONOMÍA MÍNIMA "), worstDays).Add(" (").Add(worst.Callsign).Add("); CADENA CUBIERTA");
+                else why.Add("CADENA CUBIERTA");
             }
 
             bool changed = next != current;
             _state.Readiness = next;
-            _state.ReadinessText = why;
+            _state.ReadinessText = why.Text(_state.ReadinessText);
             _state.Touch();
             if (!changed || !announce) return;
             Context.Counters.Increment(LogisticsCounters.ChainAlerts);
             Precedence p = next > current ? (next == LogisticsReadiness.Red ? Precedence.Immediate : Precedence.Priority) : Precedence.Routine;
-            Report(LogChannel.Logistics, p, "ESTADO LOGÍSTICO " + SupplyChainState.Label(next) + " (ANTES " + SupplyChainState.Label(current) + "): " + why);
+            Report(LogChannel.Logistics, p, "ESTADO LOGÍSTICO " + SupplyChainState.Label(next) + " (ANTES " + SupplyChainState.Label(current) + "): " + _state.ReadinessText);
         }
 
         /// <summary>"MUELLE (CAJAS 7.62MM AL 72 %)".</summary>
         public static string WeakText(ChainItem c)
             => SupplyChainState.Label(c.Weakest) + " (" + c.Label + " AL " + Percent(c.Coverage(c.Weakest)) + ")";
+
+        /// <summary>El mismo texto que <see cref="WeakText"/>, compuesto en <paramref name="into"/> sin crear cadenas.</summary>
+        public static TextComposer AddWeakText(TextComposer into, ChainItem c)
+            => into.Add(SupplyChainState.Label(c.Weakest)).Add(" (").Add(c.Label).Add(" AL ").Add(Pct(c.Coverage(c.Weakest)), "0").Add(" %").Add(')');
 
         private void OpenDay()
         {
@@ -508,7 +518,25 @@ namespace Retaguardia.Logistics.Chain
 
         private string Amount(ChainItem c, double amount) => Amount(_state.Catalog, c, amount);
 
-        public static string Percent(double v) => Math.Round(Math.Max(0, Math.Min(9.99, v)) * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
+        /// <summary>La misma cantidad que <see cref="Amount"/>, compuesta en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddAmount(TextComposer into, ChainItem c, double amount)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            if (c.Liquid) return into.Add(Math.Max(0, amount), "0").Add(" L");
+            return into.Add(Math.Max(0, amount), c.Discrete ? "0" : "0.#");
+        }
+
+        public static string Percent(double v) => Pct(v).ToString("0", CultureInfo.InvariantCulture) + " %";
+
+        /// <summary>El mismo porcentaje que <see cref="Percent"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddPercent(TextComposer into, double v)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            return into.Add(Pct(v), "0").Add(" %");
+        }
+
+        /// <summary>La cifra de <see cref="Percent"/>: cobertura redondeada, entre 0 y 999.</summary>
+        private static double Pct(double v) => Math.Round(Math.Max(0, Math.Min(9.99, v)) * 100);
 
         public static string Tons(double kg) => (Math.Max(0, kg) / 1000.0).ToString("0.0", CultureInfo.InvariantCulture) + " T";
     }

@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
 using Retaguardia.Core;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy.Personnel;
 using Retaguardia.Progression.Research;
@@ -110,6 +109,9 @@ namespace Retaguardia.Presentation
         private readonly List<string> _measures = new List<string>();
         private readonly List<string> _journal = new List<string>();
         private readonly Dictionary<string, ResearchFileRow> _rows = new Dictionary<string, ResearchFileRow>(StringComparer.Ordinal);
+        private readonly RefreshGate _gate = new RefreshGate();
+        private readonly TextComposer _text = new TextComposer(256);
+        private string _shape, _shapeLast;
 
         public bool Visible { get; private set; }
 
@@ -161,143 +163,189 @@ namespace Retaguardia.Presentation
             return id != null && _rows.TryGetValue(id, out r) ? r : null;
         }
 
+        /// <summary>Forma del panel para la vista; se guarda hasta que el panel recompone (0.0.96).</summary>
         public string Shape()
         {
+            if (_shape != null) return _shape;
             int files = 0;
             for (int i = 0; i < _branches.Count; i++) files += _branches[i].FileList.Count;
-            return Visible + ":" + _branches.Count + ":" + files + ":" + _queue.Count + ":" + _measures.Count + ":" + _journal.Count;
+            _text.Begin().Add(Visible ? "True" : "False").Add(':').Add(_branches.Count).Add(':').Add(files).Add(':').Add(_queue.Count).Add(':').Add(_measures.Count).Add(':')
+                .Add(_journal.Count);
+            return _shape = _shapeLast = _text.Text(_shapeLast);
         }
+
+        /// <summary>Veces que el panel ha recompuesto sus textos tras pasar la puerta (0.0.96).</summary>
+        public int Compositions { get; private set; }
 
         public void Refresh(GameManager game)
         {
             ResearchState s;
             if (game == null || !game.Context.Services.TryGet(out s) || !s.Configured)
             {
+                if (Visible) _shape = null;
                 Visible = false;
                 _branches.Clear();
                 _queue.Clear();
                 _measures.Clear();
                 _journal.Clear();
                 _rows.Clear();
+                _gate.Reset();
                 return;
             }
 
             Visible = true;
+            // Puerta de refresco (0.0.96): la firma común de investigación y doctrina.
+            _gate.Begin(game);
+            DoctrineSignature.Add(_gate, game.Context);
+            if (!_gate.End()) return;
+            using RefreshGate.Reading reads = _gate.Record();
+            Compositions++;
+            _shape = null;
+
+            // Cada texto se compone en el búfer y conserva su cadena si dice lo mismo (0.0.96).
+            TextComposer t = _text;
             double rate = s.Rate;
-            OfficeText = s.Office.Name + ": " + s.Analysts + (s.Analysts == 1 ? " ANALISTA" : " ANALISTAS") + " · " + ResearchState.Number(rate) + " H DE ESTUDIO POR HORA";
-            var sb = new StringBuilder(160);
-            sb.Append("POR ANALISTA ").Append(ResearchState.Number(s.Office.HoursPerAnalyst)).Append(" H/H · VELOCIDAD DE ESTUDIO ").Append(Percent(s.Speed))
-                .Append(" · MORAL DE LA RETAGUARDIA ×").Append(s.Learning.ToString("0.##", CultureInfo.InvariantCulture));
+            t.Begin().Add(s.Office.Name).Add(": ").Add(s.Analysts).Add(s.Analysts == 1 ? " ANALISTA" : " ANALISTAS").Add(" · ");
+            OfficeText = ResearchState.AddNumber(t, rate).Add(" H DE ESTUDIO POR HORA").Text(OfficeText);
+            ResearchState.AddNumber(t.Begin().Add("POR ANALISTA "), s.Office.HoursPerAnalyst).Add(" H/H · VELOCIDAD DE ESTUDIO ");
+            AddPercent(t, s.Speed).Add(" · MORAL DE LA RETAGUARDIA ×").Add(s.Learning, "0.##");
             UpgradeState upgrades;
             UpgradeDefinition room;
             if (game.Context.Services.TryGet(out upgrades) && upgrades.Definitions.TryGet(RoomUpgrade, out room))
             {
-                sb.Append(" · ").Append(room.Name).Append(' ').Append(upgrades.GetLevel(RoomUpgrade)).Append('/').Append(room.MaxLevel);
+                t.Add(" · ").Add(room.Name).Add(' ').Add(upgrades.GetLevel(RoomUpgrade)).Add('/').Add(room.MaxLevel);
             }
 
-            sb.Append(" · TOPE ").Append(s.Office.MaxAnalysts).Append(" ANALISTAS");
-            RateText = sb.ToString();
+            RateText = t.Add(" · TOPE ").Add(s.Office.MaxAnalysts).Add(" ANALISTAS").Text(RateText);
 
             int closed = s.TotalClosed;
             Fill = s.Files.Count > 0 ? (double)s.ClosedCount() / s.Files.Count : 0;
-            SummaryText = "CERRADOS " + s.ClosedCount() + " DE " + s.Files.Count + " · EN ESTUDIO " + s.CountOf(ResearchStatus.Studying) + " · EN COLA " + s.CountOf(ResearchStatus.Queued)
-                + " · DISPONIBLES " + s.CountOf(ResearchStatus.Available) + " · FALTAN PRUEBAS " + s.CountOf(ResearchStatus.Gathering) + " · BLOQUEADOS " + s.CountOf(ResearchStatus.Locked);
+            SummaryText = t.Begin().Add("CERRADOS ").Add(s.ClosedCount()).Add(" DE ").Add(s.Files.Count).Add(" · EN ESTUDIO ").Add(s.CountOf(ResearchStatus.Studying))
+                .Add(" · EN COLA ").Add(s.CountOf(ResearchStatus.Queued)).Add(" · DISPONIBLES ").Add(s.CountOf(ResearchStatus.Available)).Add(" · FALTAN PRUEBAS ")
+                .Add(s.CountOf(ResearchStatus.Gathering)).Add(" · BLOQUEADOS ").Add(s.CountOf(ResearchStatus.Locked)).Text(SummaryText);
 
             ResearchFile study = s.Studying;
             int available = s.CountOf(ResearchStatus.Available);
             Idle = study == null && available > 0;
             if (study != null)
             {
-                StudyTitle = "EN ESTUDIO: " + study.Title;
-                StudyText = Pct(study.Fraction) + " · " + ResearchState.Number(study.Progress) + " DE " + ResearchState.Number(study.Definition.Hours) + " H · CIERRE EN "
-                    + ResearchState.Hours(s.HoursToClose(study)) + " · " + study.Definition.Measures;
+                StudyTitle = t.Begin().Add("EN ESTUDIO: ").Add(study.Title).Text(StudyTitle);
+                ResearchState.AddNumber(ResearchState.AddNumber(AddPct(t.Begin(), study.Fraction).Add(" · "), study.Progress).Add(" DE "), study.Definition.Hours).Add(" H · CIERRE EN ");
+                StudyText = ResearchState.AddHours(t, s.HoursToClose(study)).Add(" · ").Add(study.Definition.Measures).Text(StudyText);
                 StudyFill = study.Fraction;
             }
             else
             {
                 StudyTitle = "SIN EXPEDIENTE EN ESTUDIO";
-                StudyText = available > 0
-                    ? available + (available == 1 ? " EXPEDIENTE DISPONIBLE" : " EXPEDIENTES DISPONIBLES") + ": LA SECCIÓN PIERDE " + ResearchState.Number(rate) + " H DE ESTUDIO CADA HORA."
-                    : "NINGÚN EXPEDIENTE DISPONIBLE: SE REÚNEN PRUEBAS EN LA CAMPAÑA.";
+                if (available > 0)
+                {
+                    t.Begin().Add(available).Add(available == 1 ? " EXPEDIENTE DISPONIBLE" : " EXPEDIENTES DISPONIBLES").Add(": LA SECCIÓN PIERDE ");
+                    StudyText = ResearchState.AddNumber(t, rate).Add(" H DE ESTUDIO CADA HORA.").Text(StudyText);
+                }
+                else
+                {
+                    StudyText = "NINGÚN EXPEDIENTE DISPONIBLE: SE REÚNEN PRUEBAS EN LA CAMPAÑA.";
+                }
+
                 StudyFill = 0;
             }
 
-            QueueText = "COLA DE ESTUDIO " + s.Queue.Count + " DE " + s.QueueCapacity;
-            _queue.Clear();
+            QueueText = t.Begin().Add("COLA DE ESTUDIO ").Add(s.Queue.Count).Add(" DE ").Add(s.QueueCapacity).Text(QueueText);
+
+            // Las filas de la cola se reutilizan por su puesto (la vista las lee por índice en cada refresco).
             for (int i = 0; i < s.Queue.Count; i++)
             {
                 ResearchFile f = s.Queue[i];
-                double eta = s.HoursToClose(f);
-                _queue.Add(new ResearchQueueRow
+                ResearchQueueRow row;
+                if (i < _queue.Count)
                 {
-                    Id = f.Id,
-                    Title = f.Title,
-                    Studying = i == 0,
-                    Fill = f.Fraction,
-                    CanPrioritize = i > 0,
-                    Text = (i == 0 ? "EN ESTUDIO" : "PUESTO " + (i + 1)) + " · " + ResearchState.Number(f.Progress) + " DE " + ResearchState.Number(f.Definition.Hours) + " H · CIERRE EN " + ResearchState.Hours(eta),
-                    CancelLabel = "ANULAR (DEVUELVE " + Pct(f.Progress > 1e-9 ? s.Office.Refund : 1) + ")",
-                });
+                    row = _queue[i];
+                }
+                else
+                {
+                    row = new ResearchQueueRow();
+                    _queue.Add(row);
+                }
+
+                row.Id = f.Id;
+                row.Title = f.Title;
+                row.Studying = i == 0;
+                row.Fill = f.Fraction;
+                row.CanPrioritize = i > 0;
+                t.Begin();
+                if (i == 0) t.Add("EN ESTUDIO");
+                else t.Add("PUESTO ").Add(i + 1);
+                ResearchState.AddNumber(ResearchState.AddNumber(t.Add(" · "), f.Progress).Add(" DE "), f.Definition.Hours).Add(" H · CIERRE EN ");
+                row.Text = ResearchState.AddHours(t, s.HoursToClose(f)).Text(row.Text);
+                row.CancelLabel = AddPct(t.Begin().Add("ANULAR (DEVUELVE "), f.Progress > 1e-9 ? s.Office.Refund : 1).Add(')').Text(row.CancelLabel);
             }
 
-            BuildBranches(s);
+            Trim(_queue, s.Queue.Count);
+            BuildBranches(s, t);
 
-            _measures.Clear();
+            int measures = 0;
             for (int i = 0; i < s.Files.Count; i++)
             {
                 ResearchFile f = s.Files[i];
-                if (f.Closed) _measures.Add(f.Code + " · " + f.Definition.Measures);
+                if (f.Closed) Set(_measures, measures++, t.Begin().Add(f.Code).Add(" · ").Add(f.Definition.Measures));
             }
 
+            Trim(_measures, measures);
             if (s.Reports.Count > 0)
             {
                 ResearchReport r = s.Reports[0];
-                ReportTitle = "ÚLTIMO PARTE · " + RearPersonnelState.When(r.Minute);
+                ReportTitle = RearPersonnelState.AddWhen(t.Begin().Add("ÚLTIMO PARTE · "), r.Minute).Text(ReportTitle);
                 ReportText = r.Text;
             }
             else
             {
                 ReportTitle = "ÚLTIMO PARTE";
-                ReportText = "SIN PARTES TODAVÍA: EL PRIMERO A LAS " + RearPersonnelState.Clock(s.Office.ReportMinute) + ".";
+                ReportText = RearPersonnelState.AddClock(t.Begin().Add("SIN PARTES TODAVÍA: EL PRIMERO A LAS "), s.Office.ReportMinute).Add('.').Text(ReportText);
             }
 
-            _journal.Clear();
-            for (int i = 0; i < s.Journal.Count; i++) _journal.Add(RearPersonnelState.When(s.Journal[i].Minute) + " · " + s.Journal[i].Text);
-            Totals = "ABIERTOS " + s.TotalOpened + " · CERRADOS " + closed + " · ANULADOS " + s.TotalCancelled + " · " + ResearchState.Number(s.TotalStudied) + " H DE ESTUDIO · "
-                + ResearchState.Number(s.IdleHours) + " H SIN EXPEDIENTE";
+            for (int i = 0; i < s.Journal.Count; i++) Set(_journal, i, RearPersonnelState.AddWhen(t.Begin(), s.Journal[i].Minute).Add(" · ").Add(s.Journal[i].Text));
+            Trim(_journal, s.Journal.Count);
+            t.Begin().Add("ABIERTOS ").Add(s.TotalOpened).Add(" · CERRADOS ").Add(closed).Add(" · ANULADOS ").Add(s.TotalCancelled).Add(" · ");
+            ResearchState.AddNumber(ResearchState.AddNumber(t, s.TotalStudied).Add(" H DE ESTUDIO · "), s.IdleHours);
+            Totals = t.Add(" H SIN EXPEDIENTE").Text(Totals);
         }
 
         /// <summary>Mejora que añade analistas a la sección.</summary>
         public const string RoomUpgrade = "upg.research.room";
 
-        private void BuildBranches(ResearchState s)
+        /// <summary>
+        /// Crea las filas de las ramas y de sus expedientes, por escalón. Va aparte desde la 0.0.96: la comparación del
+        /// orden captura el estado, y su cierre se crea al entrar en el método que la contiene, no solo al ordenar.
+        /// </summary>
+        private void CreateBranches(ResearchState s)
         {
-            if (_branches.Count != s.Branches.Count) _branches.Clear();
-            if (_branches.Count == 0)
+            _rows.Clear();
+            for (int i = 0; i < s.Branches.Count; i++) _branches.Add(new ResearchBranchRow { Id = s.Branches[i].Id });
+            for (int i = 0; i < s.Files.Count; i++)
             {
-                _rows.Clear();
-                for (int i = 0; i < s.Branches.Count; i++) _branches.Add(new ResearchBranchRow { Id = s.Branches[i].Id });
-                for (int i = 0; i < s.Files.Count; i++)
-                {
-                    ResearchFile f = s.Files[i];
-                    var row = new ResearchFileRow { Id = f.Id };
-                    _rows[f.Id] = row;
-                    for (int k = 0; k < _branches.Count; k++)
-                    {
-                        if (_branches[k].Id == f.Definition.Branch) _branches[k].FileList.Add(row);
-                    }
-                }
-
+                ResearchFile f = s.Files[i];
+                var row = new ResearchFileRow { Id = f.Id };
+                _rows[f.Id] = row;
                 for (int k = 0; k < _branches.Count; k++)
                 {
-                    _branches[k].FileList.Sort((a, b) =>
-                    {
-                        ResearchFile fa = s.Find(a.Id), fb = s.Find(b.Id);
-                        return fa.Definition.Tier != fb.Definition.Tier ? fa.Definition.Tier.CompareTo(fb.Definition.Tier) : fa.Index.CompareTo(fb.Index);
-                    });
+                    if (_branches[k].Id == f.Definition.Branch) _branches[k].FileList.Add(row);
                 }
             }
 
+            for (int k = 0; k < _branches.Count; k++)
+            {
+                _branches[k].FileList.Sort((a, b) =>
+                {
+                    ResearchFile fa = s.Find(a.Id), fb = s.Find(b.Id);
+                    return fa.Definition.Tier != fb.Definition.Tier ? fa.Definition.Tier.CompareTo(fb.Definition.Tier) : fa.Index.CompareTo(fb.Index);
+                });
+            }
+        }
+
+        private void BuildBranches(ResearchState s, TextComposer t)
+        {
+            if (_branches.Count != s.Branches.Count) _branches.Clear();
+            if (_branches.Count == 0) CreateBranches(s);
             for (int k = 0; k < _branches.Count; k++)
             {
                 ResearchBranchRow b = _branches[k];
@@ -307,12 +355,12 @@ namespace Retaguardia.Presentation
                 b.Abbr = d.Abbr;
                 b.Description = d.Description;
                 b.Fill = b.FileList.Count > 0 ? (double)done / b.FileList.Count : 0;
-                b.Text = d.Abbr + " · " + d.Name + " · " + done + " DE " + b.FileList.Count + " CERRADOS";
-                for (int i = 0; i < b.FileList.Count; i++) FileRow(s, s.Find(b.FileList[i].Id), b.FileList[i]);
+                b.Text = t.Begin().Add(d.Abbr).Add(" · ").Add(d.Name).Add(" · ").Add(done).Add(" DE ").Add(b.FileList.Count).Add(" CERRADOS").Text(b.Text);
+                for (int i = 0; i < b.FileList.Count; i++) FileRow(s, s.Find(b.FileList[i].Id), b.FileList[i], t);
             }
         }
 
-        private static void FileRow(ResearchState s, ResearchFile f, ResearchFileRow row)
+        private static void FileRow(ResearchState s, ResearchFile f, ResearchFileRow row, TextComposer t)
         {
             ResearchDefinition d = f.Definition;
             row.Code = d.Code;
@@ -322,16 +370,21 @@ namespace Retaguardia.Presentation
             row.Fill = f.Fraction;
             row.Measures = d.Measures;
             row.Description = d.Description;
-            var effects = new StringBuilder();
-            for (int i = 0; i < d.Effects.Count; i++) effects.Append(i == 0 ? string.Empty : " · ").Append(StatLabels.DescribeEffect(d.Effects[i]));
-            row.Effects = effects.ToString();
+            t.Begin();
+            for (int i = 0; i < d.Effects.Count; i++) StatLabels.AddDescribeEffect(i == 0 ? t : t.Add(" · "), d.Effects[i]);
+            row.Effects = t.Text(row.Effects);
             row.Findings = f.Closed ? d.Findings : string.Empty;
-            row.CostText = ResearchState.Number(d.Hours) + " H DE ESTUDIO · " + (d.Cost.IsEmpty ? "SIN MATERIAL" : "MATERIAL " + d.Cost.Describe(s.Economy.Catalog));
+            ResearchState.AddNumber(t.Begin(), d.Hours).Add(" H DE ESTUDIO · ");
+            if (d.Cost.IsEmpty) t.Add("SIN MATERIAL");
+            else d.Cost.AddDescribe(t.Add("MATERIAL "), s.Economy.Catalog);
+            row.CostText = t.Text(row.CostText);
             if (d.Evidence != null)
             {
-                double have = s.Evidence(f);
+                // Hasta la cifra pedida: con las pruebas reunidas, el panel no recompone porque el contador siga subiendo.
+                double have = s.EvidenceUpTo(f);
                 row.EvidenceFill = Math.Max(0, Math.Min(1, have / Math.Max(1e-9, d.Evidence.Amount)));
-                row.EvidenceText = "PRUEBAS: " + ResearchState.Number(Math.Min(have, d.Evidence.Amount)) + " DE " + ResearchState.Number(d.Evidence.Amount) + " " + d.Evidence.Label;
+                ResearchState.AddNumber(ResearchState.AddNumber(t.Begin().Add("PRUEBAS: "), Math.Min(have, d.Evidence.Amount)).Add(" DE "), d.Evidence.Amount);
+                row.EvidenceText = t.Add(' ').Add(d.Evidence.Label).Text(row.EvidenceText);
             }
             else
             {
@@ -339,36 +392,46 @@ namespace Retaguardia.Presentation
                 row.EvidenceText = string.Empty;
             }
 
-            string detail;
-            ResearchResult can = s.CanOpen(f, out detail);
+            ResearchResult can = s.CanOpen(f, t.Begin());
             row.CanOpen = can == ResearchResult.Ok;
-            row.OpenDetail = row.CanOpen ? string.Empty : detail;
+            row.OpenDetail = row.CanOpen ? string.Empty : t.Text(row.OpenDetail);
             switch (row.Status)
             {
                 case ResearchStatus.Closed:
-                    row.StatusText = "CERRADO " + RearPersonnelState.When(f.ClosedAt);
+                    row.StatusText = RearPersonnelState.AddWhen(t.Begin().Add("CERRADO "), f.ClosedAt).Text(row.StatusText);
                     break;
                 case ResearchStatus.Studying:
-                    row.StatusText = "EN ESTUDIO " + Pct(f.Fraction) + " · CIERRE EN " + ResearchState.Hours(s.HoursToClose(f));
+                    row.StatusText = ResearchState.AddHours(AddPct(t.Begin().Add("EN ESTUDIO "), f.Fraction).Add(" · CIERRE EN "), s.HoursToClose(f)).Text(row.StatusText);
                     break;
                 case ResearchStatus.Queued:
-                    row.StatusText = "EN COLA " + Pct(f.Fraction) + " · CIERRE EN " + ResearchState.Hours(s.HoursToClose(f));
+                    row.StatusText = ResearchState.AddHours(AddPct(t.Begin().Add("EN COLA "), f.Fraction).Add(" · CIERRE EN "), s.HoursToClose(f)).Text(row.StatusText);
                     break;
                 case ResearchStatus.Available:
-                    row.StatusText = can == ResearchResult.Ok ? "DISPONIBLE" : "DISPONIBLE · " + detail;
+                    row.StatusText = can == ResearchResult.Ok ? "DISPONIBLE" : t.Begin().Add("DISPONIBLE · ").Add(row.OpenDetail).Text(row.StatusText);
                     break;
                 case ResearchStatus.Gathering:
                     row.StatusText = "FALTAN PRUEBAS";
                     break;
                 default:
-                    row.StatusText = "REQUIERE " + s.MissingRequirements(f);
+                    row.StatusText = s.AddMissingRequirements(t.Begin().Add("REQUIERE "), f).Text(row.StatusText);
                     break;
             }
         }
 
-        private static string Pct(double fraction) => Math.Floor(fraction * 100 + 1e-9).ToString("0", CultureInfo.InvariantCulture) + " %";
+        private static TextComposer AddPct(TextComposer into, double fraction) => into.Add(Math.Floor(fraction * 100 + 1e-9), "0").Add(" %");
 
-        private static string Percent(double factor) => Math.Round(factor * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
+        private static TextComposer AddPercent(TextComposer into, double factor) => into.Add(Math.Round(factor * 100), "0").Add(" %");
+
+        private static void Set(List<string> list, int i, TextComposer t)
+        {
+            if (i < list.Count) list[i] = t.Text(list[i]);
+            else list.Add(t.ToString());
+        }
+
+        private static void Trim<T>(List<T> list, int n)
+        {
+            if (list.Count > n) list.RemoveRange(n, list.Count - n);
+        }
 
         // ---------------------------------------------------------------- Órdenes
 

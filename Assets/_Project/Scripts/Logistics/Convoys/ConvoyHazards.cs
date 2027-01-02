@@ -279,6 +279,55 @@ namespace Retaguardia.Logistics.Convoys
         }
 
         /// <summary>
+        /// Las mismas escoltas que <see cref="ReadyEscorts(FleetState, double, double, RouteNodeDefinition)"/>, en el mismo orden, en
+        /// <paramref name="into"/> (0.0.96): el panel las lee en cada recomposición sin crear la lista ni el comparador. El orden es
+        /// total (el número desempata), así que cualquier ordenación da el mismo.
+        /// </summary>
+        public static List<FleetUnit> ReadyEscorts(FleetState fleet, double minRangeKm, double factor, RouteNodeDefinition home, List<FleetUnit> into)
+        {
+            into.Clear();
+            if (fleet == null) return into;
+            for (int i = 0; i < fleet.Units.Count; i++)
+            {
+                FleetUnit u = fleet.Units[i];
+                if (!u.Ready || !u.StationedAt(home) || u.Definition.Airborne || !u.Definition.EscortOnly || !u.Armed || u.RangeKm + 1e-9 < minRangeKm) continue;
+                int at = into.Count;
+                into.Add(u);
+                while (at > 0 && CompareEscorts(into[at - 1], u, factor) > 0)
+                {
+                    into[at] = into[at - 1];
+                    at--;
+                }
+
+                into[at] = u;
+            }
+
+            return into;
+        }
+
+        private static int CompareEscorts(FleetUnit x, FleetUnit y, double factor)
+        {
+            int c = UnitFirepower(y, 1, factor).CompareTo(UnitFirepower(x, 1, factor));
+            if (c != 0) return c;
+            c = y.AmmoFraction.CompareTo(x.AmmoFraction);
+            return c != 0 ? c : x.Serial.CompareTo(y.Serial);
+        }
+
+        /// <summary>
+        /// Probabilidad de algún contacto por el itinerario que daría <see cref="RoutePlanner.Plan(RouteNetworkState, RouteNodeDefinition, RouteNodeDefinition, double)"/>
+        /// (0 sin ruta), con los tramos en el mismo orden y sin componerlo (0.0.96).
+        /// </summary>
+        public static double PlannedRisk(RouteNetworkState network, RouteNodeDefinition from, RouteNodeDefinition to, double speedKmh)
+        {
+            int count = RoutePlanner.Legs(network, from, to, speedKmh, network.Criterion, null);
+            if (count < 0) return 0;
+            RouteEdgeState[] legs = network.SearchLegs;
+            double clear = 1;
+            for (int i = 0; i < count; i++) clear *= 1 - network.Risk(legs[i]);
+            return Math.Max(0, Math.Min(1, 1 - clear));
+        }
+
+        /// <summary>
         /// Escoltas listas para salir en convoy: unidades terrestres solo de escolta, listas, armadas y
         /// con autonomía para <paramref name="minRangeKm"/>, ordenadas por potencia de fuego nominal,
         /// dotación y número. Solo las que tienen su parque en <paramref name="home"/> (Base Central con

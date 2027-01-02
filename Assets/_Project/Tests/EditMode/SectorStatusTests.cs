@@ -261,6 +261,47 @@ namespace Retaguardia.Tests
             Assert.AreEqual(_integrity.TotalControlLost, _game.Context.Counters.Get(CombatCounters.ControlLost), 1.0);
         }
 
+        /// <summary>
+        /// 0.0.96: el parte de una infiltración dice palabra por palabra el control del interior que decía su concatenación:
+        /// con la amenaza multiplicada por 4 hasta la primera y después por 12 durante 36 h, la primera infiltración con bajas
+        /// y sin ellas que deja el control sin aviso, la que lo deja en riesgo de caída y la que lo pierde.
+        /// </summary>
+        [Test]
+        public void TheInfiltrationsSayTheirInteriorControlWordForWord()
+        {
+            var sink = new ListLogSink();
+            _game.Log.AddSink(sink);
+            Threat(4);
+            Link();
+            Until(() => _integrity.TotalBreaches > 0, 6 * 24 * 60, "Alguna infiltración en el frente.");
+            Threat(12);
+            Minutes(36 * 60);
+            var seen = new System.Collections.Generic.HashSet<string>();
+            var said = new System.Collections.Generic.List<string>();
+            foreach (LogEntry e in sink.Entries.Where(e => e.Origin == PerimeterState.Callsign && e.Message.Contains(": INFILTRACIÓN POR ")))
+            {
+                string m = e.Message;
+                string kind = (m.EndsWith(": RIESGO DE CAÍDA DEL SECTOR.", StringComparison.Ordinal) ? "riesgo" : m.EndsWith(": EL SECTOR NO SOSTIENE EL INTERIOR.", StringComparison.Ordinal) ? "perdido" : "control")
+                    + (m.Contains(". BAJAS: ") ? " con bajas" : " sin bajas");
+                if (seen.Add(kind)) said.Add(e.Precedence + " · " + m);
+            }
+
+            CollectionAssert.AreEqual(new[]
+            {
+                "Priority · HC: INFILTRACIÓN POR PARQUE DEL PABELLÓN ESTE, ACCESO SIN GUARNECER. MASA DE 21 CAMINANTES ABATIDO EN EL INTERIOR DEL SECTOR. DAÑOS: "
+                    + "PARAPETO DE URGENCIAS 80 %, NIDO DEL PABELLÓN A 73 %. BAJAS: SGTO. SOLER GIMÉNEZ, L. (JEFE DE ESCUADRA DE FUS-1/HC) HERIDO. CONTROL DEL INTERIOR 80 % "
+                    + "(−20 %).",
+                "Priority · AD: INFILTRACIÓN POR HANGARES DEL ESTE, ACCESO SIN GUARNECER. GRUPO DE 14 CAMINANTES ABATIDO EN EL INTERIOR DEL SECTOR. DAÑOS: NIDO DE LA "
+                    + "TORRE DE CONTROL 65 %, TRINCHERA DE LA CABECERA 64 %, PARAPETO DE LOS HANGARES 15 %. BAJAS: SDO. 1.º REDONDO SANTOS, D. (FUSILERO DE FUS-4/AD) HERIDO "
+                    + "GRAVE, EVACUADO A RETAGUARDIA. CONTROL DEL INTERIOR 5 % (−35 %): RIESGO DE CAÍDA DEL SECTOR.",
+                "Priority · AD: INFILTRACIÓN POR HANGARES DEL ESTE, ACCESO SIN GUARNECER. GRUPO DE 9 CAMINANTES ABATIDO EN EL INTERIOR DEL SECTOR. DAÑOS: NIDO DE LA "
+                    + "TORRE DE CONTROL 64 %, TRINCHERA DE LA CABECERA 64 %, PARAPETO DE LOS HANGARES 16 %. BAJAS: SGTO. VARGAS NÚÑEZ, E. (JEFE DE ESCUADRA DE FUS-2/AD) "
+                    + "HERIDO GRAVE, EVACUADO A RETAGUARDIA. CONTROL DEL INTERIOR 0 % (−5 %): EL SECTOR NO SOSTIENE EL INTERIOR.",
+                "Priority · CE: INFILTRACIÓN POR PUERTA DE LA ESCLUSA, ACCESO SIN GUARNECER. GRUPO DE 12 CAMINANTES ABATIDO EN EL INTERIOR DEL SECTOR. DAÑOS: "
+                    + "TRINCHERA DEL CAMINO DE RONDA 62 %, BÚNKER DE LA ESCLUSA 65 %, PARAPETO DE LA ESCOMBRERA 11 %. CONTROL DEL INTERIOR 1 % (−30 %).",
+            }, said);
+        }
+
         // ---------------------------------------------------------------- Caída
 
         [Test]

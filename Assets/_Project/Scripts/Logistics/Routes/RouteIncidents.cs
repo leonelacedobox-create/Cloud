@@ -1,6 +1,7 @@
 using System;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Logistics.Map;
 
 namespace Retaguardia.Logistics.Routes
@@ -27,15 +28,16 @@ namespace Retaguardia.Logistics.Routes
             context.Counters.Increment(LogisticsCounters.RouteSightings);
             if (chart)
             {
-                MapIncidents.Record(context, MapIncidentKind.Sighting, MapGeometry.OnRoute(edge.Definition, at), edge.Definition.Id, string.Empty,
-                    "AVISTAMIENTO EN " + RouteNetworkSystem.Label(edge), Precedence.Routine);
+                // 0.0.96: el rótulo es siempre el mismo para la ruta; se compone con el primer avistamiento y lo comparten todos.
+                string text = edge.SightingText ??= RouteNetworkSystem.AddLabel(state.Draft().Add("AVISTAMIENTO EN "), edge.Definition).ToString();
+                MapIncidents.Record(context, MapIncidentKind.Sighting, MapGeometry.OnRoute(edge.Definition, at), edge.Definition.Id, string.Empty, text, Precedence.Routine);
             }
 
             if (!edge.Alerted && edge.Activity + 1e-9 >= RouteNetworkState.ActivityAlert)
             {
                 edge.Alerted = true;
-                context.Log.Priority(LogChannel.Logistics, RouteNetworkSystem.ControlCallsign, "ACTIVIDAD HOSTIL ELEVADA EN " + RouteNetworkSystem.Label(edge)
-                    + ": AVISTAMIENTOS REPETIDOS. RIESGO EN RUTA " + RouteNetworkSystem.Percent(state.Risk(edge)));
+                TextComposer t = RouteNetworkSystem.AddLabel(state.Draft().Add("ACTIVIDAD HOSTIL ELEVADA EN "), edge.Definition).Add(": AVISTAMIENTOS REPETIDOS. RIESGO EN RUTA ");
+                context.Log.Post(LogChannel.Logistics, Precedence.Priority, RouteNetworkSystem.ControlCallsign, RouteNetworkSystem.AddPercent(t, state.Risk(edge)));
             }
         }
 
@@ -66,11 +68,13 @@ namespace Retaguardia.Logistics.Routes
             }
 
             int waiting = Math.Max(0, ahead - state.Engineers + 1);
-            context.Log.Priority(LogChannel.Logistics, RouteNetworkSystem.ControlCallsign, "BLOQUEO EN " + RouteNetworkSystem.Label(edge) + ": "
-                + RouteNetworkState.BlockCauses[edge.Cause] + ". DESPEJE ESTIMADO " + RouteNetworkSystem.Hours(work) + " DE ZAPADORES"
-                + (waiting > 0 ? " · ZAPADORES OCUPADOS: " + waiting + " BLOQUEO(S) POR DELANTE" : string.Empty));
-            MapIncidents.Record(context, MapIncidentKind.Block, MapGeometry.OnRoute(edge.Definition, at), edge.Definition.Id, string.Empty,
-                "BLOQUEO EN " + RouteNetworkSystem.Label(edge) + ": " + RouteNetworkState.BlockCauses[edge.Cause], Precedence.Priority);
+            // 0.0.96: el rótulo del plano es el principio del parte; los dos se componen en el búfer de la red.
+            TextComposer t = RouteNetworkSystem.AddLabel(state.Draft().Add("BLOQUEO EN "), edge.Definition).Add(": ").Add(RouteNetworkState.BlockCauses[edge.Cause]);
+            string chart = t.ToString();
+            RouteNetworkSystem.AddHours(t.Add(". DESPEJE ESTIMADO "), work).Add(" DE ZAPADORES");
+            if (waiting > 0) t.Add(" · ZAPADORES OCUPADOS: ").Add(waiting).Add(" BLOQUEO(S) POR DELANTE");
+            context.Log.Post(LogChannel.Logistics, Precedence.Priority, RouteNetworkSystem.ControlCallsign, t);
+            MapIncidents.Record(context, MapIncidentKind.Block, MapGeometry.OnRoute(edge.Definition, at), edge.Definition.Id, string.Empty, chart, Precedence.Priority);
             return true;
         }
 
@@ -90,10 +94,11 @@ namespace Retaguardia.Logistics.Routes
             state.TotalDamage++;
             state.Touch();
             context.Counters.Increment(LogisticsCounters.RouteDamage);
-            context.Log.Routine(LogChannel.Logistics, RouteNetworkSystem.ControlCallsign, "FIRME DAÑADO EN " + RouteNetworkSystem.Label(edge) + ": "
-                + RouteNetworkState.DamageCauses[edge.Cause] + ". CIRCULACIÓN LENTA DURANTE " + RouteNetworkSystem.Hours(repair));
-            MapIncidents.Record(context, MapIncidentKind.Damage, MapGeometry.OnRoute(edge.Definition, at), edge.Definition.Id, string.Empty,
-                "FIRME DAÑADO EN " + RouteNetworkSystem.Label(edge) + ": " + RouteNetworkState.DamageCauses[edge.Cause], Precedence.Routine);
+            // 0.0.96: el rótulo del plano es el principio del parte; los dos se componen en el búfer de la red.
+            TextComposer t = RouteNetworkSystem.AddLabel(state.Draft().Add("FIRME DAÑADO EN "), edge.Definition).Add(": ").Add(RouteNetworkState.DamageCauses[edge.Cause]);
+            string chart = t.ToString();
+            context.Log.Post(LogChannel.Logistics, Precedence.Routine, RouteNetworkSystem.ControlCallsign, RouteNetworkSystem.AddHours(t.Add(". CIRCULACIÓN LENTA DURANTE "), repair));
+            MapIncidents.Record(context, MapIncidentKind.Damage, MapGeometry.OnRoute(edge.Definition, at), edge.Definition.Id, string.Empty, chart, Precedence.Routine);
             return true;
         }
     }

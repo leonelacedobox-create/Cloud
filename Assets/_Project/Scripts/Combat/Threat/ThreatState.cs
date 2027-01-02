@@ -6,6 +6,7 @@ using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
@@ -481,11 +482,25 @@ namespace Retaguardia.Combat.Threat
 
         // ---------------------------------------------------------------- Textos
 
+        /// <summary>El mismo texto que <see cref="When"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddWhen(TextComposer into, long minute)
+        {
+            long m = minute % 1440;
+            return into.Add("D+").Add(minute / 1440, "0").Add(' ').Add(m / 60, "00").Add(':').Add(m % 60, "00");
+        }
+
         public static string When(long minute)
         {
             long day = minute / 1440;
             long m = minute % 1440;
             return "D+" + day.ToString(CultureInfo.InvariantCulture) + " " + (m / 60).ToString("00", CultureInfo.InvariantCulture) + ":" + (m % 60).ToString("00", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>El mismo texto que <see cref="Clock"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddClock(TextComposer into, long minute)
+        {
+            long m = minute % 1440;
+            return into.Add(m / 60, "00").Add(m % 60, "00");
         }
 
         public static string Clock(long minute)
@@ -495,6 +510,20 @@ namespace Retaguardia.Combat.Threat
         }
 
         public static long MinuteOf(CampaignTime time) => time.TotalSeconds / 60;
+
+        /// <summary>El mismo texto que <see cref="MixText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddMixText(TextComposer into, ThreatStageDefinition stage)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            if (stage == null) return into;
+            for (int i = 0; i < stage.Mix.Count; i++)
+            {
+                if (i > 0) into.Add(", ");
+                PerimeterState.AddPercent(into.Add(stage.Mix[i].Infected.Name).Add(' '), stage.Mix[i].Weight / stage.MixTotal);
+            }
+
+            return into;
+        }
 
         /// <summary>Composición de una fase: "CAMINANTES 65 %, CORREDORES 22 %, MASA 13 %".</summary>
         public static string MixText(ThreatStageDefinition stage)

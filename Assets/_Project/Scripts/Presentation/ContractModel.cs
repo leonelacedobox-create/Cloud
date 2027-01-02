@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Retaguardia.Core;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy.Personnel;
 using Retaguardia.Progression.Contracts;
@@ -86,8 +87,13 @@ namespace Retaguardia.Presentation
         private readonly List<ContractMeasureRow> _measures = new List<ContractMeasureRow>();
         private readonly List<string> _book = new List<string>();
         private readonly List<string> _journal = new List<string>();
+        private readonly RefreshGate _gate = new RefreshGate();
+        private readonly TextComposer _text = new TextComposer(256);
 
         public bool Visible { get; private set; }
+
+        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.96): la cadena que dice lo mismo ya no lo delata.</summary>
+        public int Compositions { get; private set; }
 
         public string CreditText { get; private set; } = string.Empty;
 
@@ -133,89 +139,186 @@ namespace Retaguardia.Presentation
 
         public void Refresh(GameManager game)
         {
-            _offers.Clear();
-            _runs.Clear();
-            _measures.Clear();
-            _book.Clear();
-            _journal.Clear();
             ContractState s = null;
             Visible = game != null && game.Context.Services.TryGet(out s) && s.Configured && s.Started;
-            if (!Visible) return;
+            if (Visible)
+            {
+                // Puerta de refresco (0.0.96): la oficina y Base Central, de donde salen las entregas.
+                _gate.Begin(game);
+                _gate.Add(s.Revision);
+                _gate.Add(s.Now);
+                _gate.Watch(s.Economy.Base);
+                if (!_gate.End()) return;
+            }
+            else
+            {
+                _gate.Reset();
+            }
+
+            if (!Visible)
+            {
+                _offers.Clear();
+                _runs.Clear();
+                _measures.Clear();
+                _book.Clear();
+                _journal.Clear();
+                return;
+            }
+
+            using RefreshGate.Reading reads = _gate.Record();
+            Compositions++;
+
+            // Cada texto se compone en el búfer y conserva su cadena si dice lo mismo, y las filas se reutilizan (0.0.96).
+            TextComposer t = _text;
             long now = Math.Max(0, s.Now);
-            CreditText = "CRÉDITO ANTE EL ALTO MANDO " + s.Credit + "/100";
+            double factor = s.RewardFactor;
+            CreditText = t.Begin().Add("CRÉDITO ANTE EL ALTO MANDO ").Add(s.Credit).Add("/100").Text(CreditText);
             CreditFill = s.Credit / 100f;
             int next = s.NextStep;
-            CreditDetail = s.OfferCount + " OFERTAS POR PLIEGO" + (next > 0 ? " (UNA MÁS CON " + next + ")" : string.Empty) + " · RECOMPENSA ×"
-                           + s.RewardFactor.ToString("0.00", CultureInfo.InvariantCulture) + (s.RewardFactor < s.Office.MaxReward - 1e-9 ? " (MÁXIMO ×" + s.Office.MaxReward.ToString("0.00", CultureInfo.InvariantCulture) + ")" : string.Empty);
-            SlotsText = "PLAZAS DE CONTRATO: " + s.Active.Count + " EN CURSO DE " + s.Slots;
-            PliegoText = "PRÓXIMO PLIEGO " + RearPersonnelState.When(s.NextPliego(now));
-            LegacyText = s.PastCampaigns > 0
-                ? "CAMPAÑAS ANTERIORES: " + s.PastCampaigns + " · " + s.PastFulfilled + " CUMPLIDOS · " + s.PastFailed + " INCUMPLIDOS. EL CRÉDITO PASA CON EL REPLIEGUE"
-                : "EL CRÉDITO PASA CON EL REPLIEGUE; OFERTAS, CONTRATOS EN CURSO Y MEDIDAS NO";
-            TotalsText = "PLIEGOS " + s.Pliegos + " · OFRECIDOS " + s.TotalOffered + " · ACEPTADOS " + s.TotalAccepted + " · REHUSADOS " + s.TotalRefused
-                         + " · RETIRADOS " + s.TotalExpired + " · CUMPLIDOS " + s.TotalFulfilled + " · INCUMPLIDOS " + s.TotalFailed + " · RESCINDIDOS " + s.TotalAbandoned;
-            OffersTitle = s.LastPliegoDay >= 0 ? "PLIEGO " + RearPersonnelState.When(s.LastPliegoDay * 1440L + s.Office.PliegoMinute) : "PLIEGO EN VIGOR";
-            EmptyOffers = s.LastPliegoDay < 0 ? "SIN PLIEGO AÚN. " + PliegoText : "SIN OFERTAS PENDIENTES EN EL PLIEGO EN VIGOR. " + PliegoText;
+            t.Begin().Add(s.OfferCount).Add(" OFERTAS POR PLIEGO");
+            if (next > 0) t.Add(" (UNA MÁS CON ").Add(next).Add(')');
+            t.Add(" · RECOMPENSA ×").Add(factor, "0.00");
+            if (factor < s.Office.MaxReward - 1e-9) t.Add(" (MÁXIMO ×").Add(s.Office.MaxReward, "0.00").Add(')');
+            CreditDetail = t.Text(CreditDetail);
+            SlotsText = t.Begin().Add("PLAZAS DE CONTRATO: ").Add(s.Active.Count).Add(" EN CURSO DE ").Add(s.Slots).Text(SlotsText);
+            PliegoText = RearPersonnelState.AddWhen(t.Begin().Add("PRÓXIMO PLIEGO "), s.NextPliego(now)).Text(PliegoText);
+            if (s.PastCampaigns > 0)
+            {
+                LegacyText = t.Begin().Add("CAMPAÑAS ANTERIORES: ").Add(s.PastCampaigns).Add(" · ").Add(s.PastFulfilled).Add(" CUMPLIDOS · ").Add(s.PastFailed)
+                    .Add(" INCUMPLIDOS. EL CRÉDITO PASA CON EL REPLIEGUE").Text(LegacyText);
+            }
+            else
+            {
+                LegacyText = "EL CRÉDITO PASA CON EL REPLIEGUE; OFERTAS, CONTRATOS EN CURSO Y MEDIDAS NO";
+            }
 
+            TotalsText = t.Begin().Add("PLIEGOS ").Add(s.Pliegos).Add(" · OFRECIDOS ").Add(s.TotalOffered).Add(" · ACEPTADOS ").Add(s.TotalAccepted).Add(" · REHUSADOS ")
+                .Add(s.TotalRefused).Add(" · RETIRADOS ").Add(s.TotalExpired).Add(" · CUMPLIDOS ").Add(s.TotalFulfilled).Add(" · INCUMPLIDOS ").Add(s.TotalFailed)
+                .Add(" · RESCINDIDOS ").Add(s.TotalAbandoned).Text(TotalsText);
+            OffersTitle = s.LastPliegoDay >= 0
+                ? RearPersonnelState.AddWhen(t.Begin().Add("PLIEGO "), s.LastPliegoDay * 1440L + s.Office.PliegoMinute).Text(OffersTitle)
+                : "PLIEGO EN VIGOR";
+            EmptyOffers = t.Begin().Add(s.LastPliegoDay < 0 ? "SIN PLIEGO AÚN. " : "SIN OFERTAS PENDIENTES EN EL PLIEGO EN VIGOR. ").Add(PliegoText).Text(EmptyOffers);
+
+            Resize(_offers, s.Offers.Count);
             for (int i = 0; i < s.Offers.Count; i++)
             {
                 ContractOffer o = s.Offers[i];
                 ContractDefinition d = o.Definition;
-                string reason;
-                bool ok = s.CanAccept(o.Id, out reason) == ContractResult.Ok;
-                _offers.Add(new ContractOfferRow
-                {
-                    Id = o.Id, Title = d.Abbr + " " + d.Name, BranchText = BranchName(d.Branch), GoalText = ContractState.GoalText(d, o.Amount),
-                    RewardText = "RECOMPENSA: " + s.RewardText(d, s.RewardFactor) + " · CRÉDITO +" + d.Credit, PenaltyText = "SI SE INCUMPLE: " + ContractState.PenaltyText(d),
-                    ExpiresText = "OFERTA HASTA " + RearPersonnelState.When(o.ExpiresAt), Description = d.Description, CanAccept = ok, Reason = ok ? string.Empty : reason,
-                });
+                ContractOfferRow row = _offers[i];
+                bool ok = s.CanAccept(o.Id, t.Begin()) == ContractResult.Ok;
+                row.Reason = ok ? string.Empty : t.Text(row.Reason);
+                row.CanAccept = ok;
+                row.Id = o.Id;
+                row.Title = t.Begin().Add(d.Abbr).Add(' ').Add(d.Name).Text(row.Title);
+                row.BranchText = BranchName(d.Branch);
+                row.GoalText = ContractState.AddGoalText(t.Begin(), d, o.Amount).Text(row.GoalText);
+                row.RewardText = s.AddRewardText(t.Begin().Add("RECOMPENSA: "), d, factor).Add(" · CRÉDITO +").Add(d.Credit).Text(row.RewardText);
+                row.PenaltyText = ContractState.AddPenaltyText(t.Begin().Add("SI SE INCUMPLE: "), d).Text(row.PenaltyText);
+                row.ExpiresText = RearPersonnelState.AddWhen(t.Begin().Add("OFERTA HASTA "), o.ExpiresAt).Text(row.ExpiresText);
+                row.Description = d.Description;
             }
 
+            Resize(_runs, s.Active.Count);
             for (int i = 0; i < s.Active.Count; i++)
             {
                 ContractRun r = s.Active[i];
                 ContractDefinition d = r.Definition;
+                ContractRunRow row = _runs[i];
                 long left = Math.Max(0, r.Deadline - now);
                 bool delivery = d.Goal == ContractGoal.Deliver;
                 double held = delivery ? s.Economy.Base.Get(d.Item) : 0;
-                string ignored;
-                _runs.Add(new ContractRunRow
-                {
-                    Id = r.Id, Title = "CONTRATO " + r.Serial + " · " + d.Abbr + " " + d.Name, GoalText = ContractState.GoalText(d, r.Amount),
-                    ProgressText = ContractState.ProgressText(r), Fill = (float)ContractState.Share(r),
-                    DeadlineText = "PLAZO " + RearPersonnelState.When(r.Deadline) + " · QUEDAN " + Span(left) + (d.Goal == ContractGoal.Limit ? " · SE CUMPLE AL VENCER" : string.Empty),
-                    RewardText = "RECOMPENSA: " + s.RewardText(d, r.RewardFactor), PenaltyText = "SI SE INCUMPLE: " + ContractState.PenaltyText(d),
-                    Limit = d.Goal == ContractGoal.Limit, Urgent = d.Goal != ContractGoal.Limit && left < 12 * 60, Delivery = delivery,
-                    CanDeliver = delivery && s.CanDeliver(r.Id, out ignored) == ContractResult.Ok,
-                    DeliverLabel = delivery ? "ENTREGAR (" + ContractState.Number(Math.Min(held, r.Amount - r.Delivered)) + " DE " + ContractState.Number(held) + " EN BASE CENTRAL)" : string.Empty,
-                });
+                row.Id = r.Id;
+                row.Title = t.Begin().Add("CONTRATO ").Add(r.Serial).Add(" · ").Add(d.Abbr).Add(' ').Add(d.Name).Text(row.Title);
+                row.GoalText = ContractState.AddGoalText(t.Begin(), d, r.Amount).Text(row.GoalText);
+                row.ProgressText = ContractState.AddProgressText(t.Begin(), r).Text(row.ProgressText);
+                row.Fill = (float)ContractState.Share(r);
+                AddSpan(RearPersonnelState.AddWhen(t.Begin().Add("PLAZO "), r.Deadline).Add(" · QUEDAN "), left);
+                if (d.Goal == ContractGoal.Limit) t.Add(" · SE CUMPLE AL VENCER");
+                row.DeadlineText = t.Text(row.DeadlineText);
+                row.RewardText = s.AddRewardText(t.Begin().Add("RECOMPENSA: "), d, r.RewardFactor).Text(row.RewardText);
+                row.PenaltyText = ContractState.AddPenaltyText(t.Begin().Add("SI SE INCUMPLE: "), d).Text(row.PenaltyText);
+                row.Limit = d.Goal == ContractGoal.Limit;
+                row.Urgent = d.Goal != ContractGoal.Limit && left < 12 * 60;
+                row.Delivery = delivery;
+                row.CanDeliver = delivery && s.CanDeliver(r.Id, t.Begin()) == ContractResult.Ok;
+                row.DeliverLabel = delivery
+                    ? ContractState.AddNumber(ContractState.AddNumber(t.Begin().Add("ENTREGAR ("), Math.Min(held, r.Amount - r.Delivered)).Add(" DE "), held)
+                        .Add(" EN BASE CENTRAL)").Text(row.DeliverLabel)
+                    : string.Empty;
             }
 
+            Resize(_measures, s.Measures.Count);
             for (int i = 0; i < s.Measures.Count; i++)
             {
                 ContractMeasure m = s.Measures[i];
-                _measures.Add(new ContractMeasureRow
-                {
-                    Text = m.Definition.Abbr + (m.Fail ? " · PENALIZACIÓN: " : " · ") + m.Legend + " HASTA " + RearPersonnelState.When(m.Until),
-                    Fail = m.Fail,
-                });
+                ContractMeasureRow row = _measures[i];
+                RearPersonnelState.AddWhen(t.Begin().Add(m.Definition.Abbr).Add(m.Fail ? " · PENALIZACIÓN: " : " · ").Add(m.Legend).Add(" HASTA "), m.Until);
+                row.Text = t.Text(row.Text);
+                row.Fail = m.Fail;
             }
 
-            for (int i = 0; i < s.Book.Count; i++)
+            // El libro y el diario meten lo nuevo arriba y empujan lo anterior hacia abajo: de abajo arriba, la entrada de una
+            // fila estaba antes en esa fila o en una de encima, que todavía no se ha reescrito, y si dice lo mismo conserva su
+            // cadena.
+            Resize(_book, s.Book.Count);
+            for (int i = s.Book.Count - 1; i >= 0; i--)
             {
                 ContractClosure c = s.Book[i];
                 string end = c.End == ContractEnd.Fulfilled ? "CUMPLIDO" : c.End == ContractEnd.Failed ? "INCUMPLIDO" : "RESCINDIDO";
-                _book.Add(RearPersonnelState.When(c.Minute) + " · CONTRATO " + c.Serial + " " + c.Abbr + " " + end + " · CRÉDITO " + c.CreditBefore + " → " + c.CreditAfter
-                          + (c.Received.Length > 0 ? " · " + c.Received : string.Empty));
+                RearPersonnelState.AddWhen(t.Begin(), c.Minute).Add(" · CONTRATO ").Add(c.Serial).Add(' ').Add(c.Abbr).Add(' ').Add(end).Add(" · CRÉDITO ")
+                    .Add(c.CreditBefore).Add(" → ").Add(c.CreditAfter);
+                if (c.Received.Length > 0) t.Add(" · ").Add(c.Received);
+                Shifted(_book, i, t);
             }
 
-            for (int i = 0; i < s.Journal.Count; i++) _journal.Add(RearPersonnelState.When(s.Journal[i].Key) + " · " + s.Journal[i].Value);
+            Resize(_journal, s.Journal.Count);
+            for (int i = s.Journal.Count - 1; i >= 0; i--)
+            {
+                RearPersonnelState.AddWhen(t.Begin(), s.Journal[i].Key).Add(" · ").Add(s.Journal[i].Value);
+                Shifted(_journal, i, t);
+            }
+        }
+
+        private static void Resize<T>(List<T> rows, int n) where T : new()
+        {
+            while (rows.Count < n) rows.Add(new T());
+            if (rows.Count > n) rows.RemoveRange(n, rows.Count - n);
+        }
+
+        private static void Resize(List<string> lines, int n)
+        {
+            while (lines.Count < n) lines.Add(string.Empty);
+            if (lines.Count > n) lines.RemoveRange(n, lines.Count - n);
+        }
+
+        private static void Shifted(List<string> lines, int i, TextComposer t)
+        {
+            for (int j = i; j >= 0; j--)
+            {
+                if (t.Matches(lines[j]))
+                {
+                    lines[i] = lines[j];
+                    return;
+                }
+            }
+
+            lines[i] = t.ToString();
         }
 
         public static string Span(long minutes)
         {
             long h = minutes / 60, m = minutes % 60;
             return h > 0 ? h + " H " + m.ToString("00", CultureInfo.InvariantCulture) + " MIN" : m + " MIN";
+        }
+
+        /// <summary>El mismo texto que <see cref="Span"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddSpan(TextComposer into, long minutes)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            long h = minutes / 60, m = minutes % 60;
+            if (h > 0) return into.Add(h).Add(" H ").Add(m, "00").Add(" MIN");
+            return into.Add(m).Add(" MIN");
         }
 
         /// <summary>Cursa la orden por la cola y deja constancia en el panel.</summary>

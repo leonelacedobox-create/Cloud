@@ -16,19 +16,64 @@ namespace Retaguardia.Core.Stats
     public sealed class CampaignCounters : ISaveParticipant, IStateHashContributor, IIntegrityParticipant
     {
         private readonly SortedDictionary<string, double> _values = new SortedDictionary<string, double>(StringComparer.Ordinal);
+        private CounterReads _reads;
 
         // Claves en orden de alta, para la inspección horaria (0.0.89): recorrer el diccionario ordenado asigna su pila en
         // cada pasada; la lista se mantiene al dar de alta cada clave y no asigna al recorrerla.
         private readonly List<string> _keys = new List<string>();
 
-        public int Count => _values.Count;
+        public int Count
+        {
+            get
+            {
+                if (_reads != null) MarkAll();
+                return _values.Count;
+            }
+        }
 
-        public IReadOnlyDictionary<string, double> Values => _values;
+        /// <summary>
+        /// Cuenta cada escritura (0.0.96). La firman los paneles que leen contadores, para no recomponer sin
+        /// cambios. No entra en la huella ni en el guardado.
+        /// </summary>
+        public long Revision { get; private set; }
+
+        public IReadOnlyDictionary<string, double> Values
+        {
+            get
+            {
+                if (_reads != null) MarkAll();
+                return _values;
+            }
+        }
+
+        /// <summary>Verdadero mientras hay una lectura abierta (<see cref="BeginReads"/>).</summary>
+        public bool Reading => _reads != null;
 
         public double Get(string key)
         {
-            double value;
-            return key != null && _values.TryGetValue(key, out value) ? value : 0;
+            double value = Peek(key);
+            if (_reads != null && key != null)
+            {
+                for (CounterReads r = _reads; r != null; r = r.Outer) r.Mark(key, value);
+            }
+
+            return value;
+        }
+
+        /// <summary>
+        /// El contador, como mucho <paramref name="cap"/>: <c>Math.Min(valor, cap)</c> (0.0.96). Una lectura abierta anota
+        /// la clave con el tope y lo que dio, no su valor: solo cuenta como cambio que dé otro resultado. Así una barra
+        /// de pruebas ya completa no recompone porque el contador siga subiendo.
+        /// </summary>
+        public double UpTo(string key, double cap)
+        {
+            double result = Math.Min(Peek(key), cap);
+            if (_reads != null && key != null)
+            {
+                for (CounterReads r = _reads; r != null; r = r.Outer) r.MarkUpTo(key, cap, result);
+            }
+
+            return result;
         }
 
         public double Add(string key, double delta)
@@ -38,6 +83,7 @@ namespace Retaguardia.Core.Stats
             double value = SafeNumber.SaturatingAdd(current, SafeNumber.Sanitize(delta));
             _values[key] = value;
             if (!known) _keys.Add(key);
+            Revision++;
             return value;
         }
 
@@ -52,6 +98,7 @@ namespace Retaguardia.Core.Stats
             {
                 _values[key] = SafeNumber.Sanitize(candidate);
                 if (!known) _keys.Add(key);
+                Revision++;
             }
 
             return _values[key];
@@ -61,12 +108,102 @@ namespace Retaguardia.Core.Stats
         {
             if (!_values.ContainsKey(key)) _keys.Add(key);
             _values[key] = SafeNumber.Sanitize(value);
+            Revision++;
         }
 
         public void Clear()
         {
             _values.Clear();
             _keys.Clear();
+            Revision++;
+        }
+
+        /// <summary>
+        /// Abre una lectura (0.0.96): hasta <see cref="EndReads"/>, cada clave consultada queda anotada con su valor en
+        /// <paramref name="reads"/> y en las lecturas abiertas antes. Se cierran en orden inverso.
+        /// </summary>
+        public void BeginReads(CounterReads reads)
+        {
+            if (reads == null) throw new ArgumentNullException(nameof(reads));
+            if (reads.Open != null) throw new InvalidOperationException("La lectura ya está abierta.");
+            reads.Clear();
+            reads.Open = this;
+            reads.Outer = _reads;
+            _reads = reads;
+        }
+
+        /// <summary>Cierra la última lectura abierta y guarda la revisión con la que se leyó.</summary>
+        public void EndReads(CounterReads reads)
+        {
+            if (reads == null) throw new ArgumentNullException(nameof(reads));
+            if (!ReferenceEquals(_reads, reads)) throw new InvalidOperationException("Las lecturas se cierran en orden inverso.");
+            _reads = reads.Outer;
+            reads.Outer = null;
+            reads.Open = null;
+            reads.Source = this;
+            reads.Revision = Revision;
+        }
+
+        /// <summary>
+        /// Verdadero si alguna clave leída vale otra cosa desde que se cerró la lectura (o, si se leyeron todas, si
+        /// hubo alguna escritura), si una lectura con tope da ahora otro resultado, o si la lectura no se hizo en estos
+        /// contadores. No anota nada.
+        /// </summary>
+        public bool ChangedSince(CounterReads reads)
+        {
+            if (reads == null) throw new ArgumentNullException(nameof(reads));
+            if (!ReferenceEquals(reads.Source, this)) return true;
+            if (reads.All) return Revision != reads.Revision;
+            foreach (KeyValuePair<string, double> pair in reads.Map)
+            {
+                if (BitConverter.DoubleToInt64Bits(Peek(pair.Key)) != BitConverter.DoubleToInt64Bits(pair.Value)) return true;
+            }
+
+            for (int k = 0; k < reads.CapCount; k++)
+            {
+                string key = reads.CapKey(k);
+                if (reads.Map.ContainsKey(key)) continue;
+                double now = Math.Min(Peek(key), reads.Cap(k));
+                if (BitConverter.DoubleToInt64Bits(now) != BitConverter.DoubleToInt64Bits(reads.CapResult(k))) return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Anota en las lecturas abiertas las claves de una lectura anterior: un panel que no recompone dentro de otro
+        /// sigue mostrando lo que leyó, y el de fuera depende de ello.
+        /// </summary>
+        public void Replay(CounterReads reads)
+        {
+            if (reads == null) throw new ArgumentNullException(nameof(reads));
+            if (_reads == null || !ReferenceEquals(reads.Source, this)) return;
+            if (reads.All)
+            {
+                MarkAll();
+                return;
+            }
+
+            foreach (KeyValuePair<string, double> pair in reads.Map)
+            {
+                for (CounterReads r = _reads; r != null; r = r.Outer) r.Mark(pair.Key, pair.Value);
+            }
+
+            for (int k = 0; k < reads.CapCount; k++)
+            {
+                for (CounterReads r = _reads; r != null; r = r.Outer) r.MarkUpTo(reads.CapKey(k), reads.Cap(k), reads.CapResult(k));
+            }
+        }
+
+        private double Peek(string key)
+        {
+            double value;
+            return key != null && _values.TryGetValue(key, out value) ? value : 0;
+        }
+
+        private void MarkAll()
+        {
+            for (CounterReads r = _reads; r != null; r = r.Outer) r.All = true;
         }
 
         public string SaveKey => "core.counters";
@@ -104,6 +241,8 @@ namespace Retaguardia.Core.Stats
                 if (!_values.ContainsKey(key)) _keys.Add(key);
                 _values[key] = SafeNumber.Sanitize(values.GetDouble(key));
             }
+
+            Revision++;
         }
 
         public void WriteStateHash(StateHasher hasher)

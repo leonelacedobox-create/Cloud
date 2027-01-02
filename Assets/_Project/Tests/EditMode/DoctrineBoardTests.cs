@@ -1,15 +1,20 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
+using Retaguardia.Economy.Personnel;
 using Retaguardia.Presentation;
 using Retaguardia.Progression.Doctrine;
 using Retaguardia.Progression.Prestige;
@@ -570,6 +575,489 @@ namespace Retaguardia.Tests
             Assert.AreEqual("SIN MEDIDA DOCTRINAL AL ALCANCE QUE MEJORE LOS INDICADORES", m.RecommendationTitle);
             Assert.IsNull(DoctrineBoardModel.Follow(_game, m));
             StringAssert.Contains("RECOMENDACIONES ATENDIDAS 1", m.Totals);
+        }
+
+        [Test]
+        public void ThePanelKeepsWhatItComposedBetweenMinutesAndFollowsTheMinute()
+        {
+            OpenOffice();
+            var model = new DoctrineBoardModel();
+            model.Refresh(_game);
+            Assert.IsTrue(model.Visible);
+            string shape = model.Shape(), header = model.HeaderText;
+            model.Refresh(_game);
+            Assert.AreSame(shape, model.Shape(), "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
+            Assert.AreSame(header, model.HeaderText);
+
+            int compositions = model.Compositions;
+            Minutes(1);
+            model.Refresh(_game);
+            Assert.AreEqual(compositions + 1, model.Compositions, "Con el minuto, el panel recompone.");
+            Assert.AreSame(header, model.HeaderText, "Lo que dice lo mismo sigue siendo la misma cadena (0.0.96).");
+
+            // Un cambio en un indicador se anota con el corte: la forma lo sigue.
+            Source("doc:test", "ind.speed", ModifierKind.Percent, 0.06);
+            NextHour();
+            model.Refresh(_game);
+            Assert.AreNotEqual(shape, model.Shape());
+
+            // Sin partida, el panel se oculta y su forma lo dice.
+            model.Refresh(null);
+            StringAssert.StartsWith("False:", model.Shape());
+        }
+
+        // ---------------------------------------------------------------- Textos compuestos (0.0.96)
+
+        private void NextReport() => Minutes((480 - Now % 1440 + 1440) % 1440 + 1);
+
+        /// <summary>
+        /// El panel del cuadro (0.0.96) dice en cada paso lo mismo que un panel recién creado y que las concatenaciones de
+        /// siempre, y lo que no cambia sigue siendo la misma cadena: oculto; con la oficina sin constituir y constituida; cada
+        /// recomendación (ninguna, sin medida al alcance, redactar, reanudar, adoptar); ganancias en porcentaje y en puntos,
+        /// enteras y con decimales, negativas; indicadores sin modificadores, con uno y con más de tres orígenes; cada aviso;
+        /// la serie vacía, de un día y de varios, con variación positiva, negativa y nula; el parte; y el cierre de una y de dos
+        /// campañas.
+        /// </summary>
+        [Test]
+        public void ThePanelWritesAsBeforeAndKeepsWhatItSays()
+        {
+            var check = new BoardPanelCheck();
+            check.Check(null, "sin partida");
+            Minutes(1);
+            check.Check(_game, "oficina sin constituir");
+            Count("cal.days", 2);
+            for (int i = 0; i < 3 * _tps && !_board.Started; i++)
+            {
+                _game.Step(1);
+                check.Check(_game, "entrando en servicio, ciclo " + i);
+            }
+
+            OpenOffice();
+            check.Check(_game, "primer corte");
+            Count("cal.nights", 3);
+            Count("prog.research.closed", 3);
+            NextHour();
+            check.Check(_game, "expediente al alcance");
+            Source("doc:test", "ind.speed", ModifierKind.Percent, 0.06);
+            Source("upg:test", "ind.speed", ModifierKind.Percent, 0.03);
+            Source("exo:test", "ind.speed", ModifierKind.Percent, 0.03);
+            Source("zz.test", "ind.speed", ModifierKind.Percent, -0.02);
+            Source("hon:test", "personnel.morale", ModifierKind.Add, 2);
+            Source("tre:test", "combat.casualties", ModifierKind.Multiply, 0.9);
+            NextHour();
+            check.Check(_game, "con fuentes");
+            Source("hon:test", "personnel.morale", ModifierKind.Add, 2.5);
+            Source("zz.risk", "log.risk", ModifierKind.Percent, 0.20);
+            NextHour();
+            check.Check(_game, "una pérdida");
+            Source("zz.loss", "ind.speed", ModifierKind.Percent, -0.50);
+            NextHour();
+            check.Check(_game, "dos pérdidas");
+            Source("exo:big", "combat.damage", ModifierKind.Percent, 4.0);
+            Source("exs:big", "combat.watch", ModifierKind.Percent, 4.0);
+            NextHour();
+            check.Check(_game, "dependencia y pérdidas");
+            _game.Context.Modifiers.ClearSource("zz.loss");
+            _game.Context.Modifiers.ClearSource("zz.risk");
+            _game.Context.Modifiers.ClearSource("zz.test");
+            NextHour();
+            check.Check(_game, "solo dependencia");
+            Assert.AreEqual(BoardResult.Ok, Run(new FollowBoardRecommendationCommand(_board.RecommendationId)).Result);
+            check.Check(_game, "redactando");
+            Minutes(90);
+            Run(new SuspendDoctrineCommand());
+            NextHour();
+            check.Check(_game, "expediente suspendido");
+            Assert.AreEqual(BoardResult.Ok, Run(new FollowBoardRecommendationCommand(_board.RecommendationId)).Result);
+            Give(10);
+            NextHour();
+            check.Check(_game, "norma al alcance");
+            NextReport();
+            check.Check(_game, "primer parte");
+            _game.Context.Modifiers.ClearSource("exo:big");
+            _game.Context.Modifiers.ClearSource("exs:big");
+            Source("doc:test", "ind.speed", ModifierKind.Percent, -0.30);
+            Source("doc:neg", "combat.watch", ModifierKind.Percent, -0.30);
+            Minutes(1440);
+            check.Check(_game, "segundo parte, a la baja");
+            Source("doc:test", "ind.speed", ModifierKind.Percent, 0.12);
+            _game.Context.Modifiers.ClearSource("doc:neg");
+            Minutes(1440);
+            check.Check(_game, "tercer parte, al alza");
+            Minutes(1440);
+            check.Check(_game, "cuarto parte, sin variación");
+            for (int campaign = 2; campaign <= 3; campaign++)
+            {
+                Count(PrestigeState.DaysCounter, 6);
+                Count("prod.rounds", 45000);
+                Assert.AreEqual(RegroupResult.Ok, Run(new RequestRegroupCommand()).Result);
+                RegroupOutcome outcome = RegroupService.Execute(_game, cfg => GameComposition.CreateGame(cfg));
+                Assert.IsTrue(outcome.Executed, outcome.Detail);
+                _game.Dispose();
+                _game = outcome.Game;
+                Bind(_game);
+                check.Check(_game, "campaña " + campaign);
+                Minutes(2);
+                if (!_board.Open) OpenOffice();
+                check.Check(_game, "campaña " + campaign + ", en servicio");
+            }
+
+            check.Check(null, "sin partida otra vez");
+            check.Check(_game, "de vuelta");
+
+            var required = new[]
+            {
+                "oculto", "cerrado", "con corte", "sin cambios", "cambios", "sin parte", "con parte", "cierres 0", "cierres 1",
+                "cierres 2", "serie 0", "serie 1", "serie 2", "variación negativa", "variación positiva", "variación nula", "sin aviso", "pérdida 1", "pérdidas varias",
+                "dependencia alta", "dependencia y pérdida", "recomendación ninguna", "recomendación sin medida", "recomendación REDACTAR",
+                "recomendación REANUDAR", "recomendación ADOPTAR", "ganancia en %", "ganancia en puntos entera", "ganancia en puntos con decimales",
+                "ganancia negativa", "sin modificadores", "un origen", "más de tres orígenes", "origen sin fuentes", "una fuente", "varias fuentes",
+                "un indicador", "varios indicadores",
+            };
+            CollectionAssert.IsSubsetOf(required, check.Seen, string.Join(", ", check.Seen.OrderBy(x => x)));
+            Assert.Greater(check.Checks, 20);
+            Assert.Greater(check.Kept, check.Changed, "Lo que dice lo mismo se conserva: " + check.Kept + " conservados, " + check.Changed + " cambiados.");
+        }
+
+        /// <summary>
+        /// Las versiones compuestas del cuadro (0.0.96) dicen lo mismo que las de cadena, también detrás de otro texto: puntos,
+        /// porcentajes y ganancias en los límites del redondeo y del signo, cifras y horas de la doctrina, y el título y el
+        /// motivo de cada recomendación; y rechazan un búfer nulo.
+        /// </summary>
+        [Test]
+        public void TheComposedBoardTextsSayWhatTheStringsSay()
+        {
+            var t = new TextComposer(4);
+            int n = 0;
+            void Same(string expected, Func<TextComposer, TextComposer> compose, string what)
+            {
+                Assert.AreEqual(expected, compose(t.Begin()).ToString(), what);
+                Assert.AreEqual("› " + expected, compose(t.Begin().Add("› ")).ToString(), what + " (detrás de otro texto)");
+                n++;
+            }
+
+            DoctrineBoardDefinition points = _board.FindIndicator("personnel.morale").Definition, percent = _board.FindIndicator("ind.speed").Definition;
+            Assert.AreEqual(BoardScale.Additive, points.Scale);
+            Assert.AreNotEqual(BoardScale.Additive, percent.Scale);
+            double[] values =
+            {
+                0, -0.0, 1e-13, -1e-13, 1e-11, -1e-11, 0.4, 0.5, 0.4999999999, 0.5000000001, 1.5, 2.5, -0.4, -0.5, -0.6, -1.5, -2.5, 3, 3.0000000001,
+                2.9999999999, 3.0000001, 2.9999999, 3.05, 3.15, 0.0005, 0.00049, 0.00051, 0.0015, -0.0005, 0.125, 0.1249999, 12.345, 99.5, 99.95, 100, 1234.5678, -2.05,
+                0.994999, 0.995, 47.96, 47.99, 48, 48.01, 119.99, 1e6, -1e-9,
+            };
+            foreach (double v in values)
+            {
+                string at = " (" + v.ToString("R", CultureInfo.InvariantCulture) + ")";
+                Same(DoctrineBoardState.Points(v), c => DoctrineBoardState.AddPoints(c, v), "puntos" + at);
+                Same(DoctrineBoardState.Percent(v), c => DoctrineBoardState.AddPercent(c, v), "parte" + at);
+                Same(DoctrineBoardState.Percent(v / 100), c => DoctrineBoardState.AddPercent(c, v / 100), "parte / 100" + at);
+                Same(DoctrineBoardState.Gain(points, v), c => DoctrineBoardState.AddGain(c, points, v), "ganancia en puntos" + at);
+                Same(DoctrineBoardState.Gain(percent, v), c => DoctrineBoardState.AddGain(c, percent, v), "ganancia en %" + at);
+                Same(DoctrineBoardState.Gain(percent, v / 100), c => DoctrineBoardState.AddGain(c, percent, v / 100), "ganancia en % / 100" + at);
+                Same(DoctrineState.Number(v), c => DoctrineState.AddNumber(c, v), "cifra" + at);
+                Same(DoctrineState.Hours(v), c => DoctrineState.AddHours(c, v), "horas" + at);
+            }
+
+            void Recommendation(string where)
+            {
+                Same(_board.RecommendationTitle(), c => _board.AddRecommendationTitle(c), "título · " + where);
+                Same(_board.RecommendationReason(), c => _board.AddRecommendationReason(c), "motivo · " + where);
+            }
+
+            Recommendation("oficina sin constituir");
+            Assert.AreEqual(string.Empty, _board.AddRecommendationTitle(t.Begin()).ToString());
+            OpenOffice();
+            Assert.AreEqual(BoardRecommendationKind.None, _board.RecommendationKind);
+            Recommendation("sin medida al alcance");
+            Count("cal.nights", 3);
+            Count("prog.research.closed", 3);
+            NextHour();
+            Assert.AreEqual(BoardRecommendationKind.Document, _board.RecommendationKind);
+            Recommendation("expediente");
+            Assert.AreEqual(BoardResult.Ok, Run(new FollowBoardRecommendationCommand(_board.RecommendationId)).Result);
+            Minutes(90);
+            Run(new SuspendDoctrineCommand());
+            NextHour();
+            StringAssert.StartsWith("REANUDAR ", _board.RecommendationTitle());
+            Recommendation("expediente suspendido");
+            Assert.AreEqual(BoardResult.Ok, Run(new FollowBoardRecommendationCommand(_board.RecommendationId)).Result);
+            Give(10);
+            NextHour();
+            Assert.AreEqual(BoardRecommendationKind.Node, _board.RecommendationKind);
+            Recommendation("norma");
+            // El motivo de una norma dice lo que rige su primer rango, aunque se recomiende el segundo.
+            Assert.AreEqual(BoardResult.Ok, Run(new FollowBoardRecommendationCommand(_board.RecommendationId)).Result);
+            NextHour();
+            StringAssert.Contains(" R2 POR ", _board.RecommendationTitle());
+            Recommendation("norma de segundo rango");
+
+            // Un guardado sin medida que conserva un área: sin medida no hay motivo, tampoco compuesto.
+            JsonObject saved = JsonReader.ParseObject(JsonWriter.Write(_board.CaptureState()));
+            saved.Set("rk", 0).Set("ra", 1).Set("rid", string.Empty);
+            _board.RestoreState(saved, null);
+            Assert.AreEqual(BoardRecommendationKind.None, _board.RecommendationKind);
+            Assert.AreEqual(1, _board.RecommendationArea);
+            Assert.AreEqual(string.Empty, _board.RecommendationReason());
+            Recommendation("sin medida con un área en el guardado");
+            Assert.Greater(n, 350);
+
+            Assert.Throws<ArgumentNullException>(() => DoctrineBoardState.AddPoints(null, 1));
+            Assert.Throws<ArgumentNullException>(() => DoctrineBoardState.AddPercent(null, 1));
+            Assert.Throws<ArgumentNullException>(() => DoctrineBoardState.AddGain(null, percent, 1));
+            Assert.Throws<ArgumentNullException>(() => DoctrineState.AddNumber(null, 1));
+            Assert.Throws<ArgumentNullException>(() => DoctrineState.AddHours(null, 1));
+            Assert.Throws<ArgumentNullException>(() => _board.AddRecommendationTitle(null));
+            Assert.Throws<ArgumentNullException>(() => _board.AddRecommendationReason(null));
+        }
+
+        /// <summary>
+        /// 0.0.96: con la puerta abierta y lo que dice sin cambiar (una revisión más del cuadro en cada refresco), el panel del cuadro
+        /// recompone sin asignar memoria y cada texto sigue siendo la misma cadena: con la oficina sin constituir, con el
+        /// primer corte y un expediente al alcance, y con fuentes de cada clase, pérdidas, dependencia, cambios, serie, parte y
+        /// una norma al alcance.
+        /// </summary>
+        [Test]
+        public void ThePanelRecomposesWithoutAllocatingWhenWhatItSaysHoldsStill()
+        {
+            var model = new DoctrineBoardModel();
+            void HoldsStill(string where)
+            {
+                model.Refresh(_game);
+                model.Refresh(_game);
+                Dictionary<string, string> before = PanelTexts.Of(model, 6);
+                string shape = model.Shape();
+                int compositions = model.Compositions;
+                long bytes = 0;
+                for (int i = 0; i < 200; i++)
+                {
+                    _board.Touch();
+                    long start = GC.GetAllocatedBytesForCurrentThread();
+                    model.Refresh(_game);
+                    bytes += GC.GetAllocatedBytesForCurrentThread() - start;
+                }
+
+                Assert.AreEqual(compositions + 200, model.Compositions, where + ": recompone en cada refresco.");
+                Dictionary<string, string> now = PanelTexts.Of(model, 6);
+                foreach (KeyValuePair<string, string> text in before) Assert.AreSame(text.Value, now[text.Key], where + " · " + text.Key);
+                Assert.AreSame(shape, model.Shape(), where);
+                Assert.Less(bytes, 64, where + ": sin reservas al recomponer lo que dice lo mismo: " + bytes + " B en 200 recomposiciones.");
+            }
+
+            Minutes(1);
+            HoldsStill("oficina sin constituir");
+            OpenOffice();
+            Count("cal.nights", 3);
+            Count("prog.research.closed", 3);
+            NextHour();
+            HoldsStill("primer corte, expediente al alcance");
+            Source("doc:test", "ind.speed", ModifierKind.Percent, 0.06);
+            Source("upg:test", "ind.speed", ModifierKind.Percent, 0.03);
+            Source("exo:test", "ind.speed", ModifierKind.Percent, 0.03);
+            Source("zz.test", "ind.speed", ModifierKind.Percent, -0.60);
+            Source("zz.risk", "log.risk", ModifierKind.Percent, 0.20);
+            Source("hon:test", "personnel.morale", ModifierKind.Add, 2.5);
+            Source("exo:big", "combat.damage", ModifierKind.Percent, 4.0);
+            NextHour();
+            NextReport();
+            Minutes(1440);
+            Assert.Greater(_board.Series.Count, 1);
+            Assert.Greater(_board.Changes.Count, 0);
+            Assert.Greater(_board.Burdened, 1);
+            Assert.Greater(_board.Dependence, 0.5);
+            HoldsStill("con serie, parte, cambios, pérdidas y dependencia");
+            StringAssert.Contains(" EN 24 H", model.IndexText);
+            Assert.AreEqual(BoardResult.Ok, Run(new FollowBoardRecommendationCommand(_board.RecommendationId)).Result);
+            Give(10);
+            NextHour();
+            Assert.AreEqual(BoardRecommendationKind.Node, _board.RecommendationKind);
+            HoldsStill("norma al alcance");
+            StringAssert.StartsWith("ADOPTAR ", model.RecommendationTitle);
+        }
+    }
+
+    /// <summary>
+    /// 0.0.96: refresca un panel del cuadro y lo compara con uno recién creado y con lo que escribía antes de componer en el
+    /// búfer; lo que dice lo mismo que en el refresco anterior tiene que ser la misma cadena.
+    /// </summary>
+    internal sealed class BoardPanelCheck
+    {
+        private Dictionary<string, string> _last;
+        public int Checks;
+        public int Kept;
+        public int Changed;
+        public readonly HashSet<string> Seen = new HashSet<string>();
+
+        public DoctrineBoardModel Model { get; } = new DoctrineBoardModel();
+
+        public void Check(GameManager game, string where)
+        {
+            Model.Refresh(game);
+            var fresh = new DoctrineBoardModel();
+            fresh.Refresh(game);
+            Assert.AreEqual(fresh.Visible, Model.Visible, where);
+            Assert.AreEqual(fresh.Shape(), Model.Shape(), where);
+            DoctrineBoardModel m = Model;
+            Assert.AreEqual(m.Visible + ":" + m.Areas.Count + ":" + m.Areas.Sum(a => a.Indicators.Count) + ":" + m.Origins.Count + ":" + m.Changes.Count + ":" + m.Series.Count, m.Shape(), where + " · forma");
+            if (!Model.Visible)
+            {
+                Seen.Add("oculto");
+                _last = null;
+                return;
+            }
+
+            Dictionary<string, string> now = PanelTexts.Of(Model, 6);
+            PanelTexts.AreEqual(PanelTexts.Of(fresh, 6), now, where + " (recién creado) ");
+            AsBefore(game, where);
+            PanelTexts.Kept(_last, now, where + " ", ref Kept, ref Changed);
+            _last = now;
+            Checks++;
+        }
+
+        private static void Eq(string old, string now, string where) => Assert.AreEqual(old, now, where);
+
+        private static string Signed(double v) => (v < 0 ? "−" : "+") + Math.Abs(v).ToString("0.0", CultureInfo.InvariantCulture);
+
+        private string Gain(DoctrineBoardDefinition d, double g)
+        {
+            if (g < -1e-12) Seen.Add("ganancia negativa");
+            if (d.Scale != BoardScale.Additive) Seen.Add("ganancia en %");
+            else Seen.Add(Math.Abs(Math.Abs(g) - Math.Round(Math.Abs(g))) < 1e-9 ? "ganancia en puntos entera" : "ganancia en puntos con decimales");
+            return DoctrineBoardState.Gain(d, g);
+        }
+
+        /// <summary>Los textos del cuadro como los concatenaba la 0.0.96 antes de componerlos en el búfer.</summary>
+        private void AsBefore(GameManager game, string where)
+        {
+            DoctrineBoardState s = game.Context.Services.Get<DoctrineBoardState>();
+            DoctrineBoardModel m = Model;
+            Assert.AreEqual(s.Open, m.Open, where);
+            Seen.Add(!s.Open ? "cerrado" : s.Started ? "con corte" : "abierto sin corte");
+            Eq(s.Board.Name + " · " + (s.CutMinute >= 0 ? "CORTE " + RearPersonnelState.When(s.CutMinute) : "SIN CORTE") + " · " + s.Indicators.Count + " INDICADORES · "
+               + s.SourceTotal + " FUENTES", m.HeaderText, where + " · cabecera");
+            if (!s.Started)
+            {
+                Eq(s.Open ? "EL CUADRO HACE SU PRIMER CORTE EN EL MINUTO EN CURSO." : "EL CUADRO ENTRA EN SERVICIO CON LA OFICINA DE DOCTRINA CONSTITUIDA.", m.IndexText, where + " · índice");
+            }
+            else
+            {
+                double prev = s.PreviousIndex;
+                Eq("ÍNDICE DOCTRINAL " + DoctrineBoardState.Points(s.Index) + " / 100"
+                   + (s.Series.Count >= 2 ? " · " + Signed(s.Series[s.Series.Count - 1].Index - prev) + " EN 24 H" : string.Empty), m.IndexText, where + " · índice");
+                double delta = s.Series.Count >= 2 ? s.Series[s.Series.Count - 1].Index - prev : double.NaN;
+                if (s.Series.Count >= 2) Seen.Add(delta < 0 ? "variación negativa" : delta > 0 ? "variación positiva" : "variación nula");
+            }
+
+            Eq("GANANCIA PERMANENTE " + DoctrineBoardState.Percent(s.PermanentShare) + " · DE CAMPAÑA " + DoctrineBoardState.Percent(s.CampaignShare)
+               + " · TRANSITORIA " + DoctrineBoardState.Percent(s.Dependence), m.SharesText, where + " · reparto");
+            string warning = s.Dependence > 0.5 ? "DEPENDENCIA ALTA DE MEDIDAS TRANSITORIAS: LO GANADO SE PIERDE AL VENCER." : string.Empty;
+            if (s.Burdened > 0) warning += (warning.Length > 0 ? " " : string.Empty) + s.Burdened + (s.Burdened == 1 ? " INDICADOR EN PÉRDIDA." : " INDICADORES EN PÉRDIDA.");
+            Eq(warning, m.WarningText, where + " · aviso");
+            Assert.AreEqual(warning.Length > 0, m.Warning, where);
+            Seen.Add(s.Dependence > 0.5 ? s.Burdened > 0 ? "dependencia y pérdida" : "dependencia alta" : s.Burdened > 0 ? "solo pérdida" : "sin aviso");
+            if (s.Burdened > 0) Seen.Add(s.Burdened == 1 ? "pérdida 1" : "pérdidas varias");
+
+            var st = new StringBuilder(48);
+            for (int i = 0; i < s.Series.Count; i++) st.Append(i == 0 ? string.Empty : " · ").Append(DoctrineBoardState.Points(s.Series[i].Index));
+            Eq(s.Series.Count > 0 ? "SERIE " + s.Series.Count + (s.Series.Count == 1 ? " DÍA: " : " DÍAS: ") + st : "SIN SERIE TODAVÍA: PRIMER ASIENTO CON EL PARTE DE LAS " + RearPersonnelState.Clock(s.Board.ReportHour * 60) + ".",
+               m.SeriesText, where + " · serie");
+            Seen.Add("serie " + Math.Min(s.Series.Count, 2));
+
+            string title = s.RecommendationTitle();
+            Eq(title.Length > 0 ? title : s.Open ? "SIN MEDIDA DOCTRINAL AL ALCANCE QUE MEJORE LOS INDICADORES" : "SIN RECOMENDACIÓN", m.RecommendationTitle, where + " · recomendación");
+            Eq(s.RecommendationReason(), m.RecommendationReason, where + " · motivo");
+            Assert.AreEqual(s.RecommendationId, m.RecommendationId, where);
+            Assert.AreEqual(s.Open && title.Length > 0, m.CanFollow, where);
+            Eq(s.RecommendationKind == BoardRecommendationKind.Node ? "ADOPTAR" : title.StartsWith("REANUDAR", StringComparison.Ordinal) ? "REANUDAR" : "REDACTAR", m.FollowLabel, where + " · orden");
+            Seen.Add("recomendación " + (title.Length > 0 ? title.Substring(0, title.IndexOf(' ')) : s.Open ? "sin medida" : "ninguna"));
+
+            Assert.AreEqual(s.Changes.Count, m.Changes.Count, where);
+            for (int i = 0; i < s.Changes.Count; i++) Eq(RearPersonnelState.When(s.Changes[i].Minute) + " · " + s.Changes[i].Text, m.Changes[i], where + " · cambio " + i);
+            Seen.Add(s.Changes.Count > 0 ? "cambios" : "sin cambios");
+            Eq(s.Reports > 0 ? "ÚLTIMO PARTE DOCTRINAL" : "SIN PARTE TODAVÍA", m.ReportTitle, where);
+            Eq(s.LastReport.Length > 0 ? s.LastReport : "PRIMER PARTE A LAS " + RearPersonnelState.Clock(s.Board.ReportHour * 60) + " TRAS LA ENTRADA EN SERVICIO.", m.ReportText, where + " · parte");
+            Seen.Add(s.LastReport.Length > 0 ? "con parte" : "sin parte");
+            var closes = new StringBuilder(48);
+            for (int i = 0; i < s.Closes.Count; i++)
+            {
+                closes.Append(i == 0 ? "CIERRE DE CAMPAÑAS ANTERIORES: " : " · ").Append("CAMPAÑA ").Append(s.Closes[i].Campaign).Append(' ').Append(DoctrineBoardState.Points(s.Closes[i].Index));
+            }
+
+            Eq(closes.ToString(), m.ClosesText, where + " · cierres");
+            Seen.Add("cierres " + Math.Min(s.Closes.Count, 2));
+            Eq("PARTES " + s.Reports + " · CAMBIOS ANOTADOS " + s.TotalChanges + " · RECOMENDACIONES ATENDIDAS " + s.Adopted, m.Totals, where + " · totales");
+
+            Assert.AreEqual(s.Areas.Count, m.Areas.Count, where);
+            for (int a = 0; a < s.Areas.Count; a++)
+            {
+                BoardArea area = s.Areas[a];
+                BoardAreaRow row = m.Areas[a];
+                Eq("ÍNDICE " + DoctrineBoardState.Points(area.Score) + " / 100", row.ScoreText, where + " · " + area.Id);
+                var sb = new StringBuilder(32);
+                for (int i = 0; i < s.Series.Count; i++) sb.Append(i == 0 ? string.Empty : " · ").Append(DoctrineBoardState.Points(a < s.Series[i].Areas.Length ? s.Series[i].Areas[a] : 0));
+                Eq(s.Series.Count > 0 ? "SERIE: " + sb : "SIN SERIE TODAVÍA", row.SeriesText, where + " · serie de " + area.Id);
+                Assert.AreEqual(area.Indicators.Count, row.Indicators.Count, where);
+                for (int i = 0; i < area.Indicators.Count; i++) Indicator(s, area.Indicators[i], row.Indicators[i], where);
+            }
+
+            Assert.AreEqual(s.Origins.Count, m.Origins.Count, where);
+            for (int o = 0; o < s.Origins.Count; o++)
+            {
+                BoardOrigin origin = s.Origins[o];
+                BoardOriginRow row = m.Origins[o];
+                int touched = 0;
+                for (int k = 0; k < s.Indicators.Count; k++)
+                {
+                    if (Math.Abs(s.Indicators[k].ByOrigin[o]) > 1e-9) touched++;
+                }
+
+                Eq(origin.Definition.Name + " (" + origin.Abbr + ")", row.Name, where + " · " + origin.Id);
+                Eq(origin.Sources + (origin.Sources == 1 ? " FUENTE · " : " FUENTES · ") + touched + (touched == 1 ? " INDICADOR" : " INDICADORES"), row.SourcesText, where + " · fuentes de " + origin.Id);
+                Seen.Add(origin.Sources == 0 ? "origen sin fuentes" : origin.Sources == 1 ? "una fuente" : "varias fuentes");
+                if (touched > 0) Seen.Add(touched == 1 ? "un indicador" : "varios indicadores");
+            }
+        }
+
+        private void Indicator(DoctrineBoardState s, BoardIndicator ind, BoardIndicatorRow row, string where)
+        {
+            DoctrineBoardDefinition d = ind.Definition;
+            where += " · " + ind.Id;
+            Eq(Gain(d, ind.Total), row.TotalText, where);
+            Eq("PERMANENTE " + Gain(d, ind.Permanent) + " · CAMPAÑA " + Gain(d, ind.Campaign) + " · TRANSITORIO " + Gain(d, ind.Transient), row.TiersText, where);
+            Eq("NOTA " + DoctrineBoardState.Points(ind.Score * 100) + " · OBJETIVO PERMANENTE " + Gain(d, d.Target), row.ScoreText, where);
+            var top = new int[3];
+            int found = 0, origins = 0;
+            for (int t = 0; t < top.Length; t++) top[t] = -1;
+            for (int o = 0; o < s.Origins.Count; o++)
+            {
+                double g = Math.Abs(ind.ByOrigin[o]);
+                if (g <= 1e-9) continue;
+                origins++;
+                for (int t = 0; t < top.Length; t++)
+                {
+                    if (top[t] >= 0 && Math.Abs(ind.ByOrigin[top[t]]) >= g) continue;
+                    for (int u = top.Length - 1; u > t; u--) top[u] = top[u - 1];
+                    top[t] = o;
+                    found++;
+                    break;
+                }
+            }
+
+            Seen.Add(origins == 0 ? "sin modificadores" : origins == 1 ? "un origen" : origins <= 3 ? "dos o tres orígenes" : "más de tres orígenes");
+            if (found == 0)
+            {
+                Eq("SIN MODIFICADORES EN VIGOR", row.OriginsText, where);
+                return;
+            }
+
+            var sb = new StringBuilder(64);
+            for (int t = 0; t < top.Length; t++)
+            {
+                if (top[t] < 0) continue;
+                if (sb.Length > 0) sb.Append(" · ");
+                sb.Append(s.Origins[top[t]].Abbr).Append(' ').Append(Gain(d, ind.ByOrigin[top[t]]));
+            }
+
+            Eq(sb.ToString(), row.OriginsText, where + " · orígenes");
         }
     }
 }

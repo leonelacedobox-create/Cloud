@@ -5,6 +5,7 @@ using System.Text;
 using Retaguardia.Core;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Economy;
 using Retaguardia.Logistics.Depots;
 using Retaguardia.Logistics.Radio;
@@ -115,8 +116,17 @@ namespace Retaguardia.Presentation
         private readonly List<TransitRelayRow> _relays = new List<TransitRelayRow>();
         private readonly Dictionary<string, double> _gain = new Dictionary<string, double>();
         private readonly Dictionary<string, double> _with = new Dictionary<string, double>();
-        private string _gainKey = string.Empty;
+        private readonly Dictionary<string, string> _rangeText = new Dictionary<string, string>();
+
+        // Lo que decide la cobertura (0.0.96): el alcance y qué emplazamientos y rutas están en servicio, sin cadena de clave.
+        private long _gainRange;
+        private bool[] _gainSites = Array.Empty<bool>();
+        private bool[] _gainEdges = Array.Empty<bool>();
+        private bool _gainSet;
+        private string _gapsText = string.Empty;
         private string _shape = string.Empty;
+        private readonly RefreshGate _gate = new RefreshGate();
+        private readonly TextComposer _text = new TextComposer(256);
 
         public bool Visible { get; private set; }
 
@@ -151,6 +161,9 @@ namespace Retaguardia.Presentation
 
         public int StructureRevision { get; private set; }
 
+        /// <summary>Veces que el panel ha recompuesto sus textos tras pasar la puerta (0.0.96).</summary>
+        public int Compositions { get; private set; }
+
         public void Refresh(GameManager game)
         {
             TransitRadioState state;
@@ -158,13 +171,28 @@ namespace Retaguardia.Presentation
             if (game == null || !game.Context.Services.TryGet(out state) || !game.Context.Services.TryGet(out network) || !state.HasCatalog || !network.HasNetwork)
             {
                 Visible = false;
+                _gate.Reset();
                 return;
             }
 
             SimulationContext context = game.Context;
             Visible = TransitRadio.IsUnlocked(context);
-            if (!Visible) return;
+            if (!Visible)
+            {
+                _gate.Reset();
+                return;
+            }
 
+            // Puerta de refresco (0.0.96): la firma común de la logística.
+            _gate.Begin(game);
+            LogisticsSignature.Add(_gate, game.Context);
+            if (!_gate.End()) return;
+            using RefreshGate.Reading reads = _gate.Record();
+
+            Compositions++;
+
+            // Cada texto se compone en el búfer y conserva su cadena si dice lo mismo (0.0.96).
+            TextComposer b = _text;
             long now = state.Minute;
             int contact = 0, weak = 0, lost = 0;
             for (int i = 0; i < state.Tracks.Count; i++)
@@ -179,18 +207,18 @@ namespace Retaguardia.Presentation
 
             int noNews = state.NoNewsCount;
             int down = state.RelaysDown;
-            var sb = new StringBuilder("RED DE TRÁNSITO: ");
-            if (state.Tracks.Count == 0) sb.Append("SIN UNIDADES EN RUTA");
+            b.Begin().Add("RED DE TRÁNSITO: ");
+            if (state.Tracks.Count == 0) b.Add("SIN UNIDADES EN RUTA");
             else
             {
-                sb.Append(state.Tracks.Count).Append(state.Tracks.Count == 1 ? " UNIDAD EN RUTA" : " UNIDADES EN RUTA").Append(" · EN CONTACTO ").Append(contact);
-                if (weak > 0) sb.Append(" · SEÑAL DÉBIL ").Append(weak);
-                if (lost > 0) sb.Append(" · SIN CONTACTO ").Append(lost);
+                b.Add(state.Tracks.Count).Add(state.Tracks.Count == 1 ? " UNIDAD EN RUTA" : " UNIDADES EN RUTA").Add(" · EN CONTACTO ").Add(contact);
+                if (weak > 0) b.Add(" · SEÑAL DÉBIL ").Add(weak);
+                if (lost > 0) b.Add(" · SIN CONTACTO ").Add(lost);
             }
 
-            if (noNews > 0) sb.Append(" · ").Append(noNews).Append(noNews == 1 ? " SIN NOTICIAS" : " SIN NOTICIAS");
-            if (down > 0) sb.Append(" · ").Append(down).Append(down == 1 ? " REPETIDOR CAÍDO" : " REPETIDORES CAÍDOS");
-            StatusText = sb.ToString();
+            if (noNews > 0) b.Add(" · ").Add(noNews).Add(" SIN NOTICIAS");
+            if (down > 0) b.Add(" · ").Add(down).Add(down == 1 ? " REPETIDOR CAÍDO" : " REPETIDORES CAÍDOS");
+            StatusText = b.Text(StatusText);
             Alert = noNews > 0 || down > 0;
 
             int operators = TransitRadio.Operators(context);
@@ -198,44 +226,43 @@ namespace Retaguardia.Presentation
             int relays = 0;
             for (int i = 0; i < sites; i++) if (state.Sites[i].Definition.Relay) relays++;
             int installable = sites - relays + state.RelaysInstalled;
-            NetText = "OPERADORES " + operators + " · COLA " + state.Queue.Count + (state.Queue.Count == 1 ? " PARTE (" : " PARTES (") + Minutes(state.QueuedAirtime)
-                + " DE EMISIÓN) · LATENCIA MEDIA " + state.MeanLatency.ToString("0.0", CultureInfo.InvariantCulture) + " MIN · " + state.OperationalSites + " DE "
-                + installable + " EMPLAZAMIENTOS OPERATIVOS · SECCIONES DE TRANSMISIONES " + TransitRadio.Crews(context);
+            b.Begin().Add("OPERADORES ").Add(operators).Add(" · COLA ").Add(state.Queue.Count).Add(state.Queue.Count == 1 ? " PARTE (" : " PARTES (");
+            AddMinutes(b, state.QueuedAirtime).Add(" DE EMISIÓN) · LATENCIA MEDIA ").Add(state.MeanLatency, "0.0").Add(" MIN · ").Add(state.OperationalSites).Add(" DE ")
+                .Add(installable).Add(" EMPLAZAMIENTOS OPERATIVOS · SECCIONES DE TRANSMISIONES ").Add(TransitRadio.Crews(context));
+            NetText = b.Text(NetText);
 
             double range = TransitRadio.RangeFactor(context);
             Coverage = state.Coverage;
-            CoverageText = "COBERTURA DE LA RED " + TransitRadio.Percent(state.Coverage)
-                + (Math.Abs(range - 1) > 1e-9 ? " · ALCANCE " + (range > 1 ? "+" : "−") + TransitRadio.Percent(Math.Abs(range - 1)) : string.Empty)
-                + " · " + state.RelaysInstalled + " DE " + relays + " REPETIDORES INSTALADOS";
-            GapsText = TransitRadio.GapsText(TransitRadio.Gaps(network, state.Sites, range), 4);
+            TransitRadio.AddPercent(b.Begin().Add("COBERTURA DE LA RED "), state.Coverage);
+            if (Math.Abs(range - 1) > 1e-9) TransitRadio.AddPercent(b.Add(" · ALCANCE ").Add(range > 1 ? "+" : "−"), Math.Abs(range - 1));
+            CoverageText = b.Add(" · ").Add(state.RelaysInstalled).Add(" DE ").Add(relays).Add(" REPETIDORES INSTALADOS").Text(CoverageText);
+            UpdateGains(state, network, range);
+            GapsText = _gapsText;
             Cadence = state.Cadence;
-            CadenceText = "PARTE DE POSICIÓN CADA " + state.Cadence + " MIN";
-            WarningText = "AVISO DE AMENAZA: LA UNIDAD AVISADA REDUCE UN " + TransitRadio.Percent(state.WarningReduction) + " LA PROBABILIDAD DE CONTACTO EN LA RUTA AVISADA";
+            CadenceText = b.Begin().Add("PARTE DE POSICIÓN CADA ").Add(state.Cadence).Add(" MIN").Text(CadenceText);
+            WarningText = TransitRadio.AddPercent(b.Begin().Add("AVISO DE AMENAZA: LA UNIDAD AVISADA REDUCE UN "), state.WarningReduction)
+                .Add(" LA PROBABILIDAD DE CONTACTO EN LA RUTA AVISADA").Text(WarningText);
 
-            SummaryText = "EN CAMPAÑA: " + state.TotalReports + " PARTES · " + state.TotalDeferred + " DIFERIDOS · " + state.TotalWarnings
-                + (state.TotalWarnings == 1 ? " AVISO DE AMENAZA · " : " AVISOS DE AMENAZA · ") + state.TotalNoNews + (state.TotalNoNews == 1 ? " ALARMA SIN NOTICIAS · " : " ALARMAS SIN NOTICIAS · ")
-                + state.TotalRequests + (state.TotalRequests == 1 ? " PETICIÓN DE POSICIÓN · " : " PETICIONES DE POSICIÓN · ") + state.TotalDropped + " DESCARTADOS POR SATURACIÓN · "
-                + state.TotalOutages + (state.TotalOutages == 1 ? " CAÍDA DE REPETIDOR" : " CAÍDAS DE REPETIDOR");
+            b.Begin().Add("EN CAMPAÑA: ").Add(state.TotalReports).Add(" PARTES · ").Add(state.TotalDeferred).Add(" DIFERIDOS · ").Add(state.TotalWarnings)
+                .Add(state.TotalWarnings == 1 ? " AVISO DE AMENAZA · " : " AVISOS DE AMENAZA · ").Add(state.TotalNoNews).Add(state.TotalNoNews == 1 ? " ALARMA SIN NOTICIAS · " : " ALARMAS SIN NOTICIAS · ")
+                .Add(state.TotalRequests).Add(state.TotalRequests == 1 ? " PETICIÓN DE POSICIÓN · " : " PETICIONES DE POSICIÓN · ").Add(state.TotalDropped).Add(" DESCARTADOS POR SATURACIÓN · ")
+                .Add(state.TotalOutages).Add(state.TotalOutages == 1 ? " CAÍDA DE REPETIDOR" : " CAÍDAS DE REPETIDOR");
+            SummaryText = b.Text(SummaryText);
 
-            BindUnits(context, state, network, now);
-            BindTraffic(context, state);
-            BindRelays(context, state, network, range);
+            BindUnits(context, state, network, now, b);
+            BindTraffic(context, state, b);
+            BindRelays(context, state, b);
 
-            string shape = Shape(state);
-            if (shape == _shape) return;
-            _shape = shape;
+            // La forma se compone en el búfer y solo crea su cadena si cambia (0.0.96).
+            b.Begin();
+            for (int i = 0; i < state.Tracks.Count; i++) b.Add(state.Tracks[i].Key).Add(',');
+            b.Add('|').Add(Math.Min(TrafficLines, state.Traffic.Count)).Add('|').Add(state.Sites.Count);
+            if (b.Matches(_shape)) return;
+            _shape = b.ToString();
             StructureRevision++;
         }
 
-        private static string Shape(TransitRadioState state)
-        {
-            var sb = new StringBuilder();
-            for (int i = 0; i < state.Tracks.Count; i++) sb.Append(state.Tracks[i].Key).Append(',');
-            sb.Append('|').Append(Math.Min(TrafficLines, state.Traffic.Count)).Append('|').Append(state.Sites.Count);
-            return sb.ToString();
-        }
-
-        private void BindUnits(SimulationContext context, TransitRadioState state, RouteNetworkState network, long now)
+        private void BindUnits(SimulationContext context, TransitRadioState state, RouteNetworkState network, long now, TextComposer b)
         {
             while (_units.Count < state.Tracks.Count) _units.Add(new TransitUnitRow());
             while (_units.Count > state.Tracks.Count) _units.RemoveAt(_units.Count - 1);
@@ -252,34 +279,53 @@ namespace Retaguardia.Presentation
                 row.Age = t.KnownMinute >= 0 ? Math.Max(0, now - t.KnownMinute) : 0;
                 if (t.Contact == TransitContact.Lost)
                 {
-                    long since = t.LostSince >= 0 ? now - t.LostSince : 0;
-                    row.ContactText = "SIN CONTACTO" + (t.LostSince >= 0 ? " DESDE LAS " + TransitRadio.Clock(context, t.LostSince) + " (" + since + " MIN)" : string.Empty)
-                        + (t.Pending.Count > 0 ? " · " + t.Pending.Count + (t.Pending.Count == 1 ? " PARTE RETENIDO" : " PARTES RETENIDOS") : string.Empty);
+                    b.Begin().Add("SIN CONTACTO");
+                    if (t.LostSince >= 0) TransitRadio.AddClock(b.Add(" DESDE LAS "), context, t.LostSince).Add(" (").Add(now - t.LostSince).Add(" MIN)");
+                    if (t.Pending.Count > 0) b.Add(" · ").Add(t.Pending.Count).Add(t.Pending.Count == 1 ? " PARTE RETENIDO" : " PARTES RETENIDOS");
                 }
                 else
                 {
-                    row.ContactText = TransitContacts.Label(t.Contact) + " · SEÑAL " + TransitRadio.Percent(t.Signal)
-                        + (t.Warned.Count > 0 ? " · AVISADO DE AMENAZA EN RUTA" : string.Empty);
+                    TransitRadio.AddPercent(b.Begin().Add(TransitContacts.Label(t.Contact)).Add(" · SEÑAL "), t.Signal);
+                    if (t.Warned.Count > 0) b.Add(" · AVISADO DE AMENAZA EN RUTA");
                 }
 
-                row.LastText = t.KnownMinute >= 0
-                    ? "ÚLTIMO PARTE " + TransitRadio.Clock(context, t.KnownMinute) + " (HACE " + row.Age + " MIN)" + (t.KnownText.Length > 0 ? ": " + t.KnownText : string.Empty)
-                    : "SIN PARTES";
-                string where;
-                if (!t.KnownPosition) where = "DESCONOCIDA";
+                row.ContactText = b.Text(row.ContactText);
+                if (t.KnownMinute >= 0)
+                {
+                    TransitRadio.AddClock(b.Begin().Add("ÚLTIMO PARTE "), context, t.KnownMinute).Add(" (HACE ").Add(row.Age).Add(" MIN)");
+                    if (t.KnownText.Length > 0) b.Add(": ").Add(t.KnownText);
+                    row.LastText = b.Text(row.LastText);
+                }
+                else
+                {
+                    row.LastText = "SIN PARTES";
+                }
+
+                b.Begin().Add("POSICIÓN CONOCIDA: ");
+                if (!t.KnownPosition) b.Add("DESCONOCIDA");
                 else
                 {
                     RouteEdgeState e = t.KnownRoute.Length > 0 ? network.Edge(t.KnownRoute) : null;
-                    where = e != null ? e.Definition.Name : "EN " + TransitRadio.NearestNode(state.Catalog, new Logistics.Map.MapPoint(t.KnownX, t.KnownY));
+                    if (e != null) b.Add(e.Definition.Name);
+                    else b.Add("EN ").Add(TransitRadio.NearestNode(state.Catalog, new Logistics.Map.MapPoint(t.KnownX, t.KnownY)));
                 }
 
-                row.KnownText = "POSICIÓN CONOCIDA: " + where + (t.KnownStatus.Length > 0 ? " (" + t.KnownStatus + ")" : string.Empty)
-                    + (t.Destination.Length > 0 ? " · DESTINO " + t.Destination : string.Empty);
+                if (t.KnownStatus.Length > 0) b.Add(" (").Add(t.KnownStatus).Add(')');
+                if (t.Destination.Length > 0) b.Add(" · DESTINO ").Add(t.Destination);
+                row.KnownText = b.Text(row.KnownText);
                 long late = t.EtaReported >= 0 && t.EtaPlanned >= 0 ? t.EtaReported - t.EtaPlanned : 0;
                 row.Delayed = late >= TransitRadioState.DelayMinutes;
-                row.EtaText = t.KnownEta >= 0
-                    ? "LLEGADA " + TransitRadio.Clock(context, t.KnownEta) + (late > 0 ? " · +" + late + " MIN SOBRE LO PREVISTO" : string.Empty)
-                    : string.Empty;
+                if (t.KnownEta >= 0)
+                {
+                    TransitRadio.AddClock(b.Begin().Add("LLEGADA "), context, t.KnownEta);
+                    if (late > 0) b.Add(" · +").Add(late).Add(" MIN SOBRE LO PREVISTO");
+                    row.EtaText = b.Text(row.EtaText);
+                }
+                else
+                {
+                    row.EtaText = string.Empty;
+                }
+
                 string block = string.Empty;
                 if (t.Requested) block = "PETICIÓN EN CURSO";
                 row.RequestBlock = block;
@@ -287,21 +333,33 @@ namespace Retaguardia.Presentation
             }
         }
 
-        private void BindTraffic(SimulationContext context, TransitRadioState state)
+        private void BindTraffic(SimulationContext context, TransitRadioState state, TextComposer b)
         {
             int n = Math.Min(TrafficLines, state.Traffic.Count);
             while (_traffic.Count < n) _traffic.Add(new TransitTrafficRow());
             while (_traffic.Count > n) _traffic.RemoveAt(_traffic.Count - 1);
-            for (int i = 0; i < n; i++)
+
+            // De abajo arriba (0.0.96): el tráfico nuevo entra por arriba y empuja las líneas hacia abajo, así que la línea
+            // que ocupa una fila estaba antes en esa fila o en una de encima, que todavía no se ha reescrito; si dice lo mismo,
+            // conserva su cadena.
+            for (int i = n - 1; i >= 0; i--)
             {
                 TransitMessage m = state.Traffic[state.Traffic.Count - 1 - i];
                 TransitTrafficRow row = _traffic[i];
+                AddTrafficLine(b.Begin(), context, m);
+                string text = null;
+                for (int j = i; j >= 0 && text == null; j--)
+                {
+                    TransitTrafficRow was = _traffic[j];
+                    if (was.Number == m.Number && b.Matches(was.Text)) text = was.Text;
+                }
+
                 row.Number = m.Number;
                 row.Precedence = m.Precedence;
                 row.Outbound = m.Outbound;
                 row.Deferred = m.Deferred;
                 row.Kind = m.Kind;
-                row.Text = TrafficLine(context, m);
+                row.Text = text ?? b.ToString();
             }
         }
 
@@ -317,13 +375,24 @@ namespace Retaguardia.Presentation
             return sb.ToString();
         }
 
-        private void BindRelays(SimulationContext context, TransitRadioState state, RouteNetworkState network, double range)
+        /// <summary>El mismo texto que <see cref="TrafficLine"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddTrafficLine(TextComposer into, SimulationContext context, TransitMessage m)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            TransitRadio.AddClock(into, context, m.Delivered >= 0 ? m.Delivered : m.Created).Add(m.Outbound ? " → " : " ← ").Add(m.Unit).Add(" · ").Add(TransitReportKinds.Label(m.Kind));
+            if (m.Precedence >= Precedence.Immediate) into.Add(" (INMEDIATO)");
+            else if (m.Precedence == Precedence.Priority) into.Add(" (PRIORITARIO)");
+            into.Add(": ").Add(m.Text);
+            if (m.Deferred) TransitRadio.AddClock(into.Add(" [REDACTADO A LAS "), context, m.Created).Add(']');
+            return into;
+        }
+
+        private void BindRelays(SimulationContext context, TransitRadioState state, TextComposer b)
         {
             EconomyState economy;
             context.Services.TryGet(out economy);
             IUnlockQuery unlocks;
             context.Services.TryGet(out unlocks);
-            UpdateGains(state, network, range);
             int count = 0;
             for (int i = 0; i < state.Sites.Count; i++) if (state.Sites[i].Definition.Relay) count++;
             while (_relays.Count < count) _relays.Add(new TransitRelayRow());
@@ -343,38 +412,41 @@ namespace Retaguardia.Presentation
                 string work = s.Work == RelayWork.Install ? "INSTALACIÓN" : "REPARACIÓN";
                 if (s.Work != RelayWork.None)
                 {
-                    row.StateText = (s.Queue > 0 && !First(state, s) ? work + " EN COLA" : work + " EN CURSO") + " · RESTAN " + RouteNetworkSystem.Hours(Math.Max(0, s.WorkLeft) * 60)
-                        + (s.Down ? " · FUERA DE SERVICIO" : string.Empty);
+                    RouteNetworkSystem.AddHours(b.Begin().Add(work).Add(s.Queue > 0 && !First(state, s) ? " EN COLA" : " EN CURSO").Add(" · RESTAN "), Math.Max(0, s.WorkLeft) * 60);
+                    if (s.Down) b.Add(" · FUERA DE SERVICIO");
+                    row.StateText = b.Text(row.StateText);
                 }
-                else if (s.Installed) row.StateText = "EN SERVICIO" + (s.Outages > 0 ? " · " + s.Outages + (s.Outages == 1 ? " CAÍDA" : " CAÍDAS") : string.Empty);
-                else row.StateText = "SIN INSTALAR";
-
-                List<RouteEdgeState> covered = TransitRadio.Covered(network, s.Definition, range);
-                var names = new StringBuilder();
-                for (int j = 0; j < covered.Count && j < 3; j++)
+                else if (s.Installed)
                 {
-                    if (j > 0) names.Append(", ");
-                    names.Append(covered[j].Definition.Name);
+                    b.Begin().Add("EN SERVICIO");
+                    if (s.Outages > 0) b.Add(" · ").Add(s.Outages).Add(s.Outages == 1 ? " CAÍDA" : " CAÍDAS");
+                    row.StateText = b.Text(row.StateText);
+                }
+                else
+                {
+                    row.StateText = "SIN INSTALAR";
                 }
 
-                if (covered.Count > 3) names.Append(" Y ").Append(covered.Count - 3).Append(covered.Count - 3 == 1 ? " RUTA MÁS" : " RUTAS MÁS");
-                row.RangeText = "ALCANCE " + TransitRadio.Km(TransitRadio.Range(s.Definition, range, null)) + " KM" + (names.Length > 0 ? " · CUBRE " + names : string.Empty);
-                row.CostText = economy != null ? s.Definition.Cost.Describe(economy.Catalog) : string.Empty;
+                string rangeText;
+                _rangeText.TryGetValue(s.Definition.Id, out rangeText);
+                row.RangeText = rangeText ?? string.Empty;
+                row.CostText = economy != null ? s.Definition.Cost.AddDescribe(b.Begin(), economy.Catalog).Text(row.CostText) : string.Empty;
                 double with, gain;
                 _with.TryGetValue(s.Definition.Id, out with);
                 _gain.TryGetValue(s.Definition.Id, out gain);
                 row.Gain = gain;
-                row.GainText = (s.Operational ? "COBERTURA QUE APORTA +" + TransitRadio.Percent(gain) : "COBERTURA CON EL REPETIDOR " + TransitRadio.Percent(with) + " (+" + TransitRadio.Percent(gain) + ")")
-                    + " · INSTALACIÓN " + RouteNetworkSystem.Hours(s.Definition.InstallHours * 60) + " · REPARACIÓN " + RouteNetworkSystem.Hours(s.Definition.RepairHours * 60);
+                if (s.Operational) TransitRadio.AddPercent(b.Begin().Add("COBERTURA QUE APORTA +"), gain);
+                else TransitRadio.AddPercent(TransitRadio.AddPercent(b.Begin().Add("COBERTURA CON EL REPETIDOR "), with).Add(" (+"), gain).Add(')');
+                RouteNetworkSystem.AddHours(RouteNetworkSystem.AddHours(b.Add(" · INSTALACIÓN "), s.Definition.InstallHours * 60).Add(" · REPARACIÓN "), s.Definition.RepairHours * 60);
+                row.GainText = b.Text(row.GainText);
 
-                string block = string.Empty;
-                if (s.Installed) block = "INSTALADO";
-                else if (s.Work != RelayWork.None) block = "EN LA COLA DE TRABAJOS";
-                else if (s.Definition.Unlock.Length > 0 && (unlocks == null || !unlocks.IsUnlocked(s.Definition.Unlock))) block = "EXIGE AUTORIZACIÓN";
-                else if (economy == null) block = "SIN ECONOMÍA";
-                else if (!economy.Base.CanAfford(s.Definition.Cost)) block = "FALTAN " + BuildDepotCommand.Missing(economy, s.Definition.Cost);
-                row.InstallBlock = block;
-                row.CanInstall = block.Length == 0;
+                if (s.Installed) row.InstallBlock = "INSTALADO";
+                else if (s.Work != RelayWork.None) row.InstallBlock = "EN LA COLA DE TRABAJOS";
+                else if (s.Definition.Unlock.Length > 0 && (unlocks == null || !unlocks.IsUnlocked(s.Definition.Unlock))) row.InstallBlock = "EXIGE AUTORIZACIÓN";
+                else if (economy == null) row.InstallBlock = "SIN ECONOMÍA";
+                else if (!economy.Base.CanAfford(s.Definition.Cost)) row.InstallBlock = BuildDepotCommand.AddMissing(b.Begin().Add("FALTAN "), economy, s.Definition.Cost).Text(row.InstallBlock);
+                else row.InstallBlock = string.Empty;
+                row.CanInstall = row.InstallBlock.Length == 0;
             }
         }
 
@@ -389,15 +461,14 @@ namespace Retaguardia.Presentation
             return true;
         }
 
-        /// <summary>Cobertura con cada repetidor (sin él si está instalado): se recalcula solo si cambia la red.</summary>
+        /// <summary>
+        /// Cobertura con cada repetidor (sin él si está instalado), huecos de cobertura y alcance de cada repetidor: se
+        /// recalculan solo si cambia la red. Desde la 0.0.96 la red se compara sin componer una cadena de clave, y los huecos y
+        /// el alcance, que solo dependen de ella, dejan de calcularse en cada recomposición.
+        /// </summary>
         private void UpdateGains(TransitRadioState state, RouteNetworkState network, double range)
         {
-            var key = new StringBuilder(range.ToString("R", CultureInfo.InvariantCulture));
-            for (int i = 0; i < state.Sites.Count; i++) key.Append(state.Sites[i].Operational ? '1' : '0');
-            for (int i = 0; i < network.Edges.Count; i++) key.Append(network.Edges[i].Opened ? '1' : '0');
-            string k = key.ToString();
-            if (k == _gainKey) return;
-            _gainKey = k;
+            if (!NetworkChanged(state, network, range)) return;
             _gain.Clear();
             _with.Clear();
             double current = TransitRadio.NetworkCoverage(network, state.Sites, range);
@@ -417,10 +488,44 @@ namespace Retaguardia.Presentation
                     _with[s.Definition.Id] = with;
                     _gain[s.Definition.Id] = Math.Max(0, with - current);
                 }
+
+                List<RouteEdgeState> covered = TransitRadio.Covered(network, s.Definition, range);
+                var names = new StringBuilder();
+                for (int j = 0; j < covered.Count && j < 3; j++)
+                {
+                    if (j > 0) names.Append(", ");
+                    names.Append(covered[j].Definition.Name);
+                }
+
+                if (covered.Count > 3) names.Append(" Y ").Append(covered.Count - 3).Append(covered.Count - 3 == 1 ? " RUTA MÁS" : " RUTAS MÁS");
+                string text = "ALCANCE " + TransitRadio.Km(TransitRadio.Range(s.Definition, range, null)) + " KM" + (names.Length > 0 ? " · CUBRE " + names : string.Empty);
+                string was;
+                if (!_rangeText.TryGetValue(s.Definition.Id, out was) || was != text) _rangeText[s.Definition.Id] = text;
             }
+
+            // Lo que dice lo mismo conserva su cadena también cuando cambia la red.
+            string gaps = TransitRadio.GapsText(TransitRadio.Gaps(network, state.Sites, range), 4);
+            if (gaps != _gapsText) _gapsText = gaps;
         }
 
-        private static string Minutes(double minutes) => Math.Round(Math.Max(0, minutes)).ToString("0", CultureInfo.InvariantCulture) + " MIN";
+        /// <summary>El alcance o qué emplazamientos y rutas están en servicio han cambiado desde la última vez.</summary>
+        private bool NetworkChanged(TransitRadioState state, RouteNetworkState network, double range)
+        {
+            long bits = BitConverter.DoubleToInt64Bits(range);
+            bool changed = !_gainSet || bits != _gainRange || _gainSites.Length != state.Sites.Count || _gainEdges.Length != network.Edges.Count;
+            for (int i = 0; i < state.Sites.Count && !changed; i++) changed = _gainSites[i] != state.Sites[i].Operational;
+            for (int i = 0; i < network.Edges.Count && !changed; i++) changed = _gainEdges[i] != network.Edges[i].Opened;
+            if (!changed) return false;
+            _gainSet = true;
+            _gainRange = bits;
+            if (_gainSites.Length != state.Sites.Count) _gainSites = new bool[state.Sites.Count];
+            if (_gainEdges.Length != network.Edges.Count) _gainEdges = new bool[network.Edges.Count];
+            for (int i = 0; i < state.Sites.Count; i++) _gainSites[i] = state.Sites[i].Operational;
+            for (int i = 0; i < network.Edges.Count; i++) _gainEdges[i] = network.Edges[i].Opened;
+            return true;
+        }
+
+        private static TextComposer AddMinutes(TextComposer into, double minutes) => into.Add(Math.Round(Math.Max(0, minutes)), "0").Add(" MIN");
 
         /// <summary>PEDIR POSICIÓN a la unidad de la fila.</summary>
         public static RequestPositionCommand Request(GameManager game, TransitUnitRow row)

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
@@ -115,6 +116,12 @@ namespace Retaguardia.Logistics.Routes
 
         /// <summary>Avance del despeje [0, 1].</summary>
         public double ClearFraction => ClearTotal <= 0 ? 0 : Math.Max(0, Math.Min(1, 1 - ClearMinutes / ClearTotal));
+
+        /// <summary>
+        /// Rótulo de sus avistamientos en el plano, "AVISTAMIENTO EN NACIONAL NORTE (BC–DIN)" (0.0.96): no cambia, se crea con
+        /// el primero y lo comparten todos. No se guarda.
+        /// </summary>
+        internal string SightingText;
     }
 
     /// <summary>Enlace terrestre de un puesto avanzado con Base Central.</summary>
@@ -235,6 +242,26 @@ namespace Retaguardia.Logistics.Routes
         private readonly Dictionary<string, RouteEdgeState> _byId = new Dictionary<string, RouteEdgeState>(StringComparer.Ordinal);
         private readonly List<RouteEdgeState>[] _adjacency;
 
+        /// <summary>
+        /// Búferes de búsqueda del planificador, con un elemento por nodo del catálogo (0.0.96).
+        /// El aislamiento de los puestos y los itinerarios de las órdenes permanentes se
+        /// recalculan en cada cambio de la red, y cada cálculo creaba sus propias tablas.
+        /// <see cref="RoutePlanner.Connected(RouteNetworkState, RouteNodeDefinition, RouteNodeDefinition, RouteVariant, RouteEdgeState)"/>
+        /// usa los visitados y la cola; <see cref="RoutePlanner.Plan(RouteNetworkState, RouteNodeDefinition, RouteNodeDefinition, double, RouteCriterion, RouteVariant)"/>,
+        /// los visitados, el coste y el tramo de llegada. Ninguno de los dos llama al otro, y cada
+        /// uno los prepara al empezar. <see cref="RoutePlanner.Legs"/> deja además en
+        /// <see cref="SearchLegs"/> los tramos del camino, del origen al destino.
+        /// </summary>
+        internal readonly bool[] SearchSeen;
+
+        internal readonly RouteNodeDefinition[] SearchQueue;
+
+        internal readonly double[] SearchCost;
+
+        internal readonly RouteEdgeState[] SearchVia;
+
+        internal readonly RouteEdgeState[] SearchLegs;
+
         public RouteNetworkState(GameCatalog catalog)
         {
             if (catalog == null) throw new ArgumentNullException(nameof(catalog));
@@ -248,6 +275,11 @@ namespace Retaguardia.Logistics.Routes
             }
 
             _adjacency = new List<RouteEdgeState>[catalog.RouteNodes.Count];
+            SearchSeen = new bool[catalog.RouteNodes.Count];
+            SearchQueue = new RouteNodeDefinition[catalog.RouteNodes.Count];
+            SearchCost = new double[catalog.RouteNodes.Count];
+            SearchVia = new RouteEdgeState[catalog.RouteNodes.Count];
+            SearchLegs = new RouteEdgeState[catalog.RouteNodes.Count];
             for (int i = 0; i < _adjacency.Length; i++) _adjacency[i] = new List<RouteEdgeState>();
             foreach (RouteEdgeState e in _edges)
             {
@@ -457,6 +489,12 @@ namespace Retaguardia.Logistics.Routes
         }
 
         internal void Touch() => Revision++;
+
+        // Búfer de los partes y rótulos de las incidencias en ruta (0.0.96).
+        private TextComposer _draft;
+
+        /// <summary>El búfer vacío en que <see cref="RouteIncidents"/> compone cada parte y cada rótulo (0.0.96).</summary>
+        internal TextComposer Draft() => (_draft ??= new TextComposer(160)).Begin();
 
         public string SaveKey => "log.routes";
 

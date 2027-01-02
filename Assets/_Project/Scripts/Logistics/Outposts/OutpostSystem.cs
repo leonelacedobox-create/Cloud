@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -315,6 +316,26 @@ namespace Retaguardia.Logistics.Outposts
         public static string Amount(GameCatalog catalog, OutpostUpkeepLine line, double amount)
             => ConvoyPlanner.AmountText(catalog, line.Item, line.Discrete ? Math.Floor(amount + 1e-9) : amount);
 
+        /// <summary>El mismo texto que <see cref="DailyText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddDailyText(TextComposer into, GameCatalog catalog, Outpost o, double factor)
+        {
+            bool first = true;
+            for (int k = 0; k < o.Lines.Count; k++)
+            {
+                double rate = o.RateOf(o.Lines[k], factor);
+                if (o.Lines[k].CombatOnly && rate <= 1e-9) continue;
+                if (!first) into.Add(" · ");
+                AddAmount(into, catalog, o.Lines[k], rate);
+                first = false;
+            }
+
+            return into;
+        }
+
+        /// <summary>El mismo texto que <see cref="Amount"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddAmount(TextComposer into, GameCatalog catalog, OutpostUpkeepLine line, double amount)
+            => ConvoyPlanner.AddAmountText(into, catalog, line.Item, line.Discrete ? Math.Floor(amount + 1e-9) : amount);
+
         /// <summary>"2.5 DÍAS", "1 DÍA", "MÁS DE 99 DÍAS".</summary>
         public static string Days(double days)
         {
@@ -322,6 +343,17 @@ namespace Retaguardia.Logistics.Outposts
             double d = Math.Max(0, days);
             string text = d.ToString(d < 10 ? "0.#" : "0", CultureInfo.InvariantCulture);
             return text + (text == "1" ? " DÍA" : " DÍAS");
+        }
+
+        /// <summary>El mismo texto que <see cref="Days"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddDays(TextComposer into, double days)
+        {
+            if (double.IsInfinity(days) || days > 99) return into.Add("MÁS DE 99 DÍAS");
+            double d = Math.Max(0, days);
+            int start = into.Length;
+            into.Add(d, d < 10 ? "0.#" : "0");
+            bool one = into.Length == start + 1 && into[start] == '1';
+            return into.Add(one ? " DÍA" : " DÍAS");
         }
 
         private static string Count(double n) => Math.Max(0, n).ToString("0", CultureInfo.InvariantCulture);

@@ -1,9 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
 using Retaguardia.Core;
 using Retaguardia.Core.Timing;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Logistics;
 using Retaguardia.Logistics.Routes;
@@ -144,8 +143,16 @@ namespace Retaguardia.Presentation
         private readonly List<RouteNodeView> _nodes = new List<RouteNodeView>();
         private readonly List<RouteEdgeView> _edges = new List<RouteEdgeView>();
         private readonly List<SectorRouteRow> _sectors = new List<SectorRouteRow>();
+        private readonly RefreshGate _gate = new RefreshGate();
+        private readonly TextComposer _text = new TextComposer();
+        private readonly HashSet<RouteEdgeState> _onRoute = new HashSet<RouteEdgeState>();
+        private readonly List<RouteNodeDefinition> _planNodes = new List<RouteNodeDefinition>();
+        private readonly List<RouteEdgeState> _planLegs = new List<RouteEdgeState>();
 
         public bool Visible { get; private set; }
+
+        /// <summary>Veces que ha recompuesto (0.0.96): la puerta decide cuándo; los textos que no cambian conservan su cadena.</summary>
+        public int Compositions { get; private set; }
 
         /// <summary>"15 ABIERTAS · 1 DEGRADADA · 1 BLOQUEADA · NOCHE: RIESGO ×1.7".</summary>
         public string StatusText { get; private set; } = string.Empty;
@@ -182,39 +189,51 @@ namespace Retaguardia.Presentation
             if (game == null || !game.Context.Services.TryGet(out state) || !state.HasNetwork)
             {
                 Visible = false;
+                _gate.Reset();
                 return;
             }
 
             Visible = RouteNetworkSystem.IsUnlocked(game.Context);
-            if (!Visible) return;
+            if (!Visible)
+            {
+                _gate.Reset();
+                return;
+            }
+
+            // Puerta de refresco (0.0.96): la firma común de la logística.
+            _gate.Begin(game);
+            LogisticsSignature.Add(_gate, game.Context);
+            if (!_gate.End()) return;
+            using RefreshGate.Reading reads = _gate.Record();
+            Compositions++;
             Criterion = state.Criterion;
             double speed = RouteNetworkSystem.ReferenceSpeed(state);
             VehicleDefinition reference = RoutePlanner.ReferenceVehicle(state.Catalog.Vehicles);
             BindNodes(state);
-            var onRoute = new HashSet<RouteEdgeState>();
-            BindSectors(state, speed, onRoute);
-            BindEdges(state, onRoute);
+            _onRoute.Clear();
+            BindSectors(state, speed, _onRoute);
+            BindEdges(state, _onRoute);
 
+            // Textos compuestos (0.0.96): los mismos que antes, y la misma cadena si no cambian.
             int blocked = state.Count(RouteStatus.Blocked);
             int isolated = state.IsolatedCount;
             Alert = blocked > 0 || isolated > 0;
-            var sb = new StringBuilder();
-            sb.Append(state.Count(RouteStatus.Open)).Append(" ABIERTAS · ").Append(state.Count(RouteStatus.Degraded)).Append(" DEGRADADAS · ")
-                .Append(blocked).Append(" BLOQUEADAS");
+            _text.Begin().Add(state.Count(RouteStatus.Open)).Add(" ABIERTAS · ").Add(state.Count(RouteStatus.Degraded)).Add(" DEGRADADAS · ")
+                .Add(blocked).Add(" BLOQUEADAS");
             int closed = state.ClosedCount;
-            if (closed > 0) sb.Append(" · ").Append(closed).Append(" CERRADAS POR EL MANDO");
+            if (closed > 0) _text.Add(" · ").Add(closed).Add(" CERRADAS POR EL MANDO");
             int unopened = state.UnopenedCount;
-            if (unopened > 0) sb.Append(" · ").Append(unopened).Append(unopened == 1 ? " VÍA SECUNDARIA SIN ABRIR" : " VÍAS SECUNDARIAS SIN ABRIR");
-            if (isolated > 0) sb.Append(" · ").Append(isolated).Append(" SECTOR(ES) SIN RUTA");
-            sb.Append(" · ").Append(state.Phase.ToLabel()).Append(": RIESGO ×")
-                .Append(RouteNetworkState.PhaseRisk(state.Phase).ToString("0.0#", CultureInfo.InvariantCulture));
-            StatusText = sb.ToString();
-            ReferenceText = (reference != null ? "TIEMPOS PARA " + reference.Name + " (" + F0(reference.SpeedKmh) + " KM/H)" : "TIEMPOS PARA 50 KM/H")
-                + " · CRITERIO " + RoutePlanner.Label(state.Criterion);
-            EngineersText = EngineersOf(state);
-            SummaryText = "EN CAMPAÑA: " + state.TotalBlocks + " BLOQUEOS · " + state.TotalCleared + " DESPEJES · " + state.TotalDamage + " DAÑOS EN FIRME · "
-                + state.TotalSightings + " AVISTAMIENTOS";
-            Signature = SignatureOf();
+            if (unopened > 0) _text.Add(" · ").Add(unopened).Add(unopened == 1 ? " VÍA SECUNDARIA SIN ABRIR" : " VÍAS SECUNDARIAS SIN ABRIR");
+            if (isolated > 0) _text.Add(" · ").Add(isolated).Add(" SECTOR(ES) SIN RUTA");
+            StatusText = _text.Add(" · ").Add(state.Phase.ToLabel()).Add(": RIESGO ×").Add(RouteNetworkState.PhaseRisk(state.Phase), "0.0#").Text(StatusText);
+            _text.Begin();
+            if (reference != null) _text.Add("TIEMPOS PARA ").Add(reference.Name).Add(" (").Add(reference.SpeedKmh, "0").Add(" KM/H)");
+            else _text.Add("TIEMPOS PARA 50 KM/H");
+            ReferenceText = _text.Add(" · CRITERIO ").Add(RoutePlanner.Label(state.Criterion)).Text(ReferenceText);
+            EngineersText = AddEngineers(_text.Begin(), state).Text(EngineersText);
+            SummaryText = _text.Begin().Add("EN CAMPAÑA: ").Add(state.TotalBlocks).Add(" BLOQUEOS · ").Add(state.TotalCleared).Add(" DESPEJES · ")
+                .Add(state.TotalDamage).Add(" DAÑOS EN FIRME · ").Add(state.TotalSightings).Add(" AVISTAMIENTOS").Text(SummaryText);
+            Signature = AddSignature(_text.Begin()).Text(Signature);
         }
 
         private void BindNodes(RouteNetworkState state)
@@ -250,7 +269,9 @@ namespace Retaguardia.Presentation
                 v.Y = (maxY - d.Y) / spanY;
                 OutpostLink link = d.Kind == RouteNodeKind.Outpost ? state.Outpost(d) : null;
                 v.Isolated = link != null && link.Isolated;
-                v.Hint = d.Name + (string.IsNullOrEmpty(d.Description) ? string.Empty : ": " + d.Description.ToUpperInvariant());
+                _text.Begin().Add(d.Name);
+                if (!string.IsNullOrEmpty(d.Description)) _text.Add(": ").AddUpperInvariant(d.Description);
+                v.Hint = _text.Text(v.Hint);
             }
         }
 
@@ -271,9 +292,10 @@ namespace Retaguardia.Presentation
                 row.NodeId = node.Id;
                 row.Callsign = node.Callsign;
                 row.Name = node.Sector != null ? node.Sector.Name : node.Name;
-                RoutePlan plan = RoutePlanner.Plan(state, state.Base, node, speed);
-                row.Isolated = !plan.Reachable;
-                if (!plan.Reachable)
+                // El itinerario de RoutePlanner.Plan, sin crear el plan (0.0.96).
+                bool reachable = RoutePlanner.PlanInto(state, state.Base, node, speed, state.Criterion, _planNodes, _planLegs, out double km, out double hours, out double risk);
+                row.Isolated = !reachable;
+                if (!reachable)
                 {
                     row.Path = "SIN RUTA";
                     row.Text = "SIN RUTA TERRESTRE DESDE BASE CENTRAL";
@@ -284,16 +306,26 @@ namespace Retaguardia.Presentation
                     continue;
                 }
 
-                for (int k = 0; k < plan.Legs.Count; k++) onRoute.Add(plan.Legs[k]);
-                row.Path = plan.Path;
-                row.Risk = plan.Risk;
-                row.Band = plan.Risk >= PathHigh ? RiskBand.High : plan.Risk >= PathMedium ? RiskBand.Medium : RiskBand.Low;
-                double minimum = node.Sector != null ? node.Sector.DistanceKm : plan.DistanceKm;
-                row.Detour = plan.DistanceKm > minimum + 0.5;
-                bool shortcut = plan.DistanceKm < minimum - 0.5;
-                row.Text = RouteNetworkSystem.Km(plan.DistanceKm) + " · " + RouteNetworkSystem.Hours(plan.Hours * 60) + " · RIESGO " + RouteNetworkSystem.Percent(plan.Risk)
-                    + (row.Detour ? " · DESVÍO +" + RouteNetworkSystem.Km(plan.DistanceKm - minimum) : string.Empty)
-                    + (shortcut ? " · ATAJO POR VÍA SECUNDARIA −" + RouteNetworkSystem.Km(minimum - plan.DistanceKm) : string.Empty);
+                for (int k = 0; k < _planLegs.Count; k++) onRoute.Add(_planLegs[k]);
+                _text.Begin();
+                for (int k = 0; k < _planNodes.Count; k++)
+                {
+                    if (k > 0) _text.Add(" › ");
+                    _text.Add(_planNodes[k].Callsign);
+                }
+
+                row.Path = _text.Text(row.Path);
+                row.Risk = risk;
+                row.Band = risk >= PathHigh ? RiskBand.High : risk >= PathMedium ? RiskBand.Medium : RiskBand.Low;
+                double minimum = node.Sector != null ? node.Sector.DistanceKm : km;
+                row.Detour = km > minimum + 0.5;
+                bool shortcut = km < minimum - 0.5;
+                RouteNetworkSystem.AddKm(_text.Begin(), km).Add(" · ");
+                RouteNetworkSystem.AddHours(_text, hours * 60).Add(" · RIESGO ");
+                RouteNetworkSystem.AddPercent(_text, risk);
+                if (row.Detour) RouteNetworkSystem.AddKm(_text.Add(" · DESVÍO +"), km - minimum);
+                if (shortcut) RouteNetworkSystem.AddKm(_text.Add(" · ATAJO POR VÍA SECUNDARIA −"), minimum - km);
+                row.Text = _text.Text(row.Text);
             }
         }
 
@@ -313,11 +345,13 @@ namespace Retaguardia.Presentation
                 RouteEdgeView v = _edges[i];
                 v.Id = d.Id;
                 v.Name = d.Name;
-                v.Ends = d.From.Callsign + "–" + d.To.Callsign;
+                v.Ends = _text.Begin().Add(d.From.Callsign).Add('–').Add(d.To.Callsign).Text(v.Ends);
                 v.From = d.From.Index;
                 v.To = d.To.Index;
-                v.RoadText = RoadClasses.Label(e.Road) + " · " + RouteNetworkSystem.Km(d.DistanceKm) + (e.Road != d.Road ? " · AFIRMADA" : string.Empty)
-                    + (e.Fortification < 1 - 1e-9 ? " · PUESTOS DE CONTROL" : string.Empty);
+                RouteNetworkSystem.AddKm(_text.Begin().Add(RoadClasses.Label(e.Road)).Add(" · "), d.DistanceKm);
+                if (e.Road != d.Road) _text.Add(" · AFIRMADA");
+                if (e.Fortification < 1 - 1e-9) _text.Add(" · PUESTOS DE CONTROL");
+                v.RoadText = _text.Text(v.RoadText);
                 v.Unopened = !e.Opened;
                 v.Secondary = d.Secondary;
                 v.Closed = e.Closed;
@@ -329,38 +363,38 @@ namespace Retaguardia.Presentation
                 v.Hostile = e.Activity + 1e-9 >= RouteNetworkState.ActivityAlert;
                 v.Risk = state.Risk(e);
                 v.Band = !e.Passable ? RiskBand.Cut : v.Risk >= EdgeHigh ? RiskBand.High : v.Risk >= EdgeMedium ? RiskBand.Medium : RiskBand.Low;
-                v.StatusText = StatusOf(e);
-                v.RiskText = "RIESGO " + RouteNetworkSystem.Percent(v.Risk)
-                    + (e.Activity >= 0.05 ? " · ACTIVIDAD HOSTIL " + F0(e.Activity * 100) + " %" : string.Empty);
+                v.StatusText = AddStatusOf(_text.Begin(), e).Text(v.StatusText);
+                RouteNetworkSystem.AddPercent(_text.Begin().Add("RIESGO "), v.Risk);
+                if (e.Activity >= 0.05) _text.Add(" · ACTIVIDAD HOSTIL ").Add(e.Activity * 100, "0").Add(" %");
+                v.RiskText = _text.Text(v.RiskText);
             }
         }
 
         /// <summary>Situación de una ruta en una línea.</summary>
-        public static string StatusOf(RouteEdgeState e)
+        public static string StatusOf(RouteEdgeState e) => AddStatusOf(new TextComposer(), e).ToString();
+
+        /// <summary>El mismo texto que <see cref="StatusOf"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddStatusOf(TextComposer into, RouteEdgeState e)
         {
-            if (!e.Opened) return "VÍA SECUNDARIA SIN ABRIR: PENDIENTE DE OBRA DE APERTURA";
-            string physical;
+            if (!e.Opened) return into.Add("VÍA SECUNDARIA SIN ABRIR: PENDIENTE DE OBRA DE APERTURA");
+            if (e.Closed) into.Add("CERRADA POR EL MANDO · ");
             switch (e.Status)
             {
                 case RouteStatus.Degraded:
-                    physical = "FIRME DAÑADO: " + RouteNetworkState.DamageCauses[e.Cause] + " · REPARACIÓN " + RouteNetworkSystem.Hours(e.RepairMinutes);
-                    break;
+                    return RouteNetworkSystem.AddHours(into.Add("FIRME DAÑADO: ").Add(RouteNetworkState.DamageCauses[e.Cause]).Add(" · REPARACIÓN "), e.RepairMinutes);
                 case RouteStatus.Blocked:
-                    physical = "BLOQUEADA: " + RouteNetworkState.BlockCauses[e.Cause] + " · DESPEJE " + F0(e.ClearFraction * 100) + " % · RESTAN "
-                        + RouteNetworkSystem.Hours(e.ClearMinutes) + (e.Clearing ? " (ZAPADORES TRABAJANDO)" : " (EN ESPERA DE ZAPADORES)");
-                    break;
+                    into.Add("BLOQUEADA: ").Add(RouteNetworkState.BlockCauses[e.Cause]).Add(" · DESPEJE ").Add(e.ClearFraction * 100, "0").Add(" % · RESTAN ");
+                    return RouteNetworkSystem.AddHours(into, e.ClearMinutes).Add(e.Clearing ? " (ZAPADORES TRABAJANDO)" : " (EN ESPERA DE ZAPADORES)");
                 default:
-                    physical = "ABIERTA";
-                    break;
+                    return into.Add("ABIERTA");
             }
-
-            return e.Closed ? "CERRADA POR EL MANDO · " + physical : physical;
         }
 
-        private static string EngineersOf(RouteNetworkState state)
+        /// <summary>Zapadores y lo que despejan (0.0.96: compuesto, el mismo texto que antes).</summary>
+        private static TextComposer AddEngineers(TextComposer into, RouteNetworkState state)
         {
-            string head = "ZAPADORES (" + state.Engineers + (state.Engineers == 1 ? " SECCIÓN" : " SECCIONES") + "): ";
-            var working = new StringBuilder();
+            into.Add("ZAPADORES (").Add(state.Engineers).Add(state.Engineers == 1 ? " SECCIÓN" : " SECCIONES").Add("): ");
+            bool working = false;
             int waiting = 0;
             for (int i = 0; i < state.Edges.Count; i++)
             {
@@ -372,36 +406,40 @@ namespace Retaguardia.Presentation
                     continue;
                 }
 
-                if (working.Length > 0) working.Append(" · ");
-                working.Append("DESPEJANDO ").Append(RouteNetworkSystem.Label(e)).Append(' ').Append(F0(e.ClearFraction * 100)).Append(" %, RESTAN ")
-                    .Append(RouteNetworkSystem.Hours(e.ClearMinutes));
-                if (state.ClearingPriority == e) working.Append(" (PRIORIDAD DEL MANDO)");
+                if (working) into.Add(" · ");
+                working = true;
+                RouteNetworkSystem.AddLabel(into.Add("DESPEJANDO "), e.Definition).Add(' ').Add(e.ClearFraction * 100, "0").Add(" %, RESTAN ");
+                RouteNetworkSystem.AddHours(into, e.ClearMinutes);
+                if (state.ClearingPriority == e) into.Add(" (PRIORIDAD DEL MANDO)");
             }
 
-            if (working.Length == 0 && waiting == 0) return head + "SIN BLOQUEOS QUE DESPEJAR";
-            if (working.Length == 0) working.Append("SIN TAREA");
-            return head + working + (waiting > 0 ? " · " + waiting + " BLOQUEO(S) EN COLA" : string.Empty);
+            if (!working && waiting == 0) return into.Add("SIN BLOQUEOS QUE DESPEJAR");
+            if (!working) into.Add("SIN TAREA");
+            if (waiting > 0) into.Add(" · ").Add(waiting).Add(" BLOQUEO(S) EN COLA");
+            return into;
         }
 
-        private string SignatureOf()
+        private TextComposer AddSignature(TextComposer into)
         {
-            var sb = new StringBuilder();
             for (int i = 0; i < _edges.Count; i++)
             {
                 RouteEdgeView e = _edges[i];
-                sb.Append((int)e.Band).Append(e.OnRoute ? 'R' : '-').Append(e.Degraded ? 'D' : '-').Append(e.Closed ? 'C' : '-').Append(e.Blocked ? 'B' : '-').Append(e.Unopened ? 'U' : '-');
+                into.Add((int)e.Band).Add(e.OnRoute ? 'R' : '-').Add(e.Degraded ? 'D' : '-').Add(e.Closed ? 'C' : '-').Add(e.Blocked ? 'B' : '-').Add(e.Unopened ? 'U' : '-');
             }
 
-            sb.Append('/');
-            for (int i = 0; i < _nodes.Count; i++) sb.Append(_nodes[i].Isolated ? 'I' : '-');
-            return sb.ToString();
+            into.Add('/');
+            for (int i = 0; i < _nodes.Count; i++) into.Add(_nodes[i].Isolated ? 'I' : '-');
+            return into;
         }
 
         /// <summary>Texto corto para el panel de mando: "RUTAS: 16/17 TRANSITABLES · 1 BLOQUEO · CE SIN RUTA".</summary>
-        public static string DashboardText(GameManager game)
+        public static string DashboardText(GameManager game) => AddDashboardText(new TextComposer(), game).ToString();
+
+        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddDashboardText(TextComposer into, GameManager game)
         {
             RouteNetworkState state;
-            if (game == null || !game.Context.Services.TryGet(out state) || !state.HasNetwork || !RouteNetworkSystem.IsUnlocked(game.Context)) return string.Empty;
+            if (game == null || !game.Context.Services.TryGet(out state) || !state.HasNetwork || !RouteNetworkSystem.IsUnlocked(game.Context)) return into;
             int passable = 0, opened = 0;
             for (int i = 0; i < state.Edges.Count; i++)
             {
@@ -409,17 +447,15 @@ namespace Retaguardia.Presentation
                 if (state.Edges[i].Opened) opened++;
             }
 
-            var sb = new StringBuilder("RUTAS: ");
-            sb.Append(passable).Append('/').Append(opened).Append(" TRANSITABLES");
+            into.Add("RUTAS: ").Add(passable).Add('/').Add(opened).Add(" TRANSITABLES");
             int blocked = state.Count(RouteStatus.Blocked);
-            if (blocked > 0) sb.Append(" · ").Append(blocked).Append(blocked == 1 ? " BLOQUEO" : " BLOQUEOS");
+            if (blocked > 0) into.Add(" · ").Add(blocked).Add(blocked == 1 ? " BLOQUEO" : " BLOQUEOS");
             for (int i = 0; i < state.Outposts.Count; i++)
             {
-                if (state.Outposts[i].Isolated) sb.Append(" · ").Append(state.Outposts[i].Node.Callsign).Append(" SIN RUTA");
+                if (state.Outposts[i].Isolated) into.Add(" · ").Add(state.Outposts[i].Node.Callsign).Add(" SIN RUTA");
             }
 
-            sb.Append(" · CRITERIO ").Append(RoutePlanner.Label(state.Criterion));
-            return sb.ToString();
+            return into.Add(" · CRITERIO ").Add(RoutePlanner.Label(state.Criterion));
         }
 
         public static bool DashboardAlert(GameManager game)
@@ -453,7 +489,5 @@ namespace Retaguardia.Presentation
             game.Enqueue(cmd);
             return cmd;
         }
-
-        private static string F0(double v) => v.ToString("0", CultureInfo.InvariantCulture);
     }
 }

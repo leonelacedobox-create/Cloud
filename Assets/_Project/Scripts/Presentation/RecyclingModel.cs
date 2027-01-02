@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using Retaguardia.Core;
 using Retaguardia.Core.Numerics;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
@@ -38,6 +38,10 @@ namespace Retaguardia.Presentation
     public sealed class RecyclingModel
     {
         private readonly List<SpentRow> _rows = new List<SpentRow>();
+        private readonly RefreshGate _gate = new RefreshGate();
+
+        // Textos (0.0.96): se componen en cada ciclo en este búfer y solo crean la cadena si dicen otra cosa.
+        private readonly TextComposer _t = new TextComposer(160);
 
         public bool Visible { get; private set; }
 
@@ -76,23 +80,32 @@ namespace Retaguardia.Presentation
                 || !game.Context.Services.TryGet(out unlocks) || !unlocks.IsUnlocked(RecyclingState.Unlock))
             {
                 Visible = false;
+                _gate.Reset();
                 return;
             }
 
             Visible = true;
+            // Puerta de refresco (0.0.96): la recogida de vainas avanza en cada ciclo.
+            _gate.Begin(game);
+            _gate.Add(game.CurrentTick);
+            _gate.Add(economy.Base.Revision);
+            _gate.Add(game.Context.Counters.Revision);
+            if (!_gate.End()) return;
             Accepting = state.Accepting;
             Stockpile stock = economy.Base;
             ItemCatalog items = economy.Catalog;
             double factor = game.Context.Modifiers.Factor(StatKeys.RecyclingReturn);
-            NextText = (state.Accepting ? "PRÓXIMA REMESA EN " : "RECEPCIÓN SUSPENDIDA · REMESA RETENIDA EN ")
-                + SetCasingReturnCommand.Minutes(state.NextRemesaIn)
-                + " · RECOGIDA ×" + state.Intensity.ToString("0.00", CultureInfo.InvariantCulture)
-                + (factor > 1 + 1e-9 ? " · ENLACE +" + NumberFormatter.FormatPercent(factor - 1) : string.Empty);
-            SummaryText = "REMESAS " + state.Remesas + " RECIBIDAS · " + state.Withheld + " RETENIDAS · VAINAS "
-                + CasingReturnSystem.Count(state.Received) + " RECIBIDAS · " + CasingReturnSystem.Count(state.Lost) + " PERDIDAS";
+            SetCasingReturnCommand.AddMinutes(_t.Begin().Add(state.Accepting ? "PRÓXIMA REMESA EN " : "RECEPCIÓN SUSPENDIDA · REMESA RETENIDA EN "), state.NextRemesaIn)
+                .Add(" · RECOGIDA ×").Add(state.Intensity, "0.00");
+            if (factor > 1 + 1e-9) NumberFormatter.AddPercent(_t.Add(" · ENLACE +"), factor - 1);
+            NextText = _t.Text(NextText);
+            _t.Begin().Add("REMESAS ").Add(state.Remesas).Add(" RECIBIDAS · ").Add(state.Withheld).Add(" RETENIDAS · VAINAS ");
+            CasingReturnSystem.AddCount(_t, state.Received).Add(" RECIBIDAS · ");
+            SummaryText = CasingReturnSystem.AddCount(_t, state.Lost).Add(" PERDIDAS").Text(SummaryText);
             Core.Stats.CampaignCounters counters = game.Context.Counters;
-            YieldText = "VAINAS RECALIBRADAS " + CasingReturnSystem.Count(counters.Get(ProductionCounters.Reconditioned))
-                + " · LATÓN RECUPERADO " + counters.Get(ProductionCounters.BrassRecovered).ToString("0.0", CultureInfo.InvariantCulture) + " KG";
+            CasingReturnSystem.AddCount(_t.Begin().Add("VAINAS RECALIBRADAS "), counters.Get(ProductionCounters.Reconditioned))
+                .Add(" · LATÓN RECUPERADO ").Add(counters.Get(ProductionCounters.BrassRecovered), "0.0").Add(" KG");
+            YieldText = _t.Text(YieldText);
 
             Facility yard = stock.Layout != null ? stock.Layout.FacilityOf(state.SpentItem(0)) : null;
             double spentMeasure = 0;
@@ -107,9 +120,16 @@ namespace Retaguardia.Presentation
                 if (yard != null) spentMeasure += amount * yard.MeasureOf(item);
                 row.Name = def.Name;
                 row.Fill = stock.FillRatio(item);
-                row.StockText = CasingReturnSystem.Count(amount) + " / " + CasingReturnSystem.Count(ceiling) + " " + def.Abbreviation;
-                row.FlowText = "PRÓXIMA REMESA " + CasingReturnSystem.Count(state.Planned(i, factor))
-                    + (state.Remesas > 0 ? " · ÚLTIMA " + CasingReturnSystem.Count(state.LastReceived(i)) + " (" + CasingReturnSystem.Count(state.LastLost(i)) + " PERDIDAS)" : string.Empty);
+                CasingReturnSystem.AddCount(CasingReturnSystem.AddCount(_t.Begin(), amount).Add(" / "), ceiling).Add(' ').Add(def.Abbreviation);
+                row.StockText = _t.Text(row.StockText);
+                CasingReturnSystem.AddCount(_t.Begin().Add("PRÓXIMA REMESA "), state.Planned(i, factor));
+                if (state.Remesas > 0)
+                {
+                    CasingReturnSystem.AddCount(_t.Add(" · ÚLTIMA "), state.LastReceived(i)).Add(" (");
+                    CasingReturnSystem.AddCount(_t, state.LastLost(i)).Add(" PERDIDAS)");
+                }
+
+                row.FlowText = _t.Text(row.FlowText);
                 row.Alert = state.LastLost(i) > 1e-9 || row.Fill >= 1 - 1e-9;
                 anyLost |= state.LastLost(i) > 1e-9;
                 anyFull |= row.Fill >= 1 - 1e-9;
@@ -121,8 +141,8 @@ namespace Retaguardia.Presentation
             {
                 YardFill = Math.Min(1, yard.Fill);
                 SpentShare = Math.Min(1, spentMeasure / yard.Capacity);
-                YardText = yard.Name + " " + NumberFormatter.FormatPercent(YardFill) + " · VAINAS SERVIDAS "
-                    + NumberFormatter.FormatPercent(SpentShare) + " DE LA CAPACIDAD";
+                NumberFormatter.AddPercent(_t.Begin().Add(yard.Name).Add(' '), YardFill).Add(" · VAINAS SERVIDAS ");
+                YardText = NumberFormatter.AddPercent(_t, SpentShare).Add(" DE LA CAPACIDAD").Text(YardText);
             }
             else
             {

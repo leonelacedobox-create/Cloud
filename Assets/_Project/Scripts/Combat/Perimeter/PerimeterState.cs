@@ -6,6 +6,7 @@ using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 
@@ -1096,5 +1097,8 @@ namespace Retaguardia.Combat.Perimeter
         }
 
         public static string Percent(double fraction) => Math.Round(Math.Max(0, Math.Min(1, fraction)) * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
+
+        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddPercent(TextComposer into, double fraction) => into.Add(Math.Round(Math.Max(0, Math.Min(1, fraction)) * 100), "0").Add(" %");
     }
 }

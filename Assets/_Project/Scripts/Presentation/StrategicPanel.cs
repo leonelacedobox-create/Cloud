@@ -1,11 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Combat.Strategic;
 using Retaguardia.Core;
 using Retaguardia.Core.Modifiers;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 
@@ -86,6 +85,7 @@ namespace Retaguardia.Presentation
         private readonly List<string> _history = new List<string>();
         private readonly double[] _hours = new double[24];
         private readonly double[] _marks = new double[2];
+        private readonly TextComposer _text = new TextComposer(256);
 
         public bool Visible { get; private set; }
 
@@ -155,6 +155,11 @@ namespace Retaguardia.Presentation
 
         internal string Shape() => Visible ? "H" + _bonus.Count + "." + _levels.Count + "." + _front.Count + "." + _history.Count + "." + (OutputText.Length > 0 ? 1 : 0) + (MeasuredText.Length > 0 ? 1 : 0) : "-";
 
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        internal TextComposer AddShape(TextComposer into) => Visible
+            ? into.Add('H').Add(_bonus.Count).Add('.').Add(_levels.Count).Add('.').Add(_front.Count).Add('.').Add(_history.Count).Add('.').Add(OutputText.Length > 0 ? 1 : 0).Add(MeasuredText.Length > 0 ? 1 : 0)
+            : into.Add('-');
+
         internal void Refresh(GameManager game, FrontSector front)
         {
             StrategicState state;
@@ -173,27 +178,33 @@ namespace Retaguardia.Presentation
             SectorId = front.Sector.Id;
             Callsign = front.Callsign;
             bool running = game.State == GameState.Running;
-            BindGrade(state, h);
-            BindBonus(game.Context.Modifiers, state, h);
-            BindOutput(game, state, h);
-            BindExploitation(state, h, running);
+            // 0.0.96: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            TextComposer t = _text;
+            BindGrade(t, state, h);
+            BindBonus(t, game.Context.Modifiers, state, h);
+            BindOutput(t, state, h);
+            BindExploitation(t, state, h, running);
             BindHours(state, h);
-            BindFront(state, front);
-            _history.Clear();
-            for (int i = 0; i < state.History.Count; i++)
+            BindFront(t, state, front);
+            int n = state.History.Count;
+            for (int i = 0; i < n; i++)
             {
                 HoldRecord r = state.History[i];
-                _history.Add(r.When + " · " + r.Sector + " · " + Kind(r.Kind) + " · " + r.Text);
+                t.Begin().Add(r.When).Add(" · ").Add(r.Sector).Add(" · ").Add(Kind(r.Kind)).Add(" · ").Add(r.Text);
+                if (i < _history.Count) _history[i] = t.Text(_history[i]);
+                else _history.Add(t.ToString());
             }
 
-            var totals = new StringBuilder("DESDE EL ENLACE: ", 200);
-            string delivered = state.DeliveredText();
-            totals.Append(delivered.Length > 0 ? delivered : "SIN PRODUCCIÓN ENTREGADA");
-            totals.Append(" · ").Append(state.Saved).Append(state.Saved == 1 ? " VIDA SALVADA" : " VIDAS SALVADAS")
-                .Append(" · ").Append(state.TotalGrades).Append(state.TotalGrades == 1 ? " GRADO ALCANZADO" : " GRADOS ALCANZADOS")
-                .Append(" · ").Append(state.TotalLosses).Append(state.TotalLosses == 1 ? " BONIFICACIÓN PERDIDA POR CAÍDA" : " BONIFICACIONES PERDIDAS POR CAÍDA")
-                .Append(" · ").Append(state.TotalRegains).Append(state.TotalRegains == 1 ? " RECUPERADA" : " RECUPERADAS");
-            TotalsText = totals.ToString();
+            if (_history.Count > n) _history.RemoveRange(n, _history.Count - n);
+            t.Begin().Add("DESDE EL ENLACE: ");
+            int delivered = t.Length;
+            state.AddDeliveredText(t);
+            if (t.Length == delivered) t.Add("SIN PRODUCCIÓN ENTREGADA");
+            t.Add(" · ").Add(state.Saved).Add(state.Saved == 1 ? " VIDA SALVADA" : " VIDAS SALVADAS")
+                .Add(" · ").Add(state.TotalGrades).Add(state.TotalGrades == 1 ? " GRADO ALCANZADO" : " GRADOS ALCANZADOS")
+                .Add(" · ").Add(state.TotalLosses).Add(state.TotalLosses == 1 ? " BONIFICACIÓN PERDIDA POR CAÍDA" : " BONIFICACIONES PERDIDAS POR CAÍDA")
+                .Add(" · ").Add(state.TotalRegains).Add(state.TotalRegains == 1 ? " RECUPERADA" : " RECUPERADAS");
+            TotalsText = t.Text(TotalsText);
         }
 
         private static string Kind(HoldRecordKind kind)
@@ -208,7 +219,7 @@ namespace Retaguardia.Presentation
             }
         }
 
-        private void BindGrade(StrategicState state, SectorHold h)
+        private void BindGrade(TextComposer t, StrategicState state, SectorHold h)
         {
             Held = !h.Front.Fallen;
             Grade = h.Grade;
@@ -223,7 +234,8 @@ namespace Retaguardia.Presentation
             if (!Held)
             {
                 double since = h.LostAt >= 0 ? (state.Now - h.LostAt) / 60.0 : 0;
-                GradeText = "CAÍDO HACE " + StrategicState.Hours(since) + ": SIN BONIFICACIÓN; AL RECUPERARLO VOLVERÁ EN GRADO " + (state.Def(HoldGrade.Initial)?.Name ?? "INICIAL");
+                StrategicState.AddHours(t.Begin().Add("CAÍDO HACE "), since).Add(": SIN BONIFICACIÓN; AL RECUPERARLO VOLVERÁ EN GRADO ").Add(state.Def(HoldGrade.Initial)?.Name ?? "INICIAL");
+                GradeText = t.Text(GradeText);
                 FactorText = "BONIFICACIÓN EN VIGOR 0 %";
                 WarningText = string.Empty;
                 Alert = true;
@@ -231,28 +243,39 @@ namespace Retaguardia.Presentation
             }
 
             HoldGradeDefinition g = state.Def(h.Grade);
-            var sb = new StringBuilder(120);
-            sb.Append(g != null ? g.Name : h.Grade.ToString()).Append(" · ").Append(StrategicState.Hours(h.HeldHours)).Append(" SOSTENIDO SIN CAER");
+            t.Begin();
+            t.Add(g != null ? g.Name : h.Grade.ToString());
+            StrategicState.AddHours(t.Add(" · "), h.HeldHours).Add(" SOSTENIDO SIN CAER");
             double toNext = state.HoursToNext(h);
             if (!double.IsNaN(toNext))
             {
                 HoldGradeDefinition next = state.Def(h.Grade + 1);
-                sb.Append(" · ").Append(next != null ? next.Name : string.Empty).Append(" EN ").Append(StrategicState.Hours(Math.Max(toNext, 1 / 60.0)));
+                StrategicState.AddHours(t.Add(" · ").Add(next != null ? next.Name : string.Empty).Add(" EN "), Math.Max(toNext, 1 / 60.0));
             }
 
-            GradeText = sb.ToString();
+            GradeText = t.Text(GradeText);
             SectorStatusDefinition status = state.Catalog.StatusOf(h.Front.Status);
             ExploitationDefinition e = state.Def(h.Effective);
-            FactorText = "BONIFICACIÓN EN VIGOR " + StrategicState.Percent(h.Factor) + " = GRADO " + StrategicState.Percent(h.GradeFactor) + " × "
-                + (status != null ? status.Name : h.Front.Status.ToString()) + " " + StrategicState.Percent(h.StatusFactor) + " × " + (e != null ? e.Name : "ORDINARIA") + " "
-                + StrategicState.Percent(h.ExploitFactor);
-            WarningText = h.Front.Status == SectorStatus.Red ? "SECTOR EN " + (status != null ? status.Name : "ROJO") + ": LAS HORAS SOSTENIDO NO CUENTAN Y LA BONIFICACIÓN QUEDA AL " + StrategicState.Percent(h.StatusFactor) + " DE SU GRADO"
-                : h.Front.Status == SectorStatus.Amber ? "SECTOR EN " + (status != null ? status.Name : "ÁMBAR") + ": LA BONIFICACIÓN QUEDA AL " + StrategicState.Percent(h.StatusFactor) + " DE SU GRADO"
-                : string.Empty;
+            StrategicState.AddPercent(t.Begin().Add("BONIFICACIÓN EN VIGOR "), h.Factor).Add(" = GRADO ");
+            StrategicState.AddPercent(t, h.GradeFactor).Add(" × ");
+            t.Add(status != null ? status.Name : h.Front.Status.ToString());
+            StrategicState.AddPercent(t.Add(' '), h.StatusFactor).Add(" × ").Add(e != null ? e.Name : "ORDINARIA").Add(' ');
+            FactorText = StrategicState.AddPercent(t, h.ExploitFactor).Text(FactorText);
+            if (h.Front.Status == SectorStatus.Red)
+            {
+                t.Begin().Add("SECTOR EN ").Add(status != null ? status.Name : "ROJO").Add(": LAS HORAS SOSTENIDO NO CUENTAN Y LA BONIFICACIÓN QUEDA AL ");
+                WarningText = StrategicState.AddPercent(t, h.StatusFactor).Add(" DE SU GRADO").Text(WarningText);
+            }
+            else if (h.Front.Status == SectorStatus.Amber)
+            {
+                t.Begin().Add("SECTOR EN ").Add(status != null ? status.Name : "ÁMBAR").Add(": LA BONIFICACIÓN QUEDA AL ");
+                WarningText = StrategicState.AddPercent(t, h.StatusFactor).Add(" DE SU GRADO").Text(WarningText);
+            }
+            else WarningText = string.Empty;
             Alert = h.Front.Status >= SectorStatus.Red;
         }
 
-        private void BindBonus(ModifierRegistry modifiers, StrategicState state, SectorHold h)
+        private void BindBonus(TextComposer t, ModifierRegistry modifiers, StrategicState state, SectorHold h)
         {
             BonusText = h.Sector.BonusText ?? string.Empty;
             IReadOnlyList<StatModifier> full = h.Sector.HeldBonus;
@@ -265,9 +288,9 @@ namespace Retaguardia.Presentation
                 StatModifier m = full[i];
                 StrategicBonusRow row = _bonus[k];
                 row.Output = false;
-                row.Full = StatLabels.DescribeEffect(m);
-                row.Now = h.Factor > 1e-9 ? Effect(m.Scaled(h.Factor)) : "SIN EFECTO";
-                row.Total = "EN TODO EL FRENTE ×" + modifiers.Factor(m.Stat).ToString("0.00", CultureInfo.InvariantCulture);
+                row.Full = StatLabels.AddDescribeEffect(t.Begin(), m).Text(row.Full);
+                row.Now = h.Factor > 1e-9 ? AddEffect(t.Begin(), m.Scaled(h.Factor)).Text(row.Now) : "SIN EFECTO";
+                row.Total = t.Begin().Add("EN TODO EL FRENTE ×").Add(modifiers.Factor(m.Stat), "0.00").Text(row.Total);
             }
 
             for (int i = 0; i < h.Sector.HeldOutput.Count; i++, k++)
@@ -276,52 +299,54 @@ namespace Retaguardia.Presentation
                 ItemDefinition d = state.Catalog.Items[a.Item];
                 StrategicBonusRow row = _bonus[k];
                 row.Output = true;
-                row.Full = d.Name + " " + StrategicState.Amount(a.Amount) + " " + StrategicState.Unit(d) + "/H A BASE CENTRAL";
-                row.Now = h.Factor > 1e-9 ? Num1(state.OutputPerHour(h, i)) + " " + StrategicState.Unit(d) + "/H" : "SIN PRODUCCIÓN";
-                row.Total = StrategicState.Amount(h.Delivered[i]) + " " + StrategicState.Unit(d) + " ENTREGADOS";
+                row.Full = StrategicState.AddAmount(t.Begin().Add(d.Name).Add(' '), a.Amount).Add(' ').AddUpperInvariant(d.Unit).Add("/H A BASE CENTRAL").Text(row.Full);
+                row.Now = h.Factor > 1e-9 ? t.Begin().Add(state.OutputPerHour(h, i), "0.#").Add(' ').AddUpperInvariant(d.Unit).Add("/H").Text(row.Now) : "SIN PRODUCCIÓN";
+                row.Total = StrategicState.AddAmount(t.Begin(), h.Delivered[i]).Add(' ').AddUpperInvariant(d.Unit).Add(" ENTREGADOS").Text(row.Total);
             }
         }
 
-        private static string Effect(StatModifier m)
+        /// <summary>El efecto en vigor de una bonificación, "+26.3 %" (multiplicativa o porcentual) o "+1.5" (aditiva), compuesto sin crear cadenas (0.0.96).</summary>
+        private static TextComposer AddEffect(TextComposer into, StatModifier m)
         {
             double v = m.Kind == ModifierKind.Multiply ? m.Value - 1 : m.Value;
-            if (m.Kind == ModifierKind.Add) return (v >= 0 ? "+" : "−") + Math.Abs(v).ToString("0.##", CultureInfo.InvariantCulture);
-            return (v >= 0 ? "+" : "−") + (Math.Abs(v) * 100).ToString("0.#", CultureInfo.InvariantCulture) + " %";
+            if (m.Kind == ModifierKind.Add) return into.Add(v >= 0 ? "+" : "−").Add(Math.Abs(v), "0.##");
+            return into.Add(v >= 0 ? "+" : "−").Add(Math.Abs(v) * 100, "0.#").Add(" %");
         }
 
-        private void BindOutput(GameManager game, StrategicState state, SectorHold h)
+        private void BindOutput(TextComposer t, StrategicState state, SectorHold h)
         {
             if (h.Sector.HeldOutput.Count == 0) OutputText = string.Empty;
             else
             {
-                var sb = new StringBuilder(160);
-                sb.Append("PRODUCCIÓN ");
-                if (h.Factor <= 1e-9) sb.Append("DETENIDA");
-                else sb.Append(state.OutputText(h, h.Factor));
+                t.Begin().Add("PRODUCCIÓN ");
+                if (h.Factor <= 1e-9) t.Add("DETENIDA");
+                else state.AddOutputText(t, h, h.Factor);
                 for (int i = 0; i < h.Sector.HeldOutput.Count; i++)
                 {
                     ItemDefinition d = state.Catalog.Items[h.Sector.HeldOutput[i].Item];
-                    sb.Append(" · ").Append(StrategicState.Amount(h.Delivered[i])).Append(' ').Append(StrategicState.Unit(d)).Append(" ENTREGADOS DESDE EL ENLACE");
-                    if (h.Wasted[i] >= 1) sb.Append(" · ").Append(StrategicState.Amount(h.Wasted[i])).Append(' ').Append(StrategicState.Unit(d)).Append(" SIN SITIO EN BASE CENTRAL");
+                    StrategicState.AddAmount(t.Add(" · "), h.Delivered[i]).Add(' ').AddUpperInvariant(d.Unit).Add(" ENTREGADOS DESDE EL ENLACE");
+                    if (h.Wasted[i] >= 1) StrategicState.AddAmount(t.Add(" · "), h.Wasted[i]).Add(' ').AddUpperInvariant(d.Unit).Add(" SIN SITIO EN BASE CENTRAL");
                 }
 
-                if (h.Factor > 1e-9) sb.Append(" · PRÓXIMA ENTREGA EN ").Append(60 - (int)(((state.Now % 60) + 60) % 60)).Append(" MIN");
-                OutputText = sb.ToString();
+                if (h.Factor > 1e-9) t.Add(" · PRÓXIMA ENTREGA EN ").Add(60 - (int)(((state.Now % 60) + 60) % 60)).Add(" MIN");
+                OutputText = t.Text(OutputText);
             }
 
+            string measured = MeasuredText;
             MeasuredText = string.Empty;
             IReadOnlyList<StatModifier> full = h.Sector.HeldBonus;
             for (int i = 0; full != null && i < full.Count; i++)
             {
                 if (full[i].Stat != StatKeys.CombatLethality) continue;
                 Combat.Garrison.GarrisonState garrison = state.Garrison;
-                MeasuredText = "VIDAS SALVADAS POR LA ATENCIÓN SANITARIA DESDE EL ENLACE: " + state.Saved + " · HERIDOS LEVES DE ALTA EN "
-                    + StrategicState.Hours(garrison.RecoveryMinutes / 60.0) + " (BASE " + StrategicState.Hours(Combat.Garrison.GarrisonState.RecoveryHours) + ")";
+                StrategicState.AddHours(t.Begin().Add("VIDAS SALVADAS POR LA ATENCIÓN SANITARIA DESDE EL ENLACE: ").Add(state.Saved).Add(" · HERIDOS LEVES DE ALTA EN "), garrison.RecoveryMinutes / 60.0)
+                    .Add(" (BASE ");
+                MeasuredText = StrategicState.AddHours(t, Combat.Garrison.GarrisonState.RecoveryHours).Add(')').Text(measured);
                 break;
             }
         }
 
-        private void BindExploitation(StrategicState state, SectorHold h, bool running)
+        private void BindExploitation(TextComposer t, StrategicState state, SectorHold h, bool running)
         {
             Exploitation = h.Exploitation;
             int n = state.Catalog.Exploitations.Count;
@@ -335,8 +360,14 @@ namespace Retaguardia.Presentation
                 row.Name = d.Name;
                 row.Description = d.Description;
                 SectorStatusDefinition worst = state.Catalog.StatusOf(d.WorstStatus);
-                row.Text = "BONIFICACIÓN ×" + d.Bonus.ToString("0.##", CultureInfo.InvariantCulture) + " · ATRACCIÓN ×" + d.Attraction.ToString("0.##", CultureInfo.InvariantCulture)
-                    + (d.WorstStatus < SectorStatus.Red ? " · SOLO HASTA " + (worst != null ? worst.Name : d.WorstStatus.ToString()) : string.Empty);
+                t.Begin().Add("BONIFICACIÓN ×").Add(d.Bonus, "0.##").Add(" · ATRACCIÓN ×").Add(d.Attraction, "0.##");
+                if (d.WorstStatus < SectorStatus.Red)
+                {
+                    t.Add(" · SOLO HASTA ");
+                    t.Add(worst != null ? worst.Name : d.WorstStatus.ToString());
+                }
+
+                row.Text = t.Text(row.Text);
                 row.Selected = d.Level == h.Exploitation;
                 row.Suspended = row.Selected && h.Effective != h.Exploitation;
                 row.CanSelect = running && !h.Front.Fallen && d.Level != h.Exploitation;
@@ -347,9 +378,11 @@ namespace Retaguardia.Presentation
             else if (h.Effective != h.Exploitation && ordered != null)
             {
                 SectorStatusDefinition s = state.Catalog.StatusOf(h.Front.Status);
-                ExploitationText = "EXPLOTACIÓN " + ordered.Name + " SUSPENDIDA: EL SECTOR ESTÁ EN " + (s != null ? s.Name : h.Front.Status.ToString()) + "; RIGE LA ORDINARIA";
+                t.Begin().Add("EXPLOTACIÓN ").Add(ordered.Name).Add(" SUSPENDIDA: EL SECTOR ESTÁ EN ");
+                t.Add(s != null ? s.Name : h.Front.Status.ToString());
+                ExploitationText = t.Add("; RIGE LA ORDINARIA").Text(ExploitationText);
             }
-            else ExploitationText = "ATRACCIÓN DE INFECTADOS ×" + h.Attraction.ToString("0.00", CultureInfo.InvariantCulture) + " SOBRE LOS CONTACTOS DEL SECTOR Y SU PESO EN PICOS Y HORDAS";
+            else ExploitationText = t.Begin().Add("ATRACCIÓN DE INFECTADOS ×").Add(h.Attraction, "0.00").Add(" SOBRE LOS CONTACTOS DEL SECTOR Y SU PESO EN PICOS Y HORDAS").Text(ExploitationText);
         }
 
         private void BindHours(StrategicState state, SectorHold h)
@@ -364,7 +397,7 @@ namespace Retaguardia.Presentation
             }
         }
 
-        private void BindFront(StrategicState state, FrontSector selected)
+        private void BindFront(TextComposer t, StrategicState state, FrontSector selected)
         {
             int n = state.Sectors.Count;
             while (_front.Count < n) _front.Add(new StrategicFrontRow());
@@ -389,24 +422,21 @@ namespace Retaguardia.Presentation
                 }
 
                 HoldGradeDefinition g = state.Def(h.Grade);
-                var sb = new StringBuilder(60);
-                sb.Append(g != null ? g.Name : h.Grade.ToString()).Append(' ').Append(StrategicState.Percent(h.Factor)).Append(" · ").Append(StrategicState.Hours(h.HeldHours));
+                t.Begin();
+                t.Add(g != null ? g.Name : h.Grade.ToString());
+                StrategicState.AddHours(StrategicState.AddPercent(t.Add(' '), h.Factor).Add(" · "), h.HeldHours);
                 ExploitationDefinition e = state.Def(h.Exploitation);
-                if (h.Exploitation != ExploitationLevel.Normal && e != null) sb.Append(" · ").Append(e.Name).Append(h.Effective != h.Exploitation ? " SUSPENDIDA" : string.Empty);
-                row.Text = sb.ToString();
+                if (h.Exploitation != ExploitationLevel.Normal && e != null) t.Add(" · ").Add(e.Name).Add(h.Effective != h.Exploitation ? " SUSPENDIDA" : string.Empty);
+                row.Text = t.Text(row.Text);
             }
 
             int held = state.CountHeld(), consolidated = state.CountGrade(HoldGrade.Consolidated), established = state.CountGrade(HoldGrade.Established), initial = state.CountGrade(HoldGrade.Initial);
-            var text = new StringBuilder("FRENTE: ", 160);
-            text.Append(held).Append(" DE ").Append(n).Append(" SECTORES SOSTENIDOS");
-            if (consolidated > 0) text.Append(" · ").Append(consolidated).Append(consolidated == 1 ? " CONSOLIDADO" : " CONSOLIDADOS");
-            if (established > 0) text.Append(" · ").Append(established).Append(established == 1 ? " ESTABLECIDO" : " ESTABLECIDOS");
-            if (initial > 0) text.Append(" · ").Append(initial).Append(initial == 1 ? " INICIAL" : " INICIALES");
-            text.Append(" · BONIFICACIÓN MEDIA ").Append(StrategicState.Percent(state.MeanFactor()));
-            FrontText = text.ToString();
+            t.Begin().Add("FRENTE: ").Add(held).Add(" DE ").Add(n).Add(" SECTORES SOSTENIDOS");
+            if (consolidated > 0) t.Add(" · ").Add(consolidated).Add(consolidated == 1 ? " CONSOLIDADO" : " CONSOLIDADOS");
+            if (established > 0) t.Add(" · ").Add(established).Add(established == 1 ? " ESTABLECIDO" : " ESTABLECIDOS");
+            if (initial > 0) t.Add(" · ").Add(initial).Add(initial == 1 ? " INICIAL" : " INICIALES");
+            FrontText = StrategicState.AddPercent(t.Add(" · BONIFICACIÓN MEDIA "), state.MeanFactor()).Text(FrontText);
         }
-
-        private static string Num1(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
 
         // ---------------------------------------------------------------- Órdenes
 

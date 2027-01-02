@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 
 namespace Retaguardia.Logistics.Routes
@@ -64,6 +65,19 @@ namespace Retaguardia.Logistics.Routes
 
                 return sb.ToString();
             }
+        }
+
+        /// <summary>El mismo texto que <see cref="Path"/>, compuesto sin crear cadenas (0.0.96).</summary>
+        public TextComposer AddPath(TextComposer into)
+        {
+            if (!Reachable) return into.Add("SIN RUTA");
+            for (int i = 0; i < Nodes.Count; i++)
+            {
+                if (i > 0) into.Add(" › ");
+                into.Add(Nodes[i].Callsign);
+            }
+
+            return into;
         }
 
         /// <summary>Firma estable del itinerario (identificadores de tramo).</summary>
@@ -204,10 +218,102 @@ namespace Retaguardia.Logistics.Routes
             if (network == null) throw new ArgumentNullException(nameof(network));
             if (from == null) throw new ArgumentNullException(nameof(from));
             if (to == null) throw new ArgumentNullException(nameof(to));
+            if (!Search(network, from, to, speedKmh, criterion, variant))
+            {
+                return new RoutePlan(from, to, criterion, speedKmh, Array.Empty<RouteNodeDefinition>(), null, 0, 0, 1);
+            }
+
+            var nodes = new List<RouteNodeDefinition>();
+            var legs = new List<RouteEdgeState>();
+            Trace(network, from, to, nodes, legs);
+            return Measure(network, from, to, criterion, speedKmh, nodes, legs, variant);
+        }
+
+        /// <summary>
+        /// El itinerario de <see cref="Plan(RouteNetworkState, RouteNodeDefinition, RouteNodeDefinition, double, RouteCriterion)"/>
+        /// sin crear el plan (0.0.96): deja en <paramref name="nodes"/> y <paramref name="legs"/>, que vacía antes, los nodos y
+        /// los tramos del origen al destino, y da su distancia, sus horas y su riesgo con las mismas sumas en el mismo orden.
+        /// Sin ruta deja las listas vacías, 0 km, 0 h y riesgo 1, y devuelve false.
+        /// </summary>
+        public static bool PlanInto(RouteNetworkState network, RouteNodeDefinition from, RouteNodeDefinition to, double speedKmh, RouteCriterion criterion,
+            List<RouteNodeDefinition> nodes, List<RouteEdgeState> legs, out double km, out double hours, out double risk)
+        {
+            if (network == null) throw new ArgumentNullException(nameof(network));
+            if (from == null) throw new ArgumentNullException(nameof(from));
+            if (to == null) throw new ArgumentNullException(nameof(to));
+            if (nodes == null) throw new ArgumentNullException(nameof(nodes));
+            if (legs == null) throw new ArgumentNullException(nameof(legs));
+            nodes.Clear();
+            legs.Clear();
+            if (!Search(network, from, to, speedKmh, criterion, null))
+            {
+                km = hours = 0;
+                risk = 1;
+                return false;
+            }
+
+            Trace(network, from, to, nodes, legs);
+            Sum(network, legs, speedKmh, null, out km, out hours, out risk);
+            return true;
+        }
+
+        /// <summary>Nodos y tramos de la última búsqueda, del origen al destino.</summary>
+        private static void Trace(RouteNetworkState network, RouteNodeDefinition from, RouteNodeDefinition to, List<RouteNodeDefinition> nodes, List<RouteEdgeState> legs)
+        {
+            RouteEdgeState[] via = network.SearchVia;
+            RouteNodeDefinition at = to;
+            nodes.Add(at);
+            while (at != from)
+            {
+                RouteEdgeState e = via[at.Index];
+                legs.Add(e);
+                at = e.Definition.Other(at);
+                nodes.Add(at);
+            }
+
+            nodes.Reverse();
+            legs.Reverse();
+        }
+
+        /// <summary>
+        /// Tramos del itinerario que daría <see cref="Plan(RouteNetworkState, RouteNodeDefinition, RouteNodeDefinition, double, RouteCriterion, RouteVariant)"/>,
+        /// del origen al destino, sin componerlo (0.0.96). Los deja en <see cref="RouteNetworkState.SearchLegs"/>,
+        /// que vale hasta la siguiente búsqueda en la red, y devuelve cuántos son (−1 sin ruta).
+        /// Sirve para puntuar itinerarios que casi nunca se usan: se compone solo el elegido.
+        /// </summary>
+        internal static int Legs(RouteNetworkState network, RouteNodeDefinition from, RouteNodeDefinition to, double speedKmh, RouteCriterion criterion,
+            RouteVariant variant)
+        {
+            if (!Search(network, from, to, speedKmh, criterion, variant)) return -1;
+            RouteEdgeState[] via = network.SearchVia;
+            RouteEdgeState[] legs = network.SearchLegs;
+            int count = 0;
+            RouteNodeDefinition at = to;
+            while (at != from)
+            {
+                RouteEdgeState e = via[at.Index];
+                legs[count++] = e;
+                at = e.Definition.Other(at);
+            }
+
+            Array.Reverse(legs, 0, count);
+            return count;
+        }
+
+        /// <summary>
+        /// Camino de menor coste (Dijkstra) en las tablas de la red: deja en
+        /// <see cref="RouteNetworkState.SearchVia"/> el tramo de llegada a cada nodo alcanzado.
+        /// Desde la 0.0.96 usa los búferes de la red, sin crear sus tablas en cada itinerario.
+        /// </summary>
+        private static bool Search(RouteNetworkState network, RouteNodeDefinition from, RouteNodeDefinition to, double speedKmh, RouteCriterion criterion,
+            RouteVariant variant)
+        {
             int n = network.Catalog.RouteNodes.Count;
-            var cost = new double[n];
-            var done = new bool[n];
-            var via = new RouteEdgeState[n];
+            double[] cost = network.SearchCost;
+            bool[] done = network.SearchSeen;
+            RouteEdgeState[] via = network.SearchVia;
+            Array.Clear(done, 0, n);
+            Array.Clear(via, 0, n);
             for (int i = 0; i < n; i++) cost[i] = double.PositiveInfinity;
             cost[from.Index] = 0;
             for (int step = 0; step < n; step++)
@@ -237,41 +343,30 @@ namespace Retaguardia.Logistics.Routes
                 }
             }
 
-            if (double.IsPositiveInfinity(cost[to.Index]))
-            {
-                return new RoutePlan(from, to, criterion, speedKmh, new RouteNodeDefinition[0], null, 0, 0, 1);
-            }
-
-            var nodes = new List<RouteNodeDefinition>();
-            var legs = new List<RouteEdgeState>();
-            RouteNodeDefinition at = to;
-            nodes.Add(at);
-            while (at != from)
-            {
-                RouteEdgeState e = via[at.Index];
-                legs.Add(e);
-                at = e.Definition.Other(at);
-                nodes.Add(at);
-            }
-
-            nodes.Reverse();
-            legs.Reverse();
-            return Measure(network, from, to, criterion, speedKmh, nodes, legs, variant);
+            return !double.IsPositiveInfinity(cost[to.Index]);
         }
 
         /// <summary>Distancia, tiempo y riesgo acumulado de un itinerario dado.</summary>
         internal static RoutePlan Measure(RouteNetworkState network, RouteNodeDefinition from, RouteNodeDefinition to, RouteCriterion criterion,
             double speedKmh, List<RouteNodeDefinition> nodes, List<RouteEdgeState> legs, RouteVariant variant = null)
         {
-            double km = 0, hours = 0, safe = 1;
+            Sum(network, legs, speedKmh, variant, out double km, out double hours, out double risk);
+            return new RoutePlan(from, to, criterion, speedKmh, nodes, legs, km, hours, risk);
+        }
+
+        private static void Sum(RouteNetworkState network, List<RouteEdgeState> legs, double speedKmh, RouteVariant variant, out double km, out double hours, out double risk)
+        {
+            double k = 0, h = 0, safe = 1;
             for (int i = 0; i < legs.Count; i++)
             {
-                km += legs[i].Definition.DistanceKm;
-                hours += HoursOf(network, legs[i], speedKmh, variant);
+                k += legs[i].Definition.DistanceKm;
+                h += HoursOf(network, legs[i], speedKmh, variant);
                 safe *= 1 - RiskOf(network, legs[i], variant);
             }
 
-            return new RoutePlan(from, to, criterion, speedKmh, nodes, legs, km, hours, 1 - safe);
+            km = k;
+            hours = h;
+            risk = 1 - safe;
         }
 
         /// <summary>Hay algún itinerario transitable entre los dos nodos (recorrido en anchura).</summary>
@@ -280,18 +375,23 @@ namespace Retaguardia.Logistics.Routes
             return Connected(network, from, to, null, null);
         }
 
-        /// <summary>Conectividad con un supuesto (null: estado real) y sin la ruta <paramref name="without"/> (0.0.37).</summary>
+        /// <summary>
+        /// Conectividad con un supuesto (null: estado real) y sin la ruta <paramref name="without"/> (0.0.37).
+        /// Desde la 0.0.96 recorre con los búferes de la red: cada nodo entra en la cola una sola
+        /// vez, así que basta una cola del tamaño del catálogo, y no se asigna memoria.
+        /// </summary>
         public static bool Connected(RouteNetworkState network, RouteNodeDefinition from, RouteNodeDefinition to, RouteVariant variant, RouteEdgeState without)
         {
             if (from == to) return true;
-            int n = network.Catalog.RouteNodes.Count;
-            var seen = new bool[n];
-            var queue = new Queue<RouteNodeDefinition>();
+            bool[] seen = network.SearchSeen;
+            RouteNodeDefinition[] queue = network.SearchQueue;
+            Array.Clear(seen, 0, seen.Length);
+            int head = 0, tail = 0;
             seen[from.Index] = true;
-            queue.Enqueue(from);
-            while (queue.Count > 0)
+            queue[tail++] = from;
+            while (head < tail)
             {
-                RouteNodeDefinition node = queue.Dequeue();
+                RouteNodeDefinition node = queue[head++];
                 IReadOnlyList<RouteEdgeState> edges = network.EdgesOf(node);
                 for (int k = 0; k < edges.Count; k++)
                 {
@@ -300,7 +400,7 @@ namespace Retaguardia.Logistics.Routes
                     if (seen[other.Index]) continue;
                     if (other == to) return true;
                     seen[other.Index] = true;
-                    queue.Enqueue(other);
+                    queue[tail++] = other;
                 }
             }
 

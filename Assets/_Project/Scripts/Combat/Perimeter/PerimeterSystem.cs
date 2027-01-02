@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using Retaguardia.Combat.Ammunition;
@@ -8,6 +9,7 @@ using Retaguardia.Combat.Threat;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy;
@@ -21,7 +23,9 @@ namespace Retaguardia.Combat.Perimeter
     /// min; contactos con grupos hostiles en los accesos (más de noche, en sectores de más amenaza y
     /// con un flanco expuesto), detectados a distancia o a corta distancia según la vigilancia del
     /// acceso; parte de situación del perímetro a las 06:00 y a las 18:00. Sin asignaciones en el
-    /// ciclo salvo los partes.
+    /// ciclo salvo los partes y lo que guarda cada contacto (0.0.96: cada parte se compone en el búfer
+    /// del sistema y crea una sola cadena; el contacto guarda su texto de daños y el de sus bajas, y el
+    /// de su grupo se crea una vez por clase y tamaño).
     /// </summary>
     public sealed class PerimeterSystem : SimulationSystemBase
     {
@@ -43,6 +47,10 @@ namespace Retaguardia.Combat.Perimeter
         private EconomyState _economy;
         private readonly StringBuilder _losses = new StringBuilder(128);
         private readonly StringBuilder _alerts = new StringBuilder(128);
+        private readonly TextComposer _damage = new TextComposer(128);
+        private readonly TextComposer _group = new TextComposer(48);
+        private readonly Dictionary<InfectedDefinition, string[]> _groups = new Dictionary<InfectedDefinition, string[]>();
+        private string[] _plainGroups;
         private long _now;
 
         public override string Id => SystemId;
@@ -113,10 +121,12 @@ namespace Retaguardia.Combat.Perimeter
             int approaches = 0;
             for (int i = 0; i < _state.Sectors.Count; i++) approaches += _state.Sectors[i].Approaches.Count;
             FrontSector weakest = _state.Weakest;
-            Report(LogChannel.Combat, Precedence.Routine, "ENLACE ESTABLECIDO CON LAS GUARNICIONES DEL PERÍMETRO: " + _state.Sectors.Count + " SECTORES, "
-                + Number(_state.FrontageM) + " M DE FRENTE, " + approaches + " ACCESOS, " + _state.BuiltCount + " DE " + _state.PositionCount + " POSICIONES CONSTRUIDAS. SECTOR MÁS DÉBIL: "
-                + weakest.Callsign + " (SOLIDEZ " + PerimeterState.Percent(weakest.Solidity) + ", " + weakest.Weakest.Name + " " + PerimeterState.Percent(weakest.Weakest.Strength)
-                + "). LOS ZAPADORES DE CADA SECTOR REPARAN LAS POSICIONES POR DEBAJO DEL " + PerimeterState.Percent(PerimeterState.AutoRepairBelow));
+            TextComposer text = AddNumber(Draft().Add("ENLACE ESTABLECIDO CON LAS GUARNICIONES DEL PERÍMETRO: ").Add(_state.Sectors.Count).Add(" SECTORES, "), _state.FrontageM)
+                .Add(" M DE FRENTE, ").Add(approaches).Add(" ACCESOS, ").Add(_state.BuiltCount).Add(" DE ").Add(_state.PositionCount).Add(" POSICIONES CONSTRUIDAS. SECTOR MÁS DÉBIL: ")
+                .Add(weakest.Callsign).Add(" (SOLIDEZ ");
+            PerimeterState.AddPercent(PerimeterState.AddPercent(text, weakest.Solidity).Add(", ").Add(weakest.Weakest.Name).Add(' '), weakest.Weakest.Strength)
+                .Add("). LOS ZAPADORES DE CADA SECTOR REPARAN LAS POSICIONES POR DEBAJO DEL ");
+            Report(LogChannel.Combat, Precedence.Routine, PerimeterState.AddPercent(text, PerimeterState.AutoRepairBelow));
         }
 
         // ---------------------------------------------------------------- Desgaste
@@ -169,13 +179,14 @@ namespace Retaguardia.Combat.Perimeter
                 _state.TotalDisabled++;
                 Context.Counters.Increment(CombatCounters.PositionsDisabled);
                 p.Warned = true;
-                Report(LogChannel.Combat, Precedence.Priority, p.Sector.Callsign + ": POSICIÓN INUTILIZADA: " + p.Name + ". " + p.Approach.Name + " PIERDE "
-                    + RoleText(p.Role) + (p.Sector.AutoRepair ? ". LOS ZAPADORES LA REPARAN EN CUANTO QUEDEN LIBRES" : ". MANTENIMIENTO AUTOMÁTICO SUSPENDIDO: ORDENE SU REPARACIÓN"));
+                Report(LogChannel.Combat, Precedence.Priority, Draft().Add(p.Sector.Callsign).Add(": POSICIÓN INUTILIZADA: ").Add(p.Name).Add(". ").Add(p.Approach.Name).Add(" PIERDE ")
+                    .Add(RoleText(p.Role)).Add(p.Sector.AutoRepair ? ". LOS ZAPADORES LA REPARAN EN CUANTO QUEDEN LIBRES" : ". MANTENIMIENTO AUTOMÁTICO SUSPENDIDO: ORDENE SU REPARACIÓN"));
             }
             else if (!p.Warned && p.Condition < 0.5)
             {
                 p.Warned = true;
-                Report(LogChannel.Combat, Precedence.Priority, p.Sector.Callsign + ": " + p.Name + ", POR DEBAJO DE LA MITAD DE SU INTEGRIDAD (" + PerimeterState.Percent(p.Condition) + ")");
+                Report(LogChannel.Combat, Precedence.Priority,
+                    PerimeterState.AddPercent(Draft().Add(p.Sector.Callsign).Add(": ").Add(p.Name).Add(", POR DEBAJO DE LA MITAD DE SU INTEGRIDAD ("), p.Condition).Add(')'));
             }
 
             return lost;
@@ -209,7 +220,7 @@ namespace Retaguardia.Combat.Perimeter
                     if (job.InTransit)
                     {
                         job.TransitMinutes = Math.Max(0, job.TransitMinutes - 1);
-                        if (!job.InTransit) Report(LogChannel.Combat, Precedence.Routine, s.Callsign + ": MATERIAL PARA " + job.Position.Name + " RECIBIDO EN EL SECTOR");
+                        if (!job.InTransit) Report(LogChannel.Combat, Precedence.Routine, Draft().Add(s.Callsign).Add(": MATERIAL PARA ").Add(job.Position.Name).Add(" RECIBIDO EN EL SECTOR"));
                         continue;
                     }
 
@@ -258,11 +269,18 @@ namespace Retaguardia.Combat.Perimeter
             Context.Counters.Increment(CombatCounters.PositionsBuilt);
             _state.Evaluate();
             _state.Touch();
-            string gain = p.Role == FieldPositionRole.Watch
-                ? "VIGILANCIA DE " + a.Name + " " + PerimeterState.Percent(a.Watch) + " DE DÍA Y " + PerimeterState.Percent(a.NightWatch) + " DE NOCHE"
-                : "SOLIDEZ DE " + a.Name + " " + PerimeterState.Percent(approachBefore) + " › " + PerimeterState.Percent(a.Strength) + "; DEL SECTOR "
-                  + PerimeterState.Percent(sectorBefore) + " › " + PerimeterState.Percent(s.Solidity);
-            Report(LogChannel.Combat, Precedence.Routine, s.Callsign + ": POSICIÓN CONSTRUIDA: " + p.Name + ". " + gain);
+            TextComposer text = Draft().Add(s.Callsign).Add(": POSICIÓN CONSTRUIDA: ").Add(p.Name).Add(". ");
+            if (p.Role == FieldPositionRole.Watch)
+            {
+                PerimeterState.AddPercent(PerimeterState.AddPercent(text.Add("VIGILANCIA DE ").Add(a.Name).Add(' '), a.Watch).Add(" DE DÍA Y "), a.NightWatch).Add(" DE NOCHE");
+            }
+            else
+            {
+                PerimeterState.AddPercent(PerimeterState.AddPercent(text.Add("SOLIDEZ DE ").Add(a.Name).Add(' '), approachBefore).Add(" › "), a.Strength).Add("; DEL SECTOR ");
+                PerimeterState.AddPercent(PerimeterState.AddPercent(text, sectorBefore).Add(" › "), s.Solidity);
+            }
+
+            Report(LogChannel.Combat, Precedence.Routine, text);
         }
 
         private void Repaired(FrontSector s, int index, FortificationJob job)
@@ -275,7 +293,7 @@ namespace Retaguardia.Combat.Perimeter
             _state.Touch();
             if (!job.Auto || job.Progress >= p.MaxIntegrity * 0.5)
             {
-                Report(LogChannel.Combat, Precedence.Routine, s.Callsign + ": POSICIÓN REPARADA: " + p.Name + " (" + Number(job.Progress) + " PUNTOS DE INTEGRIDAD)");
+                Report(LogChannel.Combat, Precedence.Routine, AddNumber(Draft().Add(s.Callsign).Add(": POSICIÓN REPARADA: ").Add(p.Name).Add(" ("), job.Progress).Add(" PUNTOS DE INTEGRIDAD)"));
             }
         }
 
@@ -320,16 +338,16 @@ namespace Retaguardia.Combat.Perimeter
                 {
                     s.Weak = true;
                     changed = true;
-                    Report(LogChannel.Combat, Precedence.Priority, s.Callsign + ": SOLIDEZ " + PerimeterState.Percent(s.Solidity) + ", POR DEBAJO DEL MÍNIMO. EXPUESTOS EL FLANCO DERECHO DE "
-                        + s.Left.Callsign + " Y EL IZQUIERDO DE " + s.Right.Callsign + ": MÁS PRESIÓN SOBRE LOS ACCESOS DE ESE LADO. ACCESO MÁS DÉBIL: " + s.Weakest.Name + " ("
-                        + PerimeterState.Percent(s.Weakest.Strength) + ")");
+                    TextComposer text = PerimeterState.AddPercent(Draft().Add(s.Callsign).Add(": SOLIDEZ "), s.Solidity).Add(", POR DEBAJO DEL MÍNIMO. EXPUESTOS EL FLANCO DERECHO DE ")
+                        .Add(s.Left.Callsign).Add(" Y EL IZQUIERDO DE ").Add(s.Right.Callsign).Add(": MÁS PRESIÓN SOBRE LOS ACCESOS DE ESE LADO. ACCESO MÁS DÉBIL: ").Add(s.Weakest.Name).Add(" (");
+                    Report(LogChannel.Combat, Precedence.Priority, PerimeterState.AddPercent(text, s.Weakest.Strength).Add(')'));
                 }
                 else if (s.Weak && s.Solidity >= PerimeterState.WeakRecovery)
                 {
                     s.Weak = false;
                     changed = true;
-                    Report(LogChannel.Combat, Precedence.Routine, s.Callsign + ": SOLIDEZ RECUPERADA (" + PerimeterState.Percent(s.Solidity) + "). FLANCOS DE " + s.Left.Callsign + " Y "
-                        + s.Right.Callsign + " CUBIERTOS");
+                    Report(LogChannel.Combat, Precedence.Routine, PerimeterState.AddPercent(Draft().Add(s.Callsign).Add(": SOLIDEZ RECUPERADA ("), s.Solidity).Add("). FLANCOS DE ")
+                        .Add(s.Left.Callsign).Add(" Y ").Add(s.Right.Callsign).Add(" CUBIERTOS"));
                 }
             }
 
@@ -451,6 +469,27 @@ namespace Retaguardia.Combat.Perimeter
             return (mass ? "MASA DE " : "GRUPO DE ") + size + " " + (kind != null ? kind.Noun : "INFECTADOS");
         }
 
+        /// <summary>El mismo texto que <see cref="GroupText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddGroupText(TextComposer into, InfectedDefinition kind, int size)
+            => into.Add(IsMass(kind, size) ? "MASA DE " : "GRUPO DE ").Add(size).Add(' ').Add(kind != null ? kind.Noun : "INFECTADOS");
+
+        /// <summary>Tamaños de grupo cuyo texto se conserva por clase (0.0.96): los mayores se componen en cada contacto.</summary>
+        private const int KeptGroups = 128;
+
+        /// <summary>
+        /// El texto del grupo (<see cref="GroupText"/>), creado una vez por clase y tamaño (0.0.96): se compone en cada
+        /// contacto y se conserva la cadena de la vez anterior mientras diga lo mismo.
+        /// </summary>
+        private string Group(InfectedDefinition kind, int size)
+        {
+            TextComposer text = AddGroupText(_group.Begin(), kind, size);
+            if ((uint)size >= KeptGroups) return text.ToString();
+            string[] kept;
+            if (kind == null) kept = _plainGroups ??= new string[KeptGroups];
+            else if (!_groups.TryGetValue(kind, out kept)) _groups.Add(kind, kept = new string[KeptGroups]);
+            return kept[size] = text.Text(kept[size]);
+        }
+
         private void Contact(FrontSector s, DayPhase phase, DeterministicRandom rng, InfectedDefinition kind, int size, int wave)
         {
             double total = 0;
@@ -475,7 +514,7 @@ namespace Retaguardia.Combat.Perimeter
                 _alerts.Length = 0;
                 size = _fires.FinalFire(s, kind, size, wave > 0, _alerts, out shield, out shifted);
                 if (shifted) _state.Evaluate();
-                if (_alerts.Length > 0) Report(LogChannel.Combat, Precedence.Priority, _alerts.ToString() + ".");
+                if (_alerts.Length > 0) Report(LogChannel.Combat, Precedence.Priority, Draft().Add(_alerts).Add('.'));
             }
 
             double fire = FireAgainst(a, kind, size, close, wave > 0 ? a.WaveHits : 0);
@@ -506,7 +545,7 @@ namespace Retaguardia.Combat.Perimeter
 
             bool unmanned = a.Fire < Unmanned;
             bool breach = (unmanned || !Alive(a, FieldPositionRole.Fire)) && !Alive(a, FieldPositionRole.Obstacle);
-            var damage = new StringBuilder();
+            TextComposer damage = _damage.Begin();
             if (breach)
             {
                 // Acceso sin posiciones en servicio: el grupo llega al interior y lo detienen las posiciones de tiro del resto del sector.
@@ -536,7 +575,7 @@ namespace Retaguardia.Combat.Perimeter
                 Spread(a, FieldPositionRole.Watch, wear * (1 - obstacleShare) * watchShare, damage);
             }
 
-            string damageText = damage.Length > 0 ? damage.ToString() : "SIN DAÑOS";
+            string damageText = damage.Length > 0 ? damage.ToString() : NoDamage;
             _losses.Length = 0;
             _alerts.Length = 0;
             // Gasto de munición del contacto (0.0.45): si alguna escuadra se queda corta, el siguiente grupo encuentra menos fuego.
@@ -566,7 +605,9 @@ namespace Retaguardia.Combat.Perimeter
             }
 
             // Infiltración (0.0.46): el control del interior baja según el estado del sector.
-            string controlClause = string.Empty;
+            bool controlled = false, shielded = false;
+            double control = 0, controlLost = 0;
+            ControlOutcome outcome = ControlOutcome.Held;
             if (breach && _integrity != null && _integrity.Active)
             {
                 SectorIntegrity si = _integrity.Of(s);
@@ -575,31 +616,58 @@ namespace Retaguardia.Combat.Perimeter
                 if (lost > 0)
                 {
                     Context.Counters.Add(CombatCounters.ControlLost, lost);
-                    controlClause = ". CONTROL DEL INTERIOR " + SectorIntegrityState.Points(si.Control) + " (−" + SectorIntegrityState.Points(lost)
-                        + (si.Shielding(_integrity.Minute) ? ", CONTENIDA EN PARTE POR LA FUERZA DE RECAPTURA" : string.Empty) + ")";
-                    if (si.Control <= 1e-9) controlClause += ": EL SECTOR NO SOSTIENE EL INTERIOR";
-                    else if (si.Control < SectorIntegrityState.DangerControl && before >= SectorIntegrityState.DangerControl) controlClause += ": RIESGO DE CAÍDA DEL SECTOR";
+                    controlled = true;
+                    control = si.Control;
+                    controlLost = lost;
+                    shielded = si.Shielding(_integrity.Minute);
+                    if (si.Control <= 1e-9) outcome = ControlOutcome.Lost;
+                    else if (si.Control < SectorIntegrityState.DangerControl && before >= SectorIntegrityState.DangerControl) outcome = ControlOutcome.Danger;
                 }
             }
 
             string lossText = casualties > 0 ? _losses.ToString() : string.Empty;
-            string what = GroupText(kind, size);
+            string what = Group(kind, size);
             _state.Record(new PerimeterContact(_state.Minute, s.Callsign, a.Name, size, close || breach, damageText, lossText, what, wave));
             _threat?.Resolved(s, kind, size, wave, casualties, killed, breach);
-            string lossClause = casualties > 0 ? ". BAJAS: " + lossText : string.Empty;
-            string head = s.Callsign + (wave > 0 ? ": HORDA, OLEADA " + wave + ". " : ": ");
-            if (breach)
+            if (breach || close || casualties > 0 || wave > 0)
             {
-                Report(LogChannel.Combat, Precedence.Priority, head + "INFILTRACIÓN POR " + a.Name + (unmanned ? ", ACCESO SIN GUARNECER. " : ", ACCESO SIN POSICIONES EN SERVICIO. ")
-                    + what + " ABATIDO EN EL INTERIOR DEL SECTOR. DAÑOS: " + damageText + lossClause + controlClause);
-            }
-            else if (close || casualties > 0 || wave > 0)
-            {
-                Report(LogChannel.Combat, killed > 0 ? Precedence.Priority : Precedence.Routine, head + (close ? "CONTACTO A CORTA DISTANCIA EN " : "CONTACTO EN ") + a.Name + ". "
-                    + what + " ABATIDO. DAÑOS: " + damageText + lossClause);
+                TextComposer text = Draft().Add(s.Callsign);
+                if (wave > 0) text.Add(": HORDA, OLEADA ").Add(wave).Add(". ");
+                else text.Add(": ");
+                if (breach)
+                {
+                    text.Add("INFILTRACIÓN POR ").Add(a.Name).Add(unmanned ? ", ACCESO SIN GUARNECER. " : ", ACCESO SIN POSICIONES EN SERVICIO. ")
+                        .Add(what).Add(" ABATIDO EN EL INTERIOR DEL SECTOR. DAÑOS: ").Add(damageText);
+                }
+                else
+                {
+                    text.Add(close ? "CONTACTO A CORTA DISTANCIA EN " : "CONTACTO EN ").Add(a.Name).Add(". ").Add(what).Add(" ABATIDO. DAÑOS: ").Add(damageText);
+                }
+
+                if (casualties > 0) text.Add(". BAJAS: ").Add(lossText);
+                if (controlled)
+                {
+                    SectorIntegrityState.AddPoints(SectorIntegrityState.AddPoints(text.Add(". CONTROL DEL INTERIOR "), control).Add(" (−"), controlLost)
+                        .Add(shielded ? ", CONTENIDA EN PARTE POR LA FUERZA DE RECAPTURA" : string.Empty).Add(')');
+                    if (outcome == ControlOutcome.Lost) text.Add(": EL SECTOR NO SOSTIENE EL INTERIOR");
+                    else if (outcome == ControlOutcome.Danger) text.Add(": RIESGO DE CAÍDA DEL SECTOR");
+                }
+
+                Report(LogChannel.Combat, breach || killed > 0 ? Precedence.Priority : Precedence.Routine, text);
             }
 
-            if (_alerts.Length > 0) Report(LogChannel.Combat, Precedence.Priority, s.Callsign + ": " + _alerts);
+            if (_alerts.Length > 0) Report(LogChannel.Combat, Precedence.Priority, Draft().Add(s.Callsign).Add(": ").Add(_alerts));
+        }
+
+        /// <summary>Daños de un contacto que no deja ninguna posición tocada.</summary>
+        private const string NoDamage = "SIN DAÑOS";
+
+        /// <summary>Lo que deja una infiltración en el control del interior del sector, para su parte.</summary>
+        private enum ControlOutcome : byte
+        {
+            Held,
+            Danger,
+            Lost,
         }
 
         /// <summary>Infectados a partir de los cuales un grupo es una masa: cuenta el fuego contra masas (0.0.42).</summary>
@@ -626,7 +694,7 @@ namespace Retaguardia.Combat.Perimeter
             return false;
         }
 
-        private void Spread(FrontApproach a, FieldPositionRole role, double amount, StringBuilder damage)
+        private void Spread(FrontApproach a, FieldPositionRole role, double amount, TextComposer damage)
         {
             if (amount <= 0) return;
             double weight = 0;
@@ -645,26 +713,28 @@ namespace Retaguardia.Combat.Perimeter
             }
         }
 
-        private static void Describe(StringBuilder damage, FieldPosition p)
+        private static void Describe(TextComposer damage, FieldPosition p)
         {
-            if (damage.Length > 0) damage.Append(", ");
-            damage.Append(p.Name).Append(' ').Append(p.Disabled ? "FUERA DE SERVICIO" : PerimeterState.Percent(p.Condition));
+            if (damage.Length > 0) damage.Add(", ");
+            damage.Add(p.Name).Add(' ');
+            if (p.Disabled) damage.Add("FUERA DE SERVICIO");
+            else PerimeterState.AddPercent(damage, p.Condition);
         }
 
         // ---------------------------------------------------------------- Parte de situación
 
         private void Sitrep(CampaignTime t)
         {
-            var sb = new StringBuilder("PARTE DE SITUACIÓN DEL PERÍMETRO: ");
+            TextComposer sb = Draft().Add("PARTE DE SITUACIÓN DEL PERÍMETRO: ");
             int contacts = 0, close = 0, disabled = 0;
             long infected = 0;
             FrontApproach weakest = null;
             for (int i = 0; i < _state.Sectors.Count; i++)
             {
                 FrontSector s = _state.Sectors[i];
-                if (i > 0) sb.Append(" · ");
-                sb.Append(s.Callsign).Append(' ').Append(PerimeterState.Percent(s.Solidity));
-                if (s.Posture != SectorPosture.Normal) sb.Append(s.Posture == SectorPosture.Maximum ? " (MÁXIMA)" : " (REFORZADA)");
+                if (i > 0) sb.Add(" · ");
+                PerimeterState.AddPercent(sb.Add(s.Callsign).Add(' '), s.Solidity);
+                if (s.Posture != SectorPosture.Normal) sb.Add(s.Posture == SectorPosture.Maximum ? " (MÁXIMA)" : " (REFORZADA)");
                 contacts += s.ShiftContacts;
                 close += s.ShiftClose;
                 infected += s.ShiftInfected;
@@ -678,13 +748,13 @@ namespace Retaguardia.Combat.Perimeter
                 }
             }
 
-            sb.Append(". EN 12 H: ").Append(contacts).Append(contacts == 1 ? " CONTACTO" : " CONTACTOS");
-            if (contacts > 0) sb.Append(", ").Append(close).Append(" A CORTA DISTANCIA, ").Append(infected).Append(" INFECTADOS ABATIDOS");
-            if (weakest != null) sb.Append(". ACCESO MÁS DÉBIL: ").Append(weakest.Sector.Callsign).Append(" · ").Append(weakest.Name).Append(" (").Append(PerimeterState.Percent(weakest.Strength)).Append(')');
-            sb.Append(". POSICIONES: ").Append(_state.BuiltCount).Append(" DE ").Append(_state.PositionCount).Append(" CONSTRUIDAS");
-            if (disabled > 0) sb.Append(", ").Append(disabled).Append(disabled == 1 ? " INUTILIZADA" : " INUTILIZADAS");
+            sb.Add(". EN 12 H: ").Add(contacts).Add(contacts == 1 ? " CONTACTO" : " CONTACTOS");
+            if (contacts > 0) sb.Add(", ").Add(close).Add(" A CORTA DISTANCIA, ").Add(infected).Add(" INFECTADOS ABATIDOS");
+            if (weakest != null) PerimeterState.AddPercent(sb.Add(". ACCESO MÁS DÉBIL: ").Add(weakest.Sector.Callsign).Add(" · ").Add(weakest.Name).Add(" ("), weakest.Strength).Add(')');
+            sb.Add(". POSICIONES: ").Add(_state.BuiltCount).Add(" DE ").Add(_state.PositionCount).Add(" CONSTRUIDAS");
+            if (disabled > 0) sb.Add(", ").Add(disabled).Add(disabled == 1 ? " INUTILIZADA" : " INUTILIZADAS");
             int jobs = _state.ActiveJobs;
-            sb.Append("; ").Append(jobs).Append(jobs == 1 ? " OBRA EN CURSO" : " OBRAS EN CURSO");
+            sb.Add("; ").Add(jobs).Add(jobs == 1 ? " OBRA EN CURSO" : " OBRAS EN CURSO");
             if (_garrison != null)
             {
                 int manned = 0, establishment = 0, vacancies = 0;
@@ -695,30 +765,30 @@ namespace Retaguardia.Combat.Perimeter
                     vacancies += GarrisonState.Vacancies(_state.Sectors[i]);
                 }
 
-                sb.Append(". GUARNICIÓN: ").Append(manned).Append(" DE ").Append(establishment).Append(" HOMBRES EN POSICIÓN, ").Append(vacancies)
-                    .Append(vacancies == 1 ? " PLAZA SIN CUBRIR, " : " PLAZAS SIN CUBRIR, ").Append(_garrison.WoundedCount).Append(" EN EL PUESTO DE SOCORRO; RESERVA ")
-                    .Append(_garrison.ReserveCount).Append(". BAJAS DESDE EL ENLACE: ").Append(_garrison.TotalKilled).Append(" MUERTOS, ")
-                    .Append(_garrison.TotalWounded + _garrison.TotalEvacuated).Append(" HERIDOS");
+                sb.Add(". GUARNICIÓN: ").Add(manned).Add(" DE ").Add(establishment).Add(" HOMBRES EN POSICIÓN, ").Add(vacancies)
+                    .Add(vacancies == 1 ? " PLAZA SIN CUBRIR, " : " PLAZAS SIN CUBRIR, ").Add(_garrison.WoundedCount).Add(" EN EL PUESTO DE SOCORRO; RESERVA ")
+                    .Add(_garrison.ReserveCount).Add(". BAJAS DESDE EL ENLACE: ").Add(_garrison.TotalKilled).Add(" MUERTOS, ")
+                    .Add(_garrison.TotalWounded + _garrison.TotalEvacuated).Add(" HERIDOS");
             }
-            if (_threat != null && _threat.Active) sb.Append(". AMENAZA: ").Append(_threat.SitrepClause());
-            if (_ammo != null && _ammo.Active) sb.Append(". ").Append(_ammo.SitrepClause());
-            if (_integrity != null && _integrity.Active) sb.Append(". ").Append(_integrity.SitrepClause());
+            if (_threat != null && _threat.Active) sb.Add(". AMENAZA: ").Add(_threat.SitrepClause());
+            if (_ammo != null && _ammo.Active) sb.Add(". ").Add(_ammo.SitrepClause());
+            if (_integrity != null && _integrity.Active) sb.Add(". ").Add(_integrity.SitrepClause());
             string recovery = _recovery != null ? _recovery.SitrepClause() : string.Empty;
-            if (recovery.Length > 0) sb.Append(". ").Append(recovery);
+            if (recovery.Length > 0) sb.Add(". ").Add(recovery);
             string endurance = _endurance != null ? _endurance.SitrepClause() : string.Empty;
-            if (endurance.Length > 0) sb.Append(". ").Append(endurance);
+            if (endurance.Length > 0) sb.Add(". ").Add(endurance);
             string fires = _fires != null ? _fires.SitrepClause() : string.Empty;
-            if (fires.Length > 0) sb.Append(". ").Append(fires);
+            if (fires.Length > 0) sb.Add(". ").Add(fires);
             string fatigue = _fatigue != null ? _fatigue.SitrepClause() : string.Empty;
-            if (fatigue.Length > 0) sb.Append(". ").Append(fatigue);
+            if (fatigue.Length > 0) sb.Add(". ").Add(fatigue);
             string held = _strategic != null ? _strategic.SitrepClause() : string.Empty;
-            if (held.Length > 0) sb.Append(". ").Append(held);
+            if (held.Length > 0) sb.Add(". ").Add(held);
             string alerts = _frontAlerts != null ? _frontAlerts.SitrepClause() : string.Empty;
-            if (alerts.Length > 0) sb.Append(". ").Append(alerts);
+            if (alerts.Length > 0) sb.Add(". ").Add(alerts);
             string evacuation = _evacuation != null ? _evacuation.SitrepClause() : string.Empty;
-            if (evacuation.Length > 0) sb.Append(". ").Append(evacuation);
+            if (evacuation.Length > 0) sb.Add(". ").Add(evacuation);
             string operations = _operations != null ? _operations.SitrepClause() : string.Empty;
-            if (operations.Length > 0) sb.Append(". ").Append(operations);
+            if (operations.Length > 0) sb.Add(". ").Add(operations);
             string text = sb.ToString();
             _state.LastSitrep = text;
             _state.TotalSitreps++;
@@ -728,5 +798,8 @@ namespace Retaguardia.Combat.Perimeter
         }
 
         public static string Number(double value) => Math.Round(value).ToString("0", CultureInfo.InvariantCulture);
+
+        /// <summary>El mismo texto que <see cref="Number"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddNumber(TextComposer into, double value) => into.Add(Math.Round(value), "0");
     }
 }

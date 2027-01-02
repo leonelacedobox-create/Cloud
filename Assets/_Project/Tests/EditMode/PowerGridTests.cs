@@ -1,9 +1,12 @@
+using System.Collections.Generic;
+using System.Globalization;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Modifiers;
+using Retaguardia.Core.Numerics;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
@@ -123,6 +126,15 @@ namespace Retaguardia.Tests
 
         private bool Logged(string text) => _game.Log.FindLatestContaining(text).IsValid;
 
+        /// <summary>El último parte del jefe de red que contiene <paramref name="text"/>, entero, para compararlo palabra por palabra (0.0.96).</summary>
+        private string Said(string text)
+        {
+            LogEntry e = _game.Log.FindLatestContaining(text);
+            Assert.IsTrue(e.IsValid, text);
+            Assert.AreEqual(PowerSystem.GridCallsign, e.Origin, text);
+            return e.Message;
+        }
+
         [Test]
         public void CatalogDefinesCivilFeedGeneratorsAndLineLoads()
         {
@@ -203,7 +215,7 @@ namespace Retaguardia.Tests
             Assert.IsTrue(_grid.Tripped, "3 minutos sostenidos abren el disyuntor.");
             Assert.AreEqual(1, _grid.Trips);
             Assert.AreEqual(1, _game.Context.Counters.Get(ProductionCounters.PowerTrips), 1e-9);
-            Assert.IsTrue(Logged("SOBRECARGA EN RED DE RETAGUARDIA: DEMANDA 85 KW SOBRE 80 KW. DISYUNTOR GENERAL ABIERTO. APAGÓN DE 10 MIN EN LÍNEAS SIN PRIORIDAD ALTA"));
+            Assert.AreEqual("SOBRECARGA EN RED DE RETAGUARDIA: DEMANDA 85 KW SOBRE 80 KW. DISYUNTOR GENERAL ABIERTO. APAGÓN DE 10 MIN EN LÍNEAS SIN PRIORIDAD ALTA.", Said("SOBRECARGA EN RED"));
             Assert.AreEqual(Precedence.Flash, _game.Log.FindLatestContaining("SOBRECARGA EN RED").Precedence);
 
             _game.Step(1);
@@ -220,7 +232,8 @@ namespace Retaguardia.Tests
 
             _game.Step(49);
             Assert.IsFalse(_grid.Tripped, "Diez minutos de apagón y rearme.");
-            Assert.IsTrue(Logged("DISYUNTOR GENERAL REARMADO. RED DE RETAGUARDIA RESTABLECIDA"));
+            Assert.AreEqual("DISYUNTOR GENERAL REARMADO. RED DE RETAGUARDIA RESTABLECIDA.", Said("DISYUNTOR GENERAL REARMADO"));
+            Assert.AreEqual(Precedence.Priority, _game.Log.FindLatestContaining("DISYUNTOR GENERAL REARMADO").Precedence);
             Assert.IsTrue(a.Powered);
             _game.Step(31);
             Assert.AreEqual(2, _grid.Trips, "Con la misma demanda vuelve a disparar: hay que reducir carga o instalar grupos.");
@@ -266,7 +279,13 @@ namespace Retaguardia.Tests
             Assert.AreEqual("DESLASTRADA POR SOBRECARGA", r.Detail);
             Assert.AreEqual(1, _grid.ShedLines);
             Assert.AreEqual(75, _grid.ServedKw, 1e-9);
-            Assert.IsTrue(Logged("DESLASTRE AUTOMÁTICO: DEMANDA 85 KW SOBRE 80 KW. DESCONECTADAS: REF-1"));
+            Assert.IsTrue(_grid.Overloaded, "La demanda de la red es la de antes de deslastrar.");
+            var shedding = new ProductionDashboardModel();
+            shedding.Refresh(_game);
+            Assert.AreEqual(OldPowerText(_grid), shedding.PowerText, "Deslastre.");
+            StringAssert.Contains(" · DESLASTRE · 1 LÍNEA(S) DESCONECTADA(S)", shedding.PowerText, "El deslastre se nombra antes que la sobrecarga.");
+            Assert.AreEqual("DESLASTRE AUTOMÁTICO: DEMANDA 85 KW SOBRE 80 KW. DESCONECTADAS: REF-1.", Said("DESLASTRE AUTOMÁTICO"));
+            Assert.AreEqual(Precedence.Priority, _game.Log.FindLatestContaining("DESLASTRE AUTOMÁTICO").Precedence);
             Seconds(20);
             Assert.AreEqual(0, _grid.Trips, "El cuadro de deslastre evita el disyuntor general.");
             Assert.IsTrue(a.Powered && b.Powered);
@@ -282,8 +301,21 @@ namespace Retaguardia.Tests
             Seconds(4);
             Assert.IsFalse(Logged("DESLASTRE CONCLUIDO"));
             Seconds(1.5);
-            Assert.IsTrue(Logged("DESLASTRE CONCLUIDO: CARGA RESTABLECIDA EN TODAS LAS LÍNEAS"));
+            Assert.AreEqual("DESLASTRE CONCLUIDO: CARGA RESTABLECIDA EN TODAS LAS LÍNEAS.", Said("DESLASTRE CONCLUIDO"));
+            Assert.AreEqual(Precedence.Routine, _game.Log.FindLatestContaining("DESLASTRE CONCLUIDO").Precedence);
             Assert.AreEqual(0, _grid.ShedLines);
+
+            // Un deslastre de dos líneas las nombra en el orden de construcción, separadas por comas (0.0.96).
+            ProductionLine r2 = Refinery();
+            Priority(r2, PowerPriority.Low);
+            Seconds(1);
+            Assert.AreEqual(0, _grid.ShedLines, "65 KW caben en la acometida.");
+            Assert.AreEqual(LineOrderStatus.Done, Run(new ToggleLineCommand(b.Key, true)).Status);
+            Seconds(25);
+            Assert.AreEqual(2, _grid.ShedLines);
+            Assert.AreEqual(PowerCut.Shed, b.Cut);
+            Assert.AreEqual(PowerCut.Shed, r2.Cut);
+            Assert.AreEqual("DESLASTRE AUTOMÁTICO: DEMANDA 95 KW SOBRE 80 KW. DESCONECTADAS: " + b.Callsign + ", " + r2.Callsign + ".", Said("DESLASTRE AUTOMÁTICO"));
         }
 
         [Test]
@@ -304,7 +336,8 @@ namespace Retaguardia.Tests
             Assert.AreEqual("GE-1", ge.Callsign);
             Assert.AreEqual(105, _grid.InstalledKw, 1e-9, "Con la red diésel autorizada la acometida civil queda en 45 KW.");
             Assert.IsTrue(_grid.CivilRestricted);
-            Assert.IsTrue(Logged("SUBESTACIÓN MUNICIPAL SATURADA: ACOMETIDA DE RED CIVIL RESTRINGIDA A 45 KW"));
+            Assert.AreEqual("SUBESTACIÓN MUNICIPAL SATURADA: ACOMETIDA DE RED CIVIL RESTRINGIDA A 45 KW. LA DEMANDA RESTANTE DEBE CUBRIRSE CON GRUPOS ELECTRÓGENOS.", Said("SUBESTACIÓN MUNICIPAL SATURADA"));
+            Assert.AreEqual(Precedence.Priority, _game.Log.FindLatestContaining("SUBESTACIÓN MUNICIPAL SATURADA").Precedence);
 
             ProductionLine a, b;
             BaseLoad(out a, out b);
@@ -319,6 +352,10 @@ namespace Retaguardia.Tests
             Assert.AreEqual(12, _grid.FuelPerHour, 1e-9, "40 KW × 0,3 L/KWH.");
             Assert.AreEqual(100 - 12, Amount(ItemKeys.Fuel), 1e-6);
             Assert.AreEqual(12, ge.FuelUsed - used, 1e-6);
+            var burning = new ProductionDashboardModel();
+            burning.Refresh(_game);
+            Assert.AreEqual(OldPowerText(_grid), burning.PowerText, "Con un grupo en carga.");
+            StringAssert.EndsWith(" L (" + (Amount(ItemKeys.Fuel) / 12).ToString("0.0", CultureInfo.InvariantCulture) + " H)", burning.PowerText, "La autonomía del gasóleo.");
 
             Funds();
             Assert.IsTrue(Run(new PurchaseUpgradeCommand("upg.power.injectors")).Succeeded);
@@ -330,6 +367,8 @@ namespace Retaguardia.Tests
             Assert.AreEqual("ACOMETIDA FIJA · SUBESTACIÓN SATURADA: CUPO DE 45 KW DE 80 KW", power.Sources[0].StatusText);
             Assert.AreEqual("EN CARGA", power.Sources[1].StatusText);
 
+            Assert.AreEqual(ge.Definition.Id + "#" + ge.Serial, ge.Key);
+            Assert.AreSame(ge.Key, ge.Key, "Tipo y número no cambian: la clave no se recompone en cada lectura.");
             Assert.AreEqual(LineOrderStatus.Done, Run(new ToggleGeneratorCommand(ge.Key, false)).Status);
             Assert.AreEqual(LineOrderStatus.NoChange, Run(new ToggleGeneratorCommand(ge.Key, false)).Status);
             Assert.AreEqual(45, _grid.CapacityKw, 1e-9, "Grupo parado por orden: sale de la red.");
@@ -347,7 +386,8 @@ namespace Retaguardia.Tests
             SetAmount(ItemKeys.Fuel, 0.001);
             Seconds(1);
             Assert.IsTrue(_grid.FuelOut);
-            Assert.IsTrue(Logged("GRUPOS ELECTRÓGENOS PARADOS: SIN GASÓLEO EN BASE CENTRAL. LA RED QUEDA CON LA ACOMETIDA CIVIL"));
+            Assert.AreEqual("GRUPOS ELECTRÓGENOS PARADOS: SIN GASÓLEO EN BASE CENTRAL. LA RED QUEDA CON LA ACOMETIDA CIVIL.", Said("GRUPOS ELECTRÓGENOS PARADOS"));
+            Assert.AreEqual(Precedence.Flash, _game.Log.FindLatestContaining("GRUPOS ELECTRÓGENOS PARADOS").Precedence);
             Assert.AreEqual(45, _grid.CapacityKw, 1e-9);
             Seconds(3);
             Assert.IsTrue(_grid.Tripped);
@@ -358,12 +398,66 @@ namespace Retaguardia.Tests
             Assert.IsTrue(power.Sources[1].Starved);
             Assert.AreEqual("PARADO: SIN GASÓLEO", power.Sources[1].StatusText);
             StringAssert.StartsWith("SIN GASÓLEO: GRUPOS PARADOS", power.FuelText);
+            string fuel = power.FuelText;
+            power.Refresh(_game);
+            Assert.AreSame(fuel, power.FuelText, "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
 
             SetAmount(ItemKeys.Fuel, 50);
+            power.Refresh(_game);
+            StringAssert.Contains("GASÓLEO 50 L", power.FuelText, "El gasóleo de Base Central cambia fuera del ciclo: el panel lo cuenta.");
             Seconds(0.2);
             Assert.IsFalse(_grid.FuelOut);
-            Assert.IsTrue(Logged("GASÓLEO REPUESTO. GRUPOS ELECTRÓGENOS EN SERVICIO"));
+            Assert.AreEqual("GASÓLEO REPUESTO. GRUPOS ELECTRÓGENOS EN SERVICIO.", Said("GASÓLEO REPUESTO"));
+            Assert.AreEqual(Precedence.Priority, _game.Log.FindLatestContaining("GASÓLEO REPUESTO").Precedence);
             Assert.AreEqual(105, _grid.CapacityKw, 1e-9);
+        }
+
+        [Test]
+        public void PanelWritesEachCycleOnlyTheTextsThatSayOtherThings()
+        {
+            Grant("unl.power.grid");
+            Funds();
+            Run(new BuildGeneratorCommand("gen.diesel.60"));
+            ProductionLine a, b;
+            BaseLoad(out a, out b);
+            Refinery();
+            SetAmount(ItemKeys.Fuel, 900.4);
+            var power = new PowerModel();
+            Dictionary<string, string> before = null;
+            int kept = 0, changed = 0;
+            for (int c = 0; c < 3 * _tps; c++)
+            {
+                SetAmount(ItemKeys.Scrap, 0);
+                _game.Step(1);
+                power.Refresh(_game);
+                Dictionary<string, string> now = PanelTexts.Of(power);
+                var fresh = new PowerModel();
+                fresh.Refresh(_game);
+                PanelTexts.AreEqual(PanelTexts.Of(fresh), now, "Ciclo " + c);
+                PanelTexts.Kept(before, now, "Ciclo " + c, ref kept, ref changed);
+                before = now;
+
+                // Lo mismo que la concatenación de siempre, con los formatos que devuelven cadena.
+                Assert.AreEqual("DEMANDA " + PowerSystem.Kw(_grid.DemandKw) + " · CAPACIDAD " + PowerSystem.Kw(_grid.CapacityKw) + " ("
+                    + NumberFormatter.FormatPercent(power.LoadFraction) + ") · BARRA ALTA " + PowerSystem.Kw(_grid.HighDemandKw)
+                    + " · APERTURAS DEL DISYUNTOR " + _grid.Trips.ToString(CultureInfo.InvariantCulture), power.SummaryText, "Ciclo " + c);
+                double liters = Amount(ItemKeys.Fuel);
+                Assert.AreEqual("GASÓLEO " + liters.ToString("0", CultureInfo.InvariantCulture) + " L · CONSUMO " + _grid.FuelPerHour.ToString("0.0", CultureInfo.InvariantCulture)
+                    + " L/H · AUTONOMÍA " + (liters / _grid.FuelPerHour).ToString("0.0", CultureInfo.InvariantCulture) + " H · CUPO "
+                    + (PowerGridState.RationLiters * _game.Context.Modifiers.Factor(StatKeys.PowerRation)).ToString("0", CultureInfo.InvariantCulture) + " L EN "
+                    + ((PowerGridState.RationIntervalSeconds - _grid.RationSeconds) / 60.0).ToString("0.0", CultureInfo.InvariantCulture) + " H", power.FuelText, "Ciclo " + c);
+                for (int i = 0; i < _grid.Generators.Count; i++)
+                {
+                    Generator g = _grid.Generators[i];
+                    Assert.AreEqual(PowerSystem.Kw(g.CapacityKw) + " · CARGA " + PowerSystem.Kw(g.OutputKw) + " (" + NumberFormatter.FormatPercent(g.LoadFraction) + ")"
+                        + (g.Definition.UsesFuel ? " · " + (g.OutputKw * g.Definition.FuelPerKwh * g.FuelFactor).ToString("0.0", CultureInfo.InvariantCulture) + " L/H NOMINALES" : string.Empty)
+                        + " · ENTREGADO " + NumberFormatter.Format(g.EnergyKwh) + " KWH", power.Sources[i].LoadText, "Ciclo " + c);
+                }
+            }
+
+            TestContext.WriteLine("conservados " + kept + " · cambiados " + changed);
+            Assert.Greater(kept, 4 * 3 * _tps, "Los textos que dicen lo mismo siguen siendo la misma cadena ciclo tras ciclo.");
+            Assert.Greater(changed, 3 * _tps, "La energía entregada cambia lo escrito en cada ciclo.");
         }
 
         [Test]
@@ -379,12 +473,15 @@ namespace Retaguardia.Tests
             _game.Step(1);
             Assert.AreEqual(60, Amount(ItemKeys.Fuel), 1e-9);
             Assert.AreEqual(1, _game.Context.Counters.Get(ProductionCounters.FuelRations), 1e-9);
-            Assert.IsTrue(Logged("CUPO DE GASÓLEO DEL ALTO MANDO RECIBIDO: 60 L"));
+            Assert.AreEqual("CUPO DE GASÓLEO DEL ALTO MANDO RECIBIDO: 60 L.", Said("CUPO DE GASÓLEO"));
+            LogEntry quota = _game.Log.FindLatestContaining("CUPO DE GASÓLEO");
+            Assert.AreEqual(Precedence.Routine, quota.Precedence);
+            Assert.AreEqual(LogChannel.Logistics, quota.Channel);
 
             SetAmount(ItemKeys.Fuel, 360);
             _game.Step(4800);
             Assert.AreEqual(400, Amount(ItemKeys.Fuel), 1e-9);
-            Assert.IsTrue(Logged("CUPO DE GASÓLEO DEL ALTO MANDO RECIBIDO: 40 L. 20 L PERDIDOS: TANQUES LLENOS"));
+            Assert.AreEqual("CUPO DE GASÓLEO DEL ALTO MANDO RECIBIDO: 40 L. 20 L PERDIDOS: TANQUES LLENOS.", Said("CUPO DE GASÓLEO"));
         }
 
         [Test]
@@ -509,12 +606,17 @@ namespace Retaguardia.Tests
             Assert.AreEqual(2, power.BuildOptions.Count);
             Assert.IsFalse(power.BuildOptions[0].CanBuild);
             Assert.AreEqual("PENDIENTE DE AUTORIZACIÓN DEL ALTO MANDO", power.BuildOptions[0].StatusText);
+            PowerGridState grid = _game.Context.Services.Get<PowerGridState>();
+            var early = new ProductionDashboardModel();
+            early.Refresh(_game);
+            Assert.AreEqual(OldPowerText(grid), early.PowerText, "Sobrecarga.");
+            StringAssert.Contains(" · SOBRECARGA", early.PowerText);
 
             Seconds(3);
             power.Refresh(_game);
             StringAssert.StartsWith("DISYUNTOR GENERAL ABIERTO", power.BreakerText);
             var lines = new LinesModel();
-            lines.Refresh(_game);
+            LinePanelTexts.Refresh(lines, _game);
             LineCard card = lines.Cards[0];
             Assert.AreEqual(LineStatus.NoPower, card.Status);
             StringAssert.StartsWith("SIN ENERGÍA", card.StatusText);
@@ -527,6 +629,35 @@ namespace Retaguardia.Tests
             Assert.IsTrue(dashboard.PowerAlert);
             StringAssert.Contains("APAGÓN · DISYUNTOR ABIERTO", dashboard.PowerText);
             StringAssert.Contains("3 SIN ENERGÍA", dashboard.LinesText);
+
+            // 0.0.96: la línea de la red se compone; dice lo mismo que la concatenación de siempre, ciclo a ciclo.
+            for (int c = 0; c < 2 * _game.Config.TicksPerSecond; c++)
+            {
+                if (c == 5) SetAmount(ItemKeys.Fuel, 37.5);
+                if (c == 9) SetAmount(ItemKeys.Fuel, 0);
+                _game.Step(1);
+                dashboard.Refresh(_game);
+                Assert.AreEqual(OldPowerText(grid), dashboard.PowerText, "Ciclo " + c);
+            }
+        }
+
+        /// <summary>La línea de la red del tablero tal como se escribía antes de 0.0.96.</summary>
+        private string OldPowerText(PowerGridState grid)
+        {
+            string state = grid.Tripped ? "APAGÓN · DISYUNTOR ABIERTO"
+                : grid.ShedLines > 0 ? "DESLASTRE · " + grid.ShedLines + " LÍNEA(S) DESCONECTADA(S)"
+                : grid.Overloaded ? "SOBRECARGA"
+                : "DISYUNTOR CERRADO";
+            ItemId fuel;
+            string fuelText = string.Empty;
+            if (_eco.Catalog.TryGet(ItemKeys.Fuel, out fuel))
+            {
+                double liters = _eco.Base.Get(fuel);
+                fuelText = " · GASÓLEO " + liters.ToString("0", CultureInfo.InvariantCulture) + " L"
+                    + (grid.FuelPerHour > 1e-9 ? " (" + (liters / grid.FuelPerHour).ToString("0.0", CultureInfo.InvariantCulture) + " H)" : string.Empty);
+            }
+
+            return "RED: " + grid.DemandKw.ToString("0", CultureInfo.InvariantCulture) + "/" + PowerSystem.Kw(grid.CapacityKw) + " · " + state + fuelText;
         }
     }
 }

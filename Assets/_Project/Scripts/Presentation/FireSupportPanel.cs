@@ -1,11 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
 using Retaguardia.Combat.FireSupport;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Combat.Threat;
 using Retaguardia.Core;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 
 namespace Retaguardia.Presentation
@@ -112,6 +111,8 @@ namespace Retaguardia.Presentation
         private readonly List<FireMissionRow> _missions = new List<FireMissionRow>();
         private readonly List<FireFrontRow> _front = new List<FireFrontRow>();
         private readonly List<string> _history = new List<string>();
+        private readonly int[] _levels = new int[3];
+        private readonly TextComposer _text = new TextComposer(256);
         private string _sectorId = string.Empty;
         private string _pickedMission = string.Empty;
         private string _pickedSource = string.Empty;
@@ -180,17 +181,28 @@ namespace Retaguardia.Presentation
 
         internal string Shape() => Visible ? "F" + _sources.Count + "." + _choices.Count + "." + _missions.Count + "." + _front.Count + "." + _history.Count : "-";
 
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        internal TextComposer AddShape(TextComposer into)
+            => Visible ? into.Add('F').Add(_sources.Count).Add('.').Add(_choices.Count).Add('.').Add(_missions.Count).Add('.').Add(_front.Count).Add('.').Add(_history.Count) : into.Add('-');
+
         /// <summary>Elige la misión (solo presentación).</summary>
         public void SelectMission(string missionId)
         {
-            if (!string.IsNullOrEmpty(missionId)) _pickedMission = missionId;
+            if (string.IsNullOrEmpty(missionId)) return;
+            _pickedMission = missionId;
+            LocalRevision++;
         }
 
         /// <summary>Elige la sección que tira (solo presentación).</summary>
         public void SelectSource(string sectorId)
         {
-            if (!string.IsNullOrEmpty(sectorId)) _pickedSource = sectorId;
+            if (string.IsNullOrEmpty(sectorId)) return;
+            _pickedSource = sectorId;
+            LocalRevision++;
         }
+
+        /// <summary>Cuenta las elecciones del jugador (misión, sección): entra en la firma de refresco del frente.</summary>
+        internal int LocalRevision { get; private set; }
 
         internal void Refresh(GameManager game, FrontSector front)
         {
@@ -215,20 +227,23 @@ namespace Retaguardia.Presentation
                 _pickedMission = string.Empty;
             }
 
-            BindPressure(state, f);
-            BindSources(state, front);
-            BindChoices(state, front);
-            BindPreview(state, front);
-            BindMissions(state, front);
+            // 0.0.96: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            TextComposer t = _text;
+            BindPressure(t, state, f);
+            BindSources(t, state, front);
+            BindChoices(t, state, front);
+            BindPreview(t, state, front);
+            BindMissions(t, state, front);
             Automatic = state.Automatic;
             PlanText = state.Automatic
                 ? "PLAN DE FUEGOS AUTOMÁTICO: BARRERA ANTE CADA HORDA ANUNCIADA, HOSTIGAMIENTO EN CADA PICO EN CURSO Y PROTECCIÓN FINAL AL PRIMER CONTACTO A CORTA DISTANCIA DE UNA EMERGENCIA, SIN GASTAR LA RESERVA DE LAS PIEZAS"
                 : "PLAN DE FUEGOS A ORDEN DEL MANDO: NINGUNA MISIÓN SALE SIN ORDEN";
-            BindFront(state, front);
-            BindHistory(state);
-            TotalsText = "DESDE EL ENLACE: " + state.TotalMissions + (state.TotalMissions == 1 ? " MISIÓN" : " MISIONES") + " (" + state.TotalAuto + " DEL PLAN) · "
-                + state.TotalRounds + (state.TotalRounds == 1 ? " GRANADA" : " GRANADAS") + " · " + state.TotalShelled + " INFECTADOS BATIDOS · "
-                + Num1(TotalAvoided(state)) + " CONTACTOS EVITADOS (ESTIMACIÓN)";
+            BindFront(t, state, front);
+            BindHistory(t, state);
+            t.Begin().Add("DESDE EL ENLACE: ").Add(state.TotalMissions).Add(state.TotalMissions == 1 ? " MISIÓN" : " MISIONES").Add(" (").Add(state.TotalAuto).Add(" DEL PLAN) · ")
+                .Add(state.TotalRounds).Add(state.TotalRounds == 1 ? " GRANADA" : " GRANADAS").Add(" · ").Add(state.TotalShelled).Add(" INFECTADOS BATIDOS · ")
+                .Add(TotalAvoided(state), "0.#").Add(" CONTACTOS EVITADOS (ESTIMACIÓN)");
+            TotalsText = t.Text(TotalsText);
         }
 
         private static double TotalAvoided(FireSupportState state)
@@ -238,56 +253,73 @@ namespace Retaguardia.Presentation
             return total;
         }
 
-        private void BindPressure(FireSupportState state, SectorFires f)
+        private void BindPressure(TextComposer t, FireSupportState state, SectorFires f)
         {
             Level = f.Level;
-            LevelText = "PRESIÓN " + FireSupportState.Label(f.Level);
+            LevelText = t.Begin().Add("PRESIÓN ").Add(FireSupportState.Label(f.Level)).Text(LevelText);
             Alert = f.Level == PressureLevel.Emergency;
             ReasonText = f.Front.Fallen ? "SECTOR CAÍDO: SIN APOYO DE FUEGOS HASTA SU RECAPTURA" : f.Reason.Length > 0 ? f.Reason : "SIN AMENAZA PARTICULAR SOBRE EL SECTOR";
-            var sb = new StringBuilder(120);
-            sb.Append("PREVISTOS ").Append(Num0(f.Pressure)).Append(" INFECTADOS/H");
-            if (f.Horde > 0) sb.Append(" (").Append(Num0(f.Horde)).Append(" DE LA HORDA)");
-            if (f.Pressure - f.Mitigated > 0.05) sb.Append(" · CON EL FUEGO EN CURSO ").Append(Num0(f.Mitigated)).Append("/H");
-            PressureText = sb.ToString();
+            AddNum0(t.Begin().Add("PREVISTOS "), f.Pressure).Add(" INFECTADOS/H");
+            if (f.Horde > 0) AddNum0(t.Add(" ("), f.Horde).Add(" DE LA HORDA)");
+            if (f.Pressure - f.Mitigated > 0.05) AddNum0(t.Add(" · CON EL FUEGO EN CURSO "), f.Mitigated).Add("/H");
+            PressureText = t.Text(PressureText);
             Fill = Bar(f.Pressure);
             MitigatedFill = Bar(f.Mitigated);
 
-            var effect = new StringBuilder(160);
-            if (f.Suppression > 1e-6 || f.Attrition > 1e-6)
-                effect.Append("HOSTIGAMIENTO EN CURSO: CONTACTOS −").Append(Pct(f.Suppression)).Append(", GRUPOS −").Append(Pct(f.Attrition));
+            t.Begin();
+            if (f.Suppression > 1e-6 || f.Attrition > 1e-6) AddPct(AddPct(t.Add("HOSTIGAMIENTO EN CURSO: CONTACTOS −"), f.Suppression).Add(", GRUPOS −"), f.Attrition);
             FireMission barrage = state.MissionOn(f.Front, FireMissionKind.Barrage), fpf = state.MissionOn(f.Front, FireMissionKind.FinalProtective);
-            if (barrage != null) effect.Append(effect.Length > 0 ? " · " : string.Empty).Append("BARRERA PREPARADA SOBRE LA APROXIMACIÓN DE LA HORDA");
-            if (fpf != null) effect.Append(effect.Length > 0 ? " · " : string.Empty).Append("PROTECCIÓN FINAL HASTA LAS ").Append(ThreatState.Clock(fpf.EndAt));
-            if (effect.Length == 0) effect.Append("SIN FUEGO SOBRE EL SECTOR");
-            effect.Append(" · ").Append(f.Shelled).Append(" INFECTADOS BATIDOS Y ").Append(f.Rounds).Append(f.Rounds == 1 ? " GRANADA" : " GRANADAS").Append(" SOBRE EL SECTOR DESDE EL ENLACE");
-            EffectText = effect.ToString();
+            if (barrage != null) t.Add(t.Length > 0 ? " · " : string.Empty).Add("BARRERA PREPARADA SOBRE LA APROXIMACIÓN DE LA HORDA");
+            if (fpf != null) ThreatState.AddClock(t.Add(t.Length > 0 ? " · " : string.Empty).Add("PROTECCIÓN FINAL HASTA LAS "), fpf.EndAt);
+            if (t.Length == 0) t.Add("SIN FUEGO SOBRE EL SECTOR");
+            t.Add(" · ").Add(f.Shelled).Add(" INFECTADOS BATIDOS Y ").Add(f.Rounds).Add(f.Rounds == 1 ? " GRANADA" : " GRANADAS").Add(" SOBRE EL SECTOR DESDE EL ENLACE");
+            EffectText = t.Text(EffectText);
         }
 
-        private void BindSources(FireSupportState state, FrontSector front)
+        private void BindSources(TextComposer t, FireSupportState state, FrontSector front)
         {
-            _sources.Clear();
-            Add(state, front, front);
-            Add(state, front.Left, front);
-            Add(state, front.Right, front);
+            // 0.0.96: las filas se reutilizan, para que sus textos conserven la cadena mientras dicen lo mismo.
+            int k = AddSource(t, state, front, front, 0);
+            k = AddSource(t, state, front.Left, front, k);
+            k = AddSource(t, state, front.Right, front, k);
+            if (_sources.Count > k) _sources.RemoveRange(k, _sources.Count - k);
             bool valid = false;
             for (int i = 0; i < _sources.Count; i++) valid |= _sources[i].Id == _pickedSource;
             SourceId = valid ? _pickedSource : Suggested();
             for (int i = 0; i < _sources.Count; i++) _sources[i].Selected = _sources[i].Id == SourceId;
         }
 
-        private void Add(FireSupportState state, FrontSector source, FrontSector target)
+        private int AddSource(TextComposer t, FireSupportState state, FrontSector source, FrontSector target, int k)
         {
-            if (source == null || !FireSupportState.InRange(source, target)) return;
+            if (source == null || !FireSupportState.InRange(source, target)) return k;
             FireUnit u = state.Of(source).Unit;
-            if (u.Tubes == 0 && source != target) return;
-            var row = new FireSourceRow { Id = source.Sector.Id, Callsign = source.Callsign, Own = source == target, Free = u.Free && u.Tubes > 0, Tubes = u.Tubes };
+            if (u.Tubes == 0 && source != target) return k;
+            FireSourceRow row;
+            if (k < _sources.Count) row = _sources[k];
+            else
+            {
+                row = new FireSourceRow();
+                _sources.Add(row);
+            }
+
+            row.Id = source.Sector.Id;
+            row.Callsign = source.Callsign;
+            row.Own = source == target;
+            row.Free = u.Free && u.Tubes > 0;
+            row.Tubes = u.Tubes;
+            row.Selected = false;
             double depot = state.DepotOf(source);
-            row.Title = source.Callsign + " · " + u.Tubes + (u.Tubes == 1 ? " PIEZA · " : " PIEZAS · ") + u.Rounds + " GRANADAS (DOTACIÓN " + u.Load + ")"
-                + " · DEPÓSITO " + (double.IsNaN(depot) ? "SIN DATO" : double.IsPositiveInfinity(depot) ? "ALTO MANDO" : Num0(depot))
-                + " · EFICACIA " + Pct(FireSupportState.Efficiency(source, target));
+            t.Begin().Add(source.Callsign).Add(" · ").Add(u.Tubes).Add(u.Tubes == 1 ? " PIEZA · " : " PIEZAS · ").Add(u.Rounds).Add(" GRANADAS (DOTACIÓN ").Add(u.Load).Add(')')
+                .Add(" · DEPÓSITO ");
+            if (double.IsNaN(depot)) t.Add("SIN DATO");
+            else if (double.IsPositiveInfinity(depot)) t.Add("ALTO MANDO");
+            else AddNum0(t, depot);
+            row.Title = AddPct(t.Add(" · EFICACIA "), FireSupportState.Efficiency(source, target)).Text(row.Title);
             row.Fill = u.Load > 0 ? Math.Max(0, Math.Min(1, u.Rounds / (double)u.Load)) : 0;
-            row.Status = u.Tubes == 0 ? "SIN PIEZAS EN POSICIÓN" : u.Free ? "LIBRE" : "MISIÓN " + u.Mission.Number + ": " + u.Mission.Definition.Short + " SOBRE " + u.Mission.Target.Callsign;
-            _sources.Add(row);
+            if (u.Tubes == 0) row.Status = "SIN PIEZAS EN POSICIÓN";
+            else if (u.Free) row.Status = "LIBRE";
+            else row.Status = t.Begin().Add("MISIÓN ").Add(u.Mission.Number).Add(": ").Add(u.Mission.Definition.Short).Add(" SOBRE ").Add(u.Mission.Target.Callsign).Text(row.Status);
+            return k + 1;
         }
 
         private string Suggested()
@@ -306,7 +338,7 @@ namespace Retaguardia.Presentation
             return best != null ? best.Id : string.Empty;
         }
 
-        private void BindChoices(FireSupportState state, FrontSector front)
+        private void BindChoices(TextComposer t, FireSupportState state, FrontSector front)
         {
             var missions = state.Catalog.FireMissions;
             while (_choices.Count < missions.Count) _choices.Add(new FireChoiceRow());
@@ -332,27 +364,29 @@ namespace Retaguardia.Presentation
                 row.Description = d.Description;
                 row.Selected = d.Id == pick;
                 row.Locked = d.Kind == FireMissionKind.Barrage && !horde;
-                row.Text = ChoiceText(d);
+                row.Text = AddChoiceText(t.Begin(), d).Text(row.Text);
             }
         }
 
-        private static string ChoiceText(FireMissionDefinition d)
+        private static TextComposer AddChoiceText(TextComposer into, FireMissionDefinition d)
         {
             switch (d.Kind)
             {
                 case FireMissionKind.Harass:
-                    return FireSupportStateText.Hours(d.Minutes) + " · " + Num1(d.Rate) + " GRANADAS POR PIEZA Y HORA · CONTACTOS −" + Pct(d.Suppression) + " · GRUPOS −" + Pct(d.Attrition)
-                           + " · HASTA " + d.Tubes + (d.Tubes == 1 ? " PIEZA" : " PIEZAS");
+                    FireSupportStateText.AddHours(into, d.Minutes).Add(" · ").Add(d.Rate, "0.#").Add(" GRANADAS POR PIEZA Y HORA · CONTACTOS −");
+                    AddPct(AddPct(into, d.Suppression).Add(" · GRUPOS −"), d.Attrition);
+                    return into.Add(" · HASTA ").Add(d.Tubes).Add(d.Tubes == 1 ? " PIEZA" : " PIEZAS");
                 case FireMissionKind.Barrage:
-                    return "HASTA EL FIN DE LA HORDA (" + FireSupportStateText.Hours(d.Minutes) + " COMO MÁXIMO) · " + d.Salvo + " GRANADAS POR PIEZA SOBRE CADA GRUPO · HASTA " + d.Tubes
-                           + (d.Tubes == 1 ? " PIEZA" : " PIEZAS");
+                    FireSupportStateText.AddHours(into.Add("HASTA EL FIN DE LA HORDA ("), d.Minutes).Add(" COMO MÁXIMO) · ").Add(d.Salvo).Add(" GRANADAS POR PIEZA SOBRE CADA GRUPO · HASTA ")
+                        .Add(d.Tubes);
+                    return into.Add(d.Tubes == 1 ? " PIEZA" : " PIEZAS");
                 default:
-                    return FireSupportStateText.Hours(d.Minutes) + " · " + d.Salvo + " GRANADAS POR PIEZA SOBRE CADA GRUPO A CORTA DISTANCIA · DESGASTE −" + Pct(d.WearCut) + " · HASTA "
-                           + d.Tubes + (d.Tubes == 1 ? " PIEZA" : " PIEZAS");
+                    FireSupportStateText.AddHours(into, d.Minutes).Add(" · ").Add(d.Salvo).Add(" GRANADAS POR PIEZA SOBRE CADA GRUPO A CORTA DISTANCIA · DESGASTE −");
+                    return AddPct(into, d.WearCut).Add(" · HASTA ").Add(d.Tubes).Add(d.Tubes == 1 ? " PIEZA" : " PIEZAS");
             }
         }
 
-        private void BindPreview(FireSupportState state, FrontSector front)
+        private void BindPreview(TextComposer t, FireSupportState state, FrontSector front)
         {
             FireMissionDefinition def;
             FrontSector source = state.Perimeter.Find(SourceId);
@@ -371,14 +405,14 @@ namespace Retaguardia.Presentation
             int used = Math.Min(u.Tubes, def.Tubes);
             if (used == 0)
             {
-                PreviewText = "SIN PIEZAS EN POSICIÓN EN " + source.Callsign;
+                PreviewText = t.Begin().Add("SIN PIEZAS EN POSICIÓN EN ").Add(source.Callsign).Text(PreviewText);
                 return;
             }
 
             double eff = FireSupportState.Efficiency(source, front);
             double cover = Math.Min(1, u.Crew * used / u.Tubes / def.Tubes) * eff;
             double shell = MeanShell(state);
-            var sb = new StringBuilder(200);
+            TextComposer sb = t.Begin();
             switch (def.Kind)
             {
                 case FireMissionKind.Harass:
@@ -386,13 +420,14 @@ namespace Retaguardia.Presentation
                     double perHour = def.Rate * used;
                     double want = perHour * def.Minutes / 60.0;
                     double hours = perHour > 0 ? u.Rounds / perHour : 0;
-                    sb.Append("CONSUMO ").Append(Num0(Math.Min(want, u.Rounds))).Append(" GRANADAS (").Append(Num1(perHour)).Append("/H)");
-                    sb.Append(hours * 60 + 1e-9 >= def.Minutes ? " · LAS GRANADAS ALCANZAN PARA TODA LA MISIÓN" : " · LAS GRANADAS ALCANZAN PARA " + FireSupportStateText.Hours(hours * 60));
-                    sb.Append(" · CONTACTOS −").Append(Pct(def.Suppression * cover)).Append(" · GRUPOS −").Append(Pct(def.Attrition * cover));
+                    AddNum0(sb.Add("CONSUMO "), Math.Min(want, u.Rounds)).Add(" GRANADAS (").Add(perHour, "0.#").Add("/H)");
+                    if (hours * 60 + 1e-9 >= def.Minutes) sb.Add(" · LAS GRANADAS ALCANZAN PARA TODA LA MISIÓN");
+                    else FireSupportStateText.AddHours(sb.Add(" · LAS GRANADAS ALCANZAN PARA "), hours * 60);
+                    AddPct(AddPct(sb.Add(" · CONTACTOS −"), def.Suppression * cover).Add(" · GRUPOS −"), def.Attrition * cover);
                     SectorFires f = state.Of(front);
                     double baseline = f.Pressure - f.Horde;
                     double after = baseline * (1 - def.Suppression * cover) * (1 - def.Attrition * cover) + f.Horde;
-                    sb.Append(" · PRESIÓN ").Append(Num0(f.Pressure)).Append(" → ").Append(Num0(after)).Append(" INF/H");
+                    AddNum0(AddNum0(sb.Add(" · PRESIÓN "), f.Pressure).Add(" → "), after).Add(" INF/H");
                     break;
                 }
 
@@ -401,24 +436,24 @@ namespace Retaguardia.Presentation
                     int salvo = def.Salvo * used;
                     double kills = salvo * def.Kill * shell * eff * u.Skill;
                     int groups = salvo > 0 ? u.Rounds / salvo : 0;
-                    sb.Append(salvo).Append(" GRANADAS POR GRUPO · UNOS ").Append(Num1(kills)).Append(" INFECTADOS BATIDOS POR GRUPO · LAS GRANADAS ALCANZAN PARA ").Append(groups)
-                        .Append(groups == 1 ? " GRUPO" : " GRUPOS");
+                    sb.Add(salvo).Add(" GRANADAS POR GRUPO · UNOS ").Add(kills, "0.#").Add(" INFECTADOS BATIDOS POR GRUPO · LAS GRANADAS ALCANZAN PARA ").Add(groups)
+                        .Add(groups == 1 ? " GRUPO" : " GRUPOS");
                     if (def.Kind == FireMissionKind.Barrage)
                     {
                         Horde h = state.Threat != null ? state.Threat.Horde : null;
-                        if (h != null && h.Warned && h.Sector == front) sb.Append(" · HORDA DE UNOS ").Append(h.Remaining).Append(" INFECTADOS EN ").Append(h.Waves).Append(" OLEADAS");
+                        if (h != null && h.Warned && h.Sector == front) sb.Add(" · HORDA DE UNOS ").Add(h.Remaining).Add(" INFECTADOS EN ").Add(h.Waves).Add(" OLEADAS");
                     }
                     else
                     {
-                        sb.Append(" · DESGASTE DE LAS POSICIONES −").Append(Pct(def.WearCut * cover)).Append(" EN CADA CONTACTO CERCANO");
+                        AddPct(sb.Add(" · DESGASTE DE LAS POSICIONES −"), def.WearCut * cover).Add(" EN CADA CONTACTO CERCANO");
                     }
 
                     break;
                 }
             }
 
-            if (source != front) sb.Append(" · DESDE EL VECINO ").Append(source.Callsign).Append(": EFICACIA ").Append(Pct(eff));
-            PreviewText = sb.ToString();
+            if (source != front) AddPct(sb.Add(" · DESDE EL VECINO ").Add(source.Callsign).Add(": EFICACIA "), eff);
+            PreviewText = sb.Text(PreviewText);
         }
 
         /// <summary>Rendimiento medio de una granada con la composición de la fase.</summary>
@@ -436,7 +471,7 @@ namespace Retaguardia.Presentation
             return total > 0 ? shell / total : 1;
         }
 
-        private void BindMissions(FireSupportState state, FrontSector front)
+        private void BindMissions(TextComposer t, FireSupportState state, FrontSector front)
         {
             int n = state.Missions.Count;
             while (_missions.Count < n) _missions.Add(new FireMissionRow());
@@ -449,24 +484,27 @@ namespace Retaguardia.Presentation
                 row.Auto = m.Auto;
                 row.Short = m.Short;
                 row.OnSelected = m.Target == front;
-                row.Title = "MISIÓN " + m.Number + " · " + m.Definition.Short + " SOBRE " + m.Target.Callsign + " DESDE " + m.Source.Callsign + (m.Auto ? " · PLAN" : " · MANDO");
-                var sb = new StringBuilder(120);
-                sb.Append(m.Fired).Append(m.Fired == 1 ? " GRANADA · " : " GRANADAS · ").Append(m.Killed).Append(" BATIDOS");
-                if (m.Kind == FireMissionKind.Harass) sb.Append(" · ").Append(Num1(m.Avoided)).Append(" CONTACTOS EVITADOS");
-                sb.Append(" · ").Append(m.Kind == FireMissionKind.Barrage ? "HASTA EL FIN DE LA HORDA" : "HASTA LAS " + ThreatState.Clock(m.EndAt));
-                if (m.Short) sb.Append(" · FUEGO INTERRUMPIDO: A LA ESPERA DE GRANADAS");
-                row.Text = sb.ToString();
+                t.Begin().Add("MISIÓN ").Add(m.Number).Add(" · ").Add(m.Definition.Short).Add(" SOBRE ").Add(m.Target.Callsign).Add(" DESDE ").Add(m.Source.Callsign).Add(m.Auto ? " · PLAN" : " · MANDO");
+                row.Title = t.Text(row.Title);
+                t.Begin().Add(m.Fired).Add(m.Fired == 1 ? " GRANADA · " : " GRANADAS · ").Add(m.Killed).Add(" BATIDOS");
+                if (m.Kind == FireMissionKind.Harass) t.Add(" · ").Add(m.Avoided, "0.#").Add(" CONTACTOS EVITADOS");
+                t.Add(" · ");
+                if (m.Kind == FireMissionKind.Barrage) t.Add("HASTA EL FIN DE LA HORDA");
+                else ThreatState.AddClock(t.Add("HASTA LAS "), m.EndAt);
+                if (m.Short) t.Add(" · FUEGO INTERRUMPIDO: A LA ESPERA DE GRANADAS");
+                row.Text = t.Text(row.Text);
                 long span = Math.Max(1, m.EndAt - m.StartAt);
                 row.Progress = Math.Max(0, Math.Min(1, (state.Now - m.StartAt) / (double)span));
             }
         }
 
-        private void BindFront(FireSupportState state, FrontSector selected)
+        private void BindFront(TextComposer t, FireSupportState state, FrontSector selected)
         {
             int count = state.Sectors.Count;
             while (_front.Count < count) _front.Add(new FireFrontRow());
             while (_front.Count > count) _front.RemoveAt(_front.Count - 1);
-            var levels = new int[3];
+            int[] levels = _levels;
+            Array.Clear(levels, 0, levels.Length);
             int tubes = 0, units = 0, rounds = 0;
             for (int i = 0; i < count; i++)
             {
@@ -490,45 +528,48 @@ namespace Retaguardia.Presentation
                 }
 
                 levels[(int)f.Level]++;
-                var sb = new StringBuilder(FireSupportState.Label(f.Level));
-                sb.Append(" · ").Append(Num0(f.Pressure)).Append(" INF/H");
+                AddNum0(t.Begin().Add(FireSupportState.Label(f.Level)).Add(" · "), f.Pressure).Add(" INF/H");
                 FireMission on = null;
                 for (int k = 0; k < state.Missions.Count && on == null; k++) if (state.Missions[k].Target == f.Front) on = state.Missions[k];
-                if (on != null) sb.Append(" · ").Append(on.Definition.Short);
-                if (f.Unit.Tubes > 0) sb.Append(" · ").Append(f.Unit.Tubes).Append(f.Unit.Tubes == 1 ? " PIEZA" : " PIEZAS");
-                row.Text = sb.ToString();
+                if (on != null) t.Add(" · ").Add(on.Definition.Short);
+                if (f.Unit.Tubes > 0) t.Add(" · ").Add(f.Unit.Tubes).Add(f.Unit.Tubes == 1 ? " PIEZA" : " PIEZAS");
+                row.Text = t.Text(row.Text);
             }
 
-            var text = new StringBuilder("FRENTE:");
+            t.Begin().Add("FRENTE:");
             int parts = 0;
             for (int l = levels.Length - 1; l >= 0; l--)
             {
                 if (levels[l] == 0) continue;
-                text.Append(parts++ == 0 ? " " : " · ").Append(levels[l]).Append(' ').Append(FireSupportState.Label((PressureLevel)l));
+                t.Add(parts++ == 0 ? " " : " · ").Add(levels[l]).Add(' ').Add(FireSupportState.Label((PressureLevel)l));
             }
 
-            text.Append(" · ").Append(tubes).Append(tubes == 1 ? " PIEZA EN " : " PIEZAS EN ").Append(units).Append(units == 1 ? " SECCIÓN, " : " SECCIONES, ").Append(rounds).Append(" GRANADAS A MANO");
-            FrontText = text.ToString();
+            t.Add(" · ").Add(tubes).Add(tubes == 1 ? " PIEZA EN " : " PIEZAS EN ").Add(units).Add(units == 1 ? " SECCIÓN, " : " SECCIONES, ").Add(rounds).Add(" GRANADAS A MANO");
+            FrontText = t.Text(FrontText);
         }
 
-        private void BindHistory(FireSupportState state)
+        private void BindHistory(TextComposer t, FireSupportState state)
         {
-            _history.Clear();
-            for (int i = 0; i < state.History.Count; i++)
+            int n = state.History.Count;
+            for (int i = 0; i < n; i++)
             {
                 FireMissionRecord r = state.History[i];
-                _history.Add(r.When + " · MISIÓN " + r.Number + " · " + r.Name + " SOBRE " + r.Target + " DESDE " + r.Source + (r.Auto ? " (PLAN)" : " (MANDO)") + " · " + r.Fired
-                             + " GRANADAS, " + r.Killed + " BATIDOS" + (r.Avoided > 0.05 ? ", " + Num1(r.Avoided) + " CONTACTOS EVITADOS" : string.Empty) + " · " + r.Reason);
+                t.Begin().Add(r.When).Add(" · MISIÓN ").Add(r.Number).Add(" · ").Add(r.Name).Add(" SOBRE ").Add(r.Target).Add(" DESDE ").Add(r.Source).Add(r.Auto ? " (PLAN)" : " (MANDO)").Add(" · ")
+                    .Add(r.Fired).Add(" GRANADAS, ").Add(r.Killed).Add(" BATIDOS");
+                if (r.Avoided > 0.05) t.Add(", ").Add(r.Avoided, "0.#").Add(" CONTACTOS EVITADOS");
+                t.Add(" · ").Add(r.Reason);
+                if (i < _history.Count) _history[i] = t.Text(_history[i]);
+                else _history.Add(t.ToString());
             }
+
+            if (_history.Count > n) _history.RemoveRange(n, _history.Count - n);
         }
 
         private static double Bar(double pressure) => Math.Max(0, Math.Min(1, pressure / PressureCap));
 
-        private static string Num0(double v) => Math.Round(v).ToString("0", CultureInfo.InvariantCulture);
+        private static TextComposer AddNum0(TextComposer into, double v) => into.Add(Math.Round(v), "0");
 
-        private static string Num1(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
-
-        private static string Pct(double v) => Math.Round(v * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
+        private static TextComposer AddPct(TextComposer into, double v) => into.Add(Math.Round(v * 100), "0").Add(" %");
 
         // ---------------------------------------------------------------- Órdenes
 
@@ -559,13 +600,14 @@ namespace Retaguardia.Presentation
 
     internal static class FireSupportStateText
     {
-        /// <summary>"2 H", "1 H 30 MIN" o "45 MIN".</summary>
-        public static string Hours(double minutes)
+        /// <summary>"2 H", "1 H 30 MIN" o "45 MIN", compuesto en <paramref name="into"/> sin crear cadenas (0.0.96; antes, <c>Hours</c>).</summary>
+        public static TextComposer AddHours(TextComposer into, double minutes)
         {
             long m = (long)Math.Floor(Math.Max(0, minutes) + 1e-9);
             long h = m / 60, r = m % 60;
-            if (h == 0) return r + " MIN";
-            return r == 0 ? h + " H" : h + " H " + r + " MIN";
+            if (h == 0) return into.Add(r).Add(" MIN");
+            into.Add(h).Add(" H");
+            return r == 0 ? into : into.Add(' ').Add(r).Add(" MIN");
         }
     }
 }

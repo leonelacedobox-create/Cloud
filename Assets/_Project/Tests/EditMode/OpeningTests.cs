@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
@@ -9,6 +12,7 @@ using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
+using Retaguardia.Economy.Personnel;
 using Retaguardia.Industry;
 using Retaguardia.Logistics;
 using Retaguardia.Logistics.Convoys;
@@ -282,6 +286,220 @@ namespace Retaguardia.Tests
             OpeningMilestoneRow box = model.Milestones.First(m => m.Abbr == "1.ª CAJA");
             Assert.AreEqual(OpeningMark.Late, box.Mark);
             Assert.AreEqual("T+04:11", box.WhenText);
+        }
+
+        /// <summary>
+        /// 0.0.96: el panel del plan de apertura, que se recompone cada minuto, dice lo que decía la concatenación de antes y lo
+        /// que dice uno recién creado: pendiente del enlace, en cada fase con su cuenta atrás en horas y minutos, con el traspaso
+        /// vencido a la espera de sus convoyes, y concluido; hitos pendientes, en plazo, tarde y fuera de plazo, y el diario. Lo
+        /// que dice lo mismo conserva su cadena, también recompuesto sin que pase nada.
+        /// </summary>
+        [Test]
+        public void TheModelComposesWhatItShowedAndKeepsTheStringsThatSayTheSame()
+        {
+            var model = new OpeningModel();
+            FieldInfo revision = typeof(OpeningModel).GetField("_revision", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(revision);
+            Dictionary<string, string> last = null;
+            var seen = new HashSet<string>();
+            int kept = 0, changed = 0, checks = 0;
+            void Look(string what, string fragment)
+            {
+                if (PanelTexts.Of(model).Values.Any(v => v.Contains(fragment))) seen.Add(what);
+            }
+
+            void Check(string where)
+            {
+                model.Refresh(_game);
+                Dictionary<string, string> now = PanelTexts.Of(model);
+                var fresh = new OpeningModel();
+                fresh.Refresh(_game);
+                PanelTexts.AreEqual(PanelTexts.Of(fresh), now, where + " (recién creado) ");
+                PanelTexts.AreEqual(AsBefore(), now, where + " (como antes) ");
+                Assert.AreEqual(fresh.NextProgress, model.NextProgress, where);
+                Assert.AreEqual(fresh.Waiting + "|" + fresh.Concluded + "|" + string.Join(",", fresh.Milestones.Select(m => m.Mark)),
+                    model.Waiting + "|" + model.Concluded + "|" + string.Join(",", model.Milestones.Select(m => m.Mark)), where);
+                PanelTexts.Kept(last, now, where + " ", ref kept, ref changed);
+                last = now;
+                checks++;
+                foreach (OpeningMark mark in model.Milestones.Select(m => m.Mark)) seen.Add(mark.ToString());
+                Look("pendiente del enlace", "PENDIENTE DEL ENLACE");
+                Look("cuenta atrás en horas y minutos", " H ");
+                Look("cuenta atrás en horas justas", " H)");
+                Look("cuenta atrás en minutos", "(EN 5");
+                Look("vencida", "(VENCIDA)");
+                Look("con su requisito", " %)");
+                Look("la reserva se retira", "LA RESERVA SE RETIRA DEL PERÍMETRO");
+                Look("concluido", "PLAN CONCLUIDO");
+                Look("sin apoyo", "SIN APOYO DE LA RESERVA");
+                Look("fases hechas", "■ ");
+
+                // Recompuesto sin que pase nada, devuelve las mismas cadenas.
+                revision.SetValue(model, -1L);
+                model.Refresh(_game);
+                Dictionary<string, string> again = PanelTexts.Of(model);
+                foreach (KeyValuePair<string, string> kv in now) Assert.AreSame(kv.Value, again[kv.Key], where + " " + kv.Key + ": recompuesto, la misma cadena.");
+            }
+
+            for (int i = 0; i < 5; i++)
+            {
+                Check("antes del enlace, minuto " + Now);
+                Minutes(53);
+            }
+
+            _game.Context.Counters.Add(ProductionCounters.Boxes, 1);
+            Minutes(1);
+            Check("primera caja tarde");
+            NaturalLink();
+            OpeningState s = State;
+            _game.Context.Counters.Set(LogisticsCounters.ConvoysCompleted, 0);
+            for (int i = 0; !s.Concluded && i < 2000; i++)
+            {
+                Minutes(Now - s.LinkedAt < 1900 && Now - s.LinkedAt > 1790 ? 1 : 7);
+                if (s.Waiting >= 2 && Now - s.LinkedAt > 1860) _game.Context.Counters.Set(LogisticsCounters.ConvoysCompleted, 3);
+                Check("fase " + s.Stage + ", minuto " + Now);
+            }
+
+            Assert.IsTrue(s.Concluded);
+            for (int i = 0; i < 5; i++)
+            {
+                Minutes(61);
+                Check("concluido, minuto " + Now);
+            }
+
+            string[] required =
+            {
+                "pendiente del enlace", "cuenta atrás en horas y minutos", "cuenta atrás en horas justas", "cuenta atrás en minutos", "vencida", "con su requisito",
+                "la reserva se retira", "concluido", "sin apoyo", "fases hechas", "Pending", "OnTime", "Late", "Overdue",
+            };
+            foreach (string r in required) Assert.IsTrue(seen.Contains(r), "Sin pasar por «" + r + "»");
+            Assert.Greater(checks, 400);
+            Assert.Greater(kept, 5000, "Lo que dice lo mismo conserva su cadena.");
+            Assert.Greater(changed, 400);
+        }
+
+        /// <summary>
+        /// 0.0.96: recompuesto cada minuto, el panel del plan de apertura solo asigna las cadenas de los textos que cambian (la
+        /// cuenta atrás de la fase siguiente) y lo que asigna la comprobación del requisito de esa fase.
+        /// </summary>
+        [Test]
+        public void TheModelRecomposesEachMinuteAllocatingOnlyTheTextsThatChange()
+        {
+            NaturalLink();
+            OpeningState s = State;
+            var model = new OpeningModel();
+            model.Refresh(_game);
+            _game.Context.Counters.Set(LogisticsCounters.ConvoysCompleted, 1);
+            int measured = 0, conditioned = 0;
+            void Hold(int minutes)
+            {
+                for (int i = 0; i < minutes; i++)
+                {
+                    Dictionary<string, string> before = PanelTexts.Of(model);
+                    Minutes(1);
+                    OpeningDefinition next = s.Next;
+                    s.ConditionProgress(next, _game.Context);
+                    long start = GC.GetAllocatedBytesForCurrentThread();
+                    s.ConditionProgress(next, _game.Context);
+                    long allowed = GC.GetAllocatedBytesForCurrentThread() - start;
+                    start = GC.GetAllocatedBytesForCurrentThread();
+                    model.Refresh(_game);
+                    long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+                    Dictionary<string, string> now = PanelTexts.Of(model);
+                    Assert.AreEqual(before.Count, now.Count);
+                    foreach (KeyValuePair<string, string> kv in now)
+                    {
+                        string was = before[kv.Key];
+                        if (was == kv.Value) Assert.AreSame(was, kv.Value, "Minuto " + Now + " " + kv.Key);
+                        else allowed += SizeOf(kv.Value);
+                    }
+
+                    Assert.AreNotEqual(before[".NextText"], now[".NextText"], "La cuenta atrás cambia cada minuto.");
+                    Assert.LessOrEqual(bytes, allowed, "Minuto " + Now + ": " + bytes + " B");
+                    if (next != null && next.Conditions.Count > 0) conditioned++;
+                    measured++;
+                }
+            }
+
+            Hold(30);
+            Minutes((int)(s.LinkedAt + 760 - Now));
+            Assert.AreEqual(1, s.Stage);
+            model.Refresh(_game);
+            Hold(30);
+            Assert.AreEqual(60, measured);
+            Assert.AreEqual(30, conditioned, "En el relevo, la fase siguiente espera sus convoyes.");
+        }
+
+        private static long SizeOf(string s) => Math.Max(24, (22 + 2 * s.Length + 7) / 8 * 8);
+
+        /// <summary>Los textos del panel como los componía antes de la 0.0.96, concatenando, con las rutas de <see cref="PanelTexts"/>.</summary>
+        private Dictionary<string, string> AsBefore()
+        {
+            var x = new Dictionary<string, string>();
+            OpeningState s = State;
+            long now = Now;
+            long origin = _game.Context.Calendar.Start.TotalSeconds / 60;
+            OpeningCatalog plan = s.Plan;
+            int total = plan.Stages.Count;
+            if (!s.Linked)
+            {
+                x[".HeaderText"] = plan.Plan.Name + " · PENDIENTE DEL ENLACE CON LOS SECTORES";
+                x[".SupportText"] = "AL ENLAZAR, LA RESERVA DEL ALTO MANDO CUBRE: " + plan.Stages[0].Legend + ".";
+                x[".NextText"] = "EL PLAN ENTRA EN VIGOR CON EL CENTRO DE CONTROL DE RUTAS Y EL ENLACE CON LAS GUARNICIONES DEL PERÍMETRO.";
+            }
+            else
+            {
+                OpeningDefinition current = s.Current;
+                x[".HeaderText"] = plan.Plan.Name + " · FASE " + (s.Stage + 1).ToString(CultureInfo.InvariantCulture) + "/" + total.ToString(CultureInfo.InvariantCulture)
+                    + " " + (current != null ? current.Name : string.Empty);
+                x[".SupportText"] = s.InForce && current != null && current.Effects.Count > 0
+                    ? "APOYO DE LA RESERVA: " + current.Legend + "."
+                    : "SIN APOYO DE LA RESERVA: CONSUMO DE LOS PUESTOS Y PRESIÓN SOBRE LOS ACCESOS DE PLENA CAMPAÑA.";
+                OpeningDefinition next = s.Next;
+                if (next == null)
+                {
+                    x[".NextText"] = "PLAN CONCLUIDO " + RearPersonnelState.When(s.StageSince) + ", " + OpeningModel.Elapsed(s.StageSince - s.LinkedAt) + " DESPUÉS DEL ENLACE.";
+                }
+                else
+                {
+                    long at = s.DueAt(next);
+                    double requirement = s.ConditionProgress(next, _game.Context);
+                    string text = "SIGUIENTE: " + next.Name + " DESDE " + RearPersonnelState.When(at);
+                    text += now < at ? " (EN " + OpeningModel.Elapsed(at - now) + ")" : " (VENCIDA)";
+                    if (next.Conditions.Count > 0) text += " CON " + next.Requirement + " (" + (Math.Max(0, Math.Min(1, requirement)) * 100).ToString("0", CultureInfo.InvariantCulture) + " %)";
+                    text += ". " + (next.Effects.Count > 0 ? "EL APOYO QUEDA EN " + next.Legend : "LA RESERVA SE RETIRA DEL PERÍMETRO") + ".";
+                    x[".NextText"] = text;
+                }
+            }
+
+            for (int i = 0; i < total; i++)
+            {
+                OpeningDefinition d = plan.Stages[i];
+                string mark = !s.Linked ? "·" : i < s.Stage ? "■" : i == s.Stage ? "▶" : "·";
+                string when = s.Linked ? "DESDE " + RearPersonnelState.When(s.DueAt(d)) : "ENLACE + " + OpeningModel.Elapsed(d.After);
+                x[".Stages[" + i + "]"] = mark + " " + d.Name + " · " + when + " · " + (d.Effects.Count > 0 ? d.Legend : "SIN APOYO") + (d.Conditions.Count > 0 ? " · CON " + d.Requirement : string.Empty);
+            }
+
+            int reached = 0, onTime = 0;
+            for (int i = 0; i < plan.Milestones.Count; i++)
+            {
+                OpeningDefinition d = plan.Milestones[i];
+                long at = s.ReachedAt(i);
+                long elapsed = at >= 0 ? at - origin : -1;
+                string path = ".Milestones[" + i + "].";
+                x[path + "Abbr"] = d.Abbreviation;
+                x[path + "Name"] = d.Name;
+                x[path + "Description"] = d.Description;
+                x[path + "WhenText"] = at >= 0 ? "T+" + OpeningModel.Clock(elapsed) : "—";
+                x[path + "WindowText"] = "REF. T+" + OpeningModel.Clock(d.From) + " A T+" + OpeningModel.Clock(d.To);
+                if (at >= 0) reached++;
+                if (at >= 0 && elapsed <= d.To) onTime++;
+            }
+
+            x[".MilestoneSummary"] = "HITOS DE APERTURA " + reached.ToString(CultureInfo.InvariantCulture) + "/" + plan.Milestones.Count.ToString(CultureInfo.InvariantCulture)
+                + " · " + onTime.ToString(CultureInfo.InvariantCulture) + " EN PLAZO";
+            for (int i = 0; i < s.Journal.Count && i < OpeningModel.MaxJournalRows; i++) x[".Journal[" + i + "]"] = RearPersonnelState.When(s.Journal[i].Key) + " · " + s.Journal[i].Value;
+            return x;
         }
 
         [Test]

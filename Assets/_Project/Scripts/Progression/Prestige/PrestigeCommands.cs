@@ -3,6 +3,7 @@ using Retaguardia.Core.Commands;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 
 namespace Retaguardia.Progression.Prestige
@@ -45,6 +46,32 @@ namespace Retaguardia.Progression.Prestige
                     return label + " ×" + m.Value.ToString("0.###", CultureInfo.InvariantCulture);
                 default:
                     return label + " " + (m.Value >= 0 ? "+" : string.Empty) + m.Value.ToString("0.##", CultureInfo.InvariantCulture);
+            }
+        }
+
+        /// <summary>El mismo texto que <see cref="Describe(StatModifier)"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddDescribe(TextComposer into, StatModifier m)
+        {
+            switch (m.Stat)
+            {
+                case StatKeys.IndustrySpeed: into.Add("CADENCIA DE LAS LÍNEAS"); break;
+                case StatKeys.ManualSpeed: into.Add("TALLER MANUAL"); break;
+                case StatKeys.ResearchSpeed: into.Add("ESTUDIO"); break;
+                default: into.AddUpperInvariant(m.Stat); break;
+            }
+
+            switch (m.Kind)
+            {
+                case ModifierKind.Percent:
+                    into.Add(' ');
+                    if (m.Value >= 0) into.Add('+');
+                    return into.Add(m.Value * 100, "0.#").Add(" %");
+                case ModifierKind.Multiply:
+                    return into.Add(" ×").Add(m.Value, "0.###");
+                default:
+                    into.Add(' ');
+                    if (m.Value >= 0) into.Add('+');
+                    return into.Add(m.Value, "0.##");
             }
         }
     }

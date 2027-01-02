@@ -213,6 +213,7 @@ namespace Retaguardia.Headless
             Line("COSTE CON LA JEFATURA DE ESTADO MAYOR: " + us.ToString("0.0", CultureInfo.InvariantCulture) + " µS/CICLO · " + perCycle.ToString("0.0", CultureInfo.InvariantCulture)
                  + " B/CICLO · REFRESCO DEL PANEL " + ms.ToString("0.00", CultureInfo.InvariantCulture) + " MS");
             report.Check("FASE 5: coste estable (< 50 µs y < 128 B por ciclo; refresco del panel < 10 ms)", us < 50 && perCycle < 128 && ms < 10);
+            PanelRefreshCheck(report, a2, "CAMPAÑA 2", true);
             a2.Dispose();
         }
 

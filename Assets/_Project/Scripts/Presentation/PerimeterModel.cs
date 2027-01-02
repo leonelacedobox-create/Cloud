@@ -2,19 +2,27 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using Retaguardia.Combat.Ammunition;
 using Retaguardia.Combat.Endurance;
+using Retaguardia.Combat.Evacuation;
 using Retaguardia.Combat.Fatigue;
 using Retaguardia.Combat.Strategic;
 using Retaguardia.Combat.FireSupport;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Integrity;
+using Retaguardia.Combat.Morale;
+using Retaguardia.Combat.Operations;
 using Retaguardia.Combat.Perimeter;
+using Retaguardia.Combat.Recon;
 using Retaguardia.Combat.Recovery;
 using Retaguardia.Combat.Threat;
 using Retaguardia.Core;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy;
+using Retaguardia.Logistics.Fleet;
+using Retaguardia.Logistics.Outposts;
 
 namespace Retaguardia.Presentation
 {
@@ -231,6 +239,9 @@ namespace Retaguardia.Presentation
         private readonly List<string> _contacts = new List<string>();
         private readonly List<bool> _contactClose = new List<bool>();
         private string _shape = string.Empty;
+        private readonly RefreshGate _gate = new RefreshGate();
+        private readonly TextComposer _text = new TextComposer(512);
+        private readonly int[] _levels = new int[5];
 
         public bool Visible { get; private set; }
 
@@ -315,11 +326,70 @@ namespace Retaguardia.Presentation
 
         public int StructureRevision { get; private set; }
 
+        /// <summary>
+        /// Veces que el frente ha recompuesto (0.0.96): sus textos conservan la cadena mientras dicen lo mismo, así que
+        /// la vista lo mira para saber si hay algo nuevo que pintar.
+        /// </summary>
+        public int Compositions { get; private set; }
+
         /// <summary>Selecciona el sector del detalle (solo presentación).</summary>
         public void Select(string sectorId)
         {
             if (string.IsNullOrEmpty(sectorId) || sectorId == SelectedId) return;
             SelectedId = sectorId;
+        }
+
+        /// <summary>
+        /// Puerta de refresco (0.0.96): el frente cambia en el minuto o por una orden, y entre minutos solo
+        /// cambian las existencias de la base central (material de obras, formación, recuperación y evacuación).
+        /// La firma lleva además las revisiones de los estados que leen el panel y sus subpaneles, los depósitos
+        /// de los sectores y las elecciones del jugador. Sin cambio, se conserva lo compuesto.
+        /// </summary>
+        private bool Unchanged(GameManager game, PerimeterState state, EconomyState economy, ISectorSupply supply)
+        {
+            ServiceRegistry services = game.Context.Services;
+            AmmunitionState ammunition;
+            SectorIntegrityState integrity;
+            GarrisonState garrison;
+            FatigueState fatigue;
+            EnduranceState endurance;
+            StrategicState strategic;
+            FireSupportState fires;
+            RecoveryState recovery;
+            EvacuationState evacuation;
+            ReconState recon;
+            MoraleState morale;
+            FrontOperationsState operations;
+            FleetState fleet;
+            OutpostState outposts;
+            _gate.Begin(game);
+            _gate.Add(state.Revision);
+            _gate.Watch(economy.Base);
+            _gate.Add(services.TryGet(out ammunition) ? ammunition.Revision : -1);
+            _gate.Add(services.TryGet(out integrity) ? integrity.Revision : -1);
+            _gate.Add(services.TryGet(out garrison) ? garrison.Revision : -1);
+            _gate.Add(services.TryGet(out fatigue) ? fatigue.Revision : -1);
+            _gate.Add(services.TryGet(out endurance) ? endurance.Revision : -1);
+            _gate.Add(services.TryGet(out strategic) ? strategic.Revision : -1);
+            _gate.Add(services.TryGet(out fires) ? fires.Revision : -1);
+            _gate.Add(services.TryGet(out recovery) ? recovery.Revision : -1);
+            _gate.Add(services.TryGet(out evacuation) ? evacuation.Revision : -1);
+            _gate.Add(services.TryGet(out recon) ? recon.Revision : -1);
+            _gate.Add(services.TryGet(out morale) ? morale.Revision : -1);
+            _gate.Add(services.TryGet(out operations) ? operations.Revision : -1);
+            _gate.Add(services.TryGet(out fleet) ? fleet.Revision : -1);
+            _gate.Add(services.TryGet(out outposts) ? outposts.Revision : -1);
+            for (int i = 0; i < state.Sectors.Count; i++)
+            {
+                Stockpile depot = supply != null ? supply.DepotOf(state.Sectors[i].Sector) : null;
+                _gate.Add(depot != null ? depot.Revision : -1);
+            }
+
+            _gate.Add(SelectedId);
+            _gate.Add(Recovery.LocalRevision);
+            _gate.Add(FireSupport.LocalRevision);
+            _gate.Add((int)Monitor.Sort);
+            return !_gate.End();
         }
 
         public void Refresh(GameManager game)
@@ -329,12 +399,18 @@ namespace Retaguardia.Presentation
             if (game == null || !game.Context.Services.TryGet(out state) || !game.Context.Services.TryGet(out economy) || state.Sectors.Count == 0 || !state.Active)
             {
                 Visible = false;
+                _gate.Reset();
                 return;
             }
 
             Visible = true;
+
             ISectorSupply supply;
             game.Context.Services.TryGet(out supply);
+            if (Unchanged(game, state, economy, supply)) return;
+            using RefreshGate.Reading reads = _gate.Record();
+            Compositions++;
+
             if (state.Find(SelectedId) == null) SelectedId = state.Sectors[0].Sector.Id;
 
             int weak = 0, exposed = 0, disabled = 0;
@@ -347,20 +423,23 @@ namespace Retaguardia.Presentation
                 for (int k = 0; k < s.Positions.Count; k++) if (s.Positions[k].Disabled) disabled++;
             }
 
-            var sb = new StringBuilder("PERÍMETRO: ");
-            sb.Append(state.Sectors.Count).Append(" SECTORES · ").Append(Thousands(state.FrontageM)).Append(" M DE FRENTE · ").Append(state.BuiltCount).Append(" DE ")
-                .Append(state.PositionCount).Append(" POSICIONES CONSTRUIDAS · MÁS DÉBIL ").Append(weakest.Callsign).Append(" (").Append(PerimeterState.Percent(weakest.Solidity)).Append(')');
-            if (weak > 0) sb.Append(" · ").Append(weak).Append(weak == 1 ? " SECTOR DÉBIL" : " SECTORES DÉBILES");
-            if (exposed > 0) sb.Append(" · ").Append(exposed).Append(exposed == 1 ? " CON FLANCO EXPUESTO" : " CON FLANCOS EXPUESTOS");
-            if (disabled > 0) sb.Append(" · ").Append(disabled).Append(disabled == 1 ? " POSICIÓN INUTILIZADA" : " POSICIONES INUTILIZADAS");
-            StatusText = sb.ToString();
+            // 0.0.96: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            TextComposer t = _text;
+            AddThousands(t.Begin().Add("PERÍMETRO: ").Add(state.Sectors.Count).Add(" SECTORES · "), state.FrontageM).Add(" M DE FRENTE · ").Add(state.BuiltCount).Add(" DE ")
+                .Add(state.PositionCount).Add(" POSICIONES CONSTRUIDAS · MÁS DÉBIL ").Add(weakest.Callsign).Add(" (");
+            PerimeterState.AddPercent(t, weakest.Solidity).Add(')');
+            if (weak > 0) t.Add(" · ").Add(weak).Add(weak == 1 ? " SECTOR DÉBIL" : " SECTORES DÉBILES");
+            if (exposed > 0) t.Add(" · ").Add(exposed).Add(exposed == 1 ? " CON FLANCO EXPUESTO" : " CON FLANCOS EXPUESTOS");
+            if (disabled > 0) t.Add(" · ").Add(disabled).Add(disabled == 1 ? " POSICIÓN INUTILIZADA" : " POSICIONES INUTILIZADAS");
+            StatusText = t.Text(StatusText);
             Alert = weak > 0 || exposed > 0 || disabled > 0;
             SectorIntegrityState integrity;
             if (game.Context.Services.TryGet(out integrity) && integrity.Active)
             {
                 SectorIntegrity worst = integrity.Worst;
-                StatusSummary = "ESTADO DE LOS SECTORES: " + integrity.CountsText()
-                    + (worst != null ? " · PEOR " + worst.Callsign + " (" + integrity.Label(worst.Status) + ", " + SectorIntegrityState.IndexPercent(worst.Index) + ")" : string.Empty);
+                integrity.AddCountsText(t.Begin().Add("ESTADO DE LOS SECTORES: "));
+                if (worst != null) SectorIntegrityState.AddIndexPercent(t.Add(" · PEOR ").Add(worst.Callsign).Add(" (").Add(integrity.Label(worst.Status)).Add(", "), worst.Index).Add(')');
+                StatusSummary = t.Text(StatusSummary);
                 if (integrity.CountOf(Data.Definitions.SectorStatus.Red) + integrity.CountOf(Data.Definitions.SectorStatus.Fallen) > 0) Alert = true;
             }
             else
@@ -369,10 +448,12 @@ namespace Retaguardia.Presentation
                 StatusSummary = string.Empty;
             }
             SitrepText = state.LastSitrep.Length > 0 ? state.LastSitrep : "SIN PARTE DE SITUACIÓN: EL PRIMERO SE EMITE A LAS 0600 O A LAS 1800";
-            SummaryText = "DESDE EL ENLACE: " + state.TotalContacts + (state.TotalContacts == 1 ? " CONTACTO" : " CONTACTOS") + " (" + state.TotalClose + " A CORTA DISTANCIA) · "
-                + state.TotalInfected + " INFECTADOS ABATIDOS · " + Thousands(state.TotalWear) + " PUNTOS DE INTEGRIDAD PERDIDOS · " + Thousands(state.TotalRepaired) + " REPUESTOS · "
-                + state.TotalBuilt + (state.TotalBuilt == 1 ? " POSICIÓN CONSTRUIDA · " : " POSICIONES CONSTRUIDAS · ") + state.TotalDisabled
-                + (state.TotalDisabled == 1 ? " INUTILIZADA · " : " INUTILIZADAS · ") + state.TotalSitreps + (state.TotalSitreps == 1 ? " PARTE DE SITUACIÓN" : " PARTES DE SITUACIÓN");
+            t.Begin().Add("DESDE EL ENLACE: ").Add(state.TotalContacts).Add(state.TotalContacts == 1 ? " CONTACTO" : " CONTACTOS").Add(" (").Add(state.TotalClose).Add(" A CORTA DISTANCIA) · ")
+                .Add(state.TotalInfected).Add(" INFECTADOS ABATIDOS · ");
+            AddThousands(AddThousands(t, state.TotalWear).Add(" PUNTOS DE INTEGRIDAD PERDIDOS · "), state.TotalRepaired).Add(" REPUESTOS · ")
+                .Add(state.TotalBuilt).Add(state.TotalBuilt == 1 ? " POSICIÓN CONSTRUIDA · " : " POSICIONES CONSTRUIDAS · ").Add(state.TotalDisabled)
+                .Add(state.TotalDisabled == 1 ? " INUTILIZADA · " : " INUTILIZADAS · ").Add(state.TotalSitreps).Add(state.TotalSitreps == 1 ? " PARTE DE SITUACIÓN" : " PARTES DE SITUACIÓN");
+            SummaryText = t.Text(SummaryText);
 
             double threat = Math.Max(0, game.Context.Modifiers.Factor(StatKeys.CombatThreat));
             ThreatState intel;
@@ -381,17 +462,17 @@ namespace Retaguardia.Presentation
             game.Context.Services.TryGet(out recovery);
             EnduranceState endurance;
             if (!game.Context.Services.TryGet(out endurance) || !endurance.Active) endurance = null;
-            EnduranceSummary = endurance != null ? Combat(endurance) : string.Empty;
+            EnduranceSummary = endurance != null ? AddCombat(t.Begin(), endurance, _levels).Text(EnduranceSummary) : string.Empty;
             if (endurance != null && Worst(endurance) >= EnduranceLevel.Critical) Alert = true;
             FireSupportState fires;
             if (!game.Context.Services.TryGet(out fires) || !fires.Active) fires = null;
-            FireSummary = fires != null ? Fires(fires) : string.Empty;
+            FireSummary = fires != null ? AddFires(t.Begin(), fires).Text(FireSummary) : string.Empty;
             FatigueState fatigue;
             if (!game.Context.Services.TryGet(out fatigue) || !fatigue.Active) fatigue = null;
-            FatigueSummary = fatigue != null ? FatigueLine(fatigue) : string.Empty;
+            FatigueSummary = fatigue != null ? AddFatigueLine(t.Begin(), fatigue).Text(FatigueSummary) : string.Empty;
             StrategicState strategic;
             if (!game.Context.Services.TryGet(out strategic) || !strategic.Active) strategic = null;
-            StrategicSummary = strategic != null ? StrategicLine(strategic) : string.Empty;
+            StrategicSummary = strategic != null ? AddStrategicLine(t.Begin(), strategic).Text(StrategicSummary) : string.Empty;
             while (_sectors.Count < state.Sectors.Count) _sectors.Add(new PerimeterSectorRow());
             while (_sectors.Count > state.Sectors.Count) _sectors.RemoveAt(_sectors.Count - 1);
             FrontSector selected = null;
@@ -399,12 +480,12 @@ namespace Retaguardia.Presentation
             {
                 FrontSector s = state.Sectors[i];
                 PerimeterSectorRow row = _sectors[i];
-                BindSector(row, s, state, supply, threat, intel);
-                BindStatus(row, integrity != null ? integrity.Of(s) : null, integrity, recovery);
-                BindEndurance(row, endurance != null ? endurance.Of(s) : null, endurance);
-                BindFire(row, fires != null ? fires.Of(s) : null, fires);
-                BindFatigue(row, s, fatigue);
-                BindHold(row, strategic != null ? strategic.Of(s) : null, strategic);
+                BindSector(t, row, s, state, supply, threat, intel);
+                BindStatus(t, row, integrity != null ? integrity.Of(s) : null, integrity, recovery);
+                BindEndurance(t, row, endurance != null ? endurance.Of(s) : null, endurance);
+                BindFire(t, row, fires != null ? fires.Of(s) : null, fires);
+                BindFatigue(t, row, s, fatigue);
+                BindHold(t, row, strategic != null ? strategic.Of(s) : null, strategic);
                 row.Selected = s.Sector.Id == SelectedId;
                 if (row.Selected)
                 {
@@ -413,8 +494,8 @@ namespace Retaguardia.Presentation
                 }
             }
 
-            BindDetail(game, state, economy, selected);
-            BindContacts(state);
+            BindDetail(t, game, state, economy, selected);
+            BindContacts(t, state);
             Garrison.Refresh(game, selected);
             Threat.Refresh(game);
             if (Threat.Alert) Alert = true;
@@ -430,55 +511,71 @@ namespace Retaguardia.Presentation
             Monitor.Refresh(game, SelectedId);
             Operations.Refresh(game);
 
-            string shape = SelectedId + "|" + state.Sectors.Count + "|" + _approaches.Count + "|" + _positions.Count + "|" + _contacts.Count + "|" + Garrison.Shape() + "|" + Threat.Shape() + "|" + Ammunition.Shape()
-                + "|" + SectorStatus.Shape() + "|" + Recovery.Shape() + "|" + Endurance.Shape() + "|" + FireSupport.Shape() + "|" + Fatigue.Shape() + "|" + Strategic.Shape() + "|" + Evacuation.Shape() + "|" + Operations.Shape() + "|" + Recon.Shape();
-            if (shape == _shape) return;
-            _shape = shape;
+            // La forma se compone en el búfer; solo crea su cadena cuando cambia (0.0.96).
+            t.Begin().Add(SelectedId).Add('|').Add(state.Sectors.Count).Add('|').Add(_approaches.Count).Add('|').Add(_positions.Count).Add('|').Add(_contacts.Count).Add('|');
+            Garrison.AddShape(t).Add('|');
+            Threat.AddShape(t).Add('|');
+            Ammunition.AddShape(t).Add('|');
+            SectorStatus.AddShape(t).Add('|');
+            Recovery.AddShape(t).Add('|');
+            Endurance.AddShape(t).Add('|');
+            FireSupport.AddShape(t).Add('|');
+            Fatigue.AddShape(t).Add('|');
+            Strategic.AddShape(t).Add('|');
+            Evacuation.AddShape(t).Add('|').Add(Operations.Shape()).Add('|');
+            Recon.AddShape(t);
+            if (t.Matches(_shape)) return;
+            _shape = t.ToString();
             StructureRevision++;
         }
 
-        private static void BindSector(PerimeterSectorRow row, FrontSector s, PerimeterState state, ISectorSupply supply, double threat, ThreatState intel)
+        private static void BindSector(TextComposer t, PerimeterSectorRow row, FrontSector s, PerimeterState state, ISectorSupply supply, double threat, ThreatState intel)
         {
             PerimeterDefinition d = s.Definition;
             row.Id = s.Sector.Id;
             row.Callsign = s.Callsign;
-            row.Title = s.Callsign + " · " + s.Sector.Name;
+            row.Title = t.Begin().Add(s.Callsign).Add(" · ").Add(s.Sector.Name).Text(row.Title);
             int engineers = d.Engineers + state.ExtraCrews;
-            row.SpecText = d.RoleText + " · FRENTE " + Thousands(d.FrontageM) + " M · " + s.Approaches.Count + " ACCESOS · " + s.BuiltCount + " DE " + s.Positions.Count
-                + " POSICIONES · " + engineers + (engineers == 1 ? " SECCIÓN DE ZAPADORES" : " SECCIONES DE ZAPADORES");
+            AddThousands(t.Begin().Add(d.RoleText).Add(" · FRENTE "), d.FrontageM).Add(" M · ").Add(s.Approaches.Count).Add(" ACCESOS · ").Add(s.BuiltCount).Add(" DE ").Add(s.Positions.Count)
+                .Add(" POSICIONES · ").Add(engineers).Add(engineers == 1 ? " SECCIÓN DE ZAPADORES" : " SECCIONES DE ZAPADORES");
+            row.SpecText = t.Text(row.SpecText);
             row.Solidity = s.Solidity;
             row.Integrity = s.Integrity;
-            row.SolidityText = "SOLIDEZ " + PerimeterState.Percent(s.Solidity) + " · INTEGRIDAD " + PerimeterState.Percent(s.Integrity);
+            row.SolidityText = PerimeterState.AddPercent(PerimeterState.AddPercent(t.Begin().Add("SOLIDEZ "), s.Solidity).Add(" · INTEGRIDAD "), s.Integrity).Text(row.SolidityText);
             row.Weak = s.Weak;
             row.FlankExposed = s.FlankExposed;
-            var flank = new StringBuilder();
-            if (s.Weak) flank.Append("SECTOR DÉBIL: EXPONE LOS FLANCOS DE ").Append(s.Left.Callsign).Append(" Y ").Append(s.Right.Callsign);
+            t.Begin();
+            if (s.Weak) t.Add("SECTOR DÉBIL: EXPONE LOS FLANCOS DE ").Add(s.Left.Callsign).Add(" Y ").Add(s.Right.Callsign);
             if (s.Left != null && s.Left.Weak)
             {
-                if (flank.Length > 0) flank.Append(" · ");
-                flank.Append("FLANCO IZQUIERDO EXPUESTO (").Append(s.Left.Callsign).Append(')');
+                if (t.Length > 0) t.Add(" · ");
+                t.Add("FLANCO IZQUIERDO EXPUESTO (").Add(s.Left.Callsign).Add(')');
             }
 
             if (s.Right != null && s.Right.Weak)
             {
-                if (flank.Length > 0) flank.Append(" · ");
-                flank.Append("FLANCO DERECHO EXPUESTO (").Append(s.Right.Callsign).Append(')');
+                if (t.Length > 0) t.Add(" · ");
+                t.Add("FLANCO DERECHO EXPUESTO (").Add(s.Right.Callsign).Add(')');
             }
 
-            row.FlankText = flank.Length > 0 ? flank.ToString() : "FLANCOS CUBIERTOS (" + s.Left.Callsign + " · " + s.Right.Callsign + ")";
+            if (t.Length == 0) t.Add("FLANCOS CUBIERTOS (").Add(s.Left.Callsign).Add(" · ").Add(s.Right.Callsign).Add(')');
+            row.FlankText = t.Text(row.FlankText);
             row.Posture = s.Posture;
             row.PostureText = PerimeterState.Label(s.Posture);
-            row.PostureEffects = SetSectorPostureCommand.Effects(s.Posture);
+            row.PostureEffects = SetSectorPostureCommand.AddEffects(t.Begin(), s.Posture).Text(row.PostureEffects);
             row.AutoRepair = s.AutoRepair;
             row.AutoText = s.AutoRepair
-                ? "MANTENIMIENTO AUTOMÁTICO: REPARA POR DEBAJO DEL " + PerimeterState.Percent(PerimeterState.AutoRepairBelow)
+                ? PerimeterState.AddPercent(t.Begin().Add("MANTENIMIENTO AUTOMÁTICO: REPARA POR DEBAJO DEL "), PerimeterState.AutoRepairBelow).Text(row.AutoText)
                 : "MANTENIMIENTO AUTOMÁTICO SUSPENDIDO";
             if (supply != null && supply.SupplyActive)
             {
                 double days = supply.AutonomyOf(s.Sector);
                 string critical = supply.CriticalOf(s.Sector) ?? string.Empty;
-                row.SupplyText = "AUTONOMÍA " + (double.IsInfinity(days) || days > 99 ? "SIN CONSUMO" : days.ToString("0.0", CultureInfo.InvariantCulture) + " DÍAS")
-                    + (critical.Length > 0 ? " · CRÍTICO: " + critical : string.Empty);
+                t.Begin().Add("AUTONOMÍA ");
+                if (double.IsInfinity(days) || days > 99) t.Add("SIN CONSUMO");
+                else t.Add(days, "0.0").Add(" DÍAS");
+                if (critical.Length > 0) t.Add(" · CRÍTICO: ").Add(critical);
+                row.SupplyText = t.Text(row.SupplyText);
                 row.SupplyCritical = critical.Length > 0 || days < 1;
             }
             else
@@ -487,35 +584,37 @@ namespace Retaguardia.Presentation
                 row.SupplyCritical = false;
             }
 
-            var contacts = new StringBuilder("CONTACTOS ").Append(s.Contacts);
+            t.Begin().Add("CONTACTOS ").Add(s.Contacts);
             if (s.Contacts > 0)
             {
-                contacts.Append(" (").Append(s.CloseContacts).Append(" A CORTA DISTANCIA) · ").Append(s.Infected).Append(" INFECTADOS ABATIDOS");
-                if (s.LastContact >= 0) contacts.Append(" · ÚLTIMO HACE ").Append(Ago(state.Minute - s.LastContact));
+                t.Add(" (").Add(s.CloseContacts).Add(" A CORTA DISTANCIA) · ").Add(s.Infected).Add(" INFECTADOS ABATIDOS");
+                if (s.LastContact >= 0) AddAgo(t.Add(" · ÚLTIMO HACE "), state.Minute - s.LastContact);
             }
 
-            row.ContactsText = contacts.ToString();
+            row.ContactsText = t.Text(row.ContactsText);
             int working = 0;
             for (int k = 0; k < s.Jobs.Count; k++) if (s.Jobs[k].Working || s.Jobs[k].InTransit) working++;
             row.JobsText = s.Jobs.Count == 0
                 ? "SIN OBRAS"
-                : "OBRAS " + s.Jobs.Count + ": " + working + " EN CURSO, " + (s.Jobs.Count - working) + " EN COLA";
+                : t.Begin().Add("OBRAS ").Add(s.Jobs.Count).Add(": ").Add(working).Add(" EN CURSO, ").Add(s.Jobs.Count - working).Add(" EN COLA").Text(row.JobsText);
             double factor = intel != null && intel.Active ? intel.SectorFactor(s) : 1;
             double day = PerimeterSystem.ContactChance(s, Core.Timing.DayPhase.Day, threat) * factor;
             double night = PerimeterSystem.ContactChance(s, Core.Timing.DayPhase.Night, threat) * factor;
             bool peak, horde;
-            row.IntelText = ThreatPanel.SectorMark(intel, s, out peak, out horde);
+            row.IntelText = ThreatPanel.AddSectorMark(t.Begin(), intel, s, out peak, out horde).Text(row.IntelText);
             row.UnderPeak = peak;
             row.UnderHorde = horde;
-            row.ThreatText = "AMENAZA " + s.Sector.ThreatLevel.ToString("0.0#", CultureInfo.InvariantCulture) + " · CONTACTO PREVISTO CADA " + Every(day) + " DE DÍA, " + Every(night) + " DE NOCHE";
+            AddEvery(t.Begin().Add("AMENAZA ").Add(s.Sector.ThreatLevel, "0.0#").Add(" · CONTACTO PREVISTO CADA "), day).Add(" DE DÍA, ");
+            row.ThreatText = AddEvery(t, night).Add(" DE NOCHE").Text(row.ThreatText);
             int disabled = 0;
             for (int k = 0; k < s.Positions.Count; k++) if (s.Positions[k].Disabled) disabled++;
             row.Disabled = disabled;
             int vacancies = GarrisonState.Vacancies(s), unmanned = 0;
             for (int k = 0; k < s.Approaches.Count; k++) if (s.Approaches[k].Manned == 0) unmanned++;
-            row.GarrisonText = "GUARNICIÓN " + s.Squads.Count + "/" + d.GarrisonSlots + " ESCUADRAS · " + s.Manned + " DE " + s.Establishment + " HOMBRES EN POSICIÓN"
-                + (vacancies > 0 ? " · " + vacancies + (vacancies == 1 ? " PLAZA SIN CUBRIR" : " PLAZAS SIN CUBRIR") : string.Empty)
-                + (unmanned > 0 ? " · " + unmanned + (unmanned == 1 ? " ACCESO SIN GUARNECER" : " ACCESOS SIN GUARNECER") : string.Empty);
+            t.Begin().Add("GUARNICIÓN ").Add(s.Squads.Count).Add('/').Add(d.GarrisonSlots).Add(" ESCUADRAS · ").Add(s.Manned).Add(" DE ").Add(s.Establishment).Add(" HOMBRES EN POSICIÓN");
+            if (vacancies > 0) t.Add(" · ").Add(vacancies).Add(vacancies == 1 ? " PLAZA SIN CUBRIR" : " PLAZAS SIN CUBRIR");
+            if (unmanned > 0) t.Add(" · ").Add(unmanned).Add(unmanned == 1 ? " ACCESO SIN GUARNECER" : " ACCESOS SIN GUARNECER");
+            row.GarrisonText = t.Text(row.GarrisonText);
             row.Undermanned = vacancies > 0 || unmanned > 0;
             int scarce = 0, dry = 0;
             for (int k = 0; k < s.Squads.Count; k++)
@@ -526,13 +625,22 @@ namespace Retaguardia.Presentation
                 else if (q.Ammo == AmmoStatus.Dry) dry++;
             }
 
-            row.AmmoText = scarce + dry == 0
-                ? string.Empty
-                : "MUNICIÓN: " + (dry > 0 ? dry + " SIN MUNICIÓN" : string.Empty) + (dry > 0 && scarce > 0 ? " · " : string.Empty) + (scarce > 0 ? scarce + (scarce == 1 ? " ESCASA" : " ESCASAS") : string.Empty);
+            if (scarce + dry == 0)
+            {
+                row.AmmoText = string.Empty;
+            }
+            else
+            {
+                t.Begin().Add("MUNICIÓN: ");
+                if (dry > 0) t.Add(dry).Add(" SIN MUNICIÓN");
+                if (dry > 0 && scarce > 0) t.Add(" · ");
+                if (scarce > 0) t.Add(scarce).Add(scarce == 1 ? " ESCASA" : " ESCASAS");
+                row.AmmoText = t.Text(row.AmmoText);
+            }
             row.AmmoAlert = dry > 0;
         }
 
-        private static void BindEndurance(PerimeterSectorRow row, SectorEndurance e, EnduranceState state)
+        private static void BindEndurance(TextComposer t, PerimeterSectorRow row, SectorEndurance e, EnduranceState state)
         {
             if (e == null || !e.Tracked)
             {
@@ -542,10 +650,10 @@ namespace Retaguardia.Presentation
             }
 
             row.Endurance = e.Level;
-            row.EnduranceText = "TRC " + EnduranceState.Duration(e.Hours) + " · " + state.Label(e.Level);
+            row.EnduranceText = EnduranceState.AddDuration(t.Begin().Add("TRC "), e.Hours).Add(" · ").Add(state.Label(e.Level)).Text(row.EnduranceText);
         }
 
-        private static void BindFire(PerimeterSectorRow row, SectorFires f, FireSupportState state)
+        private static void BindFire(TextComposer t, PerimeterSectorRow row, SectorFires f, FireSupportState state)
         {
             row.Pressure = f != null ? f.Level : PressureLevel.Normal;
             if (f == null || f.Front.Fallen)
@@ -562,17 +670,19 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            row.FireText = FireSupportState.Label(f.Level) + (on != null ? " · " + on.Definition.Short : string.Empty);
+            row.FireText = on == null ? FireSupportState.Label(f.Level) : t.Begin().Add(FireSupportState.Label(f.Level)).Add(" · ").Add(on.Definition.Short).Text(row.FireText);
         }
 
-        private static void BindFatigue(PerimeterSectorRow row, FrontSector s, FatigueState state)
+        private static void BindFatigue(TextComposer t, PerimeterSectorRow row, FrontSector s, FatigueState state)
         {
             Squad worst = state != null && !s.Fallen ? FatigueState.Worst(s) : null;
             row.FatigueLevel = worst != null ? worst.FatigueLevel : FatigueLevel.Rested;
-            row.FatigueText = worst != null && worst.FatigueLevel >= FatigueLevel.Tired ? state.LevelName(worst) + " " + FatigueState.Points(worst.Fatigue) : string.Empty;
+            row.FatigueText = worst != null && worst.FatigueLevel >= FatigueLevel.Tired
+                ? FatigueState.AddPoints(t.Begin().Add(state.LevelName(worst)).Add(' '), worst.Fatigue).Text(row.FatigueText)
+                : string.Empty;
         }
 
-        private static void BindHold(PerimeterSectorRow row, SectorHold h, StrategicState state)
+        private static void BindHold(TextComposer t, PerimeterSectorRow row, SectorHold h, StrategicState state)
         {
             if (h == null || h.Front.Fallen)
             {
@@ -585,26 +695,27 @@ namespace Retaguardia.Presentation
             row.HoldGrade = h.Grade;
             row.HoldFactor = h.Factor;
             HoldGradeDefinition g = state.Def(h.Grade);
-            string text = (g != null ? g.Name : h.Grade.ToString()) + " " + StrategicState.Percent(h.Factor);
-            if (h.Effective != ExploitationLevel.Normal) text += " · " + state.Def(h.Effective)?.Name;
-            else if (h.Exploitation != ExploitationLevel.Normal) text += " · " + state.Def(h.Exploitation)?.Name + " SUSPENDIDA";
-            row.HoldText = text;
+            StrategicState.AddPercent(t.Begin().Add(g != null ? g.Name : h.Grade.ToString()).Add(' '), h.Factor);
+            if (h.Effective != ExploitationLevel.Normal) t.Add(" · ").Add(state.Def(h.Effective)?.Name);
+            else if (h.Exploitation != ExploitationLevel.Normal) t.Add(" · ").Add(state.Def(h.Exploitation)?.Name).Add(" SUSPENDIDA");
+            row.HoldText = t.Text(row.HoldText);
         }
 
-        private static string StrategicLine(StrategicState state)
+        private static TextComposer AddStrategicLine(TextComposer into, StrategicState state)
         {
             int n = state.Sectors.Count, consolidated = state.CountGrade(HoldGrade.Consolidated);
-            var sb = new StringBuilder("SECTORES SOSTENIDOS: ", 200);
-            sb.Append(state.CountHeld()).Append(" DE ").Append(n);
-            if (consolidated > 0) sb.Append(" · ").Append(consolidated).Append(consolidated == 1 ? " CONSOLIDADO" : " CONSOLIDADOS");
-            sb.Append(" · BONIFICACIÓN MEDIA ").Append(StrategicState.Percent(state.MeanFactor()));
-            string delivered = state.DeliveredText();
-            if (delivered.Length > 0) sb.Append(" · ").Append(delivered).Append(" ENTREGADOS");
-            if (state.Saved > 0) sb.Append(" · ").Append(state.Saved).Append(state.Saved == 1 ? " VIDA SALVADA" : " VIDAS SALVADAS");
-            return sb.ToString();
+            into.Add("SECTORES SOSTENIDOS: ").Add(state.CountHeld()).Add(" DE ").Add(n);
+            if (consolidated > 0) into.Add(" · ").Add(consolidated).Add(consolidated == 1 ? " CONSOLIDADO" : " CONSOLIDADOS");
+            StrategicState.AddPercent(into.Add(" · BONIFICACIÓN MEDIA "), state.MeanFactor());
+            int mark = into.Add(" · ").Length;
+            state.AddDeliveredText(into);
+            if (into.Length > mark) into.Add(" ENTREGADOS");
+            else into.Truncate(mark - 3); // sin entregas, sin su separador
+            if (state.Saved > 0) into.Add(" · ").Add(state.Saved).Add(state.Saved == 1 ? " VIDA SALVADA" : " VIDAS SALVADAS");
+            return into;
         }
 
-        private static string FatigueLine(FatigueState state)
+        private static TextComposer AddFatigueLine(TextComposer into, FatigueState state)
         {
             int good = state.CountPosted(FatigueLevel.Rested) + state.CountPosted(FatigueLevel.Fit), tired = state.CountPosted(FatigueLevel.Tired),
                 exhausted = state.CountPosted(FatigueLevel.Exhausted) + state.CountPosted(FatigueLevel.Spent), resting = state.CountResting(), auto = 0;
@@ -618,15 +729,13 @@ namespace Retaguardia.Presentation
                 if (w != null && (worst == null || w.Fatigue > worst.Fatigue + 1e-9)) worst = w;
             }
 
-            var sb = new StringBuilder("FATIGA: ", 160);
-            sb.Append(good).Append(good == 1 ? " OPERATIVA O MEJOR · " : " OPERATIVAS O MEJOR · ").Append(tired).Append(tired == 1 ? " CANSADA · " : " CANSADAS · ").Append(exhausted)
-                .Append(exhausted == 1 ? " AGOTADA O PEOR · " : " AGOTADAS O PEOR · ").Append(resting).Append(" EN DESCANSO");
-            if (worst != null) sb.Append(" · PEOR ").Append(worst.Sector.Callsign).Append(' ').Append(FatigueState.Points(worst.Fatigue));
-            sb.Append(" · ROTACIÓN EN ").Append(auto).Append(auto == 1 ? " SECTOR" : " SECTORES");
-            return sb.ToString();
+            into.Add("FATIGA: ").Add(good).Add(good == 1 ? " OPERATIVA O MEJOR · " : " OPERATIVAS O MEJOR · ").Add(tired).Add(tired == 1 ? " CANSADA · " : " CANSADAS · ").Add(exhausted)
+                .Add(exhausted == 1 ? " AGOTADA O PEOR · " : " AGOTADAS O PEOR · ").Add(resting).Add(" EN DESCANSO");
+            if (worst != null) FatigueState.AddPoints(into.Add(" · PEOR ").Add(worst.Sector.Callsign).Add(' '), worst.Fatigue);
+            return into.Add(" · ROTACIÓN EN ").Add(auto).Add(auto == 1 ? " SECTOR" : " SECTORES");
         }
 
-        private static string Fires(FireSupportState state)
+        private static TextComposer AddFires(TextComposer into, FireSupportState state)
         {
             int tubes = 0, units = 0, rounds = 0;
             SectorFires worst = null;
@@ -643,12 +752,10 @@ namespace Retaguardia.Presentation
                 if (!f.Front.Fallen && f.Level > PressureLevel.Normal && (worst == null || f.Level > worst.Level || (f.Level == worst.Level && f.Pressure > worst.Pressure))) worst = f;
             }
 
-            var sb = new StringBuilder("APOYO DE FUEGOS: ");
-            sb.Append(tubes).Append(tubes == 1 ? " PIEZA EN " : " PIEZAS EN ").Append(units).Append(units == 1 ? " SECCIÓN, " : " SECCIONES, ").Append(rounds).Append(" GRANADAS · ")
-                .Append(state.Missions.Count).Append(state.Missions.Count == 1 ? " MISIÓN EN CURSO" : " MISIONES EN CURSO");
-            if (worst != null) sb.Append(" · ").Append(FireSupportState.Label(worst.Level)).Append(" EN ").Append(worst.Front.Callsign);
-            sb.Append(state.Automatic ? " · PLAN AUTOMÁTICO" : " · A ORDEN DEL MANDO");
-            return sb.ToString();
+            into.Add("APOYO DE FUEGOS: ").Add(tubes).Add(tubes == 1 ? " PIEZA EN " : " PIEZAS EN ").Add(units).Add(units == 1 ? " SECCIÓN, " : " SECCIONES, ").Add(rounds).Add(" GRANADAS · ")
+                .Add(state.Missions.Count).Add(state.Missions.Count == 1 ? " MISIÓN EN CURSO" : " MISIONES EN CURSO");
+            if (worst != null) into.Add(" · ").Add(FireSupportState.Label(worst.Level)).Add(" EN ").Add(worst.Front.Callsign);
+            return into.Add(state.Automatic ? " · PLAN AUTOMÁTICO" : " · A ORDEN DEL MANDO");
         }
 
         private static EnduranceLevel Worst(EnduranceState state)
@@ -664,9 +771,9 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>Resumen del tiempo restante de combate en la cabecera de la pestaña.</summary>
-        private static string Combat(EnduranceState state)
+        private static TextComposer AddCombat(TextComposer into, EnduranceState state, int[] levels)
         {
-            var levels = new int[5];
+            Array.Clear(levels, 0, levels.Length);
             SectorEndurance least = null;
             int tracked = 0;
             for (int i = 0; i < state.Sectors.Count; i++)
@@ -678,20 +785,20 @@ namespace Retaguardia.Presentation
                 if (least == null || e.Hours < least.Hours) least = e;
             }
 
-            if (tracked == 0) return "TIEMPO RESTANTE DE COMBATE: SIN ESCUADRAS EN POSICIÓN";
-            var sb = new StringBuilder("TIEMPO RESTANTE DE COMBATE:");
+            if (tracked == 0) return into.Add("TIEMPO RESTANTE DE COMBATE: SIN ESCUADRAS EN POSICIÓN");
+            into.Add("TIEMPO RESTANTE DE COMBATE:");
             int parts = 0;
             for (int l = 0; l < levels.Length; l++)
             {
                 if (levels[l] == 0) continue;
-                sb.Append(parts++ == 0 ? " " : " · ").Append(levels[l]).Append(' ').Append(state.Label((EnduranceLevel)l));
+                into.Add(parts++ == 0 ? " " : " · ").Add(levels[l]).Add(' ').Add(state.Label((EnduranceLevel)l));
             }
 
-            if (least != null && !double.IsInfinity(least.Hours)) sb.Append(" · MENOR TIEMPO ").Append(least.Front.Callsign).Append(' ').Append(EnduranceState.Duration(least.Hours));
-            return sb.ToString();
+            if (least != null && !double.IsInfinity(least.Hours)) EnduranceState.AddDuration(into.Add(" · MENOR TIEMPO ").Add(least.Front.Callsign).Add(' '), least.Hours);
+            return into;
         }
 
-        private static void BindStatus(PerimeterSectorRow row, SectorIntegrity s, SectorIntegrityState state, RecoveryState recovery)
+        private static void BindStatus(TextComposer t, PerimeterSectorRow row, SectorIntegrity s, SectorIntegrityState state, RecoveryState recovery)
         {
             if (s == null)
             {
@@ -707,25 +814,31 @@ namespace Retaguardia.Presentation
             row.StatusLabel = state.Label(s.Status);
             if (s.Fallen)
             {
-                row.StatusLine = s.FallText.Length > 0 ? s.FallText.Substring(0, Math.Max(0, s.FallText.IndexOf('.'))) : row.StatusLabel;
+                t.Begin();
+                if (s.FallText.Length > 0) t.Add(s.FallText.AsSpan(0, Math.Max(0, s.FallText.IndexOf('.'))));
+                else t.Add(row.StatusLabel);
                 SectorInfestation inf = recovery != null && recovery.Configured ? recovery.Of(s.Front) : null;
                 if (inf != null && inf.Active)
                 {
                     RecaptureOperation op = recovery.OperationIn(s.Front);
-                    row.StatusLine += " · " + RecoveryState.Count(inf.Infected) + " INFECTADOS EN EL INTERIOR · "
-                        + (op != null ? "RECAPTURA: " + RecoveryState.PhaseText(op.Phase) : "SIN OPERACIÓN DE RECAPTURA");
+                    RecoveryState.AddCount(t.Add(" · "), inf.Infected).Add(" INFECTADOS EN EL INTERIOR · ");
+                    if (op != null) t.Add("RECAPTURA: ").Add(RecoveryState.PhaseText(op.Phase));
+                    else t.Add("SIN OPERACIÓN DE RECAPTURA");
                 }
 
-                row.FlankText = "SECTOR CAÍDO: FLANCOS DE " + s.Front.Left.Callsign + " Y " + s.Front.Right.Callsign + " EXPUESTOS";
+                row.StatusLine = t.Text(row.StatusLine);
+                row.FlankText = t.Begin().Add("SECTOR CAÍDO: FLANCOS DE ").Add(s.Front.Left.Callsign).Add(" Y ").Add(s.Front.Right.Callsign).Add(" EXPUESTOS").Text(row.FlankText);
                 return;
             }
 
-            row.StatusLine = "INTEGRIDAD " + SectorIntegrityState.IndexPercent(s.Index) + " · CONTROL " + SectorIntegrityState.Points(s.Control);
+            SectorIntegrityState.AddIndexPercent(t.Begin().Add("INTEGRIDAD "), s.Index).Add(" · CONTROL ");
+            SectorIntegrityState.AddPoints(t, s.Control);
             SectorInfestation held = recovery != null && recovery.Configured ? recovery.Of(s.Front) : null;
-            if (held != null && held.Consolidating(state.Minute)) row.StatusLine += " · EN CONSOLIDACIÓN";
+            if (held != null && held.Consolidating(state.Minute)) t.Add(" · EN CONSOLIDACIÓN");
+            row.StatusLine = t.Text(row.StatusLine);
         }
 
-        private void BindDetail(GameManager game, PerimeterState state, EconomyState economy, FrontSector s)
+        private void BindDetail(TextComposer t, GameManager game, PerimeterState state, EconomyState economy, FrontSector s)
         {
             if (s == null)
             {
@@ -743,30 +856,40 @@ namespace Retaguardia.Presentation
                 ApproachDefinition d = a.Definition;
                 row.Id = d.Id;
                 row.Name = a.Name;
-                row.Title = a.Name + " · " + KindLabel(d.Kind) + (d.Flank < 0 ? " · FLANCO IZQUIERDO" : d.Flank > 0 ? " · FLANCO DERECHO" : string.Empty);
-                row.SpecText = "ANCHO " + Thousands(d.WidthM) + " M · EXPOSICIÓN " + PerimeterState.Percent(d.Exposure) + " · CUBIERTA PARA EL ENEMIGO " + PerimeterState.Percent(d.Cover);
-                row.ValuesText = "FUEGO " + PerimeterState.Percent(a.Fire) + " (ESCUADRAS " + PerimeterState.Percent(a.SquadFire) + ", PROTECCIÓN " + PerimeterState.Percent(a.Defense)
-                    + ") · CONTRA MASAS " + PerimeterState.Percent(a.MassFire) + " · CONTRA ACORAZADOS " + PerimeterState.Percent(a.ArmorFire) + " · OBSTÁCULO " + PerimeterState.Percent(a.Obstacle) + " · VIGILANCIA " + PerimeterState.Percent(a.Watch)
-                    + " DÍA / " + PerimeterState.Percent(a.NightWatch) + " NOCHE" + (a.Lighting > 0 ? " · ILUMINACIÓN " + PerimeterState.Percent(a.Lighting) : " · SIN ILUMINACIÓN");
+                row.Title = t.Begin().Add(a.Name).Add(" · ").Add(KindLabel(d.Kind)).Add(d.Flank < 0 ? " · FLANCO IZQUIERDO" : d.Flank > 0 ? " · FLANCO DERECHO" : string.Empty).Text(row.Title);
+                AddThousands(t.Begin().Add("ANCHO "), d.WidthM).Add(" M · EXPOSICIÓN ");
+                PerimeterState.AddPercent(PerimeterState.AddPercent(t, d.Exposure).Add(" · CUBIERTA PARA EL ENEMIGO "), d.Cover);
+                row.SpecText = t.Text(row.SpecText);
+                PerimeterState.AddPercent(PerimeterState.AddPercent(PerimeterState.AddPercent(t.Begin().Add("FUEGO "), a.Fire).Add(" (ESCUADRAS "), a.SquadFire).Add(", PROTECCIÓN "), a.Defense)
+                    .Add(") · CONTRA MASAS ");
+                PerimeterState.AddPercent(PerimeterState.AddPercent(PerimeterState.AddPercent(t, a.MassFire).Add(" · CONTRA ACORAZADOS "), a.ArmorFire).Add(" · OBSTÁCULO "), a.Obstacle)
+                    .Add(" · VIGILANCIA ");
+                PerimeterState.AddPercent(PerimeterState.AddPercent(t, a.Watch).Add(" DÍA / "), a.NightWatch).Add(" NOCHE");
+                if (a.Lighting > 0) PerimeterState.AddPercent(t.Add(" · ILUMINACIÓN "), a.Lighting);
+                else t.Add(" · SIN ILUMINACIÓN");
+                row.ValuesText = t.Text(row.ValuesText);
                 row.Unmanned = a.Manned == 0;
-                var post = new StringBuilder();
+                t.Begin();
                 for (int k = 0; k < a.Squads.Count; k++)
                 {
-                    post.Append(k == 0 ? "GUARNECIDO POR " : ", ").Append(a.Squads[k].Callsign);
-                    if (a.Squads[k].Status != SquadStatus.Posted) post.Append(" (EN MARCHA)");
+                    t.Add(k == 0 ? "GUARNECIDO POR " : ", ").Add(a.Squads[k].Callsign);
+                    if (a.Squads[k].Status != SquadStatus.Posted) t.Add(" (EN MARCHA)");
                 }
 
-                if (post.Length == 0) post.Append("SIN GUARNECER");
-                post.Append(" · ").Append(a.Manned).Append(a.Manned == 1 ? " HOMBRE EN POSICIÓN" : " HOMBRES EN POSICIÓN");
-                if (s.IndirectFire > 0) post.Append(" · APOYO DE MORTERO ").Append(PerimeterState.Percent(s.IndirectFire));
-                row.GarrisonText = post.ToString();
+                if (t.Length == 0) t.Add("SIN GUARNECER");
+                t.Add(" · ").Add(a.Manned).Add(a.Manned == 1 ? " HOMBRE EN POSICIÓN" : " HOMBRES EN POSICIÓN");
+                if (s.IndirectFire > 0) PerimeterState.AddPercent(t.Add(" · APOYO DE MORTERO "), s.IndirectFire);
+                row.GarrisonText = t.Text(row.GarrisonText);
                 row.Strength = a.Strength;
                 row.Weakest = a == s.Weakest;
                 row.FlankExposed = a.FlankExposed;
                 row.Breached = a.Fire < PerimeterSystem.Unmanned && a.Obstacle < PerimeterSystem.Unmanned;
-                row.StrengthText = "SOLIDEZ " + PerimeterState.Percent(a.Strength) + (row.Breached ? (row.Unmanned ? " · SIN DEFENSA: ACCESO SIN GUARNECER" : " · SIN DEFENSA: SIN POSICIONES EN SERVICIO") : string.Empty)
-                    + " · CONTACTOS " + a.Contacts
-                    + (a.Contacts > 0 ? " (" + a.CloseContacts + " A CORTA DISTANCIA)" : string.Empty) + (a.FlankExposed ? " · FLANCO EXPUESTO: MÁS PRESIÓN" : string.Empty);
+                PerimeterState.AddPercent(t.Begin().Add("SOLIDEZ "), a.Strength);
+                if (row.Breached) t.Add(row.Unmanned ? " · SIN DEFENSA: ACCESO SIN GUARNECER" : " · SIN DEFENSA: SIN POSICIONES EN SERVICIO");
+                t.Add(" · CONTACTOS ").Add(a.Contacts);
+                if (a.Contacts > 0) t.Add(" (").Add(a.CloseContacts).Add(" A CORTA DISTANCIA)");
+                if (a.FlankExposed) t.Add(" · FLANCO EXPUESTO: MÁS PRESIÓN");
+                row.StrengthText = t.Text(row.StrengthText);
             }
 
             IUnlockQuery unlocks;
@@ -781,30 +904,30 @@ namespace Retaguardia.Presentation
                 FieldPositionDefinition d = p.Definition;
                 row.Id = d.Id;
                 row.Name = p.Name;
-                row.SpecText = KindLabel(d.Kind) + " · " + RoleLabel(p.Role) + " · " + p.Approach.Name + " · VALOR " + PerimeterState.Percent(d.Rating);
+                row.SpecText = PerimeterState.AddPercent(t.Begin().Add(KindLabel(d.Kind)).Add(" · ").Add(RoleLabel(p.Role)).Add(" · ").Add(p.Approach.Name).Add(" · VALOR "), d.Rating).Text(row.SpecText);
                 row.Built = p.Built;
                 row.Disabled = p.Disabled;
                 row.Condition = p.Condition;
-                row.StateText = !p.Built
-                    ? "SIN CONSTRUIR"
-                    : p.Disabled
-                        ? "INUTILIZADA · INTEGRIDAD 0/" + Thousands(p.MaxIntegrity)
-                        : "INTEGRIDAD " + Thousands(p.Integrity) + "/" + Thousands(p.MaxIntegrity) + " (" + PerimeterState.Percent(p.Condition) + ")";
-                row.CostText = p.Built ? string.Empty : "MATERIAL: " + d.Cost.Describe(economy.Catalog) + " · " + OrderFortificationCommand.Hours(d.BuildHours * 60) + " DE TRABAJO";
+                if (!p.Built) row.StateText = "SIN CONSTRUIR";
+                else if (p.Disabled) row.StateText = AddThousands(t.Begin().Add("INUTILIZADA · INTEGRIDAD 0/"), p.MaxIntegrity).Text(row.StateText);
+                else row.StateText = PerimeterState.AddPercent(AddThousands(AddThousands(t.Begin().Add("INTEGRIDAD "), p.Integrity).Add('/'), p.MaxIntegrity).Add(" ("), p.Condition).Add(')').Text(row.StateText);
+                row.CostText = p.Built
+                    ? string.Empty
+                    : OrderFortificationCommand.AddHours(d.Cost.AddDescribe(t.Begin().Add("MATERIAL: "), economy.Catalog).Add(" · "), d.BuildHours * 60).Add(" DE TRABAJO").Text(row.CostText);
                 FortificationJob job = p.Job;
                 row.HasJob = job != null;
                 row.JobId = job != null ? job.Id : 0;
                 row.Working = job != null && job.Working;
                 row.InTransit = job != null && job.InTransit;
                 row.JobFraction = job != null ? job.Fraction : 0;
-                row.JobText = job == null ? string.Empty : JobText(s, job);
+                row.JobText = job == null ? string.Empty : AddJobText(t.Begin(), s, job).Text(row.JobText);
                 row.CanCancel = running && job != null;
 
                 string block = string.Empty;
                 if (!running) block = "SIMULACIÓN DETENIDA";
                 else if (d.Unlock.Length > 0 && (unlocks == null || !unlocks.IsUnlocked(d.Unlock))) block = "REQUIERE AUTORIZACIÓN";
                 else if (!p.Built && job != null) block = "CONSTRUCCIÓN YA ORDENADA";
-                else if (!p.Built && !economy.Base.CanAfford(d.Cost)) block = "FALTA EN BASE CENTRAL: " + OrderFortificationCommand.MissingText(economy, d.Cost);
+                else if (!p.Built && !economy.Base.CanAfford(d.Cost)) block = OrderFortificationCommand.AddMissingText(t.Begin().Add("FALTA EN BASE CENTRAL: "), economy, d.Cost).Text(row.OrderBlock);
                 else if (p.Built && job == null && p.Condition >= 1 - 1e-9) block = "POSICIÓN INTACTA";
                 else if (p.Built && job != null && s.Jobs.Count > 0 && s.Jobs[0] == job) block = "YA ES LA PRIMERA OBRA DEL SECTOR";
                 row.OrderBlock = block;
@@ -813,35 +936,53 @@ namespace Retaguardia.Presentation
             }
         }
 
-        private static string JobText(FrontSector s, FortificationJob job)
+        private static TextComposer AddJobText(TextComposer into, FrontSector s, FortificationJob job)
         {
             int index = 0;
             for (int k = 0; k < s.Jobs.Count; k++) if (s.Jobs[k] == job) index = k;
             string auto = job.Auto ? " (AUTOMÁTICA)" : string.Empty;
             if (job.Kind == FortificationJobKind.Build)
             {
-                if (job.InTransit) return "CONSTRUCCIÓN: MATERIAL EN CAMINO, LLEGA EN " + OrderFortificationCommand.Hours(job.TransitMinutes);
-                if (!job.Working) return "CONSTRUCCIÓN AL " + PerimeterState.Percent(job.Fraction) + " · EN COLA (" + (index + 1) + "ª OBRA DEL SECTOR)";
-                return "CONSTRUCCIÓN AL " + PerimeterState.Percent(job.Fraction) + " · RESTAN " + OrderFortificationCommand.Hours(Math.Max(0, job.Total - job.Progress)) + " DE TRABAJO";
+                if (job.InTransit) return OrderFortificationCommand.AddHours(into.Add("CONSTRUCCIÓN: MATERIAL EN CAMINO, LLEGA EN "), job.TransitMinutes);
+                PerimeterState.AddPercent(into.Add("CONSTRUCCIÓN AL "), job.Fraction);
+                if (!job.Working) return into.Add(" · EN COLA (").Add(index + 1).Add("ª OBRA DEL SECTOR)");
+                return OrderFortificationCommand.AddHours(into.Add(" · RESTAN "), Math.Max(0, job.Total - job.Progress)).Add(" DE TRABAJO");
             }
 
             return job.Working
-                ? "REPARACIÓN EN CURSO" + auto + " · RESTAN " + Thousands(Math.Max(0, job.Position.MaxIntegrity - job.Position.Integrity)) + " PUNTOS"
-                : "REPARACIÓN EN COLA" + auto + " (" + (index + 1) + "ª OBRA DEL SECTOR)";
+                ? AddThousands(into.Add("REPARACIÓN EN CURSO").Add(auto).Add(" · RESTAN "), Math.Max(0, job.Position.MaxIntegrity - job.Position.Integrity)).Add(" PUNTOS")
+                : into.Add("REPARACIÓN EN COLA").Add(auto).Add(" (").Add(index + 1).Add("ª OBRA DEL SECTOR)");
         }
 
-        private void BindContacts(PerimeterState state)
+        private void BindContacts(TextComposer t, PerimeterState state)
         {
-            _contacts.Clear();
-            _contactClose.Clear();
-            for (int i = 0; i < state.RecentContacts.Count && i < ContactLines; i++)
+            int n = 0;
+            for (int i = 0; i < state.RecentContacts.Count && i < ContactLines; i++, n++)
             {
                 PerimeterContact c = state.RecentContacts[i];
-                string what = c.What.Length > 0 ? c.What : (c.Size >= PerimeterSystem.MassSize ? "MASA DE " : "GRUPO DE ") + c.Size + " INFECTADOS";
-                _contacts.Add("HACE " + Ago(state.Minute - c.Minute) + " · " + c.Sector + " · " + c.Approach + (c.Wave > 0 ? " · HORDA, OLEADA " + c.Wave : string.Empty) + " · " + what
-                    + (c.Close ? " · CORTA DISTANCIA" : " · DETECTADO A DISTANCIA") + " · " + c.Damage + (c.Losses.Length > 0 ? " · BAJAS: " + c.Losses : string.Empty));
-                _contactClose.Add(c.Close);
+                AddAgo(t.Begin().Add("HACE "), state.Minute - c.Minute).Add(" · ").Add(c.Sector).Add(" · ").Add(c.Approach);
+                if (c.Wave > 0) t.Add(" · HORDA, OLEADA ").Add(c.Wave);
+                t.Add(" · ");
+                if (c.What.Length > 0) t.Add(c.What);
+                else t.Add(c.Size >= PerimeterSystem.MassSize ? "MASA DE " : "GRUPO DE ").Add(c.Size).Add(" INFECTADOS");
+                t.Add(c.Close ? " · CORTA DISTANCIA" : " · DETECTADO A DISTANCIA").Add(" · ").Add(c.Damage);
+                if (c.Losses.Length > 0) t.Add(" · BAJAS: ").Add(c.Losses);
+
+                // Cada línea conserva su cadena mientras dice lo mismo (0.0.96).
+                if (i < _contacts.Count)
+                {
+                    _contacts[i] = t.Text(_contacts[i]);
+                    _contactClose[i] = c.Close;
+                }
+                else
+                {
+                    _contacts.Add(t.ToString());
+                    _contactClose.Add(c.Close);
+                }
             }
+
+            if (_contacts.Count > n) _contacts.RemoveRange(n, _contacts.Count - n);
+            if (_contactClose.Count > n) _contactClose.RemoveRange(n, _contactClose.Count - n);
         }
 
         // ---------------------------------------------------------------- Órdenes
@@ -922,11 +1063,28 @@ namespace Retaguardia.Presentation
             }
         }
 
-        private static string Every(double chancePerMinute)
+        private static TextComposer AddEvery(TextComposer into, double chancePerMinute)
         {
-            if (chancePerMinute <= 1e-12) return "—";
+            if (chancePerMinute <= 1e-12) return into.Add('—');
             double hours = 1 / chancePerMinute / 60;
-            return hours.ToString(hours < 10 ? "0.0" : "0", CultureInfo.InvariantCulture) + " H";
+            return into.Add(hours, hours < 10 ? "0.0" : "0").Add(" H");
+        }
+
+        /// <summary>El mismo texto que <see cref="Ago"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddAgo(TextComposer into, long minutes)
+        {
+            minutes = Math.Max(0, minutes);
+            if (minutes < 60) return into.Add(minutes).Add(" MIN");
+            long h = minutes / 60, m = minutes % 60;
+            into.Add(h).Add(" H");
+            return m == 0 ? into : into.Add(' ').Add(m).Add(" MIN");
+        }
+
+        /// <summary>El mismo texto que <see cref="Thousands"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddThousands(TextComposer into, double value)
+        {
+            int start = into.Length;
+            return into.Add(Math.Round(value), "#,0").Replace(start, ',', ' ');
         }
 
         public static string Ago(long minutes)

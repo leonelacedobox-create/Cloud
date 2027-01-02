@@ -496,6 +496,27 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void FrontRefreshFollowsTheSectorDepotWithoutWaitingForTheMinute()
+        {
+            Threat(0);
+            Link();
+            var model = new PerimeterModel();
+            model.Select(Pn);
+            model.Refresh(_game);
+            string depot = model.Ammunition.Rows[2].DepotText;
+            StringAssert.StartsWith("DEPÓSITO DEL PUESTO ", depot);
+            model.Refresh(_game);
+            Assert.AreSame(depot, model.Ammunition.Rows[2].DepotText, "Sin cambio se conserva lo compuesto.");
+
+            // El depósito del puesto cambia fuera del minuto: el panel lo sigue en el siguiente refresco.
+            Stockpile stock = OutpostOf(Pn).Stock;
+            stock.SetAmount(Item("box.762"), stock.Get(Item("box.762")) + 7);
+            model.Refresh(_game);
+            Assert.AreNotEqual(depot, model.Ammunition.Rows[2].DepotText);
+            StringAssert.StartsWith("DEPÓSITO DEL PUESTO ", model.Ammunition.Rows[2].DepotText);
+        }
+
+        [Test]
         public void SitrepCarriesTheAmmunitionStateAndTheLastDayExpenditure()
         {
             Link();

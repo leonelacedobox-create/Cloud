@@ -6,6 +6,7 @@ using Retaguardia.Combat.Perimeter;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -210,6 +211,30 @@ namespace Retaguardia.Combat.Integrity
                 case IntegrityFactor.Supply:
                     return double.IsInfinity(m) ? d.Name + ": A CARGO DEL ALTO MANDO" : d.Name + " " + m.ToString(m < 10 ? "0.0" : "0", CultureInfo.InvariantCulture) + " DÍAS";
                 default: return d.Name + " " + SectorIntegrityState.Percent(m);
+            }
+        }
+
+        /// <summary>El mismo texto que <see cref="FactorText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddFactorText(TextComposer into, IntegrityFactorDefinition d, SectorIntegrity s)
+        {
+            into.Add(d.Name);
+            into.Add(d.Factor == IntegrityFactor.Supply && double.IsInfinity(s.MeasuredOf(d.Factor)) ? ": " : " ");
+            return AddMeasured(into, d, s);
+        }
+
+        /// <summary>
+        /// Lo medido de <see cref="FactorText"/> sin el nombre del factor ni lo que lo separa: "16 %", "28 DE 31 HOMBRES", "A CARGO DEL ALTO MANDO"
+        /// (0.0.96).
+        /// </summary>
+        public static TextComposer AddMeasured(TextComposer into, IntegrityFactorDefinition d, SectorIntegrity s)
+        {
+            double m = s.MeasuredOf(d.Factor);
+            switch (d.Factor)
+            {
+                case IntegrityFactor.Manning: return into.Add((long)(int)m, "0").Add(" DE ").Add(s.PlannedMen).Add(" HOMBRES");
+                case IntegrityFactor.Supply:
+                    return double.IsInfinity(m) ? into.Add("A CARGO DEL ALTO MANDO") : into.Add(m, m < 10 ? "0.0" : "0").Add(" DÍAS");
+                default: return SectorIntegrityState.AddPercent(into, m);
             }
         }
 

@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
@@ -28,8 +29,6 @@ namespace Retaguardia.Logistics.Depots
     public sealed class DepotSystem : SimulationSystemBase
     {
         public const string SystemId = "log.depots";
-
-        private static readonly IComparer<FleetUnit> RefuelOrder = new RefuelComparer();
 
         private DepotState _state;
         private FleetState _fleet;
@@ -128,6 +127,24 @@ namespace Retaguardia.Logistics.Depots
             return Count(pallets) + " PALÉS POR TIPO, " + FleetSystem.L(fuel) + " L DE GASÓLEO";
         }
 
+        /// <summary>El mismo texto que <see cref="CapacityText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddCapacityText(TextComposer into, ForwardDepot depot)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            ItemCatalog items = depot.Stock.Catalog;
+            double pallets = 0;
+            double fuel = 0;
+            for (int i = 0; i < items.Count; i++)
+            {
+                ItemDefinition def = items[i];
+                double cap = depot.Stock.Capacity(new ItemId(i));
+                if (def.Category == ItemCategory.Cargo) pallets = Math.Max(pallets, cap);
+                else if (def.Category == ItemCategory.Fuel) fuel = Math.Max(fuel, cap);
+            }
+
+            return FleetSystem.AddL(AddCount(into, pallets).Add(" PALÉS POR TIPO, "), fuel).Add(" L DE GASÓLEO");
+        }
+
         /// <summary>Surtidor del depósito: reposta a la guarnición con el gasóleo del depósito.</summary>
         private void Refuel(ForwardDepot depot, double budget)
         {
@@ -147,7 +164,7 @@ namespace Retaguardia.Logistics.Depots
                 return;
             }
 
-            pending.Sort(RefuelOrder);
+            FleetState.SortForRefuel(pending);
             Stockpile stock = depot.Stock;
             double pumped = 0;
             for (int i = 0; i < pending.Count && budget > 1e-9; i++)
@@ -314,6 +331,37 @@ namespace Retaguardia.Logistics.Depots
             return sb.ToString();
         }
 
+        /// <summary>El mismo texto que <see cref="StockSummary"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddStockSummary(TextComposer into, ForwardDepot depot)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            ItemCatalog items = depot.Stock.Catalog;
+            double pallets = 0;
+            double frames = 0;
+            double boxes = 0;
+            double fuel = 0;
+            double parts = 0;
+            for (int i = 0; i < items.Count; i++)
+            {
+                ItemDefinition def = items[i];
+                double n = depot.Stock.Get(new ItemId(i));
+                if (n <= 1e-9) continue;
+                if (def.Category == ItemCategory.Cargo) pallets += n;
+                else if (def.StorageClass == StorageClass.Dock) frames += n;
+                else if (def.Category == ItemCategory.Supply) boxes += n;
+                else if (def.Category == ItemCategory.Fuel) fuel += n;
+                else if (def.Category == ItemCategory.Parts) parts += n;
+            }
+
+            int start = into.Length;
+            if (pallets > 0) AddCount(into, pallets).Add(pallets == 1 ? " PALÉ" : " PALÉS");
+            if (boxes > 0) AddCount(into.Add(into.Length > start ? ", " : string.Empty), boxes).Add(" CAJAS");
+            if (parts > 0) AddCount(into.Add(into.Length > start ? ", " : string.Empty), parts).Add(" LOTES DE REPUESTOS");
+            FleetSystem.AddL(into.Add(into.Length > start ? ", " : string.Empty), fuel).Add(" L");
+            if (frames > 0) AddCount(into.Add(", "), frames).Add(frames == 1 ? " PALÉ VACÍO" : " PALÉS VACÍOS");
+            return into;
+        }
+
         /// <summary>
         /// Litros que un depósito avanzado no despacha en cisternas: el depósito completo de cada
         /// unidad de su guarnición, para que pueda repostar al volver (0.0.33).
@@ -344,13 +392,6 @@ namespace Retaguardia.Logistics.Depots
 
         private static string Count(double n) => Math.Max(0, n).ToString("0", CultureInfo.InvariantCulture);
 
-        private sealed class RefuelComparer : IComparer<FleetUnit>
-        {
-            public int Compare(FleetUnit a, FleetUnit b)
-            {
-                int c = a.FuelFraction.CompareTo(b.FuelFraction);
-                return c != 0 ? c : a.Serial.CompareTo(b.Serial);
-            }
-        }
+        private static TextComposer AddCount(TextComposer into, double n) => into.Add(Math.Max(0, n), "0");
     }
 }

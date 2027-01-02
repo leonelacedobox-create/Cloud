@@ -566,8 +566,10 @@ namespace Retaguardia.Tests
             Assert.AreEqual("SIN ZONA DE TOMA (SIN ZONA DE TOMA Y LANZAMIENTO SIN AUTORIZAR)", _air.AutoHold(_catalog.RouteNodes.Require("node.outpost_zi")));
             StringAssert.Contains("PUENTE AÉREO AUTOMÁTICO A ZI EN ESPERA: SIN ZONA DE TOMA", Latest("PUENTE AÉREO AUTOMÁTICO A ZI").Message);
             int holds = Count("PUENTE AÉREO AUTOMÁTICO A ZI EN ESPERA");
+            string hold = _air.AutoHold(_catalog.RouteNodes.Require("node.outpost_zi"));
             Minutes(AirliftState.AutoEvaluateMinutes * 3);
             Assert.AreEqual(holds, Count("PUENTE AÉREO AUTOMÁTICO A ZI EN ESPERA"), "Una sola vez por motivo.");
+            Assert.AreSame(hold, _air.AutoHold(_catalog.RouteNodes.Require("node.outpost_zi")), "El mismo motivo no se recompone en cada evaluación.");
 
             Grant(AirliftState.DropUnlock);
             SetBase(Rule("box.556").Pallet, 20);
@@ -693,6 +695,9 @@ namespace Retaguardia.Tests
             Assert.AreEqual("SIN ZONA DE TOMA: SOLO LANZAMIENTO", zi.LandBlock);
             Assert.AreEqual("LANZAMIENTO SIN AUTORIZAR", zi.DropBlock);
             Assert.AreEqual("PUESTO CUBIERTO PARA 3 DÍAS", pn.LoadText, "Dotación inicial de 3 días.");
+            string ground = pn.GroundText;
+            model.Refresh(_game);
+            Assert.AreSame(ground, model.Targets.First(t => t.SectorId == Pn).GroundText, "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
             Assert.IsFalse(pn.CanLand);
 
             FillPostExcept(Pn, "box.762");
@@ -714,7 +719,7 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("CARGANDO EN BASE CENTRAL · DESPEGUE EN ", row.PhaseText);
             Assert.AreEqual("EN VUELO 1", model.Aircraft[0].StateText);
             StringAssert.Contains("1 VUELO EN CAMINO", model.Targets.First(t => t.SectorId == Pn).FlightsText);
-            StringAssert.StartsWith("PUENTE AÉREO: 1 VUELO EN CURSO · 1/2 HELICÓPTEROS LISTOS", AirliftModel.DashboardText(_game));
+            Assert.AreEqual("PUENTE AÉREO: 1 VUELO EN CURSO · 1/2 HELICÓPTEROS LISTOS", AirliftModel.DashboardText(_game), "Sin aislados ni política no se añade nada.");
             Until(() => _air.Sorties.Count > 0 && _air.Sorties[0].Phase == AirPhase.Outbound, 40, "En vuelo.");
             Minutes(2);
             model.Refresh(_game);
@@ -726,7 +731,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(AirPolicy.Isolated, policy.Policy);
             model.Refresh(_game);
             Assert.AreEqual("PUENTE AÉREO AUTOMÁTICO: PUESTOS AISLADOS", model.PolicyText);
-            StringAssert.EndsWith(" · AUTOMÁTICO", AirliftModel.DashboardText(_game));
+            StringAssert.EndsWith(" HELICÓPTEROS LISTOS · AUTOMÁTICO", AirliftModel.DashboardText(_game));
 
             Isolate("rt.industrial", "rt.ring", "rt.containment", "rt.south_ring");
             FillPostExcept(Zi, "box.556");
@@ -739,6 +744,53 @@ namespace Retaguardia.Tests
             Assert.IsTrue(model.Alert);
             Assert.IsTrue(AirliftModel.DashboardAlert(_game));
             StringAssert.Contains("AISLADOS: ZI", AirliftModel.DashboardText(_game));
+        }
+
+        [Test]
+        public void PreviewDoesNotRecomposeForBaseFuelThatStillFillsTheSameCans()
+        {
+            Form();
+            Factor(StatKeys.AirThreat, 0);
+            FillPostExcept(Pn, "res.fuel");
+            double reserve = AirliftState.BaseFuelReserve;
+            ItemId fuel = Item("res.fuel");
+            SetBase(fuel, reserve + 250.5);
+            var model = new AirliftModel();
+            model.Refresh(_game);
+            string load = model.Targets.First(t => t.SectorId == Pn).LoadText;
+            Assert.AreEqual("PRÓXIMO VUELO (ATERRIZAJE): " + ConvoyPlanner.AmountText(_catalog, fuel, 100), load, "Tres días de gasóleo en bidones.");
+
+            // Mientras caben los mismos bidones sobre la reserva, la vista previa no recompone.
+            SetBase(fuel, reserve + 100.25);
+            model.Refresh(_game);
+            Assert.AreSame(load, model.Targets.First(t => t.SectorId == Pn).LoadText, "Siguen cabiendo cinco bidones.");
+            SetBase(fuel, reserve + 99.5);
+            model.Refresh(_game);
+            load = model.Targets.First(t => t.SectorId == Pn).LoadText;
+            Assert.AreEqual("PRÓXIMO VUELO (ATERRIZAJE): " + ConvoyPlanner.AmountText(_catalog, fuel, 80), load, "Un bidón menos.");
+            SetBase(fuel, reserve + 80.25);
+            model.Refresh(_game);
+            Assert.AreSame(load, model.Targets.First(t => t.SectorId == Pn).LoadText, "Los mismos cuatro bidones.");
+
+            // En todo el barrido, lo mismo que compone el planificador, y lo que cargaba con lo disponible de siempre.
+            int compared = 0;
+            for (double have = reserve - 3; have < reserve + 130; have += 0.37)
+            {
+                SetBase(fuel, have);
+                model.Refresh(_game);
+                double exact = _eco.Base.Get(fuel);
+                bool needed;
+                var loads = AirPlanner.Compose(_catalog, _dock, _convoys, _air, _fleet, _eco.Base, _catalog.RouteNodes.Require(PnNode), 1, 6, 2500, out needed);
+                double liters = Math.Min(100, Math.Floor(Math.Max(0, exact - reserve) / AirliftState.FuelStep + 1e-9) * AirliftState.FuelStep);
+                Assert.AreEqual(liters, loads.Where(l => l.Item == fuel).Sum(l => l.Amount), 1e-9, "Con " + exact);
+                string want = loads.Count > 0
+                    ? "PRÓXIMO VUELO (ATERRIZAJE): " + AirPlanner.CargoText(_catalog, loads)
+                    : "BASE CENTRAL SIN EXISTENCIAS DE LO QUE CONSUME EL PUESTO";
+                Assert.AreEqual(want, model.Targets.First(t => t.SectorId == Pn).LoadText, "Con " + exact);
+                compared++;
+            }
+
+            Assert.AreEqual(360, compared);
         }
     }
 }

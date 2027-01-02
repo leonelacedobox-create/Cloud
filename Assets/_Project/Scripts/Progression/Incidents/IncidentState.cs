@@ -6,6 +6,7 @@ using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -261,33 +262,42 @@ namespace Retaguardia.Progression.Incidents
         /// <summary>Si la opción puede ordenarse ahora y, si no, por qué.</summary>
         public IncidentResult CanChoose(OpenIncident incident, int option, out string detail)
         {
-            detail = string.Empty;
-            if (!Configured)
-            {
-                detail = "SIN CENTRO DE OPERACIONES TÁCTICAS";
-                return IncidentResult.NotReady;
-            }
+            IncidentResult result = Judge(incident, option);
+            detail = result == IncidentResult.Insufficient ? "BASE CENTRAL NO CUBRE EL COSTE: " + Shortfall(incident.Definition.Options[option].Cost) : Detail(result);
+            return result;
+        }
 
-            if (incident == null || !_open.Contains(incident))
-            {
-                detail = "INCIDENTE CERRADO";
-                return IncidentResult.Closed;
-            }
-
-            if (option < 0 || option >= incident.Definition.Options.Count)
-            {
-                detail = "OPCIÓN NO PREVISTA";
-                return IncidentResult.BadOption;
-            }
-
+        /// <summary>Lo que responde <see cref="CanChoose"/>, sin componer el motivo (0.0.96).</summary>
+        public IncidentResult Judge(OpenIncident incident, int option)
+        {
+            if (!Configured) return IncidentResult.NotReady;
+            if (incident == null || !_open.Contains(incident)) return IncidentResult.Closed;
+            if (option < 0 || option >= incident.Definition.Options.Count) return IncidentResult.BadOption;
             ItemBundle cost = incident.Definition.Options[option].Cost;
-            if (!cost.IsEmpty && !Economy.Base.CanAfford(cost))
-            {
-                detail = "BASE CENTRAL NO CUBRE EL COSTE: " + Shortfall(cost);
-                return IncidentResult.Insufficient;
-            }
+            return !cost.IsEmpty && !Economy.Base.CanAfford(cost) ? IncidentResult.Insufficient : IncidentResult.Ok;
+        }
 
-            return IncidentResult.Ok;
+        /// <summary>
+        /// El motivo que da <see cref="CanChoose"/> con el resultado <paramref name="result"/> de <see cref="Judge"/>, compuesto en
+        /// <paramref name="into"/> (0.0.96); nada si se puede.
+        /// </summary>
+        public TextComposer AddDetail(TextComposer into, OpenIncident incident, int option, IncidentResult result)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            return result == IncidentResult.Insufficient
+                ? AddShortfall(into.Add("BASE CENTRAL NO CUBRE EL COSTE: "), incident.Definition.Options[option].Cost)
+                : into.Add(Detail(result));
+        }
+
+        private static string Detail(IncidentResult result)
+        {
+            switch (result)
+            {
+                case IncidentResult.NotReady: return "SIN CENTRO DE OPERACIONES TÁCTICAS";
+                case IncidentResult.Closed: return "INCIDENTE CERRADO";
+                case IncidentResult.BadOption: return "OPCIÓN NO PREVISTA";
+                default: return string.Empty;
+            }
         }
 
         // ---------------------------------------------------------------- Cambios
@@ -419,6 +429,33 @@ namespace Retaguardia.Progression.Incidents
 
         public string Describe(ItemBundle bundle) => bundle.IsEmpty ? "SIN COSTE" : bundle.Describe(Economy.Catalog);
 
+        /// <summary>El mismo texto que <see cref="When"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddWhen(TextComposer into, long minute) => ExecutiveState.AddWhen(into, minute);
+
+        /// <summary>El mismo texto que <see cref="Span"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddSpan(TextComposer into, long minutes) => ExecutiveState.AddSpan(into, minutes);
+
+        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddPercent(TextComposer into, double chance)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            return into.Add(Math.Round(chance * 100), "0").Add(" %");
+        }
+
+        /// <summary>"SUB-4": el mismo texto que <c>Code</c> de un incidente o de sus efectos, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddCode(TextComposer into, IncidentDefinition definition, int serial)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            return into.Add(definition.Abbr).Add('-').Add((long)serial, "0");
+        }
+
+        /// <summary>El mismo texto que <see cref="Describe"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public TextComposer AddDescribe(TextComposer into, ItemBundle bundle)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            return bundle.IsEmpty ? into.Add("SIN COSTE") : bundle.AddDescribe(into, Economy.Catalog);
+        }
+
         public string Shortfall(ItemBundle bundle)
         {
             var sb = new StringBuilder();
@@ -440,6 +477,35 @@ namespace Retaguardia.Progression.Incidents
         {
             ItemDefinition item = Economy.Catalog[id];
             return ExecutiveState.Number(amount) + (item.Unit.Length > 0 ? " " + item.Unit.ToUpperInvariant() + " DE " : " ") + item.Name;
+        }
+
+        /// <summary>El mismo texto que <see cref="Shortfall"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public TextComposer AddShortfall(TextComposer into, ItemBundle bundle)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            bool any = false;
+            for (int i = 0; i < bundle.Count; i++)
+            {
+                ItemAmount a = bundle[i];
+                double have = Economy.Base.Get(a.Item);
+                if (have + 1e-9 >= a.Amount) continue;
+                if (any) into.Add(", ");
+                any = true;
+                AddAmount(ExecutiveState.AddNumber(into, have).Add(" DE "), a.Item, a.Amount);
+            }
+
+            return into;
+        }
+
+        /// <summary>El mismo texto que <see cref="Amount"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public TextComposer AddAmount(TextComposer into, ItemId id, double amount)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            ItemDefinition item = Economy.Catalog[id];
+            ExecutiveState.AddNumber(into, amount);
+            if (item.Unit.Length > 0) into.Add(' ').AddUpperInvariant(item.Unit).Add(" DE ");
+            else into.Add(' ');
+            return into.Add(item.Name);
         }
 
         private void Append(StringBuilder sb, ItemId item, double amount)

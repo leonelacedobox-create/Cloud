@@ -6,6 +6,7 @@ using Retaguardia.Core.Diagnostics;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -39,6 +40,7 @@ namespace Retaguardia.Economy.Personnel
             Serial = serial;
             Given = given ?? string.Empty;
             Surname = surname ?? string.Empty;
+            Name = Given + " " + Surname;
             Trade = trade;
             Origin = origin;
             Joined = joined;
@@ -51,7 +53,8 @@ namespace Retaguardia.Economy.Personnel
 
         public string Surname { get; }
 
-        public string Name => Given + " " + Surname;
+        /// <summary>Nombre y apellido, que no cambian: se componen una vez, al darlo de alta (0.0.96).</summary>
+        public string Name { get; }
 
         public RearTrade Trade { get; internal set; }
 
@@ -1080,6 +1083,35 @@ namespace Retaguardia.Economy.Personnel
 
         /// <summary>"2 CONDUCTORES" o "1 CONDUCTOR".</summary>
         public static string HeadsText(TradeDefinition d, int n) => n.ToString(CultureInfo.InvariantCulture) + " " + (n == 1 ? d.Singular : d.Name);
+
+        /// <summary>El mismo texto que <see cref="When"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddWhen(TextComposer into, long minute)
+        {
+            long day = Math.Max(0, minute) / 1440;
+            long m = Math.Max(0, minute) % 1440;
+            return into.Add("D+").Add(day).Add(' ').Add(m / 60, "00").Add(':').Add(m % 60, "00");
+        }
+
+        /// <summary>El mismo texto que <see cref="Clock"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddClock(TextComposer into, int minuteOfDay) => into.Add(minuteOfDay / 60, "00").Add(minuteOfDay % 60, "00");
+
+        /// <summary>El mismo texto que <see cref="Amount"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddAmount(TextComposer into, double rations)
+        {
+            double r = Math.Round(rations, 1);
+            return into.Add(r, Math.Abs(r - Math.Round(r)) < 1e-9 ? "0" : "0.0");
+        }
+
+        /// <summary>El mismo texto que <see cref="Days"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddDays(TextComposer into, double days)
+        {
+            if (double.IsInfinity(days)) return into.Add("SIN CONSUMO");
+            if (days >= 99) return into.Add("MÁS DE 99 DÍAS");
+            return into.Add(days, "0.0").Add(Math.Abs(days - 1) < 0.05 ? " DÍA" : " DÍAS");
+        }
+
+        /// <summary>El mismo texto que <see cref="HeadsText"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        public static TextComposer AddHeadsText(TextComposer into, TradeDefinition d, int n) => into.Add(n).Add(' ').Add(n == 1 ? d.Singular : d.Name);
 
         public string OriginName(RearOrigin o)
         {

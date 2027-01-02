@@ -3,6 +3,7 @@ using System.Globalization;
 using Retaguardia.Core.Commands;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy;
 
@@ -97,6 +98,15 @@ namespace Retaguardia.Combat.Perimeter
         }
 
         /// <summary>Efectos de la postura para el parte: "CONSUMO ×1.6, DESGASTE ×0.5, OBRAS AL 50 %".</summary>
+        /// <summary>El mismo texto que <see cref="Effects"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddEffects(TextComposer into, SectorPosture posture)
+        {
+            if (posture == SectorPosture.Normal) return into.Add("CONSUMO Y OBRAS A RITMO NORMAL");
+            into.Add("CONSUMO DEL SECTOR ×").Add(PerimeterState.UpkeepFactor(posture), "0.##").Add(", DESGASTE DE POSICIONES ×").Add(PerimeterState.WearFactor(posture), "0.##")
+                .Add(", VIGILANCIA +").Add(Math.Round(PerimeterState.WatchBonus(posture) * 100), "0").Add(" PUNTOS, OBRAS AL ");
+            return PerimeterState.AddPercent(into, PerimeterState.WorksFactor(posture));
+        }
+
         public static string Effects(SectorPosture posture)
         {
             if (posture == SectorPosture.Normal) return "CONSUMO Y OBRAS A RITMO NORMAL";
@@ -224,6 +234,13 @@ namespace Retaguardia.Combat.Perimeter
         /// <summary>Minutos de traslado del material desde Base Central hasta el sector.</summary>
         public static double TransitMinutes(FrontSector sector) => Math.Ceiling(sector.Sector.DistanceKm / PerimeterState.TransitKmh * 60);
 
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddHours(TextComposer into, double minutes)
+        {
+            double h = Math.Max(0, minutes) / 60;
+            return (h < 10 ? into.Add(h, "0.#") : into.Add(Math.Round(h), "0")).Add(" H");
+        }
+
         public static string Hours(double minutes)
         {
             double h = Math.Max(0, minutes) / 60;
@@ -231,6 +248,22 @@ namespace Retaguardia.Combat.Perimeter
         }
 
         /// <summary>Lo que falta en Base Central: "40 CHATARRA, 2 PALÉS VACÍOS".</summary>
+        /// <summary>El mismo texto que <see cref="MissingText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddMissingText(TextComposer into, EconomyState economy, Data.Items.ItemBundle cost)
+        {
+            bool any = false;
+            for (int i = 0; i < cost.Count; i++)
+            {
+                double lack = cost[i].Amount - economy.Base.Get(cost[i].Item);
+                if (lack <= 1e-9) continue;
+                if (any) into.Add(", ");
+                any = true;
+                into.Add(Math.Ceiling(lack), "0").Add(' ').Add(economy.Catalog[cost[i].Item].Name);
+            }
+
+            return into;
+        }
+
         public static string MissingText(EconomyState economy, Data.Items.ItemBundle cost)
         {
             var parts = new System.Text.StringBuilder();

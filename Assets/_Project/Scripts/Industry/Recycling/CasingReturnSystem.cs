@@ -9,6 +9,7 @@ using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Industry.Fuel;
 using Retaguardia.Industry.Lines;
+using Retaguardia.Core.Text;
 
 namespace Retaguardia.Industry.Recycling
 {
@@ -109,5 +110,8 @@ namespace Retaguardia.Industry.Recycling
         }
 
         public static string Count(double amount) => Math.Floor(amount + 1e-9).ToString("0", CultureInfo.InvariantCulture);
+
+        /// <summary>El mismo texto que <see cref="Count"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddCount(TextComposer into, double amount) => into.Add(Math.Floor(amount + 1e-9), "0");
     }
 }

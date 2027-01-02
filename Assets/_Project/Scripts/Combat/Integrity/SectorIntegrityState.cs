@@ -7,6 +7,7 @@ using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Diagnostics;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -285,6 +286,15 @@ namespace Retaguardia.Combat.Integrity
 
         public static string Points(double v) => Math.Round(Math.Max(0, v)).ToString("0", CultureInfo.InvariantCulture) + " %";
 
+        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddPercent(TextComposer into, double v) => into.Add(Math.Round(Math.Max(0, v) * 100), "0").Add(" %");
+
+        /// <summary>El mismo texto que <see cref="Points"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddPoints(TextComposer into, double v) => into.Add(Math.Round(Math.Max(0, v)), "0").Add(" %");
+
+        /// <summary>El mismo texto que <see cref="IndexPercent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddIndexPercent(TextComposer into, double v) => into.Add(Math.Floor(Math.Max(0, Math.Min(1, v)) * 100 + 1e-9), "0").Add(" %");
+
         // ---------------------------------------------------------------- Índice
 
         /// <summary>
@@ -423,6 +433,15 @@ namespace Retaguardia.Combat.Integrity
         }
 
         /// <summary>"4 VERDE · 1 ÁMBAR · 1 ROJO · 0 CAÍDOS".</summary>
+        /// <summary>El mismo texto que <see cref="CountsText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
+        public TextComposer AddCountsText(TextComposer into)
+        {
+            int fallen = CountOf(SectorStatus.Fallen);
+            into.Add(CountOf(SectorStatus.Green)).Add(' ').Add(Label(SectorStatus.Green)).Add(" · ").Add(CountOf(SectorStatus.Amber)).Add(' ').Add(Label(SectorStatus.Amber)).Add(" · ")
+                .Add(CountOf(SectorStatus.Red)).Add(' ').Add(Label(SectorStatus.Red)).Add(" · ").Add(fallen).Add(' ').Add(Label(SectorStatus.Fallen));
+            return fallen == 1 ? into : into.Add('S');
+        }
+
         public string CountsText()
         {
             int fallen = CountOf(SectorStatus.Fallen);

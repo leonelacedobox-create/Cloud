@@ -20,12 +20,28 @@ namespace Retaguardia.Industry.Planning
         private readonly ChainOrderBook _book;
         private readonly double[] _projected;
 
+        // 0.0.96: el filtro de PerCycle, creado una vez; lee las autorizaciones de la llamada en curso.
+        private readonly System.Func<RecipeDefinition, bool> _allowedNow;
+        private IUnlockQuery _unlocksNow;
+
+        // 0.0.96: el contexto de PlanManual, creado una vez; lee lo proyectado y los modificadores de la llamada en curso.
+        private readonly PlanningContext _planning;
+        private ModifierRegistry _modifiersNow;
+
         public ProductionPlanning(RecipeGraph graph, ManualProductionState manual, ChainOrderBook book)
         {
             Graph = graph;
             _manual = manual;
             _book = book;
             _projected = new double[graph.Items.Count];
+            _allowedNow = AllowedNow;
+            _planning = new PlanningContext(graph)
+            {
+                Available = AvailableNow,
+                Allowed = _allowedNow,
+                Yield = YieldNow,
+                CycleSeconds = CycleSecondsNow,
+            };
         }
 
         public RecipeGraph Graph { get; }
@@ -59,31 +75,31 @@ namespace Retaguardia.Industry.Planning
         /// Plan de fabricación de <paramref name="amount"/> unidades con los puestos manuales
         /// autorizados. Solo lee estado: lo puede llamar la presentación sin alterar la partida.
         /// </summary>
-        public ProductionPlan PlanManual(SimulationContext context, ItemId target, double amount)
+        public ProductionPlan PlanManual(SimulationContext context, ItemId target, double amount) => PlanManual(context, target, amount, null);
+
+        /// <summary>
+        /// El plan de <see cref="PlanManual(SimulationContext, ItemId, double)"/>, escrito en <see cref="PlanBuffers.Plan"/>
+        /// (0.0.96): el mismo cálculo sin asignar, para el panel que lo recalcula cuando se mueven las existencias. Sin búferes,
+        /// un plan nuevo.
+        /// </summary>
+        public ProductionPlan PlanManual(SimulationContext context, ItemId target, double amount, PlanBuffers buffers)
         {
             EconomyState economy = context.Services.Get<EconomyState>();
             Stockpile stock = economy.Base;
             for (int i = 0; i < _projected.Length; i++) _projected[i] = Projected(stock, new ItemId(i));
             IUnlockQuery unlocks;
             context.Services.TryGet(out unlocks);
-            ModifierRegistry modifiers = context.Modifiers;
-            var planning = new PlanningContext(Graph)
+            _unlocksNow = unlocks;
+            _modifiersNow = context.Modifiers;
+            try
             {
-                Available = item => _projected[item.Index],
-                Allowed = r =>
-                {
-                    ManualStation st;
-                    return _manual.TryGet(r.Id, out st)
-                        && (r.RequiredUnlock == null || (unlocks != null && unlocks.IsUnlocked(r.RequiredUnlock)));
-                },
-                Yield = r => r.YieldStat != null ? modifiers.Factor(r.YieldStat) : 1,
-                CycleSeconds = r =>
-                {
-                    double speed = r.SpeedStat != null ? modifiers.Factor(r.SpeedStat) : 1;
-                    return speed > 0 ? r.Seconds / speed : double.PositiveInfinity;
-                },
-            };
-            return ProductionPlanner.Plan(planning, target, amount);
+                return ProductionPlanner.Plan(_planning, target, amount, buffers);
+            }
+            finally
+            {
+                _unlocksNow = null;
+                _modifiersNow = null;
+            }
         }
 
         /// <summary>Salida principal por ciclo de la receta primaria autorizada del artículo (0 si no se fabrica).</summary>
@@ -91,14 +107,35 @@ namespace Retaguardia.Industry.Planning
         {
             IUnlockQuery unlocks;
             context.Services.TryGet(out unlocks);
-            recipe = Graph.PrimaryProducer(item, r =>
+            _unlocksNow = unlocks;
+            try
             {
-                ManualStation st;
-                return _manual.TryGet(r.Id, out st)
-                    && (r.RequiredUnlock == null || (unlocks != null && unlocks.IsUnlocked(r.RequiredUnlock)));
-            });
+                recipe = Graph.PrimaryProducer(item, _allowedNow);
+            }
+            finally
+            {
+                _unlocksNow = null;
+            }
+
             if (recipe == null) return 0;
             return recipe.Outputs[0].Amount * (recipe.YieldStat != null ? context.Modifiers.Factor(recipe.YieldStat) : 1);
+        }
+
+        private double AvailableNow(ItemId item) => _projected[item.Index];
+
+        private double YieldNow(RecipeDefinition r) => r.YieldStat != null ? _modifiersNow.Factor(r.YieldStat) : 1;
+
+        private double CycleSecondsNow(RecipeDefinition r)
+        {
+            double speed = r.SpeedStat != null ? _modifiersNow.Factor(r.SpeedStat) : 1;
+            return speed > 0 ? r.Seconds / speed : double.PositiveInfinity;
+        }
+
+        private bool AllowedNow(RecipeDefinition r)
+        {
+            ManualStation st;
+            return _manual.TryGet(r.Id, out st)
+                && (r.RequiredUnlock == null || (_unlocksNow != null && _unlocksNow.IsUnlocked(r.RequiredUnlock)));
         }
     }
 }

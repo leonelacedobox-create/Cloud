@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Morale;
@@ -12,6 +14,7 @@ using Retaguardia.Core.Modifiers;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
+using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Economy.Personnel;
 using Retaguardia.Logistics.Routes;
@@ -459,6 +462,202 @@ namespace Retaguardia.Tests
         }
 
         // ---------------------------------------------------------------- Presentación
+
+        // ---------------------------------------------------------------- 0.0.96: el factor de fatiga, compuesto una vez
+
+        private static void SetFatigue(Squad q, FatigueLevel level) => typeof(Squad).GetProperty("FatigueLevel").SetValue(q, level);
+
+        /// <summary>
+        /// El factor de fatiga de cada nivel (0.0.96) dice lo mismo que la concatenación de siempre y es la misma cadena en
+        /// cada llamada; fuera de los niveles, lo mismo compuesto cada vez. El objetivo de cada escuadra con sus partes, en
+        /// cada nivel de fatiga, da el mismo número que sin partes y nombra la fatiga igual que antes, con su valor del
+        /// catálogo, y con la misma cadena en todas las escuadras del mismo nivel.
+        /// </summary>
+        [Test]
+        public void TheFatigueFactorOfEachLevelIsComposedOnceAndSaysWhatItSaid()
+        {
+            for (int i = 0; i <= (int)FatigueLevel.Spent; i++)
+            {
+                var level = (FatigueLevel)i;
+                string term = _morale.FatigueTerm(level);
+                Assert.AreEqual("FATIGA " + _morale.FatigueName(level), term, level.ToString());
+                Assert.AreSame(term, _morale.FatigueTerm(level), level + ": la misma cadena en cada llamada.");
+            }
+
+            foreach (FatigueLevel odd in new[] { (FatigueLevel)5, (FatigueLevel)200 })
+                Assert.AreEqual("FATIGA " + _morale.FatigueName(odd), _morale.FatigueTerm(odd), ((int)odd).ToString());
+
+            Link();
+            Minutes(30);
+            List<Squad> squads = Counted();
+            Assert.Greater(squads.Count, 2);
+            IReadOnlyList<double> values = _catalog.FrontMorale.Fatigue;
+            var parts = new List<MoraleFactor>();
+            int named = 0, silent = 0;
+            try
+            {
+                for (int i = 0; i <= (int)FatigueLevel.Spent; i++)
+                {
+                    var level = (FatigueLevel)i;
+                    string term = null;
+                    foreach (Squad q in squads)
+                    {
+                        SetFatigue(q, level);
+                        parts.Clear();
+                        double target = _morale.FrontTarget(q, _morale.Now, parts);
+                        Assert.AreEqual(_morale.FrontTarget(q, _morale.Now), target, 1e-12, q.Callsign);
+                        MoraleFactor[] fatigue = parts.Where(p => p.Name.StartsWith("FATIGA ", StringComparison.Ordinal)).ToArray();
+                        if (values[i] == 0)
+                        {
+                            Assert.AreEqual(0, fatigue.Length, q.Callsign + " " + level);
+                            silent++;
+                            continue;
+                        }
+
+                        Assert.AreEqual(1, fatigue.Length, q.Callsign + " " + level);
+                        Assert.AreEqual("FATIGA " + _morale.FatigueName(level), fatigue[0].Name);
+                        Assert.AreEqual(values[i], fatigue[0].Points);
+                        if (term != null) Assert.AreSame(term, fatigue[0].Name, "La misma cadena en cada escuadra del nivel.");
+                        term = fatigue[0].Name;
+                        named++;
+                    }
+                }
+            }
+            finally
+            {
+                foreach (Squad q in squads) SetFatigue(q, FatigueLevel.Fit);
+            }
+
+            Assert.Greater(named, 4 * squads.Count - 1);
+            Assert.AreEqual(squads.Count, silent, "El nivel sin efecto en la moral no nombra la fatiga.");
+        }
+
+        /// <summary>
+        /// La moral (0.0.96) recompone 200 veces seguidas sin asignar memoria cuando lo que dice no cambia, con escuadras en
+        /// cada nivel de fatiga, y conserva sus cadenas: las filas de escuadras y la más baja de cada sector nombran la fatiga.
+        /// </summary>
+        [Test]
+        public void TheMoralePanelRecomposesWithoutAllocatingWithFatiguedSquads()
+        {
+            Link();
+            SetStock(500);
+            Run(new SetHotMealCommand(Pn, true));
+            Minutes(60);
+            List<Squad> squads = Counted();
+            for (int i = 0; i < squads.Count; i++) SetFatigue(squads[i], (FatigueLevel)(i % ((int)FatigueLevel.Spent + 1)));
+            var model = new MoraleModel();
+            object gate = typeof(MoraleModel).GetField("_gate", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(model);
+            var reset = (Action)Delegate.CreateDelegate(typeof(Action), gate, gate.GetType().GetMethod("Reset"));
+            model.Refresh(_game);
+            reset();
+            model.Refresh(_game);
+            Dictionary<string, string> before = PanelTexts.Of(model, 6);
+            Assert.IsTrue(model.Squads.Any(r => r.Factors.Contains("FATIGA ")), "Las escuadras nombran su fatiga.");
+            Assert.IsTrue(model.Sectors.Any(r => r.Lowest.Contains("FATIGA ")), "La más baja de un sector nombra su fatiga.");
+            long start = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 200; i++)
+            {
+                reset();
+                model.Refresh(_game);
+            }
+
+            long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+            Dictionary<string, string> now = PanelTexts.Of(model, 6);
+            Assert.AreEqual(before.Count, now.Count);
+            foreach (KeyValuePair<string, string> kv in before) Assert.AreSame(kv.Value, now[kv.Key], kv.Key);
+            Assert.Less(bytes, 64, bytes + " B en 200 recomposiciones.");
+        }
+
+        [Test]
+        public void PersonnelTabKeepsWhatItComposedUntilTheRationsOrAnOrderChangeIt()
+        {
+            Link();
+            Minutes(60);
+            SetStock(500);
+            var personnel = new PersonnelModel();
+            MoraleModel m = personnel.Morale;
+            Assert.AreEqual("False:0:0:0", m.Shape(), "Forma pedida antes del primer refresco.");
+            StringAssert.StartsWith("False:", personnel.Shape());
+            personnel.Refresh(_game);
+            Assert.AreEqual("True:" + m.Sectors.Count + ":" + m.Squads.Count + ":" + m.Changes.Count, m.Shape(), "Al recomponer, la forma se rehace.");
+            StringAssert.StartsWith("True:", personnel.Shape());
+            StringAssert.EndsWith(":" + m.Shape(), personnel.Shape());
+            string stock = personnel.StockText, rear = m.RearText, mess = m.MessText, shape = personnel.Shape(), moraleShape = m.Shape();
+            StringAssert.StartsWith("RACIONES 500", stock);
+
+            // Sin ciclo ni orden de por medio: los mismos textos y la misma forma, sin recomponer.
+            personnel.Refresh(_game);
+            Assert.AreSame(stock, personnel.StockText);
+            Assert.AreSame(rear, m.RearText);
+            Assert.AreSame(mess, m.MessText);
+            Assert.AreSame(moraleShape, m.Shape());
+            Assert.AreSame(shape, personnel.Shape());
+
+            // Las raciones de Base Central cambian entre minutos: las dos partes de la pestaña las siguen.
+            SetStock(250);
+            personnel.Refresh(_game);
+            StringAssert.StartsWith("RACIONES 250", personnel.StockText);
+            StringAssert.EndsWith(" · EXISTENCIAS 250", m.MessText);
+
+            // Una orden ejecutada en un ciclo entre minutos: el rancho caliente de un sector.
+            Assert.AreNotEqual(0, (_game.CurrentTick + 1) % _tps, "El ciclo de la orden no es de minuto.");
+            Assert.IsFalse(m.Sectors.Single(r => r.Id == Hc).MessOrdered);
+            SetHotMealCommand order = MoraleModel.ToggleMess(_game, m.Sectors.Single(r => r.Id == Hc));
+            _game.Step(1);
+            Assert.AreEqual(MoraleResult.Ok, order.Result);
+            personnel.Refresh(_game);
+            Assert.IsTrue(m.Sectors.Single(r => r.Id == Hc).MessOrdered);
+        }
+
+        [Test]
+        public void PersonnelMoraleAndTheFrontKeepWhatTheyComposedWhenOnlyAnItemTheyDoNotReadChanges()
+        {
+            Link();
+            SetStock(500);
+            Minutes(60);
+            var personnel = new PersonnelModel();
+            var front = new PerimeterModel();
+            personnel.Refresh(_game);
+            front.Refresh(_game);
+            front.Refresh(_game); // el primero elige el sector del detalle, que entra en la firma
+            string stock = personnel.StockText, rear = personnel.Morale.RearText, status = front.StatusText;
+            int composed = front.Compositions;
+
+            // Los grupos electrógenos queman gasóleo en cada ciclo: el personal y la moral no lo leen, y el frente
+            // solo comprueba si alcanza para sus costes. Mientras alcance, ninguno recompone.
+            ItemId fuel = _eco.Catalog.Require(ItemKeys.Fuel);
+            _eco.Base.Add(fuel, 5);
+            _game.Context.Counters.Add("ind.power.fuel.burned", 1);
+            personnel.Refresh(_game);
+            front.Refresh(_game);
+            Assert.AreSame(stock, personnel.StockText, "Lo que no se leyó al componer no cuenta.");
+            Assert.AreSame(rear, personnel.Morale.RearText);
+            Assert.AreSame(status, front.StatusText, "El frente solo comprueba si alcanza el gasóleo, y sigue alcanzando.");
+            Assert.AreEqual(composed, front.Compositions, "Ni recompone.");
+            _eco.Base.Add(_eco.Catalog.Require(ItemKeys.Brass), 5);
+            front.Refresh(_game);
+            Assert.AreSame(status, front.StatusText, "El frente no lee el latón.");
+            Assert.AreEqual(composed, front.Compositions);
+
+            // Cuando deja de alcanzar, sí (y la línea de estado, que dice lo mismo, conserva su cadena: 0.0.96).
+            _eco.Base.Remove(fuel, _eco.Base.Get(fuel) - 10);
+            front.Refresh(_game);
+            Assert.AreEqual(composed + 1, front.Compositions, "Una comprobación del gasóleo cambia de resultado.");
+            Assert.AreSame(status, front.StatusText, "La línea de estado no habla del gasóleo.");
+            Assert.IsTrue(front.Positions.Any(r => r.OrderBlock == "FALTA EN BASE CENTRAL: 10 COMBUSTIBLE"), "Ahora muestra lo que falta.");
+
+            // Lo que falta se lee por su cantidad: cada litro cuenta.
+            _eco.Base.Add(fuel, 1);
+            front.Refresh(_game);
+            Assert.AreEqual(composed + 2, front.Compositions);
+            Assert.IsTrue(front.Positions.Any(r => r.OrderBlock == "FALTA EN BASE CENTRAL: 9 COMBUSTIBLE"));
+
+            // Las raciones sí: el personal y la moral las siguen.
+            SetStock(400);
+            personnel.Refresh(_game);
+            Assert.AreNotEqual(stock, personnel.StockText);
+            StringAssert.Contains("400", personnel.StockText);
+        }
 
         [Test]
         public void PersonnelTabShowsTheMoralePanelAndTheMonitorCardsCarryTheSectorMorale()

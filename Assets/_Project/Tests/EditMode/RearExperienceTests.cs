@@ -1,7 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using NUnit.Framework;
+using Retaguardia.Combat.Garrison;
+using Retaguardia.Combat.Morale;
+using Retaguardia.Combat.Perimeter;
 using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Json;
@@ -10,7 +15,9 @@ using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy.Personnel;
+using Retaguardia.Logistics.Routes;
 using Retaguardia.Presentation;
+using Retaguardia.Progression.Unlocks;
 using Retaguardia.SaveSystem;
 
 namespace Retaguardia.Tests
@@ -424,6 +431,434 @@ namespace Retaguardia.Tests
             PersonnelStaffRow green = p.Staff.First(s => s.Grade == 0);
             StringAssert.StartsWith("BISOÑO · ", green.GradeText);
             StringAssert.Contains(" · TITULAR EN ", green.GradeText);
+        }
+
+        [Test]
+        public void ThePersonnelTabWritesAsBeforeAndKeepsWhatItSays()
+        {
+            // 0.0.96: al recomponer, la pestaña reutiliza sus filas y compone sus textos. Dice lo mismo que una recién
+            // creada y que la concatenación de antes, y lo que no cambia sigue siendo la misma cadena.
+            Create();
+            var model = new PersonnelModel();
+            Dictionary<string, string> before = null;
+            int kept = 0, changed = 0, checks = 0;
+            void Check(string where)
+            {
+                model.Refresh(_game);
+                var fresh = new PersonnelModel();
+                fresh.Refresh(_game);
+                Dictionary<string, string> now = PanelTexts.Of(model);
+                PanelTexts.AreEqual(PanelTexts.Of(fresh), now, where);
+                Assert.AreEqual(fresh.Shape(), model.Shape(), where);
+                Assert.AreSame(model.Shape(), model.Shape(), where);
+                PersonnelAsBefore(model, where);
+                MoraleAsBefore(model.Morale, where);
+                PanelTexts.Kept(before, now, where, ref kept, ref changed);
+                before = now;
+                checks++;
+            }
+
+            void Watch(int minutes, int every, string what)
+            {
+                for (int m = 1; m <= minutes; m++)
+                {
+                    Minutes(1);
+                    if (m % every == 0) Check(what + ", minuto " + m);
+                }
+            }
+
+            Check("inicio");
+            Watch(30, 1, "en reposo");
+            Assert.IsNotNull(PersonnelModel.ToggleInstruction(_game, model.Trades[0]));
+            Assert.IsNotNull(PersonnelModel.RequestSeasoned(_game, model.Trades[2]));
+            Assert.IsNotNull(PersonnelModel.Request(_game, model.Trades[0]));
+            Assert.IsNotNull(PersonnelModel.TogglePriority(_game, model.Trades[1]));
+            Watch(3 * 1440, 5, "instrucción y peticiones");
+            Assert.IsTrue(model.Staff.Any(r => r.Grade == 0), "Llegan bisoños.");
+            Assert.IsNotNull(PersonnelModel.SetOrder(_game, GameCatalog.ExtraRationOrder));
+            Assert.IsNotNull(PersonnelModel.Discharge(_game, model.Trades[3]));
+            Assert.IsNotNull(PersonnelModel.Retrain(_game, model.Trades[1].Trade, model.Trades[4].Trade));
+            Assert.IsNotNull(PersonnelModel.Request(_game, model.Trades[4]));
+            Minutes(1);
+            Check("órdenes");
+            if (model.Requests.Count > 0) Assert.IsNotNull(PersonnelModel.Cancel(_game, model.Requests[model.Requests.Count - 1]));
+            Watch(60, 1, "cancelada");
+            _rear.Economy.Base.SetAmount(_rear.Rations, 0);
+            Watch(2 * 1440, 7, "sin raciones");
+            StringAssert.Contains("COMIDAS INCOMPLETAS", model.Totals, "Faltan raciones.");
+
+            // Un sector con la moral tocada se queda sin escuadras: su fila vuelve a la de un sector sin nadie, y las
+            // escuadras que llegan a Base Central salen de la lista.
+            UnlockState unlocks = _game.Context.Services.Get<UnlockState>();
+            unlocks.GrantSilently(RouteNetworkState.Unlock);
+            unlocks.GrantSilently(PerimeterState.Unlock);
+            _mods.SetSource("test.threat", new[] { new StatModifier(StatKeys.CombatThreat, ModifierKind.Multiply, 0) });
+            _mods.SetSource("test.morale", new[] { new StatModifier(StatKeys.Morale, ModifierKind.Add, -40) });
+            Watch(10 * 60, 10, "moral castigada");
+            Assert.IsTrue(_game.Context.Services.Get<PerimeterState>().Active, "Enlace del perímetro.");
+            MoraleSectorRow shaken = model.Morale.Sectors.FirstOrDefault(r => !r.Fallen && r.Level != (int)MoraleLevel.Steady && r.Lowest.Length > 0);
+            Assert.IsNotNull(shaken, "Sin raciones, algún sector tiene la moral tocada.");
+            PerimeterState perimeter = _game.Context.Services.Get<PerimeterState>();
+            FrontSector sector = perimeter.Sectors.First(f => f.Sector.Id == shaken.Id);
+            foreach (Squad q in sector.Squads.ToArray()) Assert.AreEqual(GarrisonResult.Done, Run(new WithdrawSquadCommand(q.Id)).Result);
+            Minutes(1);
+            Check("repliegue");
+            Assert.AreEqual((int)MoraleLevel.Steady, shaken.Level);
+            Assert.AreEqual(string.Empty, shaken.Lowest);
+            StringAssert.Contains("SIN ESCUADRAS", shaken.Text);
+            int squads = model.Morale.Squads.Count;
+            foreach (FrontSector f in perimeter.Sectors.Skip(1))
+                foreach (Squad q in f.Squads.Where(MoraleState.Counts).ToArray()) Run(new WithdrawSquadCommand(q.Id));
+            Minutes(1);
+            Check("repliegue general");
+            Assert.Less(model.Morale.Squads.Count, squads, "Las escuadras que se repliegan salen de la lista.");
+            Watch(12 * 60, 10, "repliegue");
+            _mods.SetSource("test.morale", Array.Empty<StatModifier>());
+
+            // La misma pestaña con otras partidas: con otros efectos de los armeros, sin veteranía, y de vuelta
+            // a la primera de ellas. Las filas que se reutilizan quedan como las de una pestaña nueva.
+            GameManager other = Load(src =>
+            {
+                src.Set(CatalogDocuments.Trades, src.Get(CatalogDocuments.Trades).Replace("\"atMax\": 1.15", "\"atMax\": 1.25").Replace("\"atMax\": 1.05", "\"atMax\": 1.08"));
+            });
+            GameManager plain = Load(src =>
+            {
+                JsonObject doc = JsonReader.ParseObject(src.Get(CatalogDocuments.Experience));
+                doc.Set("entries", new JsonArray());
+                src.Set(CatalogDocuments.Experience, JsonWriter.Write(doc));
+            });
+            try
+            {
+                string range = model.Trades[0].RangeText;
+                string proficiency = model.Trades[0].ProficiencyRange;
+                _game.Dispose();
+                Use(other);
+                Minutes(1);
+                before = null;
+                Check("otro catálogo");
+                Assert.AreNotEqual(range, model.Trades[0].RangeText, "Otro rango con otro efecto.");
+                Assert.AreNotEqual(proficiency, model.Trades[0].ProficiencyRange, "Otra pericia con otro efecto.");
+                Watch(30, 3, "otro catálogo");
+
+                Use(plain);
+                Minutes(1);
+                Assert.IsFalse(_rear.HasExperience);
+                before = null;
+                Check("sin veteranía");
+                Assert.AreEqual(string.Empty, model.Trades[0].VeteranText);
+                Assert.AreEqual(string.Empty, model.Staff[0].GradeText);
+                Watch(60, 3, "sin veteranía");
+
+                Use(other);
+                before = null;
+                Check("de vuelta a la veteranía");
+                Assert.AreNotEqual(string.Empty, model.Trades[0].ProficiencyRange);
+                Watch(30, 3, "de vuelta a la veteranía");
+            }
+            finally
+            {
+                _game = null;
+                other.Dispose();
+                plain.Dispose();
+            }
+
+            TestContext.WriteLine(checks + " comprobaciones · conservó " + kept + ", cambió " + changed);
+            Assert.Greater(kept, changed, "Lo que dice lo mismo sigue siendo la misma cadena.");
+        }
+
+        private static GameManager Load(Action<InMemoryCatalogSource> edit)
+        {
+            var src = new InMemoryCatalogSource(new DirectoryCatalogSource(CatalogLocator.FindDirectory()));
+            edit(src);
+            GameManager game = GameComposition.CreateGame(TestGames.Config(), null, GameCatalog.Load(src));
+            game.Start();
+            return game;
+        }
+
+        private void Use(GameManager game)
+        {
+            _game = game;
+            _rear = game.Context.Services.Get<RearPersonnelState>();
+        }
+
+        /// <summary>Los textos del panel MORAL OPERATIVA tal como se escribían antes de 0.0.96.</summary>
+        private void MoraleAsBefore(MoraleModel p, string where)
+        {
+            MoraleState s = _game.Context.Services.Get<MoraleState>();
+            string Percent(double v) => Math.Round(v * 100).ToString(CultureInfo.InvariantCulture) + " %";
+            string Factor(double v) => v.ToString("0.00", CultureInfo.InvariantCulture);
+            long now = Math.Max(0, s.Now);
+            var parts = new List<MoraleFactor>();
+            double target = s.RearTargetNow(parts);
+            double trend = target - s.RearMorale;
+            Assert.AreEqual("MORAL DE LA RETAGUARDIA: " + s.LevelName(s.RearLevel) + " " + MoraleState.Points(s.RearMorale) + " · OBJETIVO " + MoraleState.Points(target)
+                + (Math.Abs(trend) < 0.5 ? " · ESTABLE" : trend > 0 ? " · SUBE" : " · BAJA"), p.RearText, where);
+            Assert.AreEqual(parts.Count > 0 ? "FACTORES: " + MoraleState.FactorsText(parts, 5) : "SIN FACTORES EN CONTRA NI A FAVOR.", p.RearFactors, where);
+            MoraleDefinition e = s.Catalog.MoraleOf(s.RearLevel);
+            Assert.AreEqual(e == null ? string.Empty : "OFICIOS: RENDIMIENTO " + Percent(e.Efficiency) + " · ACCIDENTES DE SERVICIO ×" + Factor(e.Accidents) + " · APRENDIZAJE ×" + Factor(e.Learning),
+                p.RearEffects, where);
+            var levels = new int[5];
+            s.CountLevels(levels);
+            int worst = (int)MoraleLevel.Steady;
+            for (int i = 0; i < levels.Length; i++)
+            {
+                if (levels[i] <= 0) continue;
+                worst = i;
+                break;
+            }
+
+            double front = s.FrontMorale;
+            var sb = new StringBuilder("MORAL DE LAS ESCUADRAS: ");
+            sb.Append(front < 0 ? "SIN ESCUADRAS" : "MEDIA " + MoraleState.Points(front));
+            for (int i = 0; i < levels.Length; i++) sb.Append(" · ").Append(levels[i]).Append(' ').Append(s.LevelAbbr((MoraleLevel)i));
+            MoraleDefinition fe = s.Catalog.MoraleOf((MoraleLevel)worst);
+            if (fe != null && worst != (int)MoraleLevel.Steady && front >= 0) sb.Append(". LA MÁS BAJA TIRA AL ").Append(Percent(fe.Fire)).Append(" Y ARRIESGA ×").Append(Factor(fe.Risk));
+            Assert.AreEqual(sb.ToString(), p.FrontText, where);
+            MoraleDefinition mess = s.Catalog.Mess;
+            int ordered = s.MessOrdered;
+            Assert.AreEqual(mess == null ? string.Empty
+                : "RANCHO CALIENTE AL FRENTE: " + (ordered == 0 ? "SIN ORDENAR" : ordered + (ordered == 1 ? " SECTOR · " : " SECTORES · ") + RearPersonnelState.Amount(s.MessDaily) + " RACIONES DIARIAS")
+                  + " A LAS " + Combat.Threat.ThreatState.Clock(mess.Minute) + " · " + MoraleState.Signed(mess.Bonus) + " DE MORAL DURANTE " + mess.Hours.ToString("0", CultureInfo.InvariantCulture) + " H"
+                  + (s.Rear != null ? " · EXISTENCIAS " + RearPersonnelState.Amount(s.Rear.Stock) : string.Empty), p.MessText, where);
+            MoraleDefinition rm = s.Catalog.RearMorale;
+            RationingDefinition extra = s.Catalog.RationOrderOf(GameCatalog.ExtraRationOrder);
+            Assert.AreEqual(rm == null || rm.Orders.Count <= GameCatalog.ExtraRationOrder || extra == null ? string.Empty
+                : extra.Name + ": " + MoraleState.Signed(rm.Orders[GameCatalog.ExtraRationOrder]) + " DE MORAL A LA RETAGUARDIA A CAMBIO DEL " + Percent(extra.Share)
+                  + " DE LA RACIÓN. RACIONADA: " + MoraleState.Signed(rm.Orders.Count > 1 ? rm.Orders[1] : 0) + "; ESTRICTA: " + MoraleState.Signed(rm.Orders.Count > 2 ? rm.Orders[2] : 0) + ".",
+                p.ExtraText, where);
+
+            Assert.AreEqual(s.Mess.Count, p.Sectors.Count, where);
+            for (int i = 0; i < s.Mess.Count; i++)
+            {
+                SectorMess m = s.Mess[i];
+                Combat.Perimeter.FrontSector f = m.Front;
+                MoraleSectorRow row = p.Sectors[i];
+                string at = where + " " + f.Callsign;
+                Assert.AreEqual("RANCHO CALIENTE: " + (m.Ordered ? "SÍ" : "NO"), row.MessLabel, at);
+                double avg = s.SectorMorale(f);
+                Combat.Garrison.Squad low = s.Lowest(f);
+                int n = f.Squads.Count(MoraleState.Counts);
+                string lowest = string.Empty;
+                int level = (int)MoraleLevel.Steady;
+                if (f.Fallen || avg < 0)
+                {
+                    Assert.AreEqual(f.Callsign + " · " + (f.Fallen ? "SECTOR CAÍDO" : "SIN ESCUADRAS"), row.Text, at);
+                }
+                else
+                {
+                    Assert.AreEqual(f.Callsign + " · MEDIA " + MoraleState.Points(avg) + " " + s.LevelName(s.Catalog.MoraleLevelFor(avg, MoraleLevel.Steady)) + " · " + n + (n == 1 ? " ESCUADRA" : " ESCUADRAS"), row.Text, at);
+                    if (low != null)
+                    {
+                        parts.Clear();
+                        s.FrontTarget(low, now, parts);
+                        level = (int)low.MoraleLevel;
+                        lowest = "MÁS BAJA " + low.Callsign + ": " + s.LevelName(low.MoraleLevel) + " " + MoraleState.Points(low.Morale) + (parts.Count > 0 ? " (" + MoraleState.FactorsText(parts, 3) + ")" : string.Empty);
+                    }
+                }
+
+                Assert.AreEqual(lowest, row.Lowest, at);
+                Assert.AreEqual(level, row.Level, at);
+                var t = new StringBuilder();
+                t.Append(s.MessMen(f)).Append(" HOMBRES · ").Append(RearPersonnelState.Amount(s.MessCost(f))).Append(" RACIONES DIARIAS");
+                if (m.LastServed >= 0) t.Append(" · ÚLTIMO D+").Append(m.LastServed / 1440).Append(' ').Append(Combat.Threat.ThreatState.Clock(m.LastServed)).Append(" (").Append(Percent(m.LastShare)).Append(')');
+                Assert.AreEqual(t.ToString(), row.MessText, at);
+            }
+
+            List<Combat.Garrison.Squad> squads = s.Perimeter.Sectors.SelectMany(f => f.Squads).Where(MoraleState.Counts).OrderBy(q => q.Morale).ThenBy(q => q.Id).Take(MoraleModel.MaxSquadRows).ToList();
+            Assert.AreEqual(squads.Count, p.Squads.Count, where);
+            for (int i = 0; i < squads.Count; i++)
+            {
+                Combat.Garrison.Squad q = squads[i];
+                parts.Clear();
+                double to = s.FrontTarget(q, now, parts);
+                Assert.AreEqual(q.Callsign + " · " + s.LevelName(q.MoraleLevel) + " " + MoraleState.Points(q.Morale) + " → " + MoraleState.Points(to), p.Squads[i].Text, where);
+                Assert.AreEqual(parts.Count > 0 ? MoraleState.FactorsText(parts, 4) : "SIN FACTORES", p.Squads[i].Factors, where);
+            }
+
+            if (s.Reports.Count > 0) Assert.AreEqual("PARTE DE MORAL D+" + s.Reports[0].Day + " " + Combat.Threat.ThreatState.Clock(s.Reports[0].Minute), p.ReportTitle, where);
+            Assert.AreEqual(s.Changes.Count, p.Changes.Count, where);
+            for (int i = 0; i < s.Changes.Count; i++)
+                Assert.AreEqual("D+" + (s.Changes[i].Minute / 1440) + " " + Combat.Threat.ThreatState.Clock(s.Changes[i].Minute) + " · " + s.Changes[i].Text, p.Changes[i], where);
+            Assert.AreEqual("CAMBIOS DE NIVEL " + s.TotalChanges + " · CAÍDAS A BAJA O PEOR " + s.TotalDrops + " · RANCHOS SERVIDOS " + s.TotalMeals
+                + " (" + RearPersonnelState.Amount(s.TotalRations) + " RACIONES) · HORAS-ESCUADRA EN MORAL BAJA " + s.LowHours, p.Totals, where);
+        }
+
+        /// <summary>Los textos de la pestaña PERSONAL tal como se escribían antes de 0.0.96.</summary>
+        private void PersonnelAsBefore(PersonnelModel p, string where)
+        {
+            RearPersonnelState s = _rear;
+            long now = Math.Max(0, s.Now);
+            int inbound = s.Inbound, training = s.InTraining, injured = s.InInfirmary;
+            bool exp = s.HasExperience;
+            string Percent(double v) => Math.Round(v * 100).ToString(CultureInfo.InvariantCulture) + " %";
+            string Days1(double d) => (Math.Floor(d * 10) / 10).ToString("0.#", CultureInfo.InvariantCulture);
+            string Effects(IReadOnlyList<TradeEffect> effects, double[] values, string none)
+            {
+                var sb = new StringBuilder();
+                for (int k = 0; k < effects.Count && k < values.Length; k++)
+                {
+                    if (RearPersonnelState.IsNeutral(effects[k], values[k])) continue;
+                    if (sb.Length > 0) sb.Append(" · ");
+                    sb.Append(StatLabels.DescribeEffect(RearPersonnelState.ModifierOf(effects[k], values[k])));
+                }
+
+                return sb.Length > 0 ? sb.ToString() : none;
+            }
+
+            string Hours(long minutes)
+            {
+                minutes = Math.Max(0, minutes);
+                return minutes < 60 ? minutes.ToString(CultureInfo.InvariantCulture) + " MIN" : (minutes / 60).ToString(CultureInfo.InvariantCulture) + " H";
+            }
+
+            Assert.AreEqual(s.Heads + " EFECTIVOS EN LA BASE" + (training > 0 ? " · " + training + " EN INSTRUCCIÓN" : string.Empty)
+                + (injured > 0 ? " · " + injured + " EN ENFERMERÍA" : string.Empty) + (inbound > 0 ? " · " + inbound + " EN CAMINO" : string.Empty), p.Summary, where);
+            var vet = new StringBuilder();
+            for (int i = 0; i < 4; i++)
+            {
+                int g = s.HeadsOfGrade(i);
+                if (exp) vet.Append(i == 0 ? "VETERANÍA: " : " · ").Append(g).Append(' ').Append(g == 1 ? s.GradeName(i) : s.GradePlural(i));
+            }
+
+            Assert.AreEqual(exp ? vet.Append(" · PERICIA MEDIA ").Append(Percent(s.OverallProficiency)).ToString() : string.Empty, p.VeteranSummary, where);
+            Assert.AreEqual(exp
+                ? "ACCIDENTES DE SERVICIO: " + s.TotalAccidents + (s.TotalEvacuated > 0 ? " (" + s.TotalEvacuated + (s.TotalEvacuated == 1 ? " EVACUADO)" : " EVACUADOS)") : string.Empty)
+                  + " · " + injured + " EN ENFERMERÍA · " + s.TotalPromotions + (s.TotalPromotions == 1 ? " ASCENSO" : " ASCENSOS") + " DE VETERANÍA"
+                : string.Empty, p.ServiceSummary, where);
+            Assert.AreEqual("RACIONES " + RearPersonnelState.Amount(s.Stock) + " · " + RearPersonnelState.Days(s.DaysLeft), p.StockText, where);
+            double balance = s.DailyBalance;
+            Assert.AreEqual("CONSUMO " + RearPersonnelState.Amount(s.DailyNeed) + " DIARIAS · CUPO " + s.Allotment + " A LAS " + RearPersonnelState.Clock(s.Commissary.AllotmentMinute)
+                + " · BALANCE " + (balance >= 0 ? "+" : "−") + RearPersonnelState.Amount(Math.Abs(balance)) + " AL DÍA", p.BalanceText, where);
+            Assert.AreEqual("ESTADO DE RACIÓN: " + s.StateName(s.OverallState) + " (MEDIA " + Math.Round(s.OverallFraction * 100).ToString(CultureInfo.InvariantCulture)
+                + " % DE RACIÓN EN LAS TRES ÚLTIMAS COMIDAS)", p.StateText, where);
+            Assert.AreEqual("INCORPORACIONES QUE ATIENDE HOY EL ALTO MANDO: " + RearPersonnelActions.QuotaLeft(s) + " DE " + s.Commissary.Quota, p.QuotaText, where);
+            IReadOnlyList<int> meals = s.Commissary.Meals;
+            int next = meals[0];
+            for (int i = 0; i < meals.Count; i++)
+            {
+                if (meals[i] <= (int)(now % 1440)) continue;
+                next = meals[i];
+                break;
+            }
+
+            Assert.AreEqual("PRÓXIMA COMIDA " + RearPersonnelState.Clock(next) + " · " + RearPersonnelState.Amount(s.DailyNeed / meals.Count) + " RACIONES", p.NextMealText, where);
+
+            Assert.AreEqual(s.Rosters.Count, p.Trades.Count, where);
+            for (int t = 0; t < s.Rosters.Count; t++)
+            {
+                TradeRoster r = s.Rosters[t];
+                TradeDefinition d = r.Definition;
+                PersonnelTradeRow row = p.Trades[t];
+                string at = where + " " + d.Name;
+                Assert.AreEqual(r.Present + "/" + d.Establishment + " · TOPE " + d.Max, row.Strength, at);
+                var mv = new StringBuilder();
+                if (r.Training > 0) mv.Append(r.Training).Append(" EN INSTRUCCIÓN");
+                if (r.Injured > 0) mv.Append(mv.Length > 0 ? " · " : string.Empty).Append(r.Injured).Append(" EN ENFERMERÍA");
+                if (r.Inbound > 0) mv.Append(mv.Length > 0 ? " · " : string.Empty).Append(r.Inbound).Append(" EN CAMINO");
+                Assert.AreEqual(mv.ToString(), row.Movement, at);
+                RationingDefinition st = s.Catalog.RationStateOf(r.State);
+                Assert.AreEqual(d.Rations.ToString("0.##", CultureInfo.InvariantCulture) + " RACIONES POR CABEZA · " + RearPersonnelState.Amount(s.NeedOf(r)) + " AL DÍA · "
+                    + (st != null ? st.Name : "—") + ", RENDIMIENTO " + Math.Round(r.Efficiency * 100).ToString(CultureInfo.InvariantCulture) + " %", row.RationText, at);
+                Assert.AreEqual(Effects(d.Effects, r.Values, "EFECTOS NEUTROS: PLANTILLA JUSTA Y RACIÓN COMPLETA"), row.EffectsText, at);
+                double[] zero = d.Effects.Select(e => RearPersonnelState.EffectValue(e, d, 0)).ToArray();
+                double[] max = d.Effects.Select(e => RearPersonnelState.EffectValue(e, d, d.Max)).ToArray();
+                Assert.AreEqual("SIN NADIE: " + Effects(d.Effects, zero, "SIN EFECTO") + ". AL TOPE: " + Effects(d.Effects, max, "SIN EFECTO") + ".", row.RangeText, at);
+                RearResult can = RearPersonnelActions.CanRequest(s, r.Trade, 1);
+                Assert.AreEqual(can == RearResult.Ok ? "PEDIR 1 (LLEGA EN " + d.ArrivalHours + " H)" : "PEDIR: " + RearPersonnelActions.Describe(can), row.RequestText, at);
+                if (!exp) continue;
+                var grades = new StringBuilder();
+                for (int i = 0; i < 4; i++) grades.Append(i == 0 ? string.Empty : " · ").Append(r.Grades[i]).Append(' ').Append(s.GradeAbbr(i));
+                Assert.AreEqual(grades.Append(" · PERICIA ").Append(Percent(r.Proficiency)).ToString(), row.VeteranText, at);
+                Assert.AreEqual(Effects(d.Proficiency, r.ProficiencyValues, "PERICIA NEUTRA: TODOS TITULARES"), row.ProficiencyText, at);
+                double lo = s.MinGradeEfficiency, hi = s.MaxGradeEfficiency;
+                double[] low = d.Proficiency.Select(e => RearPersonnelState.ProficiencyValue(e, lo, lo, hi)).ToArray();
+                double[] high = d.Proficiency.Select(e => RearPersonnelState.ProficiencyValue(e, hi, lo, hi)).ToArray();
+                Assert.AreEqual(d.Proficiency.Count > 0
+                    ? "TODOS " + s.GradePlural(0) + ": " + Effects(d.Proficiency, low, "SIN EFECTO") + ". TODOS " + s.GradePlural(3) + ": " + Effects(d.Proficiency, high, "SIN EFECTO") + "."
+                    : string.Empty, row.ProficiencyRange, at);
+                RearStaffMember best = null;
+                double left = double.MaxValue;
+                foreach (RearStaffMember m in s.Staff)
+                {
+                    if (m.Trade != r.Trade || !m.OnDuty(now)) continue;
+                    double l = s.DaysToNextGrade(m);
+                    if (l < 0 || l >= left) continue;
+                    left = l;
+                    best = m;
+                }
+
+                Assert.AreEqual(best != null
+                    ? "PRÓXIMO ASCENSO: " + best.Name + " A " + s.GradeName(best.Grade + 1) + " EN " + Days1(Math.Ceiling(left * 10) / 10) + " DÍAS DE SERVICIO"
+                    : "SIN ASCENSOS PENDIENTES EN SU PUESTO", row.NextPromotion, at);
+                string instruction = !r.Instruction ? string.Empty
+                    : r.Instructing ? "INSTRUCCIÓN EN CURSO: " + r.Greens + (r.Greens == 1 ? " BISOÑO, " : " BISOÑOS, ") + Math.Min(r.Tutors, s.TutorsNeeded(r.Greens))
+                        + " INSTRUCTORES (COBERTURA " + Percent(r.Coverage) + ")"
+                    : r.Greens == 0 ? "INSTRUCCIÓN ORDENADA: SIN BISOÑOS EN SU PUESTO" : "INSTRUCCIÓN ORDENADA: SIN TITULARES QUE INSTRUYAN";
+                Assert.AreEqual(instruction, row.InstructionText, at);
+                can = RearPersonnelActions.CanRequest(s, r.Trade, 1, true);
+                Assert.AreEqual(can == RearResult.Ok
+                    ? "PEDIR TITULAR (" + RearPersonnelActions.ArrivalHours(s, r, true) + " H, " + RearPersonnelActions.QuotaCost(s, 1, true) + " DE CUPO)"
+                    : "TITULAR: " + RearPersonnelActions.Describe(can), row.SeasonedText, at);
+                Assert.AreEqual(r.TotalAccidents + (r.TotalAccidents == 1 ? " ACCIDENTE" : " ACCIDENTES") + (r.TotalEvacuated > 0 ? " (" + r.TotalEvacuated + " EVACUADOS)" : string.Empty)
+                    + " · " + r.TotalPromotions + (r.TotalPromotions == 1 ? " ASCENSO" : " ASCENSOS"), row.ServiceText, at);
+            }
+
+            Assert.AreEqual(s.Requests.Count, p.Requests.Count, where);
+            for (int i = 0; i < s.Requests.Count; i++)
+            {
+                RearRequest q = s.Requests[i];
+                TradeRoster r = s.Of(q.Trade);
+                Assert.AreEqual("PETICIÓN " + q.Number + " · " + (r != null ? RearPersonnelState.HeadsText(r.Definition, q.Count) : q.Count.ToString(CultureInfo.InvariantCulture))
+                    + " · LLEGAN " + RearPersonnelState.When(q.ArrivesAt) + " (EN " + Hours(q.ArrivesAt - now) + ")"
+                    + (exp ? q.Seasoned ? " · TRASLADO DE TITULARES" : " · REEMPLAZO SIN EXPERIENCIA" : string.Empty), p.Requests[i].Text, where);
+            }
+
+            int n = 0;
+            foreach (TradeRoster r in s.Rosters)
+            {
+                foreach (RearStaffMember m in s.Staff.Where(x => x.Trade == r.Trade).OrderByDescending(x => x.Experience).ThenBy(x => x.Serial))
+                {
+                    if (n >= PersonnelModel.MaxStaffRows) break;
+                    PersonnelStaffRow row = p.Staff[n++];
+                    string at = where + " " + m.Serial;
+                    bool tr = m.InTraining(now), inj = !tr && m.Injured(now);
+                    Assert.AreEqual(m.Serial.ToString("0000", CultureInfo.InvariantCulture) + " " + m.Name, row.Name, at);
+                    string grade = s.GradeName(m.Grade) + " · " + Days1(m.ExperienceDays) + " DÍAS DE OFICIO";
+                    double l = s.DaysToNextGrade(m);
+                    if (l >= 0) grade += " · " + s.GradeName(m.Grade + 1) + " EN " + Days1(Math.Ceiling(l * 10) / 10) + " DÍAS";
+                    Assert.AreEqual(exp ? grade : string.Empty, row.GradeText, at);
+                    Assert.AreEqual(tr ? "EN INSTRUCCIÓN HASTA " + RearPersonnelState.When(m.TrainingUntil)
+                        : inj ? "EN ENFERMERÍA HASTA " + RearPersonnelState.When(m.InjuredUntil)
+                        : "EN SERVICIO · " + s.DaysInTrade(m) + (s.DaysInTrade(m) == 1 ? " DÍA" : " DÍAS") + " EN EL OFICIO · " + s.OriginName(m.Origin), row.Situation, at);
+                }
+            }
+
+            Assert.AreEqual(n, p.Staff.Count, where);
+            Assert.AreEqual(Math.Min(s.Journal.Count, PersonnelModel.MaxJournalRows), p.Journal.Count, where);
+            for (int i = 0; i < p.Journal.Count; i++) Assert.AreEqual(RearPersonnelState.When(s.Journal[i].Minute) + " · " + s.Journal[i].Text, p.Journal[i], where);
+            if (s.Reports.Count > 0)
+            {
+                Assert.AreEqual("PARTE DE PERSONAL " + RearPersonnelState.When(s.Reports[0].Minute), p.ReportTitle, where);
+                Assert.AreEqual(s.Reports.Count - 1, p.History.Count, where);
+                for (int i = 1; i < s.Reports.Count; i++)
+                {
+                    RearReport r = s.Reports[i];
+                    Assert.AreEqual(RearPersonnelState.When(r.Minute) + " · " + r.Heads + " EFECTIVOS · " + RearPersonnelState.Amount(r.Consumed) + " CONSUMIDAS · "
+                        + RearPersonnelState.Amount(r.Received) + " RECIBIDAS" + (r.Short > 1e-6 ? " · FALTARON " + RearPersonnelState.Amount(r.Short) : string.Empty)
+                        + " · " + s.StateName(r.State), p.History[i - 1], where);
+                }
+            }
+            else
+            {
+                Assert.AreEqual("PRIMER PARTE A LAS " + RearPersonnelState.Clock(s.Commissary.AllotmentMinute) + ".", p.ReportText, where);
+                Assert.AreEqual(0, p.History.Count, where);
+            }
+
+            Assert.AreEqual("TOTALES: " + RearPersonnelState.Amount(s.TotalConsumed) + " RACIONES CONSUMIDAS, " + RearPersonnelState.Amount(s.TotalReceived) + " RECIBIDAS"
+                + (s.TotalLost > 1e-6 ? ", " + RearPersonnelState.Amount(s.TotalLost) + " PERDIDAS" : string.Empty)
+                + (s.TotalShortMeals > 0 ? "; " + s.TotalShortMeals + " COMIDAS INCOMPLETAS (" + RearPersonnelState.Amount(s.TotalShort) + " RACIONES)" : string.Empty)
+                + ". " + s.TotalArrivals + " INCORPORADOS, " + s.TotalDischarges + " BAJAS, " + s.TotalRetrained + " RECONVERSIONES, " + s.TotalWithdrawn + " RETIRADOS POR EL ALTO MANDO"
+                + (exp ? ", " + s.TotalAccidents + " ACCIDENTES DE SERVICIO, " + s.TotalEvacuated + " EVACUADOS, " + s.TotalPromotions + " ASCENSOS" : string.Empty) + ".", p.Totals, where);
         }
 
         // ---------------------------------------------------------------- Guardado

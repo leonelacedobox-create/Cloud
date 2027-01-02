@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Logging;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -337,9 +338,25 @@ namespace Retaguardia.Logistics.Convoys
             c.HaltMinutes = 0;
             c.HaltTotal = 0;
             _state.Touch();
-            Report(LogChannel.Logistics, Precedence.Routine, c.Label + (contact ? " REAGRUPADO TRAS EL CONTACTO" : " REPARADO EN RUTA") + ": REANUDA LA MARCHA"
-                + (c.Leg != null ? " POR " + c.Leg.Definition.Name : " DESDE " + c.At.Callsign) + (c.Towing ? " CON UNIDADES A REMOLQUE" : string.Empty));
+            TextComposer t = c.AddLabel(Draft()).Add(contact ? " REAGRUPADO TRAS EL CONTACTO" : " REPARADO EN RUTA").Add(": REANUDA LA MARCHA");
+            if (c.Leg != null) t.Add(" POR ").Add(c.Leg.Definition.Name);
+            else t.Add(" DESDE ").Add(c.At.Callsign);
+            Report(LogChannel.Logistics, Precedence.Routine, t.Add(c.Towing ? " CON UNIDADES A REMOLQUE" : string.Empty));
             return false;
+        }
+
+        /// <summary>El mismo texto que <see cref="IncidentsText"/>, compuesto sin crear cadenas (0.0.96).</summary>
+        public static TextComposer AddIncidentsText(TextComposer into, Convoy c)
+        {
+            if (c == null) return into;
+            int start = into.Length;
+            if (c.Ambushes > 0) into.Add(c.Ambushes).Add(c.Ambushes == 1 ? " EMBOSCADA" : " EMBOSCADAS");
+            if (c.Breakdowns > 0) into.Add(into.Length > start ? ", " : string.Empty).Add(c.Breakdowns).Add(c.Breakdowns == 1 ? " AVERÍA" : " AVERÍAS");
+            if (c.LostKg > 1e-6) FleetSystem.AddTonnes(into.Add(into.Length > start ? ", " : string.Empty), c.LostKg).Add(" PERDIDOS");
+            if (c.PartsUsed > 1e-6) AddCount(into.Add(into.Length > start ? ", " : string.Empty), c.PartsUsed).Add(" LOTES DE REPUESTOS EN REPARACIONES");
+            if (c.EscortBoxes > 1e-6)
+                AddCount(into.Add(into.Length > start ? ", " : string.Empty), c.EscortBoxes).Add(c.EscortBoxes < 1.5 ? " CAJA DE MUNICIÓN DE ESCOLTA" : " CAJAS DE MUNICIÓN DE ESCOLTA");
+            return into;
         }
 
         /// <summary>"1 EMBOSCADA, 2 AVERÍAS, 640 KG PERDIDOS, 3 CAJAS DE MUNICIÓN DE ESCOLTA" (vacío si el convoy no tuvo incidencias).</summary>
