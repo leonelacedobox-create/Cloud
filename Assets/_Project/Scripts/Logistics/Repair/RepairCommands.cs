@@ -85,6 +85,15 @@ namespace Retaguardia.Logistics.Repair
         public double TotalMinutes => RepairMinutes + ServiceMinutes;
     }
 
+    /// <summary>Por qué la política automática llama al taller a una unidad (0.0.96; antes, su texto).</summary>
+    internal enum RepairReason
+    {
+        None,
+        Unserviceable,
+        Worn,
+        Overdue,
+    }
+
     /// <summary>Reglas del taller del parque compartidas por órdenes, sistema y presentación.</summary>
     public static class RepairOps
     {
@@ -246,8 +255,12 @@ namespace Retaguardia.Logistics.Repair
         /// <summary>
         /// Abre un trabajo y pasa la unidad al taller. Las comprobaciones de orden ya están hechas.
         /// </summary>
-        internal static RepairJob Enter(SimulationContext context, RepairState state, FleetState fleet, EconomyState economy, FleetUnit unit, RepairPlan plan, bool auto, string reason)
+        internal static RepairJob Enter(SimulationContext context, RepairState state, FleetState fleet, EconomyState economy, FleetUnit unit, RepairPlan plan, bool auto,
+            RepairReason reason = RepairReason.None, double threshold = 0)
         {
+            // El parte se empieza antes de abrir el trabajo, con el chasis con que se decidió la entrada (0.0.96).
+            TextComposer t = state.Draft().Add(unit.Callsign).Add(" ENTRA EN EL TALLER");
+            if (reason != RepairReason.None) AddReason(t.Add(" ("), reason, unit.Condition, threshold).Add(')');
             RepairJob job = state.Open(unit);
             job.Repair = plan.Repair;
             job.Service = plan.Service;
@@ -258,12 +271,29 @@ namespace Retaguardia.Logistics.Repair
             job.Cost = plan.Cost;
             fleet.EnterWorkshop(unit);
             if (auto) state.AutoJobs++;
-            var sb = new StringBuilder(unit.Callsign).Append(" ENTRA EN EL TALLER");
-            if (!string.IsNullOrEmpty(reason)) sb.Append(" (").Append(reason).Append(')');
-            sb.Append(": ").Append(WorkText(plan.Repair, plan.Service, unit.Condition, unit)).Append(". MATERIAL: ").Append(CostText(economy, plan.Cost))
-                .Append(" · ").Append(FleetSystem.Hours(RealMinutes(state, plan.TotalMinutes))).Append(" DE FOSO");
-            context.Log.Routine(LogChannel.Logistics, RepairState.Callsign, sb.ToString());
+            AddCostText(AddWorkText(t.Add(": "), plan.Repair, plan.Service, unit.Condition, unit).Add(". MATERIAL: "), economy, plan.Cost);
+            FleetSystem.AddHours(t.Add(" · "), RealMinutes(state, plan.TotalMinutes)).Add(" DE FOSO");
+            context.Log.Post(LogChannel.Logistics, Precedence.Routine, RepairState.Callsign, t);
             return job;
+        }
+
+        /// <summary>
+        /// Motivo de una entrada automática (0.0.96): "AUTOMÁTICO: FUERA DE SERVICIO, CHASIS 20 %", "AUTOMÁTICO: CHASIS 50 %
+        /// BAJO EL 60 %" o "AUTOMÁTICO: REVISIÓN VENCIDA".
+        /// </summary>
+        internal static TextComposer AddReason(TextComposer into, RepairReason reason, double condition, double threshold)
+        {
+            switch (reason)
+            {
+                case RepairReason.Unserviceable:
+                    return FleetSystem.AddPercent(into.Add("AUTOMÁTICO: FUERA DE SERVICIO, CHASIS "), condition);
+                case RepairReason.Worn:
+                    return FleetSystem.AddPercent(FleetSystem.AddPercent(into.Add("AUTOMÁTICO: CHASIS "), condition).Add(" BAJO EL "), threshold);
+                case RepairReason.Overdue:
+                    return into.Add("AUTOMÁTICO: REVISIÓN VENCIDA");
+                default:
+                    return into;
+            }
         }
 
         /// <summary>Por qué la unidad no puede entrar en el taller (vacío si puede).</summary>
@@ -342,7 +372,7 @@ namespace Retaguardia.Logistics.Repair
                 return check;
             }
 
-            RepairOps.Enter(context, state, fleet, economy, unit, plan, false, string.Empty);
+            RepairOps.Enter(context, state, fleet, economy, unit, plan, false);
             Detail = RepairOps.WorkText(plan.Repair, plan.Service, unit.Condition, unit);
             return RepairResult.Done;
         }

@@ -550,6 +550,182 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("PARTE DEL TALLER DEL PARQUE: 0 REPARACIONES Y 0 REVISIONES EN 12 H · FOSOS 0/", report);
         }
 
+        private static readonly string[] WorkshopKinds =
+        {
+            "ENTRA EN EL TALLER (AUTOMÁTICO: FUERA DE SERVICIO", "ENTRA EN EL TALLER (AUTOMÁTICO: CHASIS", "ENTRA EN EL TALLER (AUTOMÁTICO: REVISIÓN",
+            "ENTRA EN EL TALLER: REPARACIÓN DE CHASIS", "ENTRA EN EL TALLER: REVISIÓN", "ENTRA EN EL TALLER", "SALE DEL TALLER", "EN ESPERA EN EL TALLER",
+            "PASA AL FOSO", "REVISIÓN APLAZADA", "PARTE DEL TALLER",
+        };
+
+        private static string WorkshopKind(string m)
+        {
+            string kind = WorkshopKinds.FirstOrDefault(m.Contains) ?? "OTRO";
+            if (kind == "ENTRA EN EL TALLER: REPARACIÓN DE CHASIS" && m.Contains(" Y REVISIÓN")) kind += " Y REVISIÓN";
+            if (kind == "SALE DEL TALLER") kind += (m.Contains(": CHASIS") ? " CHASIS" : string.Empty) + (m.Contains("REVISIÓN A LOS") ? " REVISIÓN" : string.Empty);
+            if (kind == "PARTE DEL TALLER")
+            {
+                kind += (m.Contains("+ DE CHASIS") ? " +" : string.Empty) + (m.Contains(" DE CHASIS RECUPERADO") ? " RECUPERADO" : string.Empty)
+                    + (m.Contains("FUERA DE SERVICIO:") ? " PARADAS" : string.Empty) + (m.Contains("FUERA DE REVISIÓN") ? " VENCIDAS" : string.Empty)
+                    + (m.Contains("DETENIDOS") ? " DETENIDOS" : string.Empty);
+            }
+
+            return kind;
+        }
+
+        /// <summary>
+        /// 0.0.96: los partes del taller del parque dicen palabra por palabra lo que decía su concatenación: una reparación y
+        /// una revisión pedidas a mano, la segunda en cola hasta que queda el foso libre; una reparación sin repuestos, en
+        /// espera hasta que llegan; una reparación con revisión sin rodamientos ni filtros, que aplaza la revisión; dos
+        /// unidades paradas y tres con la revisión vencida en el parte, y la política automática con una unidad fuera de
+        /// servicio, otra bajo el umbral y otra con la revisión vencida, y dos reparaciones a la vez en dos fosos, que recuperan
+        /// más de un chasis entero en el parte, y una unidad con la revisión vencida que entra sola con el chasis al 80 % y
+        /// lo repara de paso, y un parte con una unidad fuera de servicio en el parque y otra en el taller sin repuestos, que
+        /// no cuenta; los tres primeros de cada clase y cuántos hay.
+        /// </summary>
+        [Test]
+        public void TheWorkshopsReportsSayWordForWordWhatTheirConcatenationSaid()
+        {
+            var sink = new ListLogSink();
+            _game.Log.AddSink(sink);
+            var said = new List<string>();
+            var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
+            int seen = 0;
+            void Go(int minutes)
+            {
+                Minutes(minutes);
+                for (; seen < sink.Entries.Count; seen++)
+                {
+                    LogEntry e = sink.Entries[seen];
+                    if (e.Origin != RepairState.Callsign) continue;
+                    string kind = WorkshopKind(e.Message);
+                    counts.TryGetValue(kind, out int n);
+                    counts[kind] = n + 1;
+                    if (n < 3) said.Add(e.Precedence + " · " + e.Message);
+                }
+            }
+
+            Form();
+            Stock();
+            FleetUnit a = Unit("LIG-01"), b = Unit("LIG-02"), t = Unit("TTE-01");
+            Wear(a, 0.5);
+            _fleet.Drive(b, 1250, 0);
+            Run(new SendToWorkshopCommand(a.Serial));
+            Run(new SendToWorkshopCommand(b.Serial));
+            Go(RepairState.ReportMinutes * 2);
+            SetBase("res.parts", 0);
+            Wear(t, 0.45);
+            Run(new SendToWorkshopCommand(t.Serial));
+            Go(RepairState.ReportMinutes);
+            Stock();
+            Go(RepairState.ReportMinutes * 2);
+            Wear(t, 0.6);
+            _fleet.Drive(t, 1600, 0);
+            SetBase("cmp.bearing", 0);
+            SetBase("cmp.filter", 0);
+            Run(new SendToWorkshopCommand(t.Serial));
+            Go(RepairState.ReportMinutes * 2);
+            Stock();
+            Run(new SendToWorkshopCommand(t.Serial));
+            Go(RepairState.ReportMinutes);
+            Wear(a, 0.2);
+            Wear(t, 0.15);
+            Wear(b, 0.5);
+            _fleet.Drive(a, 1300, 0);
+            _fleet.Drive(b, 1300, 0);
+            _fleet.Drive(t, 1600, 0);
+            Go(RepairState.ReportMinutes);
+            Run(new SetRepairPolicyCommand(RepairPolicy.Below60, true));
+            Go(RepairState.ReportMinutes * 3);
+            Wear(a, 0.55);
+            _fleet.Drive(b, 1300, 0);
+            Run(new SetRepairPolicyCommand(RepairPolicy.Off, true));
+            Go(RepairState.ReportMinutes * 3);
+            Modifier(StatKeys.FleetRepairBays, ModifierKind.Add, 1);
+            Wear(a, 0.3);
+            Wear(b, 0.3);
+            Run(new SendToWorkshopCommand(a.Serial));
+            Run(new SendToWorkshopCommand(b.Serial));
+            Go(RepairState.ReportMinutes * 2);
+            Wear(b, 0.8);
+            _fleet.Drive(b, 1300, 0);
+            Go(RepairState.ReportMinutes);
+            SetBase("res.parts", 0);
+            Wear(a, 0.2);
+            Wear(t, 0.15);
+            Run(new SendToWorkshopCommand(a.Serial));
+            Go(RepairState.ReportMinutes);
+            CollectionAssert.AreEqual(new[]
+            {
+                "Routine · LIG-01 ENTRA EN EL TALLER: REPARACIÓN DE CHASIS 50 % → 100 %. MATERIAL: 25 KG CHATARRA, 3 U REPUESTOS · 3 H DE FOSO.",
+                "Routine · LIG-02 ENTRA EN EL TALLER: REVISIÓN (1250/1200 KM). MATERIAL: 1 U REPUESTOS, 2 U RODAMIENTOS, 1 U KITS DE FILTROS · 1 H 30 MIN DE "
+                    + "FOSO.",
+                "Routine · LIG-01 PASA AL FOSO TRAS 1 MIN DE ESPERA. MATERIAL CONSUMIDO: 25 KG CHATARRA, 3 U REPUESTOS.",
+                "Routine · LIG-01 SALE DEL TALLER TRAS 3 H 1 MIN: CHASIS 50 % → 100 %. VUELVE AL PARQUE.",
+                "Routine · LIG-02 PASA AL FOSO TRAS 3 H 1 MIN DE ESPERA. MATERIAL CONSUMIDO: 1 U REPUESTOS, 2 U RODAMIENTOS, 1 U KITS DE FILTROS.",
+                "Routine · LIG-02 SALE DEL TALLER TRAS 4 H 31 MIN: REVISIÓN A LOS 1250 KM. VUELVE AL PARQUE.",
+                "Routine · PARTE DEL TALLER DEL PARQUE: 1 REPARACIÓN Y 1 REVISIÓN EN 12 H (50 % DE CHASIS RECUPERADO) · FOSOS 0/1 · EN COLA 0 · CHASIS MEDIO "
+                    + "DEL PARQUE 100 % · AUTOMÁTICO: SOLO POR ORDEN.",
+                "Routine · TTE-01 ENTRA EN EL TALLER: REPARACIÓN DE CHASIS 45 % → 100 %. MATERIAL: 138 KG CHATARRA, 14 U REPUESTOS · 8 H 48 MIN DE FOSO.",
+                "Priority · TTE-01 EN ESPERA EN EL TALLER POR FALTA DE MATERIAL: FALTAN 14 REPUESTOS. LOS FOSOS PASAN AL SIGUIENTE TRABAJO.",
+                "Priority · PARTE DEL TALLER DEL PARQUE: 0 REPARACIONES Y 0 REVISIONES EN 12 H · FOSOS 0/1 · EN COLA 1 · CHASIS MEDIO DEL PARQUE 82 % · "
+                    + "TRABAJOS DETENIDOS POR FALTA DE MATERIAL · AUTOMÁTICO: SOLO POR ORDEN.",
+                "Routine · TTE-01 PASA AL FOSO TRAS 12 H 1 MIN DE ESPERA. MATERIAL CONSUMIDO: 138 KG CHATARRA, 14 U REPUESTOS.",
+                "Routine · TTE-01 SALE DEL TALLER TRAS 20 H 49 MIN: CHASIS 45 % → 100 %. VUELVE AL PARQUE.",
+                "Routine · PARTE DEL TALLER DEL PARQUE: 1 REPARACIÓN Y 0 REVISIONES EN 12 H (55 % DE CHASIS RECUPERADO) · FOSOS 0/1 · EN COLA 0 · CHASIS "
+                    + "MEDIO DEL PARQUE 100 % · AUTOMÁTICO: SOLO POR ORDEN.",
+                "Routine · TTE-01 ENTRA EN EL TALLER: REPARACIÓN DE CHASIS 60 % → 100 % Y REVISIÓN (1800/1500 KM). MATERIAL: 100 KG CHATARRA, 13 U "
+                    + "REPUESTOS, 4 U RODAMIENTOS, 2 U KITS DE FILTROS · 9 H 24 MIN DE FOSO.",
+                "Routine · TTE-01: REVISIÓN APLAZADA POR FALTA DE MATERIAL (FALTAN 4 RODAMIENTOS, 2 KITS DE FILTROS). EL FOSO HACE SOLO LA REPARACIÓN DE "
+                    + "CHASIS.",
+                "Routine · TTE-01 SALE DEL TALLER TRAS 6 H 25 MIN: CHASIS 60 % → 100 %. VUELVE AL PARQUE.",
+                "Routine · PARTE DEL TALLER DEL PARQUE: 1 REPARACIÓN Y 0 REVISIONES EN 12 H (40 % DE CHASIS RECUPERADO) · FOSOS 0/1 · EN COLA 0 · CHASIS "
+                    + "MEDIO DEL PARQUE 100 % · 1 UNIDAD FUERA DE REVISIÓN · AUTOMÁTICO: SOLO POR ORDEN.",
+                "Routine · PARTE DEL TALLER DEL PARQUE: 0 REPARACIONES Y 0 REVISIONES EN 12 H · FOSOS 0/1 · EN COLA 0 · CHASIS MEDIO DEL PARQUE 100 % · 1 "
+                    + "UNIDAD FUERA DE REVISIÓN · AUTOMÁTICO: SOLO POR ORDEN.",
+                "Routine · TTE-01 ENTRA EN EL TALLER: REVISIÓN (1800/1500 KM). MATERIAL: 3 U REPUESTOS, 4 U RODAMIENTOS, 2 U KITS DE FILTROS · 3 H DE FOSO.",
+                "Routine · TTE-01 SALE DEL TALLER TRAS 3 H 1 MIN: REVISIÓN A LOS 1800 KM. VUELVE AL PARQUE.",
+                "Routine · PARTE DEL TALLER DEL PARQUE: 0 REPARACIONES Y 1 REVISIÓN EN 12 H · FOSOS 0/1 · EN COLA 0 · CHASIS MEDIO DEL PARQUE 100 % · "
+                    + "AUTOMÁTICO: SOLO POR ORDEN.",
+                "Priority · PARTE DEL TALLER DEL PARQUE: 0 REPARACIONES Y 0 REVISIONES EN 12 H · FOSOS 0/1 · EN COLA 0 · CHASIS MEDIO DEL PARQUE 28 % · 3 "
+                    + "UNIDADES FUERA DE REVISIÓN · FUERA DE SERVICIO: LIG-01, TTE-01 · AUTOMÁTICO: SOLO POR ORDEN.",
+                "Routine · TALLER AUTOMÁTICO: REPARACIÓN CHASIS BAJO EL 60 % · REVISIONES VENCIDAS AUTOMÁTICAS. NO RETIRA LA ÚLTIMA UNIDAD LISTA DE CADA "
+                    + "TIPO MIENTRAS SIGA EN SERVICIO.",
+                "Routine · TTE-01 ENTRA EN EL TALLER (AUTOMÁTICO: FUERA DE SERVICIO, CHASIS 15 %): REPARACIÓN DE CHASIS 15 % → 100 % Y REVISIÓN (1700/1500 "
+                    + "KM). MATERIAL: 213 KG CHATARRA, 24 U REPUESTOS, 4 U RODAMIENTOS, 2 U KITS DE FILTROS · 16 H 51 MIN DE FOSO.",
+                "Routine · LIG-01 ENTRA EN EL TALLER (AUTOMÁTICO: FUERA DE SERVICIO, CHASIS 20 %): REPARACIÓN DE CHASIS 20 % → 100 % Y REVISIÓN (1500/1200 "
+                    + "KM). MATERIAL: 40 KG CHATARRA, 6 U REPUESTOS, 2 U RODAMIENTOS, 1 U KITS DE FILTROS · 6 H 24 MIN DE FOSO.",
+                "Routine · PARTE DEL TALLER DEL PARQUE: 0 REPARACIONES Y 0 REVISIONES EN 12 H (73 % DE CHASIS RECUPERADO) · FOSOS 1/1 · EN COLA 1 · CHASIS "
+                    + "MEDIO DEL PARQUE 53 % · 1 UNIDAD FUERA DE REVISIÓN · AUTOMÁTICO: CHASIS BAJO EL 60 %, REVISIONES.",
+                "Routine · TTE-01 SALE DEL TALLER TRAS 16 H 55 MIN: CHASIS 15 % → 100 %, REVISIÓN A LOS 1700 KM. VUELVE AL PARQUE.",
+                "Routine · LIG-01 SALE DEL TALLER TRAS 23 H 25 MIN: CHASIS 20 % → 100 %, REVISIÓN A LOS 1500 KM. VUELVE AL PARQUE.",
+                "Routine · LIG-02 ENTRA EN EL TALLER (AUTOMÁTICO: CHASIS 50 % BAJO EL 60 %): REPARACIÓN DE CHASIS 50 % → 100 % Y REVISIÓN (1400/1200 KM). "
+                    + "MATERIAL: 25 KG CHATARRA, 4 U REPUESTOS, 2 U RODAMIENTOS, 1 U KITS DE FILTROS · 4 H 39 MIN DE FOSO.",
+                "Routine · PARTE DEL TALLER DEL PARQUE: 2 REPARACIONES Y 2 REVISIONES EN 12 H (100 % DE CHASIS RECUPERADO) · FOSOS 1/1 · EN COLA 0 · CHASIS "
+                    + "MEDIO DEL PARQUE 86 % · AUTOMÁTICO: CHASIS BAJO EL 60 %, REVISIONES.",
+                "Routine · LIG-02 SALE DEL TALLER TRAS 4 H 36 MIN: CHASIS 50 % → 100 %, REVISIÓN A LOS 1400 KM. VUELVE AL PARQUE.",
+                "Routine · TALLER AUTOMÁTICO: REPARACIÓN SOLO POR ORDEN · REVISIONES VENCIDAS AUTOMÁTICAS. NO RETIRA LA ÚLTIMA UNIDAD LISTA DE CADA TIPO "
+                    + "MIENTRAS SIGA EN SERVICIO.",
+                "Routine · LIG-02 ENTRA EN EL TALLER (AUTOMÁTICO: REVISIÓN VENCIDA): REVISIÓN (1300/1200 KM). MATERIAL: 1 U REPUESTOS, 2 U RODAMIENTOS, 1 U "
+                    + "KITS DE FILTROS · 1 H 33 MIN DE FOSO.",
+                "Routine · LIG-02 SALE DEL TALLER TRAS 1 H 33 MIN: REVISIÓN A LOS 1300 KM. VUELVE AL PARQUE.",
+                "Routine · PARTE DEL TALLER DEL PARQUE: 0 REPARACIONES Y 1 REVISIÓN EN 12 H · FOSOS 0/1 · EN COLA 0 · CHASIS MEDIO DEL PARQUE 85 % · "
+                    + "AUTOMÁTICO: SOLO POR ORDEN, REVISIONES.",
+                "Routine · LIG-01 ENTRA EN EL TALLER: REPARACIÓN DE CHASIS 30 % → 100 %. MATERIAL: 35 KG CHATARRA, 5 U REPUESTOS · 4 H 16 MIN DE FOSO.",
+                "Routine · PARTE DEL TALLER DEL PARQUE: 2 REPARACIONES Y 0 REVISIONES EN 12 H (100 %+ DE CHASIS RECUPERADO) · FOSOS 0/2 · EN COLA 0 · CHASIS "
+                    + "MEDIO DEL PARQUE 100 % · AUTOMÁTICO: SOLO POR ORDEN, REVISIONES.",
+                "Routine · LIG-02 ENTRA EN EL TALLER (AUTOMÁTICO: REVISIÓN VENCIDA): REPARACIÓN DE CHASIS 80 % → 100 % Y REVISIÓN (1500/1200 KM). MATERIAL: "
+                    + "10 KG CHATARRA, 3 U REPUESTOS, 2 U RODAMIENTOS, 1 U KITS DE FILTROS · 2 H 42 MIN DE FOSO.",
+                "Priority · LIG-01 EN ESPERA EN EL TALLER POR FALTA DE MATERIAL: FALTAN 5 REPUESTOS. LOS FOSOS PASAN AL SIGUIENTE TRABAJO.",
+                "Priority · PARTE DEL TALLER DEL PARQUE: 0 REPARACIONES Y 0 REVISIONES EN 12 H · FOSOS 0/2 · EN COLA 1 · CHASIS MEDIO DEL PARQUE 45 % · "
+                    + "FUERA DE SERVICIO: TTE-01 · TRABAJOS DETENIDOS POR FALTA DE MATERIAL · AUTOMÁTICO: SOLO POR ORDEN, REVISIONES.",
+            }, said);
+            Assert.AreEqual("EN ESPERA EN EL TALLER=2 ENTRA EN EL TALLER (AUTOMÁTICO: CHASIS=1 ENTRA EN EL TALLER (AUTOMÁTICO: FUERA DE SERVICIO=2 ENTRA EN "
+                + "EL TALLER (AUTOMÁTICO: REVISIÓN=2 ENTRA EN EL TALLER: REPARACIÓN DE CHASIS=5 ENTRA EN EL TALLER: REPARACIÓN DE CHASIS Y REVISIÓN=1 ENTRA "
+                + "EN EL TALLER: REVISIÓN=2 OTRO=2 PARTE DEL TALLER=2 PARTE DEL TALLER + RECUPERADO=1 PARTE DEL TALLER DETENIDOS=1 PARTE DEL TALLER PARADAS "
+                + "DETENIDOS=1 PARTE DEL TALLER PARADAS VENCIDAS=1 PARTE DEL TALLER RECUPERADO=5 PARTE DEL TALLER RECUPERADO VENCIDAS=2 PARTE DEL TALLER "
+                + "VENCIDAS=1 PASA AL FOSO=8 REVISIÓN APLAZADA=1 SALE DEL TALLER CHASIS=5 SALE DEL TALLER CHASIS REVISIÓN=4 SALE DEL TALLER REVISIÓN=3", string.Join(" ", counts.Select(c => c.Key + "=" + c.Value)));
+        }
+
         // ---------------------------------------------------------------- Guardado
 
         [Test]

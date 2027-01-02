@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Items;
 using Retaguardia.Logistics.Fleet;
@@ -247,6 +248,12 @@ namespace Retaguardia.Logistics.Repair
         }
 
         internal void Touch() => Revision++;
+
+        // Búfer del parte de entrada en el taller (0.0.96).
+        private TextComposer _draft;
+
+        /// <summary>El búfer vacío en que <see cref="RepairOps"/> compone el parte de entrada en el taller (0.0.96).</summary>
+        internal TextComposer Draft() => (_draft ??= new TextComposer(256)).Begin();
 
         internal RepairJob Open(FleetUnit unit)
         {

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
 using Retaguardia.Core.Text;
@@ -136,16 +135,15 @@ namespace Retaguardia.Logistics.Repair
                 Context.Counters.Increment(LogisticsCounters.RepairServices);
             }
 
-            var sb = new StringBuilder(unit.Callsign).Append(" SALE DEL TALLER TRAS ").Append(FleetSystem.Hours(_state.Minute - job.Entered)).Append(": ");
-            if (job.Repair) sb.Append("CHASIS ").Append(FleetSystem.Percent(job.FromCondition)).Append(" → ").Append(FleetSystem.Percent(unit.Condition));
+            TextComposer t = FleetSystem.AddHours(Draft().Add(unit.Callsign).Add(" SALE DEL TALLER TRAS "), _state.Minute - job.Entered).Add(": ");
+            if (job.Repair) FleetSystem.AddPercent(FleetSystem.AddPercent(t.Add("CHASIS "), job.FromCondition).Add(" → "), unit.Condition);
             if (job.Service)
             {
-                if (job.Repair) sb.Append(", ");
-                sb.Append("REVISIÓN A LOS ").Append(RepairOps.Km(km)).Append(" KM");
+                if (job.Repair) t.Add(", ");
+                RepairOps.AddKm(t.Add("REVISIÓN A LOS "), km).Add(" KM");
             }
 
-            sb.Append(". VUELVE AL PARQUE");
-            Report(LogChannel.Logistics, Precedence.Routine, sb.ToString());
+            Report(LogChannel.Logistics, Precedence.Routine, t.Add(". VUELVE AL PARQUE"));
         }
 
         /// <summary>Fosos libres al primer trabajo de la cola con material disponible.</summary>
@@ -192,9 +190,8 @@ namespace Retaguardia.Logistics.Repair
                     if (!job.ShortReported)
                     {
                         job.ShortReported = true;
-                        string missing = RepairOps.Missing(_economy, job.Cost);
-                        Report(LogChannel.Logistics, Precedence.Priority, unit.Callsign + " EN ESPERA EN EL TALLER POR FALTA DE MATERIAL: FALTAN " + missing
-                            + ". LOS FOSOS PASAN AL SIGUIENTE TRABAJO");
+                        TextComposer t = Draft().Add(unit.Callsign).Add(" EN ESPERA EN EL TALLER POR FALTA DE MATERIAL: FALTAN ");
+                        Report(LogChannel.Logistics, Precedence.Priority, RepairOps.AddMissing(t, _economy, job.Cost).Add(". LOS FOSOS PASAN AL SIGUIENTE TRABAJO"));
                     }
 
                     continue;
@@ -206,8 +203,8 @@ namespace Retaguardia.Logistics.Repair
                 working++;
                 if (waited)
                 {
-                    Report(LogChannel.Logistics, Precedence.Routine, unit.Callsign + " PASA AL FOSO TRAS " + FleetSystem.Hours(_state.Minute - job.Entered)
-                        + " DE ESPERA. MATERIAL CONSUMIDO: " + RepairOps.CostText(_economy, job.Cost));
+                    TextComposer t = FleetSystem.AddHours(Draft().Add(unit.Callsign).Add(" PASA AL FOSO TRAS "), _state.Minute - job.Entered);
+                    Report(LogChannel.Logistics, Precedence.Routine, RepairOps.AddCostText(t.Add(" DE ESPERA. MATERIAL CONSUMIDO: "), _economy, job.Cost));
                 }
             }
         }
@@ -223,14 +220,16 @@ namespace Retaguardia.Logistics.Repair
             if (!repair || !RepairOps.Covers(_economy.Base, unit.Definition.RepairCost, true, deficit)) return;
             RepairPlan chassis = RepairOps.Plan(unit, true, false);
             if (!chassis.Repair || !chassis.Cost.IsEmpty && !_economy.Base.CanAfford(chassis.Cost)) return;
-            string missing = RepairOps.Missing(_economy, job.Cost);
+            // Lo que falta se dice con el coste de las dos, antes de dejar solo el del chasis (0.0.96: compuesto en el búfer).
+            TextComposer t = RepairOps.AddMissing(Draft().Add(unit.Callsign).Add(": REVISIÓN APLAZADA POR FALTA DE MATERIAL (FALTAN "), _economy, job.Cost)
+                .Add("). EL FOSO HACE SOLO LA REPARACIÓN DE CHASIS");
             job.Service = false;
             job.ServiceMinutes = 0;
             job.RepairMinutes = chassis.RepairMinutes;
             job.Cost = chassis.Cost;
             _state.DeferredServices++;
             _state.Touch();
-            Report(LogChannel.Logistics, Precedence.Routine, unit.Callsign + ": REVISIÓN APLAZADA POR FALTA DE MATERIAL (FALTAN " + missing + "). EL FOSO HACE SOLO LA REPARACIÓN DE CHASIS");
+            Report(LogChannel.Logistics, Precedence.Routine, t);
         }
 
         /// <summary>
@@ -294,11 +293,9 @@ namespace Retaguardia.Logistics.Repair
                 // Solo revisión y sin material para ella: no se retira del servicio una unidad en condiciones para tenerla en cola.
                 if (!plan.Repair && plan.Service && !Worn(u, threshold) && !plan.Cost.IsEmpty && !_economy.Base.CanAfford(plan.Cost)) continue;
                 if (RepairOps.Check(_state, u, plan) != RepairResult.Done) continue;
-                string reason;
-                if (u.Unserviceable) reason = "AUTOMÁTICO: FUERA DE SERVICIO, CHASIS " + FleetSystem.Percent(u.Condition);
-                else if (plan.Repair && u.Condition < threshold - 1e-9) reason = "AUTOMÁTICO: CHASIS " + FleetSystem.Percent(u.Condition) + " BAJO EL " + FleetSystem.Percent(threshold);
-                else reason = "AUTOMÁTICO: REVISIÓN VENCIDA";
-                RepairOps.Enter(Context, _state, _fleet, _economy, u, plan, true, reason);
+                RepairReason reason = u.Unserviceable ? RepairReason.Unserviceable
+                    : plan.Repair && u.Condition < threshold - 1e-9 ? RepairReason.Worn : RepairReason.Overdue;
+                RepairOps.Enter(Context, _state, _fleet, _economy, u, plan, true, reason, threshold);
             }
         }
 
@@ -320,21 +317,13 @@ namespace Retaguardia.Logistics.Repair
         {
             int overdue = 0, down = 0, units = 0;
             double sum = 0;
-            // Solo con alguna unidad fuera de servicio (0.0.96): sin parte que dar no se crea nada.
-            StringBuilder downList = null;
             for (int i = 0; i < _fleet.Units.Count; i++)
             {
                 FleetUnit u = _fleet.Units[i];
                 units++;
                 sum += u.Condition;
                 if (u.ServiceOverdue && u.Status != FleetUnitStatus.Workshop) overdue++;
-                if (u.Unserviceable && u.Status != FleetUnitStatus.Workshop)
-                {
-                    down++;
-                    if (downList == null) downList = new StringBuilder();
-                    else downList.Append(", ");
-                    downList.Append(u.Callsign);
-                }
+                if (u.Unserviceable && u.Status != FleetUnitStatus.Workshop) down++;
             }
 
             bool active = _state.PeriodRepairs + _state.PeriodServices > 0 || _state.Jobs.Count > 0 || overdue > 0 || down > 0;
@@ -345,16 +334,36 @@ namespace Retaguardia.Logistics.Repair
                 if (!_state.Jobs[i].Started && _state.Jobs[i].Hold.StartsWith("SIN MATERIAL", StringComparison.Ordinal)) shortage = true;
             }
 
-            var sb = new StringBuilder("PARTE DEL TALLER DEL PARQUE: ").Append(_state.PeriodRepairs).Append(_state.PeriodRepairs == 1 ? " REPARACIÓN Y " : " REPARACIONES Y ")
-                .Append(_state.PeriodServices).Append(_state.PeriodServices == 1 ? " REVISIÓN EN 12 H" : " REVISIONES EN 12 H");
-            if (_state.PeriodRestored > 1e-6) sb.Append(" (").Append(FleetSystem.Percent(Math.Min(1, _state.PeriodRestored))).Append(_state.PeriodRestored > 1 ? "+" : string.Empty).Append(" DE CHASIS RECUPERADO)");
-            sb.Append(" · FOSOS ").Append(_state.Working).Append('/').Append(_state.Bays).Append(" · EN COLA ").Append(_state.Waiting)
-                .Append(" · CHASIS MEDIO DEL PARQUE ").Append(FleetSystem.Percent(sum / units));
-            if (overdue > 0) sb.Append(" · ").Append(overdue).Append(overdue == 1 ? " UNIDAD FUERA DE REVISIÓN" : " UNIDADES FUERA DE REVISIÓN");
-            if (down > 0) sb.Append(" · FUERA DE SERVICIO: ").Append(downList);
-            if (shortage) sb.Append(" · TRABAJOS DETENIDOS POR FALTA DE MATERIAL");
-            sb.Append(" · AUTOMÁTICO: ").Append(RepairResults.PolicyLabel(_state.Policy)).Append(_state.Services ? ", REVISIONES" : string.Empty);
-            Report(LogChannel.Logistics, down > 0 || shortage ? Precedence.Priority : Precedence.Routine, sb.ToString());
+            TextComposer sb = Draft().Add("PARTE DEL TALLER DEL PARQUE: ").Add(_state.PeriodRepairs).Add(_state.PeriodRepairs == 1 ? " REPARACIÓN Y " : " REPARACIONES Y ")
+                .Add(_state.PeriodServices).Add(_state.PeriodServices == 1 ? " REVISIÓN EN 12 H" : " REVISIONES EN 12 H");
+            if (_state.PeriodRestored > 1e-6)
+            {
+                FleetSystem.AddPercent(sb.Add(" ("), Math.Min(1, _state.PeriodRestored));
+                if (_state.PeriodRestored > 1) sb.Add('+');
+                sb.Add(" DE CHASIS RECUPERADO)");
+            }
+
+            FleetSystem.AddPercent(sb.Add(" · FOSOS ").Add(_state.Working).Add('/').Add(_state.Bays).Add(" · EN COLA ").Add(_state.Waiting)
+                .Add(" · CHASIS MEDIO DEL PARQUE "), sum / units);
+            if (overdue > 0) sb.Add(" · ").Add(overdue).Add(overdue == 1 ? " UNIDAD FUERA DE REVISIÓN" : " UNIDADES FUERA DE REVISIÓN");
+            if (down > 0)
+            {
+                // Las paradas, en el orden del parque, sin lista aparte (0.0.96).
+                sb.Add(" · FUERA DE SERVICIO: ");
+                int start = sb.Length;
+                for (int i = 0; i < _fleet.Units.Count; i++)
+                {
+                    FleetUnit u = _fleet.Units[i];
+                    if (!u.Unserviceable || u.Status == FleetUnitStatus.Workshop) continue;
+                    if (sb.Length > start) sb.Add(", ");
+                    sb.Add(u.Callsign);
+                }
+            }
+
+            if (shortage) sb.Add(" · TRABAJOS DETENIDOS POR FALTA DE MATERIAL");
+            sb.Add(" · AUTOMÁTICO: ").Add(RepairResults.PolicyLabel(_state.Policy));
+            if (_state.Services) sb.Add(", REVISIONES");
+            Report(LogChannel.Logistics, down > 0 || shortage ? Precedence.Priority : Precedence.Routine, sb);
             _state.PeriodRepairs = 0;
             _state.PeriodServices = 0;
             _state.PeriodRestored = 0;

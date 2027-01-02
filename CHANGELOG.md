@@ -967,6 +967,22 @@ anterior, el panel conserva lo que ya mostraba.
   la línea de coste de la partida completa pasa de 42,9 a 41,5 B por ciclo, la de la red de rutas de
   5,1 a 3,8 y la del escenario `LogisticsMap` de 14,7 a 13,4; las demás bajan hasta 0,1 B, dos quedan
   igual y ninguna sube.
+- **Taller del parque: entradas, salidas, esperas y partes compuestos en un búfer** (`RepairSystem`
+  y `RepairOps.Enter`): cada parte del taller se escribía en un `StringBuilder` nuevo o se
+  concatenaba, con las horas, los porcentajes, los kilómetros, lo que falta y el material en cadenas
+  propias; el motivo de una entrada automática era otra cadena, y el parte del taller, con alguna
+  unidad fuera de servicio, hacía su lista en otro `StringBuilder`. Ahora cada parte se compone en
+  el búfer del sistema y la entrada en uno del estado del taller, con el motivo automático como una
+  clase y el umbral, compuesto en el mismo momento, con el chasis con que se decidió; lo que falta
+  para una revisión aplazada se dice antes de dejar solo el coste del chasis, como antes, y las
+  unidades fuera de servicio se escriben recorriendo el parque. Los textos son los mismos, letra a
+  letra: las huellas no cambian, y el registro entero de la suite sin cabeza (1.249 partes del
+  taller) y el de las pruebas (145) son los de antes, parte a parte. En los 600 minutos medidos de la
+  partida completa, con los mismos 15 ciclos, la salida del taller pasa de 1.296 B a 400, el parte
+  del taller de 3.176 a 1.104, la entrada con su aviso de espera de 7.712 a 4.048, el paso al foso de
+  3.784 a 2.616 y el taller entero de 16,9 KB a 9,1; la línea de coste de la partida completa pasa de
+  41,5 a 40,2 B por ciclo y las de los convoyes en marcha y los convoyes mixtos bajan 0,2 B; las demás
+  quedan igual.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1329,7 +1345,7 @@ cambio de al menos 5 B:
 
 | Línea de coste | 0.0.95 | 0.0.96 |
 |---|---|---|
-| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 182,9 | 41,5 |
+| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 182,9 | 40,2 |
 | CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,7 | 18,4 |
 | CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 92,9 | 18,0 |
 | CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,4 | 19,8 |
@@ -1338,12 +1354,12 @@ cambio de al menos 5 B:
 | EN OFENSIVA GENERAL | 56,8 | 15,9 |
 | CON MUNICIONAMIENTO | 53,5 | 16,0 |
 | CON EL ESTADO DE LOS SECTORES | 53,6 | 17,5 |
-| CON CONVOYES MIXTOS EN MARCHA | 62,6 | 27,2 |
+| CON CONVOYES MIXTOS EN MARCHA | 62,6 | 27,0 |
 | CON LA SECCIÓN DE RECONOCIMIENTO | 51,5 | 16,1 |
 | CON RIESGO EN RUTA | 50,4 | 15,3 |
 | CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,9 | 17,2 |
 | CON MORAL Y RANCHO | 41,3 | 7,7 |
-| CON CONVOYES EN MARCHA | 45,7 | 13,1 |
+| CON CONVOYES EN MARCHA | 45,7 | 12,9 |
 | CON ESCOLTAS | 46,4 | 15,3 |
 | CON SECTORES CAÍDOS Y RECAPTURAS | 45,7 | 15,9 |
 | CON DEPÓSITO AVANZADO | 48,8 | 19,6 |
@@ -1387,7 +1403,7 @@ de 59–227 B por ciclo según la hora a 29–64, y la consola entera, de 6,7–
 1,0–1,6; el refresco rápido (el reloj, la radio y las alertas) pasa de 1,0–8,0 KB a 0,3–0,5. El
 parte de rendimiento del juego pasa de 1.188 a 251 KB/s asignados, y el pico de un cuadro, de 271 a
 42 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
-guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 5.899 a 6.550 KB, sin
+guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 5.899 a 6.511 KB, sin
 deriva (vigilancia estable).
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
@@ -1403,7 +1419,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.95 a 21,7. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1506/1506, de ellas 270 nuevas:
+**Pruebas:** 1507/1507, de ellas 271 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -2329,7 +2345,16 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   aparte) y cuántos hay de cada una; con el riesgo logístico a cero, todos los puestos empatan a
   0 % y el parte da como mayor riesgo el primero, PN, con su camino, también con AD aislado. Las dos
   pruebas pasan también con el código anterior, y una tercera comprueba que los avistamientos de una
-  misma ruta comparten su rótulo (con el código anterior, cada uno el suyo).
+  misma ruta comparten su rótulo (con el código anterior, cada uno el suyo);
+- los partes del taller del parque dicen palabra por palabra lo que decía su concatenación: una
+  reparación y una revisión pedidas a mano, la segunda en cola hasta que queda libre el foso; una
+  reparación sin repuestos, en espera hasta que llegan; una reparación con revisión sin rodamientos
+  ni filtros, que aplaza la revisión; dos unidades paradas y tres con la revisión vencida en el
+  parte; la política automática con una unidad fuera de servicio, otra bajo el umbral y otra con la
+  revisión vencida, y la que entra por la revisión con el chasis al 80 % y lo repara de paso; dos
+  reparaciones a la vez en dos fosos, que recuperan más de un chasis entero en el parte («100 %+»), y
+  un parte con una unidad fuera de servicio en el parque y otra en el taller, que no cuenta; los tres
+  primeros de cada clase y cuántos hay de cada una. La prueba pasa también con el código anterior.
 
 En las cuatro de investigación y doctrina, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
 
