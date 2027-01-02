@@ -17,6 +17,7 @@ using Retaguardia.Industry;
 using Retaguardia.Industry.Diagnostics;
 using Retaguardia.Industry.Directorate;
 using Retaguardia.Industry.Lines;
+using Retaguardia.Industry.Manual;
 using Retaguardia.Presentation;
 using Retaguardia.Progression.Unlocks;
 using Retaguardia.Progression.Upgrades;
@@ -227,7 +228,7 @@ namespace Retaguardia.Tests
         [Test]
         public void TheDashboardComposesItsDirectorateLineFromTheStateAsThePanelSaysIt()
         {
-            // El cuadro de mando compone su línea desde el estado (0.0.95), sin refrescar un panel de dirección entero con su diario:
+            // El cuadro de mando compone su línea desde el estado (0.0.96), sin refrescar un panel de dirección entero con su diario:
             // dice lo que diría un panel recién creado, conserva la cadena que dice lo mismo y solo asigna la nueva.
             var t = new Core.Text.TextComposer();
             var dashboard = new ProductionDashboardModel();
@@ -451,6 +452,32 @@ namespace Retaguardia.Tests
             _eco.Base.SetCapacity(brass, 5000);
             Minutes(26 * 60);
             Assert.Less(_dir.CoverageOf(brass), raised);
+        }
+
+        [Test]
+        public void OrdersKeepTheSparePartsReserveWithCrewsAtTheManualWorkshop()
+        {
+            ProductionLine press = Build(Press, null, 1);
+            Assert.IsTrue(press.Definition.HasWear);
+            int reserve = press.Definition.MaintenancePartsFor(press.Machines) * LineDefinition.RepairPartsFactor;
+            ManualStation parts = _game.Context.Services.Get<ManualProductionState>().Stations.Single(x => x.Id == "rec.manual.parts");
+            SetAmount(ItemKeys.SpareParts, 0);
+            Authorize();
+            Minutes(11);
+            Assert.AreEqual(0, parts.Pending, "Sin la competencia delegada la dirección no manda cuadrillas.");
+            Assert.AreEqual(0, _eco.Base.Get(Item(ItemKeys.SpareParts)), 1e-9);
+
+            Delegate(Delegation.Orders);
+            Minutes(11);
+            Assert.IsTrue(Noted("ORDEN: RESERVA DE REPUESTOS: 0 DE " + reserve + ". CUADRILLAS A FABRICACIÓN DE REPUESTOS"),
+                "La reserva cubre la mayor reparación de la planta aunque no haya avería.");
+            Assert.AreEqual(1, _game.Context.Counters.Get(ProductionCounters.DirectorateCrews));
+            Minutes(20 * reserve + 10);
+            Assert.GreaterOrEqual(_eco.Base.Get(Item(ItemKeys.SpareParts)), reserve - 1e-9, "Las cuadrillas fabrican la reserva (20 s por repuesto).");
+            Minutes(30);
+            Assert.AreEqual(1, _game.Context.Counters.Get(ProductionCounters.DirectorateCrews), "Con la reserva cubierta no se mandan más cuadrillas.");
+            Assert.AreEqual(0, parts.Pending);
+            Assert.AreEqual(1, _dir.Journal.Count(e => e.Text.StartsWith("ORDEN: RESERVA DE REPUESTOS", StringComparison.Ordinal)));
         }
 
         [Test]
@@ -1041,7 +1068,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// La dirección de producción frente a un panel recién creado y a la concatenación de siempre (0.0.95): solo recompone
+    /// La dirección de producción frente a un panel recién creado y a la concatenación de siempre (0.0.96): solo recompone
     /// cuando cambia su firma, y entonces dice lo mismo; lo que no cambia es la misma cadena y las filas se reutilizan.
     /// </summary>
     internal sealed class DirectoratePanelCheck

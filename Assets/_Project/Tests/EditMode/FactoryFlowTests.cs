@@ -305,7 +305,7 @@ namespace Retaguardia.Tests
             Assert.IsTrue(_model.Inspect.Any(r => r.Text.StartsWith("SALE ")));
             Assert.IsTrue(_model.Inspect.Any(r => r.Text == "ABASTECE A: NADIE EN EL PLANO: VA AL ALMACÉN"));
 
-            // 0.0.95: al recomponerse, la ficha reutiliza sus filas, también tras soltar la línea y volver a elegirla.
+            // 0.0.96: al recomponerse, la ficha reutiliza sus filas, también tras soltar la línea y volver a elegirla.
             FlowInspectRow[] rows = _model.Inspect.ToArray();
             _model.Select(press.Key);
             Seconds(1);
@@ -388,7 +388,7 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("PLANO: ", dashboard.FactoryText);
             Assert.IsTrue(dashboard.FactoryAlert, "La empaquetadora espera el lote de cartuchos de la prensa.");
 
-            // El cuadro de mando lleva el plano «solo resumen» (0.0.95): los mismos nodos, sin sus textos, cadenas ni ficha.
+            // El cuadro de mando lleva el plano «solo resumen» (0.0.96): los mismos nodos, sin sus textos, cadenas ni ficha.
             var factory = (FactoryFlowModel)typeof(ProductionDashboardModel).GetField("_factory", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(dashboard);
             Assert.AreEqual(_model.Nodes.Count, factory.Nodes.Count);
             Assert.IsTrue(factory.Nodes.All(n => n.MetricText.Length == 0), "Sin los textos de los nodos.");
@@ -399,7 +399,7 @@ namespace Retaguardia.Tests
         [Test]
         public void AWornFurnaceThatFinishesWarmingSaysItsWear()
         {
-            // Antes de la 0.0.95 la firma del estado no distinguía el precalentamiento en una línea gastada: al acabar de
+            // Antes de la 0.0.96 la firma del estado no distinguía el precalentamiento en una línea gastada: al acabar de
             // precalentar seguía diciendo «PRECALENTANDO» mientras un plano recién creado decía «EN MARCHA · DESGASTE 75%».
             Grant("unl.lines.foundry");
             SetAmount(ItemKeys.Scrap, 500);
@@ -600,7 +600,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// El plano se redispone (0.0.95) reutilizando sus listas, sus aristas y sus comparaciones: en cada cambio de su
+        /// El plano se redispone (0.0.96) reutilizando sus listas, sus aristas y sus comparaciones: en cada cambio de su
         /// estructura, al crecer y al menguar, con productores que comparten salida (y dos consumidores que piden sus dos
         /// artículos en órdenes contrarios), empates de baricentro entre recetas
         /// distintas y entre la misma, retornos, el muelle, las remesas, un puesto manual que aparece y se va, un escalón
@@ -703,7 +703,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// Redisponer el plano (0.0.95) no asigna: con trece nodos y sus flujos, 200 redisposiciones seguidas lo dejan como
+        /// Redisponer el plano (0.0.96) no asigna: con trece nodos y sus flujos, 200 redisposiciones seguidas lo dejan como
         /// estaba, con las mismas aristas.
         /// </summary>
         [Test]
@@ -792,7 +792,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// El plano de fábrica frente a uno recién creado y a la concatenación de siempre (0.0.95): el resumen, la línea corta y la
+    /// El plano de fábrica frente a uno recién creado y a la concatenación de siempre (0.0.96): el resumen, la línea corta y la
     /// ficha dicen lo mismo, y lo que no cambia es la misma cadena. Lo interno de los nodos se lee por reflexión, como lo leía la
     /// ficha de antes.
     /// </summary>
@@ -809,7 +809,7 @@ namespace Retaguardia.Tests
 
         public FactoryFlowModel Model { get; } = new FactoryFlowModel();
 
-        /// <summary>El plano del cuadro de mando (0.0.95): solo estados, limitantes y resumen.</summary>
+        /// <summary>El plano del cuadro de mando (0.0.96): solo estados, limitantes y resumen.</summary>
         public FactoryFlowModel Summary { get; } = new FactoryFlowModel(true);
 
         public int SummaryKept;
@@ -1170,7 +1170,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// La disposición del plano tal como la hacía el código de antes (0.0.95, para comparar), sobre una copia de sus nodos:
+    /// La disposición del plano tal como la hacía el código de antes (0.0.96, para comparar), sobre una copia de sus nodos:
     /// columnas por escalón, filas por baricentro y aristas con sus puertos. Lo interno de los nodos se lee por reflexión.
     /// </summary>
     internal static class FactoryLayoutBefore

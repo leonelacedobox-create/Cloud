@@ -308,7 +308,7 @@ namespace Retaguardia.Tests
         [Test]
         public void ConnectivityAndPlansShareTheSearchBuffersWithoutMixingResults()
         {
-            // 0.0.95: Connected y Plan recorren con los búferes de la red. Alternados, para todo par
+            // 0.0.96: Connected y Plan recorren con los búferes de la red. Alternados, para todo par
             // de nodos y sin cada ruta, dan lo mismo que un recorrido independiente.
             Grant();
             Minutes(2);
@@ -364,7 +364,7 @@ namespace Retaguardia.Tests
         [Test]
         public void PlanIntoGivesThePlansItineraryAndSumsInTheListsItIsGiven()
         {
-            // 0.0.95: el mapa pide el itinerario sin crear el plan. Para todo par de nodos, todo criterio y la red
+            // 0.0.96: el mapa pide el itinerario sin crear el plan. Para todo par de nodos, todo criterio y la red
             // abierta, con cortes, daños, avistamientos y cierres, da los mismos nodos, tramos, kilómetros, horas
             // y riesgo, bit a bit, en las mismas listas de cada vez.
             Grant();
@@ -574,7 +574,7 @@ namespace Retaguardia.Tests
         [Test]
         public void TheRouteMapComposesWhatTheOldConcatenationsSaidAndKeepsWhatDoesNotChange()
         {
-            // 0.0.95: el mapa de rutas compone sus textos. Con la red abierta, cortada, dañada, cerrada, con zapadores
+            // 0.0.96: el mapa de rutas compone sus textos. Con la red abierta, cortada, dañada, cerrada, con zapadores
             // trabajando, en cola y con prioridad, de día y de noche, dice lo mismo que las concatenaciones de la 0.0.86,
             // también en las situaciones de cada ruta. Lo que no cambia de una recomposición a otra conserva su cadena.
             Grant();

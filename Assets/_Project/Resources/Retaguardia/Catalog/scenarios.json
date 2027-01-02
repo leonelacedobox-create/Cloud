@@ -1,0 +1,206 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "sce.rule.threat",
+      "kind": "Rule",
+      "name": "PRESIÓN ENEMIGA",
+      "stat": "combat.threat",
+      "harder": "Up",
+      "paragraph": "Execution",
+      "order": 10,
+      "description": "Contactos por hora y tamaño de las hordas sobre los accesos de cada sector."
+    },
+    {
+      "id": "sce.rule.lead",
+      "kind": "Rule",
+      "name": "ADELANTO DE LAS FASES DE LA AMENAZA",
+      "stat": "combat.threat.lead",
+      "harder": "Up",
+      "paragraph": "Execution",
+      "unit": "JORNADA",
+      "order": 20,
+      "description": "Jornadas con que cada fase de la amenaza se adelanta a su calendario: la amenaza se agrupa y forma hordas antes."
+    },
+    {
+      "id": "sce.rule.support",
+      "kind": "Rule",
+      "name": "APOYO DE LA RESERVA DEL ALTO MANDO",
+      "stat": "command.opening.support",
+      "harder": "Down",
+      "paragraph": "Execution",
+      "order": 30,
+      "description": "Parte del consumo de los puestos y de la presión que cubre la reserva del Alto Mando en cada fase del plan de apertura."
+    },
+    {
+      "id": "sce.rule.casualties",
+      "kind": "Rule",
+      "name": "BAJAS EN COMBATE",
+      "stat": "combat.casualties",
+      "harder": "Up",
+      "paragraph": "Execution",
+      "order": 40,
+      "description": "Heridos y muertos de las escuadras por cada contacto en los accesos."
+    },
+    {
+      "id": "sce.rule.replacements",
+      "kind": "Rule",
+      "name": "RELEVOS DIARIOS",
+      "stat": "personnel.replacements",
+      "harder": "Down",
+      "paragraph": "Logistics",
+      "order": 10,
+      "description": "Reemplazos que el Alto Mando envía cada jornada para cubrir las bajas de las escuadras."
+    },
+    {
+      "id": "sce.rule.upkeep",
+      "kind": "Rule",
+      "name": "CONSUMO DE LOS PUESTOS",
+      "stat": "log.upkeep",
+      "harder": "Up",
+      "paragraph": "Logistics",
+      "order": 20,
+      "description": "Munición, combustible y raciones que consumen los puestos de los sectores por hora."
+    },
+    {
+      "id": "sce.rule.risk",
+      "kind": "Rule",
+      "name": "RIESGO EN RUTA",
+      "stat": "log.risk",
+      "harder": "Up",
+      "paragraph": "Logistics",
+      "order": 30,
+      "description": "Probabilidad de emboscada, avería y pérdida de carga de cada convoy en cada tramo."
+    },
+    {
+      "id": "sce.rule.wear",
+      "kind": "Rule",
+      "name": "DESGASTE DE LA FLOTA",
+      "stat": "fleet.wear",
+      "harder": "Up",
+      "paragraph": "Logistics",
+      "order": 40,
+      "description": "Desgaste de los vehículos por kilómetro recorrido en convoy y en puente aéreo."
+    },
+    {
+      "id": "sce.rule.fuel",
+      "kind": "Rule",
+      "name": "CONSUMO DE GASÓLEO DE LOS CONVOYES",
+      "stat": "log.fuel.use",
+      "harder": "Up",
+      "paragraph": "Logistics",
+      "order": 35,
+      "description": "Gasóleo que gasta cada vehículo por kilómetro de convoy: rodeos, esperas con el motor en marcha y rutas degradadas."
+    },
+    {
+      "id": "sce.rule.machinery",
+      "kind": "Rule",
+      "name": "DESGASTE DE LA MAQUINARIA",
+      "stat": "ind.wear",
+      "harder": "Up",
+      "paragraph": "Logistics",
+      "order": 45,
+      "description": "Desgaste de las líneas por ciclo trabajado: la revisión llega antes y para la línea más tiempo."
+    },
+    {
+      "id": "sce.rule.breakdown",
+      "kind": "Rule",
+      "name": "AVERÍAS DE LAS LÍNEAS",
+      "stat": "ind.breakdown",
+      "harder": "Up",
+      "paragraph": "Logistics",
+      "order": 50,
+      "description": "Probabilidad de avería de las líneas de producción por ciclo trabajado."
+    },
+    {
+      "id": "sce.rule.salvage",
+      "kind": "Rule",
+      "name": "RENDIMIENTO DEL SALVAMENTO",
+      "stat": "eco.salvage.yield",
+      "harder": "Down",
+      "paragraph": "Logistics",
+      "order": 60,
+      "description": "Material que rinden los restos recuperados en ruta y en los puntos de salvamento."
+    },
+    {
+      "id": "sce.rule.valuation",
+      "kind": "Rule",
+      "name": "VALORACIÓN DE LOS MÉRITOS",
+      "stat": "prestige.valuation",
+      "harder": "Reward",
+      "paragraph": "Command",
+      "order": 10,
+      "description": "Compensación del Alto Mando: expedientes de doctrina que rinde cada mérito de la campaña al ordenar el repliegue."
+    },
+    {
+      "id": "sce.standard",
+      "kind": "Scenario",
+      "name": "ESTÁNDAR",
+      "abbr": "ESD",
+      "grade": 1,
+      "default": true,
+      "order": 10,
+      "stock": 1.0,
+      "legend": "CAMPAÑA DE REFERENCIA: AMENAZA, SOSTENIMIENTO Y VALORACIÓN SEGÚN EL PLAN DEL ALTO MANDO",
+      "situation": "LA RETAGUARDIA INDUSTRIAL OCUPA LA BASE CENTRAL CON EXISTENCIAS PARA LAS PRIMERAS JORNADAS. CUATRO SECTORES DEL PERÍMETRO CONTIENEN UNA AMENAZA DISPERSA QUE CRECERÁ POR FASES. AL ENLAZAR CON LOS SECTORES, LA RESERVA DEL ALTO MANDO CUBRIRÁ PARTE DEL SOSTENIMIENTO Y LO RETIRARÁ POR FASES.",
+      "mission": "SOSTENER LOS SECTORES DEL PERÍMETRO CON LA PRODUCCIÓN Y LOS CONVOYES DE LA RETAGUARDIA HASTA QUE EL ALTO MANDO AUTORICE EL REPLIEGUE ESTRATÉGICO, Y ARCHIVAR LA EXPERIENCIA DE LA CAMPAÑA COMO EXPEDIENTES DE DOCTRINA.",
+      "description": "Campaña de referencia con la que se mide el balance: amenaza, sostenimiento y valoración según el plan del Alto Mando, sin ajustes."
+    },
+    {
+      "id": "sce.attrition",
+      "kind": "Scenario",
+      "name": "DESGASTE SEVERO",
+      "abbr": "DSV",
+      "grade": 2,
+      "order": 20,
+      "stock": 0.7,
+      "effects": [
+        { "stat": "combat.threat", "kind": "Percent", "value": 0.2 },
+        { "stat": "combat.threat.lead", "kind": "Add", "value": 1 },
+        { "stat": "command.opening.support", "kind": "Percent", "value": -0.25 },
+        { "stat": "combat.casualties", "kind": "Percent", "value": 0.1 },
+        { "stat": "personnel.replacements", "kind": "Percent", "value": -0.25 },
+        { "stat": "log.upkeep", "kind": "Percent", "value": 0.25 },
+        { "stat": "log.risk", "kind": "Percent", "value": 0.25 },
+        { "stat": "log.fuel.use", "kind": "Percent", "value": 0.15 },
+        { "stat": "fleet.wear", "kind": "Percent", "value": 0.2 },
+        { "stat": "ind.wear", "kind": "Percent", "value": 0.25 },
+        { "stat": "ind.breakdown", "kind": "Percent", "value": 0.3 },
+        { "stat": "eco.salvage.yield", "kind": "Percent", "value": -0.2 },
+        { "stat": "prestige.valuation", "kind": "Percent", "value": 0.3 }
+      ],
+      "legend": "MENOS EXISTENCIAS Y RELEVOS, MÁS CONSUMO Y RIESGO EN RUTA; LA AMENAZA SE ADELANTA UNA JORNADA",
+      "situation": "LA RETAGUARDIA OCUPA LA BASE CENTRAL CON EL 70 % DE LAS EXISTENCIAS DE REFERENCIA, LA RED DE RUTAS DEGRADADA Y LA MAQUINARIA SIN REVISIÓN. LA AMENAZA SE AGRUPA UNA JORNADA ANTES DE LO PREVISTO. LA RESERVA DEL ALTO MANDO LLEGA CON MENOS UNIDADES Y LOS RELEVOS PARA LAS ESCUADRAS SON ESCASOS.",
+      "mission": "SOSTENER LOS SECTORES DEL PERÍMETRO CON LA PRODUCCIÓN Y LOS CONVOYES DE LA RETAGUARDIA HASTA QUE EL ALTO MANDO AUTORICE EL REPLIEGUE ESTRATÉGICO. CADA CONVOY Y CADA CAJA DEBEN RENDIR MÁS: EL MARGEN PARA EL ERROR ES MENOR.",
+      "description": "Campaña de desgaste: menos existencias y relevos, más consumo, más riesgo en ruta y una amenaza que se adelanta. El Alto Mando lo compensa en la valoración de los méritos."
+    },
+    {
+      "id": "sce.crisis",
+      "kind": "Scenario",
+      "name": "CRISIS TOTAL",
+      "abbr": "CRT",
+      "grade": 3,
+      "order": 30,
+      "stock": 0.5,
+      "effects": [
+        { "stat": "combat.threat", "kind": "Percent", "value": 0.3 },
+        { "stat": "combat.threat.lead", "kind": "Add", "value": 2 },
+        { "stat": "command.opening.support", "kind": "Percent", "value": -0.5 },
+        { "stat": "combat.casualties", "kind": "Percent", "value": 0.15 },
+        { "stat": "personnel.replacements", "kind": "Percent", "value": -0.35 },
+        { "stat": "log.upkeep", "kind": "Percent", "value": 0.35 },
+        { "stat": "log.risk", "kind": "Percent", "value": 0.5 },
+        { "stat": "log.fuel.use", "kind": "Percent", "value": 0.3 },
+        { "stat": "fleet.wear", "kind": "Percent", "value": 0.35 },
+        { "stat": "ind.wear", "kind": "Percent", "value": 0.4 },
+        { "stat": "ind.breakdown", "kind": "Percent", "value": 0.45 },
+        { "stat": "eco.salvage.yield", "kind": "Percent", "value": -0.35 },
+        { "stat": "prestige.valuation", "kind": "Percent", "value": 0.45 }
+      ],
+      "legend": "LA MITAD DE LAS EXISTENCIAS Y DEL APOYO DEL ALTO MANDO; LA AMENAZA SE ADELANTA DOS JORNADAS",
+      "situation": "EL FRENTE HA CEDIDO EN VARIOS PUNTOS Y LA RETAGUARDIA OCUPA LA BASE CENTRAL CON LA MITAD DE LAS EXISTENCIAS. LAS FASES DE LA AMENAZA LLEGAN DOS JORNADAS ANTES DE LO PREVISTO. LA RESERVA DEL ALTO MANDO SOLO CUBRE LA MITAD DE SU APOYO Y LOS RELEVOS NO ALCANZAN PARA CUBRIR LAS BAJAS.",
+      "mission": "SOSTENER EL MAYOR NÚMERO DE SECTORES DEL PERÍMETRO CON LA PRODUCCIÓN Y LOS CONVOYES DE LA RETAGUARDIA HASTA QUE EL ALTO MANDO AUTORICE EL REPLIEGUE ESTRATÉGICO. UN SECTOR PERDIDO PUEDE RECUPERARSE; UNA RETAGUARDIA SIN MUNICIÓN, NO.",
+      "description": "Campaña límite: la amenaza se adelanta dos jornadas, el apoyo del Alto Mando se reduce a la mitad y cada convoy corre más riesgo. La valoración de los méritos crece casi a la mitad."
+    }
+  ]
+}

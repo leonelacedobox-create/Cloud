@@ -108,8 +108,17 @@ namespace Retaguardia.Progression.Opening
         /// <summary>Minuto de campaña en que la fase puede entrar en vigor (-1 sin enlace).</summary>
         public long DueAt(OpeningDefinition stage) => Linked && stage != null ? LinkedAt + stage.After : -1;
 
-        /// <summary>Apoyo de la fase en curso sobre una estadística (fracción negativa, 0 sin apoyo).</summary>
-        public double SupportOn(string stat) => InForce ? OpeningCatalog.EffectOn(Current, stat) : 0;
+        /// <summary>
+        /// Fracción del apoyo del catálogo que la reserva aporta de verdad (0.0.95: el escenario de campaña la recorta con
+        /// <see cref="StatKeys.OpeningSupport"/>; 1 en el de referencia).
+        /// </summary>
+        public double SupportScale => _modifiers != null ? Math.Max(0, Math.Min(1, _modifiers.Factor(StatKeys.OpeningSupport))) : 1;
+
+        /// <summary>Apoyo de la fase en curso sobre una estadística (fracción negativa, 0 sin apoyo), ya recortado por el escenario.</summary>
+        public double SupportOn(string stat) => InForce ? OpeningCatalog.EffectOn(Current, stat) * SupportScale : 0;
+
+        /// <summary>Apoyo de una fase sobre una estadística tal como lo aplicaría el escenario en curso.</summary>
+        public double SupportOf(OpeningDefinition stage, string stat) => OpeningCatalog.EffectOn(stage, stat) * SupportScale;
 
         /// <summary>Avance hacia las condiciones de una fase en [0, 1] (la condición más atrasada).</summary>
         public double ConditionProgress(OpeningDefinition stage, SimulationContext context)
@@ -145,8 +154,22 @@ namespace Retaguardia.Progression.Opening
         {
             if (_modifiers == null) return;
             OpeningDefinition c = Current;
-            if (InForce && c.Effects.Count > 0) _modifiers.SetSource(Source, c.Effects);
-            else _modifiers.ClearSource(Source);
+            if (!InForce || c.Effects.Count == 0)
+            {
+                _modifiers.ClearSource(Source);
+                return;
+            }
+
+            double scale = SupportScale;
+            if (Math.Abs(scale - 1) < 1e-12)
+            {
+                _modifiers.SetSource(Source, c.Effects);
+                return;
+            }
+
+            var scaled = new StatModifier[c.Effects.Count];
+            for (int i = 0; i < scaled.Length; i++) scaled[i] = c.Effects[i].Scaled(scale);
+            _modifiers.SetSource(Source, scaled);
         }
 
         internal void Say(long now, string text)

@@ -267,7 +267,7 @@ namespace Retaguardia.Progression.Incidents
             return result;
         }
 
-        /// <summary>Lo que responde <see cref="CanChoose"/>, sin componer el motivo (0.0.95).</summary>
+        /// <summary>Lo que responde <see cref="CanChoose"/>, sin componer el motivo (0.0.96).</summary>
         public IncidentResult Judge(OpenIncident incident, int option)
         {
             if (!Configured) return IncidentResult.NotReady;
@@ -279,7 +279,7 @@ namespace Retaguardia.Progression.Incidents
 
         /// <summary>
         /// El motivo que da <see cref="CanChoose"/> con el resultado <paramref name="result"/> de <see cref="Judge"/>, compuesto en
-        /// <paramref name="into"/> (0.0.95); nada si se puede.
+        /// <paramref name="into"/> (0.0.96); nada si se puede.
         /// </summary>
         public TextComposer AddDetail(TextComposer into, OpenIncident incident, int option, IncidentResult result)
         {
@@ -429,27 +429,27 @@ namespace Retaguardia.Progression.Incidents
 
         public string Describe(ItemBundle bundle) => bundle.IsEmpty ? "SIN COSTE" : bundle.Describe(Economy.Catalog);
 
-        /// <summary>El mismo texto que <see cref="When"/>, compuesto en <paramref name="into"/> (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="When"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
         public static TextComposer AddWhen(TextComposer into, long minute) => ExecutiveState.AddWhen(into, minute);
 
-        /// <summary>El mismo texto que <see cref="Span"/>, compuesto en <paramref name="into"/> (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="Span"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
         public static TextComposer AddSpan(TextComposer into, long minutes) => ExecutiveState.AddSpan(into, minutes);
 
-        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
         public static TextComposer AddPercent(TextComposer into, double chance)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
             return into.Add(Math.Round(chance * 100), "0").Add(" %");
         }
 
-        /// <summary>"SUB-4": el mismo texto que <c>Code</c> de un incidente o de sus efectos, compuesto en <paramref name="into"/> (0.0.95).</summary>
+        /// <summary>"SUB-4": el mismo texto que <c>Code</c> de un incidente o de sus efectos, compuesto en <paramref name="into"/> (0.0.96).</summary>
         public static TextComposer AddCode(TextComposer into, IncidentDefinition definition, int serial)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
             return into.Add(definition.Abbr).Add('-').Add((long)serial, "0");
         }
 
-        /// <summary>El mismo texto que <see cref="Describe"/>, compuesto en <paramref name="into"/> (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="Describe"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
         public TextComposer AddDescribe(TextComposer into, ItemBundle bundle)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -479,7 +479,7 @@ namespace Retaguardia.Progression.Incidents
             return ExecutiveState.Number(amount) + (item.Unit.Length > 0 ? " " + item.Unit.ToUpperInvariant() + " DE " : " ") + item.Name;
         }
 
-        /// <summary>El mismo texto que <see cref="Shortfall"/>, compuesto en <paramref name="into"/> (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="Shortfall"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
         public TextComposer AddShortfall(TextComposer into, ItemBundle bundle)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -497,7 +497,7 @@ namespace Retaguardia.Progression.Incidents
             return into;
         }
 
-        /// <summary>El mismo texto que <see cref="Amount"/>, compuesto en <paramref name="into"/> (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="Amount"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
         public TextComposer AddAmount(TextComposer into, ItemId id, double amount)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));

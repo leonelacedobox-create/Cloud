@@ -69,6 +69,15 @@ namespace Retaguardia.Logistics.Outposts
         /// <summary>Demanda desatendida por falta de existencias.</summary>
         public double Unmet { get; internal set; }
 
+        /// <summary>
+        /// Existencias del artículo perdidas con el depósito del puesto al caer el sector (0.0.95: balance de la cadena por
+        /// artículo; lo entregado es lo consumido, lo perdido, lo evacuado y lo que queda).
+        /// </summary>
+        public double Lost { get; internal set; }
+
+        /// <summary>Existencias del artículo sacadas del depósito del puesto por las evacuaciones (0.0.95).</summary>
+        public double Evacuated { get; internal set; }
+
         /// <summary>Aviso de existencias para menos de un día emitido.</summary>
         public bool Low { get; internal set; }
 
@@ -330,6 +339,8 @@ namespace Retaguardia.Logistics.Outposts
             if (take <= 1e-12) return 0;
             take = o.Stock.Remove(item, take);
             EvacuatedUnits += take;
+            OutpostUpkeepLine line = o.LineOf(item);
+            if (line != null) line.Evacuated += take;
             Revision++;
             return take;
         }
@@ -368,8 +379,10 @@ namespace Retaguardia.Logistics.Outposts
                     double amount = o.Stock.Get(item);
                     if (amount <= 1e-9) continue;
                     lost.Add(new ItemAmount(item, amount));
-                    o.Stock.Remove(item, amount);
+                    amount = o.Stock.Remove(item, amount);
                     LostUnits += amount;
+                    OutpostUpkeepLine line = o.LineOf(item);
+                    if (line != null) line.Lost += amount;
                 }
             }
 
@@ -546,7 +559,8 @@ namespace Retaguardia.Logistics.Outposts
                 {
                     OutpostUpkeepLine line = o.Lines[k];
                     // Línea sin movimiento: la carga la deja en su estado inicial (0.0.45, archivo compacto).
-                    if (line.Pending == 0 && line.Credit == 0 && line.ShortDraw == 0 && line.Consumed == 0 && line.Unmet == 0 && !line.Low && !line.Dry) continue;
+                    if (line.Pending == 0 && line.Credit == 0 && line.ShortDraw == 0 && line.Consumed == 0 && line.Unmet == 0 && line.Lost == 0 && line.Evacuated == 0
+                        && !line.Low && !line.Dry) continue;
                     var e = new JsonObject();
                     e.Set("sector", o.Sector.Id);
                     e.Set("item", Catalog.Items.KeyOf(line.Item));
@@ -555,6 +569,8 @@ namespace Retaguardia.Logistics.Outposts
                     if (line.ShortDraw != 0) e.Set("short", line.ShortDraw);
                     e.Set("consumed", line.Consumed);
                     e.Set("unmet", line.Unmet);
+                    if (line.Lost != 0) e.Set("lost", line.Lost);
+                    if (line.Evacuated != 0) e.Set("evacuated", line.Evacuated);
                     e.Set("low", line.Low);
                     e.Set("dry", line.Dry);
                     list.Add(e);
@@ -585,7 +601,7 @@ namespace Retaguardia.Logistics.Outposts
                 _outposts[i].Fallen = fallen.IndexOf("," + _outposts[i].Sector.Id + ",", StringComparison.Ordinal) >= 0;
                 foreach (OutpostUpkeepLine line in _outposts[i].Lines)
                 {
-                    line.Pending = line.Consumed = line.Unmet = line.Credit = line.ShortDraw = 0;
+                    line.Pending = line.Consumed = line.Unmet = line.Credit = line.ShortDraw = line.Lost = line.Evacuated = 0;
                     line.Low = line.Dry = false;
                 }
             }
@@ -605,6 +621,8 @@ namespace Retaguardia.Logistics.Outposts
                 line.ShortDraw = Math.Max(0, Finite(e.GetDouble("short", 0)));
                 line.Consumed = Math.Max(0, Finite(e.GetDouble("consumed", 0)));
                 line.Unmet = Math.Max(0, Finite(e.GetDouble("unmet", 0)));
+                line.Lost = Math.Max(0, Finite(e.GetDouble("lost", 0)));
+                line.Evacuated = Math.Max(0, Finite(e.GetDouble("evacuated", 0)));
                 line.Low = e.GetBool("low", false);
                 line.Dry = e.GetBool("dry", false);
             }
@@ -622,7 +640,7 @@ namespace Retaguardia.Logistics.Outposts
                 for (int k = 0; k < o.Lines.Count; k++)
                 {
                     OutpostUpkeepLine line = o.Lines[k];
-                    hasher.Add(line.Item.Index).Add(line.Pending).Add(line.Credit).Add(line.ShortDraw).Add(line.Consumed).Add(line.Unmet).Add(line.Low).Add(line.Dry);
+                    hasher.Add(line.Item.Index).Add(line.Pending).Add(line.Credit).Add(line.ShortDraw).Add(line.Consumed).Add(line.Unmet).Add(line.Lost).Add(line.Evacuated).Add(line.Low).Add(line.Dry);
                 }
             }
         }

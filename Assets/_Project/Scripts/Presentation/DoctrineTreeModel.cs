@@ -129,7 +129,7 @@ namespace Retaguardia.Presentation
             return id != null && _rows.TryGetValue(id, out r) ? r : null;
         }
 
-        /// <summary>Forma del panel para la vista; se guarda hasta que el panel recompone (0.0.95).</summary>
+        /// <summary>Forma del panel para la vista; se guarda hasta que el panel recompone (0.0.96).</summary>
         public string Shape()
         {
             if (_shape != null) return _shape;
@@ -139,7 +139,7 @@ namespace Retaguardia.Presentation
             return _shape = _shapeLast = _text.Text(_shapeLast);
         }
 
-        /// <summary>Veces que el panel ha recompuesto sus textos tras pasar la puerta (0.0.95).</summary>
+        /// <summary>Veces que el panel ha recompuesto sus textos tras pasar la puerta (0.0.96).</summary>
         public int Compositions { get; private set; }
 
         public void Refresh(GameManager game)
@@ -160,7 +160,7 @@ namespace Retaguardia.Presentation
             PrestigeState prestige;
             game.Context.Services.TryGet(out prestige);
             Visible = true;
-            // Puerta de refresco (0.0.95): la firma común de investigación y doctrina.
+            // Puerta de refresco (0.0.96): la firma común de investigación y doctrina.
             _gate.Begin(game);
             DoctrineSignature.Add(_gate, game.Context);
             if (!_gate.End()) return;
@@ -169,7 +169,7 @@ namespace Retaguardia.Presentation
             _shape = null;
             Open = s.Open;
 
-            // Cada texto se compone en el búfer y conserva su cadena si dice lo mismo (0.0.95).
+            // Cada texto se compone en el búfer y conserva su cadena si dice lo mismo (0.0.96).
             TextComposer t = _text;
             string abbr = s.ItemAbbr;
             int ranks = s.RanksAdopted(), total = s.RanksTotal();

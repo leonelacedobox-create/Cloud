@@ -458,14 +458,14 @@ namespace Retaguardia.Combat.Evacuation
 
         public static string Count(double v) => Math.Round(Math.Max(0, v)).ToString("0", CultureInfo.InvariantCulture);
 
-        /// <summary>El mismo texto que <see cref="Kg"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="Kg"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
         public static TextComposer AddKg(TextComposer into, double kg)
         {
             kg = Math.Max(0, kg);
             return kg >= 1000 ? into.Add(kg / 1000, "0.0").Add(" T") : into.Add(Math.Round(kg), "0").Add(" KG");
         }
 
-        /// <summary>El mismo texto que <see cref="Count"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="Count"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
         public static TextComposer AddCount(TextComposer into, double v) => into.Add(Math.Round(Math.Max(0, v)), "0");
 
         public static string OutcomeText(EvacuationOutcome o)

@@ -35,7 +35,7 @@ namespace Retaguardia.Presentation
 
         public void Refresh(GameManager game, SaveGameService saves, LoadOutcome lastLoad)
         {
-            // Filas compuestas (0.0.95): cada valor se escribe en el búfer del panel y conserva su cadena si dice lo
+            // Filas compuestas (0.0.96): cada valor se escribe en el búfer del panel y conserva su cadena si dice lo
             // mismo que en el refresco anterior; la ruta del archivo y la fecha del último solo se rehacen si cambian.
             _row = 0;
             Put("VERSIÓN", GameVersion.Label);
@@ -112,7 +112,7 @@ namespace Retaguardia.Presentation
             if (ReferenceEquals(audit, _audited) && _auditRows.Count > 0)
             {
                 // El legado cambia con la campaña: se relee una vez por minuto de campaña como mucho. Se compone en el
-                // búfer del panel (0.0.95) y conserva la cadena de antes si dice lo mismo.
+                // búfer del panel (0.0.96) y conserva la cadena de antes si dice lo mismo.
                 if (tick - _legacyTick >= game.Config.TicksPerSecond || tick < _legacyTick)
                 {
                     _legacyTick = tick;
@@ -185,7 +185,7 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>
-        /// Lo mismo que <see cref="LegacyLine"/>, compuesto en el búfer del panel (0.0.95): la relectura de cada minuto
+        /// Lo mismo que <see cref="LegacyLine"/>, compuesto en el búfer del panel (0.0.96): la relectura de cada minuto
         /// no crea cadenas intermedias, ni siquiera la del nombre del legado.
         /// </summary>
         private TextComposer ComposeLegacy(GameManager game, SaveAuditReport audit)
@@ -239,7 +239,7 @@ namespace Retaguardia.Presentation
 
         public static string Describe(LoadOutcome load) => AddDescription(new TextComposer(), load).ToString();
 
-        /// <summary>El texto de <see cref="Describe"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
+        /// <summary>El texto de <see cref="Describe"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
         private static TextComposer AddDescription(TextComposer into, LoadOutcome load)
         {
             if (load == null) return into.Add("CAMPAÑA NUEVA");

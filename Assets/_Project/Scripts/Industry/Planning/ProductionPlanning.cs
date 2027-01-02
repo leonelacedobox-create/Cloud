@@ -20,11 +20,11 @@ namespace Retaguardia.Industry.Planning
         private readonly ChainOrderBook _book;
         private readonly double[] _projected;
 
-        // 0.0.95: el filtro de PerCycle, creado una vez; lee las autorizaciones de la llamada en curso.
+        // 0.0.96: el filtro de PerCycle, creado una vez; lee las autorizaciones de la llamada en curso.
         private readonly System.Func<RecipeDefinition, bool> _allowedNow;
         private IUnlockQuery _unlocksNow;
 
-        // 0.0.95: el contexto de PlanManual, creado una vez; lee lo proyectado y los modificadores de la llamada en curso.
+        // 0.0.96: el contexto de PlanManual, creado una vez; lee lo proyectado y los modificadores de la llamada en curso.
         private readonly PlanningContext _planning;
         private ModifierRegistry _modifiersNow;
 
@@ -79,7 +79,7 @@ namespace Retaguardia.Industry.Planning
 
         /// <summary>
         /// El plan de <see cref="PlanManual(SimulationContext, ItemId, double)"/>, escrito en <see cref="PlanBuffers.Plan"/>
-        /// (0.0.95): el mismo cálculo sin asignar, para el panel que lo recalcula cuando se mueven las existencias. Sin búferes,
+        /// (0.0.96): el mismo cálculo sin asignar, para el panel que lo recalcula cuando se mueven las existencias. Sin búferes,
         /// un plan nuevo.
         /// </summary>
         public ProductionPlan PlanManual(SimulationContext context, ItemId target, double amount, PlanBuffers buffers)

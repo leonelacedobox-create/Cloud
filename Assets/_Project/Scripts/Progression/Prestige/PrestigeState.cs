@@ -84,6 +84,9 @@ namespace Retaguardia.Progression.Prestige
         /// <summary>Minuto de campaña en que se ordenó el repliegue.</summary>
         public long Ended { get; internal set; }
 
+        /// <summary>Escenario de la campaña (0.0.95, identificador de scenarios.json; vacío en campañas anteriores).</summary>
+        public string Scenario { get; internal set; } = string.Empty;
+
         /// <summary>Aportación de cada mérito (id → expedientes).</summary>
         public IReadOnlyList<KeyValuePair<string, double>> Merits => _merits;
 
@@ -91,7 +94,7 @@ namespace Retaguardia.Progression.Prestige
 
         internal PrestigeRecord Copy()
         {
-            var r = new PrestigeRecord { Campaign = Campaign, Days = Days, Earned = Earned, Valuation = Valuation, Ended = Ended };
+            var r = new PrestigeRecord { Campaign = Campaign, Days = Days, Earned = Earned, Valuation = Valuation, Ended = Ended, Scenario = Scenario };
             r._merits.AddRange(_merits);
             return r;
         }
@@ -137,6 +140,15 @@ namespace Retaguardia.Progression.Prestige
         internal List<PrestigeRecord> RecordList => _records;
 
         internal void AddItem(string id, double amount) => _items.Add(new KeyValuePair<string, double>(id, amount));
+
+        /// <summary>Escenario de la campaña que se abre (0.0.95; el servicio de repliegue lo fija, vacío: el mismo).</summary>
+        public string NextScenario { get; set; } = string.Empty;
+
+        /// <summary>Anota en la línea de la campaña que se cierra su escenario (0.0.95; lo hace el servicio de repliegue).</summary>
+        public void NoteScenario(string scenarioId)
+        {
+            if (_records.Count > 0) _records[0].Scenario = scenarioId ?? string.Empty;
+        }
 
         /// <summary>Anota el legado de un participante (lo hace el servicio de repliegue).</summary>
         public void SetCarry(string key, JsonObject legacy)
@@ -383,7 +395,7 @@ namespace Retaguardia.Progression.Prestige
 
         /// <summary>
         /// El mismo resultado que <see cref="CanRequest(out string)"/>; con <paramref name="detail"/>, escribe en él el mismo
-        /// motivo sin crear cadenas (0.0.95).
+        /// motivo sin crear cadenas (0.0.96).
         /// </summary>
         public RegroupResult CanRequest(TextComposer detail)
         {
@@ -450,7 +462,7 @@ namespace Retaguardia.Progression.Prestige
 
         /// <summary>
         /// El mismo resultado que <see cref="CanConfirm(long, out string)"/>; con <paramref name="detail"/>, escribe en él el
-        /// mismo motivo sin crear cadenas (0.0.95).
+        /// mismo motivo sin crear cadenas (0.0.96).
         /// </summary>
         public RegroupResult CanConfirm(long now, TextComposer detail)
         {
@@ -516,7 +528,7 @@ namespace Retaguardia.Progression.Prestige
 
         /// <summary>
         /// Los efectos de la bonificación con n expedientes, separados por " · ", como los escribe <see cref="PrestigeCommands.Describe(StatModifier)"/>
-        /// sobre <see cref="BonusFor"/>, compuestos en <paramref name="into"/> sin crear la lista ni las cadenas (0.0.95).
+        /// sobre <see cref="BonusFor"/>, compuestos en <paramref name="into"/> sin crear la lista ni las cadenas (0.0.96).
         /// </summary>
         public TextComposer AddBonusText(TextComposer into, int n)
         {
@@ -532,7 +544,7 @@ namespace Retaguardia.Progression.Prestige
 
         /// <summary>
         /// Los rótulos de <see cref="Dividend"/> ("12 DE HITOS DEL MANDO"), separados por ", ", compuestos en
-        /// <paramref name="into"/> sin crear cadenas (0.0.95). Devuelve cuántos escribió.
+        /// <paramref name="into"/> sin crear cadenas (0.0.96). Devuelve cuántos escribió.
         /// </summary>
         public int AddDividendLabels(TextComposer into, IReadOnlyList<object> services)
         {
@@ -564,10 +576,10 @@ namespace Retaguardia.Progression.Prestige
 
         public static string Number(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
 
-        /// <summary>El mismo texto que <see cref="Number"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="Number"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
         public static TextComposer AddNumber(TextComposer into, double v) => into.Add(v, "0.#");
 
-        /// <summary>El mismo texto que <see cref="Clock"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="Clock"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
         public static TextComposer AddClock(TextComposer into, long minute)
         {
             if (minute < 0) return into.Add('—');
@@ -724,7 +736,9 @@ namespace Retaguardia.Progression.Prestige
                 PrestigeRecord r = _records[i];
                 var merits = new JsonArray();
                 for (int k = 0; k < r.Merits.Count; k++) merits.Add(new JsonObject().Set("id", r.Merits[k].Key).Set("s", r.Merits[k].Value));
-                records.Add(new JsonObject().Set("c", r.Campaign).Set("d", r.Days).Set("e", r.Earned).Set("v", r.Valuation).Set("m", r.Ended).Set("mer", merits));
+                var line = new JsonObject().Set("c", r.Campaign).Set("d", r.Days).Set("e", r.Earned).Set("v", r.Valuation).Set("m", r.Ended).Set("mer", merits);
+                if (r.Scenario.Length > 0) line.Set("sc", r.Scenario);
+                records.Add(line);
             }
 
             root.Set("records", records);
@@ -767,6 +781,7 @@ namespace Retaguardia.Progression.Prestige
                     Earned = Math.Max(0, o.GetInt("e", 0)),
                     Valuation = o.GetDouble("v", 0),
                     Ended = o.GetLong("m", -1),
+                    Scenario = o.GetString("sc", string.Empty),
                 };
                 JsonArray merits = o.GetArray("mer", true);
                 for (int k = 0; merits != null && k < merits.Count; k++)

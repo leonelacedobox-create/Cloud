@@ -118,7 +118,7 @@ namespace Retaguardia.Presentation
         private readonly Dictionary<string, double> _with = new Dictionary<string, double>();
         private readonly Dictionary<string, string> _rangeText = new Dictionary<string, string>();
 
-        // Lo que decide la cobertura (0.0.95): el alcance y qué emplazamientos y rutas están en servicio, sin cadena de clave.
+        // Lo que decide la cobertura (0.0.96): el alcance y qué emplazamientos y rutas están en servicio, sin cadena de clave.
         private long _gainRange;
         private bool[] _gainSites = Array.Empty<bool>();
         private bool[] _gainEdges = Array.Empty<bool>();
@@ -161,7 +161,7 @@ namespace Retaguardia.Presentation
 
         public int StructureRevision { get; private set; }
 
-        /// <summary>Veces que el panel ha recompuesto sus textos tras pasar la puerta (0.0.95).</summary>
+        /// <summary>Veces que el panel ha recompuesto sus textos tras pasar la puerta (0.0.96).</summary>
         public int Compositions { get; private set; }
 
         public void Refresh(GameManager game)
@@ -183,7 +183,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.95): la firma común de la logística.
+            // Puerta de refresco (0.0.96): la firma común de la logística.
             _gate.Begin(game);
             LogisticsSignature.Add(_gate, game.Context);
             if (!_gate.End()) return;
@@ -191,7 +191,7 @@ namespace Retaguardia.Presentation
 
             Compositions++;
 
-            // Cada texto se compone en el búfer y conserva su cadena si dice lo mismo (0.0.95).
+            // Cada texto se compone en el búfer y conserva su cadena si dice lo mismo (0.0.96).
             TextComposer b = _text;
             long now = state.Minute;
             int contact = 0, weak = 0, lost = 0;
@@ -253,7 +253,7 @@ namespace Retaguardia.Presentation
             BindTraffic(context, state, b);
             BindRelays(context, state, b);
 
-            // La forma se compone en el búfer y solo crea su cadena si cambia (0.0.95).
+            // La forma se compone en el búfer y solo crea su cadena si cambia (0.0.96).
             b.Begin();
             for (int i = 0; i < state.Tracks.Count; i++) b.Add(state.Tracks[i].Key).Add(',');
             b.Add('|').Add(Math.Min(TrafficLines, state.Traffic.Count)).Add('|').Add(state.Sites.Count);
@@ -339,7 +339,7 @@ namespace Retaguardia.Presentation
             while (_traffic.Count < n) _traffic.Add(new TransitTrafficRow());
             while (_traffic.Count > n) _traffic.RemoveAt(_traffic.Count - 1);
 
-            // De abajo arriba (0.0.95): el tráfico nuevo entra por arriba y empuja las líneas hacia abajo, así que la línea
+            // De abajo arriba (0.0.96): el tráfico nuevo entra por arriba y empuja las líneas hacia abajo, así que la línea
             // que ocupa una fila estaba antes en esa fila o en una de encima, que todavía no se ha reescrito; si dice lo mismo,
             // conserva su cadena.
             for (int i = n - 1; i >= 0; i--)
@@ -375,7 +375,7 @@ namespace Retaguardia.Presentation
             return sb.ToString();
         }
 
-        /// <summary>El mismo texto que <see cref="TrafficLine"/>, compuesto en <paramref name="into"/> (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="TrafficLine"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
         public static TextComposer AddTrafficLine(TextComposer into, SimulationContext context, TransitMessage m)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -463,7 +463,7 @@ namespace Retaguardia.Presentation
 
         /// <summary>
         /// Cobertura con cada repetidor (sin él si está instalado), huecos de cobertura y alcance de cada repetidor: se
-        /// recalculan solo si cambia la red. Desde la 0.0.95 la red se compara sin componer una cadena de clave, y los huecos y
+        /// recalculan solo si cambia la red. Desde la 0.0.96 la red se compara sin componer una cadena de clave, y los huecos y
         /// el alcance, que solo dependen de ella, dejan de calcularse en cada recomposición.
         /// </summary>
         private void UpdateGains(TransitRadioState state, RouteNetworkState network, double range)

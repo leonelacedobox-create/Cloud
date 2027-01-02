@@ -283,7 +283,7 @@ namespace Retaguardia.Industry.Diagnostics
 
         public static string Percent(double fraction) => NumberFormatter.FormatPercent(Math.Max(0, Math.Min(1, fraction)));
 
-        // ------------------------------------------------------------------ compuestos (0.0.95)
+        // ------------------------------------------------------------------ compuestos (0.0.96)
         // Los mismos textos que sus funciones de cadena, compuestos en el compositor de la presentación: lo que cambia con
         // cada porcentaje se escribe sin crear cadenas y el panel solo crea la del texto que dice otra cosa.
 
@@ -362,7 +362,7 @@ namespace Retaguardia.Industry.Diagnostics
             return AddPercent(AddBrake(into, d, catalog).Add(' '), d.BrakeShare);
         }
 
-        /// <summary>El mismo texto que <see cref="Root"/> (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="Root"/> (0.0.96).</summary>
         public static TextComposer AddRoot(TextComposer into, LineDiagnosis d, ItemCatalog catalog)
         {
             string item = d.RootItem.IsValid && catalog != null ? catalog[d.RootItem].Name : "MATERIAL";
@@ -425,7 +425,7 @@ namespace Retaguardia.Industry.Diagnostics
             }
         }
 
-        /// <summary>El mismo texto que <see cref="Remedy"/> (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="Remedy"/> (0.0.96).</summary>
         public static TextComposer AddRemedy(TextComposer into, LineDiagnosis d, ItemCatalog catalog)
         {
             string who = d.RemedyLine != null ? d.RemedyLine.Callsign : string.Empty;

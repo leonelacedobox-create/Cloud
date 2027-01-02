@@ -17,22 +17,27 @@
         {
           "stat": "ind.speed",
           "kind": "Percent",
-          "value": 0.01
+          "value": 0.015
         },
         {
           "stat": "manual.speed",
           "kind": "Percent",
-          "value": 0.01
+          "value": 0.015
         },
         {
           "stat": "research.speed",
           "kind": "Percent",
           "value": 0.02
+        },
+        {
+          "stat": "combat.damage",
+          "kind": "Percent",
+          "value": 0.0025
         }
       ],
-      "measures": "CADENCIA DE LAS LÍNEAS Y DEL TALLER MANUAL +1 % · ESTUDIO +2 %",
+      "measures": "CADENCIA DE LAS LÍNEAS Y DEL TALLER MANUAL +1.5 % · ESTUDIO +2 % · EFICACIA DE FUEGO +0.25 %",
       "order": 0,
-      "description": "El mando cierra la campaña y la retaguardia se repliega a la línea de partida. El Alto Mando valora la campaña por sus méritos y archiva la experiencia consolidada como EXPEDIENTES DE DOCTRINA, que se conservan en cada repliegue. Cada expediente en archivo acelera las líneas, el taller manual y el estudio, hasta 50."
+      "description": "El mando cierra la campaña y la retaguardia se repliega a la línea de partida. El Alto Mando valora la campaña por sus méritos y archiva la experiencia consolidada como EXPEDIENTES DE DOCTRINA, que se conservan en cada repliegue. Cada expediente en archivo acelera las líneas, el taller manual y el estudio y afina el fuego de las escuadras, hasta 50."
     },
     {
       "id": "prs.merit.days",

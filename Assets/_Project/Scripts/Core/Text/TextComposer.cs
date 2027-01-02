@@ -6,7 +6,7 @@ namespace Retaguardia.Core.Text
 {
     /// <summary>
     /// Compone un texto en un búfer reutilizado y solo crea la cadena cuando difiere de la que ya se
-    /// tiene (0.0.95). Sirve para los textos de estado que un subsistema recalcula cada minuto o cada
+    /// tiene (0.0.96). Sirve para los textos de estado que un subsistema recalcula cada minuto o cada
     /// pocos minutos y que casi nunca cambian (motivos de espera, estado logístico): con él, el
     /// recálculo no asigna memoria. Los números salen con el mismo formato que <c>ToString</c>, de modo
     /// que el texto es idéntico al de la concatenación de siempre. No es seguro entre hilos: cada
@@ -35,7 +35,7 @@ namespace Retaguardia.Core.Text
             }
         }
 
-        /// <summary>Lo compuesto desde <see cref="Begin"/>, sin copiarlo (0.0.95). Deja de valer al seguir componiendo.</summary>
+        /// <summary>Lo compuesto desde <see cref="Begin"/>, sin copiarlo (0.0.96). Deja de valer al seguir componiendo.</summary>
         public ReadOnlySpan<char> AsSpan() => new ReadOnlySpan<char>(_chars, 0, _length);
 
         /// <summary>Empieza un texto nuevo sobre el mismo búfer.</summary>
@@ -54,7 +54,7 @@ namespace Retaguardia.Core.Text
             return this;
         }
 
-        /// <summary>Un tramo de texto, como <c>Add(new string(text))</c> sin crear la cadena (0.0.95).</summary>
+        /// <summary>Un tramo de texto, como <c>Add(new string(text))</c> sin crear la cadena (0.0.96).</summary>
         public TextComposer Add(ReadOnlySpan<char> text)
         {
             if (text.IsEmpty) return this;
@@ -64,8 +64,8 @@ namespace Retaguardia.Core.Text
             return this;
         }
 
-        /// <summary>Deja lo compuesto en sus primeros <paramref name="length"/> caracteres (0.0.95).</summary>
-        /// <summary>Añade lo compuesto en <paramref name="other"/>, que debe ser otro búfer (0.0.95).</summary>
+        /// <summary>Deja lo compuesto en sus primeros <paramref name="length"/> caracteres (0.0.96).</summary>
+        /// <summary>Añade lo compuesto en <paramref name="other"/>, que debe ser otro búfer (0.0.96).</summary>
         public TextComposer Add(TextComposer other)
         {
             if (ReferenceEquals(other, this)) throw new ArgumentException("Un búfer no se añade a sí mismo.", nameof(other));
@@ -95,7 +95,7 @@ namespace Retaguardia.Core.Text
             return this;
         }
 
-        /// <summary>Entero como <c>value.ToString(format)</c>, p. ej. <c>"00"</c> (0.0.95).</summary>
+        /// <summary>Entero como <c>value.ToString(format)</c>, p. ej. <c>"00"</c> (0.0.96).</summary>
         public TextComposer Add(int value, string format)
         {
             int written;
@@ -104,7 +104,7 @@ namespace Retaguardia.Core.Text
             return this;
         }
 
-        /// <summary>Entero largo como en la concatenación (<c>"…" + n</c>), es decir, <c>n.ToString()</c> (0.0.95).</summary>
+        /// <summary>Entero largo como en la concatenación (<c>"…" + n</c>), es decir, <c>n.ToString()</c> (0.0.96).</summary>
         public TextComposer Add(long value)
         {
             int written;
@@ -113,7 +113,7 @@ namespace Retaguardia.Core.Text
             return this;
         }
 
-        /// <summary>Entero largo como <c>value.ToString(format, CultureInfo.InvariantCulture)</c>, p. ej. <c>"00"</c> o <c>"#,0"</c> (0.0.95).</summary>
+        /// <summary>Entero largo como <c>value.ToString(format, CultureInfo.InvariantCulture)</c>, p. ej. <c>"00"</c> o <c>"#,0"</c> (0.0.96).</summary>
         public TextComposer Add(long value, string format)
         {
             int written;
@@ -122,7 +122,7 @@ namespace Retaguardia.Core.Text
             return this;
         }
 
-        /// <summary>El texto en mayúsculas, como <c>text.ToUpperInvariant()</c>, sin crear la cadena (0.0.95).</summary>
+        /// <summary>El texto en mayúsculas, como <c>text.ToUpperInvariant()</c>, sin crear la cadena (0.0.96).</summary>
         public TextComposer AddUpperInvariant(string text)
         {
             if (string.IsNullOrEmpty(text)) return this;
@@ -142,7 +142,7 @@ namespace Retaguardia.Core.Text
 
         /// <summary>
         /// Pone en mayúsculas lo compuesto desde la posición <paramref name="start"/>, como <c>ToUpperInvariant</c> sobre
-        /// ese tramo (0.0.95).
+        /// ese tramo (0.0.96).
         /// </summary>
         public TextComposer UpperInvariant(int start)
         {
@@ -159,7 +159,7 @@ namespace Retaguardia.Core.Text
 
         /// <summary>
         /// Cambia <paramref name="from"/> por <paramref name="to"/> en lo compuesto desde la posición <paramref name="start"/>,
-        /// como <c>Replace</c> sobre ese tramo (0.0.95).
+        /// como <c>Replace</c> sobre ese tramo (0.0.96).
         /// </summary>
         public TextComposer Replace(int start, char from, char to)
         {
@@ -174,7 +174,7 @@ namespace Retaguardia.Core.Text
 
         /// <summary>
         /// Posición de la primera aparición, en el tramo que va de <paramref name="start"/> a <paramref name="end"/>, de lo compuesto
-        /// desde <paramref name="from"/> hasta el final, o -1: como <c>IndexOf</c> ordinal de lo último sobre lo anterior (0.0.95).
+        /// desde <paramref name="from"/> hasta el final, o -1: como <c>IndexOf</c> ordinal de lo último sobre lo anterior (0.0.96).
         /// </summary>
         public int IndexOf(int start, int end, int from)
         {
@@ -197,7 +197,7 @@ namespace Retaguardia.Core.Text
 
         /// <summary>
         /// El entero que escribe <c>value.ToString("0", CultureInfo.InvariantCulture)</c>, leído de vuelta sin crear la
-        /// cadena (0.0.95). Si dos valores dan lo mismo, escriben lo mismo: un panel puede anotar esto en lugar del valor.
+        /// cadena (0.0.96). Si dos valores dan lo mismo, escriben lo mismo: un panel puede anotar esto en lugar del valor.
         /// Si lo escrito no es un entero de hasta 15 cifras (valores enormes, infinitos o NaN), devuelve el valor mismo.
         /// </summary>
         public static double PrintedWhole(double value)
@@ -219,7 +219,7 @@ namespace Retaguardia.Core.Text
 
         /// <summary>
         /// La cifra que escribe <c>value.ToString(format, CultureInfo.InvariantCulture)</c>, leída de vuelta sin crear la
-        /// cadena (0.0.95): lo que debe anotar una firma para cambiar cuando cambia lo escrito. Hace falta porque los formatos
+        /// cadena (0.0.96): lo que debe anotar una firma para cambiar cuando cambia lo escrito. Hace falta porque los formatos
         /// no redondean igual: los estándar ("F0", "F1") van al par en los puntos medios, como <see cref="Math.Round(double)"/>,
         /// pero los personalizados ("0", "0.0", "#,0") se alejan de cero y antes redondean a 15 cifras. Una firma con
         /// Math.Round y un texto con "0.0" se desfasan en 0,25 (firma 2, texto 0.3) o en 244,5 (firma 244, texto 245).
@@ -248,7 +248,7 @@ namespace Retaguardia.Core.Text
     }
 
     /// <summary>
-    /// Líneas de un diario que crece por la cabeza y se recorta por la cola (0.0.95). La línea de una entrada se compone una
+    /// Líneas de un diario que crece por la cabeza y se recorta por la cola (0.0.96). La línea de una entrada se compone una
     /// vez, a partir de su minuto y de su texto, y se conserva mientras la entrada siga en el diario, aunque entren otras por
     /// delante y la desplacen: al recomponer solo se componen, y asignan, las líneas de las entradas nuevas. La entrada se
     /// reconoce por su minuto y por la cadena de su texto (la misma referencia), de modo que la línea conservada es la que se

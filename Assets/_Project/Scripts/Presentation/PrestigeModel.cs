@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using Retaguardia.Core;
 using Retaguardia.Core.Text;
+using Retaguardia.Data.Definitions;
 using Retaguardia.Progression.Prestige;
+using Retaguardia.Progression.Scenario;
 
 namespace Retaguardia.Presentation
 {
@@ -100,6 +102,15 @@ namespace Retaguardia.Presentation
         /// <summary>Resultado de la última confirmación no ejecutada (lo fija la capa de UI).</summary>
         public string Feedback { get; set; } = string.Empty;
 
+        /// <summary>Escenario de la campaña siguiente (0.0.95): lo fija la capa de UI; vacío conserva el de la campaña en curso.</summary>
+        public string NextScenarioId { get; set; } = string.Empty;
+
+        /// <summary>"CAMPAÑA 2: ESCENARIO CRISIS TOTAL (CRT, GRADO 3), CAMBIADO POR EL MANDO"; vacío sin escenarios.</summary>
+        public string NextScenarioText { get; private set; } = string.Empty;
+
+        /// <summary>La campaña siguiente se abrirá con otro escenario que la campaña en curso.</summary>
+        public bool NextScenarioChanged { get; private set; }
+
         public void Refresh(GameManager game)
         {
             PrestigeState s;
@@ -117,6 +128,20 @@ namespace Retaguardia.Presentation
             Compositions++;
             TextComposer t = _text;
             long now = game.CurrentTime.TotalSeconds / 60;
+            ScenarioState scenario;
+            if (game.Context.Services.TryGet(out scenario) && scenario.Configured && scenario.Current != null)
+            {
+                ScenarioDefinition upcoming = scenario.Catalog.Find(NextScenarioId) ?? scenario.Current;
+                NextScenarioChanged = upcoming != scenario.Current;
+                NextScenarioText = t.Begin().Add("CAMPAÑA ").Add(s.Campaign + 1).Add(": ESCENARIO ").Add(upcoming.Name).Add(" (").Add(upcoming.Abbreviation)
+                    .Add(", GRADO ").Add(upcoming.Grade).Add(')').Add(NextScenarioChanged ? ", CAMBIADO POR EL MANDO" : ", EL DE LA CAMPAÑA EN CURSO").Text(NextScenarioText);
+            }
+            else
+            {
+                NextScenarioChanged = false;
+                NextScenarioText = string.Empty;
+            }
+
             int earned = s.Earned;
             double valuation = s.Valuation;
             int days = s.Days;
@@ -241,7 +266,7 @@ namespace Retaguardia.Presentation
                 PrestigeRecord r = s.Records[i];
                 ServiceRecordRow row = _records[i];
                 row.Title = t.Begin().Add("CAMPAÑA ").Add(r.Campaign).Text(row.Title);
-                row.Text = AddPrincipal(t.Begin().Add(r.Days).Add(" JORNADAS · ").Add(r.Earned).Add(" EXPEDIENTES · "), s, r).Text(row.Text);
+                row.Text = AddPrincipal(AddScenarioLabel(t.Begin(), s, r).Add(r.Days).Add(" JORNADAS · ").Add(r.Earned).Add(" EXPEDIENTES · "), s, r).Text(row.Text);
                 row.Best = r.Earned == s.Best && s.Best > 0;
             }
 
@@ -257,7 +282,7 @@ namespace Retaguardia.Presentation
             Trim(_journal, journal);
         }
 
-        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.95): la cadena que dice lo mismo ya no cambia.</summary>
+        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.96): la cadena que dice lo mismo ya no cambia.</summary>
         public int Compositions { get; private set; }
 
         private static void Trim<T>(List<T> list, int n)
@@ -266,7 +291,7 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>
-        /// Puerta de refresco (0.0.95). El estado del repliegue no lleva revisión: entran los contadores de los
+        /// Puerta de refresco (0.0.96). El estado del repliegue no lleva revisión: entran los contadores de los
         /// méritos y las jornadas, los expedientes en archivo, el cuadro, los datos de la solicitud y la hoja, el máximo
         /// de la campaña con su punto culminante, y los ingresos pendientes de otros servicios.
         /// </summary>
@@ -291,7 +316,19 @@ namespace Retaguardia.Presentation
             _gate.Add(s.PeakAt);
             _gate.Add(s.CulminatedAt);
             _gate.Add(s.Dividend(game.Context.Services.All));
+            // 0.0.95 de la base: el escenario de la campaña en curso y el que elige el mando para la siguiente.
+            ScenarioState scenario;
+            _gate.Add(game.Context.Services.TryGet(out scenario) ? scenario.Revision : -1);
+            _gate.Add(NextScenarioId);
             return !_gate.End();
+        }
+
+        /// <summary>"DESGASTE SEVERO · " para las campañas cerradas con escenario (0.0.95); nada en las anteriores.</summary>
+        private static TextComposer AddScenarioLabel(TextComposer t, PrestigeState s, PrestigeRecord r)
+        {
+            if (string.IsNullOrEmpty(r.Scenario) || s.Catalog == null) return t;
+            ScenarioDefinition d = s.Catalog.Scenarios.Find(r.Scenario);
+            return d != null ? t.Add(d.Name).Add(" · ") : t;
         }
 
         private void Clear()

@@ -11,6 +11,9 @@ namespace Retaguardia.UI
         public Action Request;
         public Action Confirm;
         public Action Withdraw;
+
+        /// <summary>Abre la elección del escenario de la campaña siguiente (0.0.95).</summary>
+        public Action ChooseScenario;
     }
 
     /// <summary>
@@ -40,6 +43,8 @@ namespace Retaguardia.UI
         private readonly Button _confirm;
         private readonly Button _withdraw;
         private readonly Label _service;
+        private readonly Label _nextScenario;
+        private readonly Button _chooseScenario;
         private readonly VisualElement _recordHost;
         private readonly List<Label> _records = new List<Label>();
         private readonly Label _noRecords;
@@ -84,6 +89,14 @@ namespace Retaguardia.UI
             main.Add(Ui.Panel("ORDEN DE REPLIEGUE", out body, "front__panel", "prestige__panel"));
             _request = Ui.Text(string.Empty, "front__line");
             body.Add(_request);
+            VisualElement scenario = Ui.Box("front__postures");
+            _nextScenario = Ui.Text(string.Empty, "front__line", "cc-wrap");
+            hints.Attach(_nextScenario, () => "ESCENARIO CON QUE SE ABRIRÁ LA CAMPAÑA SIGUIENTE. POR DEFECTO, EL DE LA CAMPAÑA EN CURSO; SE CAMBIA ANTES DE CONFIRMAR EL REPLIEGUE.");
+            scenario.Add(_nextScenario);
+            _chooseScenario = Ui.Command("ESCENARIO SIGUIENTE", () => actions.ChooseScenario?.Invoke(), "front__button");
+            hints.Attach(_chooseScenario, () => "ABRE LA ORDEN DE OPERACIONES DE CADA ESCENARIO Y FIJA EL DE LA CAMPAÑA SIGUIENTE. EL LEGADO DEL REPLIEGUE NO CAMBIA.");
+            scenario.Add(_chooseScenario);
+            body.Add(scenario);
             VisualElement buttons = Ui.Box("front__postures");
             _requestButton = Ui.Command("SOLICITAR REPLIEGUE", () => actions.Request?.Invoke(), "front__button", "front__button--warning");
             hints.Attach(_requestButton, () => "PRIMER PASO: CURSA LA SOLICITUD AL ALTO MANDO Y ABRE UN PLAZO DE CONFIRMACIÓN. LA CAMPAÑA SIGUE MIENTRAS TANTO.");
@@ -143,6 +156,9 @@ namespace Retaguardia.UI
             _confirm.SetEnabled(m.CanConfirm);
             _confirm.style.display = m.Requested ? DisplayStyle.Flex : DisplayStyle.None;
             _withdraw.style.display = m.CanWithdraw ? DisplayStyle.Flex : DisplayStyle.None;
+            Ui.SetText(_nextScenario, m.NextScenarioText);
+            Ui.Toggle(_nextScenario, "front__sts--amber", m.NextScenarioChanged);
+            _nextScenario.parent.style.display = m.NextScenarioText.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             Ui.SetText(_feedback, m.Feedback);
             _feedback.style.display = string.IsNullOrEmpty(m.Feedback) ? DisplayStyle.None : DisplayStyle.Flex;
 

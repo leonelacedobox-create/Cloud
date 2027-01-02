@@ -131,7 +131,7 @@ namespace Retaguardia.Presentation
 
         public IReadOnlyList<string> Changes => _changes;
 
-        /// <summary>Forma del panel para la vista; se guarda hasta que el panel recompone (0.0.95), y la misma cadena mientras dice lo mismo.</summary>
+        /// <summary>Forma del panel para la vista; se guarda hasta que el panel recompone (0.0.96), y la misma cadena mientras dice lo mismo.</summary>
         public string Shape()
         {
             if (!_shapeStale && _shapeText != null) return _shapeText;
@@ -141,7 +141,7 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>
-        /// Puerta de refresco (0.0.95): la moral cambia en el minuto o por una orden; entre minutos, las raciones de
+        /// Puerta de refresco (0.0.96): la moral cambia en el minuto o por una orden; entre minutos, las raciones de
         /// Base Central. Entran las revisiones de lo que lee: retaguardia, perímetro, guarnición, fatiga, puestos
         /// avanzados y el depósito de cada sector (el abastecimiento de las escuadras).
         /// </summary>
@@ -186,7 +186,7 @@ namespace Retaguardia.Presentation
             if (Unchanged(game, s)) return;
             using RefreshGate.Reading reads = _gate.Record();
 
-            // Al recomponer (0.0.95), las filas se reutilizan y cada texto se compone y se conserva si dice lo mismo.
+            // Al recomponer (0.0.96), las filas se reutilizan y cada texto se compone y se conserva si dice lo mismo.
             _shapeStale = true;
             Visible = true;
             long now = Math.Max(0, s.Now);

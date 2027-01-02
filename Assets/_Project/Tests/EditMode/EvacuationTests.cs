@@ -464,6 +464,46 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void TheDepotLedgerBalancesWhatWasEvacuatedAndWhatWasLostWithTheFall()
+        {
+            Create(Early);
+            Link();
+            Outpost outpost = _outposts.Of(Sector(Ce).Sector);
+            Order(Ce, "evp.full");
+            Until(() => outpost.Lines.Sum(l => l.Evacuated) > 0, 60, "La saca del depósito empieza.");
+            Overwhelm(Ce);
+            Until(() => outpost.Fallen, 2, "El sector cae con la evacuación en curso.");
+            Assert.Greater(outpost.Lines.Sum(l => l.Lost), 0, "Lo que quedaba en el depósito se pierde con el puesto.");
+            foreach (OutpostUpkeepLine line in outpost.Lines)
+            {
+                Assert.AreEqual(outpost.Stock.LifetimeOut(line.Item), line.Consumed + line.Lost + line.Evacuated, 1e-6,
+                    "Lo que sale del depósito es lo consumido, lo evacuado y lo perdido (" + line.Item.Index + ").");
+                Assert.AreEqual(0, outpost.Stock.Get(line.Item), 1e-9);
+            }
+
+            Assert.AreEqual(_outposts.LostUnits, _outposts.Outposts.Sum(o => o.Lines.Sum(l => l.Lost)), 1e-6, "Sin más depósito que el de sus líneas.");
+            var saves = new SaveGameService(new MemorySaveStorage(), new SaveOptions { ApplyOfflineProgress = false });
+            Assert.IsTrue(saves.Save(_game, SaveReason.Manual));
+            LoadOutcome load = saves.Load(cfg => GameComposition.CreateGame(cfg, null, Early), TestGames.Config());
+            Assert.AreEqual(LoadStatus.Loaded, load.Status, load.Error);
+            try
+            {
+                Outpost copy = load.Game.Context.Services.Get<OutpostState>().Of(Sector(Ce).Sector);
+                for (int i = 0; i < outpost.Lines.Count; i++)
+                {
+                    Assert.AreEqual(outpost.Lines[i].Lost, copy.Lines[i].Lost, 1e-9);
+                    Assert.AreEqual(outpost.Lines[i].Evacuated, copy.Lines[i].Evacuated, 1e-9);
+                }
+
+                Assert.AreEqual(_game.ComputeStateHash(), load.Game.ComputeStateHash());
+            }
+            finally
+            {
+                load.Game.Dispose();
+            }
+        }
+
+        [Test]
         public void SuspendingStopsTheEchelonsButWhatIsOnTheRoadArrives()
         {
             Create(Early);

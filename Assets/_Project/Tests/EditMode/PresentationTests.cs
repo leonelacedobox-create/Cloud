@@ -329,7 +329,7 @@ namespace Retaguardia.Tests
         [Test]
         public void TheCommandPanelWritesAsBeforeAndKeepsWhatItSays()
         {
-            // 0.0.95: el panel MANDO compone sus textos y conserva la cadena que dice lo mismo. Minuto a minuto, y también
+            // 0.0.96: el panel MANDO compone sus textos y conserva la cadena que dice lo mismo. Minuto a minuto, y también
             // dentro del minuto, dice lo mismo que la concatenación de siempre y que un panel recién creado, mientras se
             // conceden autorizaciones, las existencias rondan el coste de cada obra, se compran obras y una llega al máximo.
             var upgrades = _game.Context.Services.Get<UpgradeState>();
@@ -353,7 +353,7 @@ namespace Retaguardia.Tests
                 fresh.Refresh(_game);
                 Dictionary<string, string> now = PanelTexts.Of(panel);
                 PanelTexts.AreEqual(PanelTexts.Of(fresh), now, what);
-                // Cada obra conserva su fila (0.0.95): lo que decía cada obra se compara con lo que dice ella, no con lo que
+                // Cada obra conserva su fila (0.0.96): lo que decía cada obra se compara con lo que dice ella, no con lo que
                 // dice la que ahora ocupa su posición.
                 now = ByWork(now, panel);
                 PanelTexts.Kept(before, now, what, ref kept, ref changed);
@@ -429,7 +429,7 @@ namespace Retaguardia.Tests
         [Test]
         public void TheCommandPanelKeepsTheRowOfEachWorkWhenAnotherIsOfferedBeforeIt()
         {
-            // 0.0.95: cada obra conserva su fila. Al concederse una autorización que ofrece obras delante de otras, las que
+            // 0.0.96: cada obra conserva su fila. Al concederse una autorización que ofrece obras delante de otras, las que
             // ya se ofrecían no pasan a la fila de otra obra: conservan su fila y sus textos, y el panel dice lo mismo que
             // uno recién creado.
             var unlocks = _game.Context.Services.Get<UnlockState>();
@@ -1116,7 +1116,7 @@ namespace Retaguardia.Tests
             Assert.AreSame(stock, stores.SummaryText);
 
             // La notación de los almacenes es una elección de la vista. Lo que se escribe igual en las dos sigue siendo la
-            // misma cadena (0.0.95); 1500 se escribe distinto.
+            // misma cadena (0.0.96); 1500 se escribe distinto.
             ItemId big = _eco.Catalog.DisplayOrder.First(id => _eco.Base.Capacity(id) >= 2000 && _eco.Base.Capacity(id) < 1e12);
             _eco.Base.SetAmount(big, 1500);
             stores.Refresh(_game);
@@ -1167,7 +1167,7 @@ namespace Retaguardia.Tests
             var freshStores = new WarehouseModel { Notation = stores.Notation };
             freshStores.Refresh(_game);
             PanelTexts.AreEqual(PanelTexts.Of(freshStores), PanelTexts.Of(stores), "Almacenes tras el ciclo");
-            Assert.AreSame(stock, stores.SummaryText, "El resumen dice lo mismo tras el ciclo: la misma cadena (0.0.95).");
+            Assert.AreSame(stock, stores.SummaryText, "El resumen dice lo mismo tras el ciclo: la misma cadena (0.0.96).");
         }
 
         [Test]

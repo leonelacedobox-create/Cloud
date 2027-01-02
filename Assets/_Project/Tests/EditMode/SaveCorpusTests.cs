@@ -507,7 +507,7 @@ namespace Retaguardia.Tests
         [Test]
         public void ArchiveTabRereadsTheCampaignLegacyEachMinuteWithoutAllocating()
         {
-            // 0.0.95: el renglón LEGADO DE CAMPAÑA se relee una vez por minuto de campaña compuesto en el búfer del panel.
+            // 0.0.96: el renglón LEGADO DE CAMPAÑA se relee una vez por minuto de campaña compuesto en el búfer del panel.
             // Dice lo mismo que LegacyLine, con el legado íntegro o con daños, y conserva su cadena mientras no cambia. Lo
             // que asigna se mide contra otro panel sin carga en el mismo cuadro: las filas del ciclo y de la hora cambian
             // cada minuto en los dos por igual.

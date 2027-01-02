@@ -41,7 +41,16 @@
       "kind": "Section",
       "name": "MANDO Y DOCTRINA",
       "order": 60,
-      "description": "Mejoras, autorizaciones, investigación, repliegue, doctrina, órdenes, contratos y Estado Mayor."
+      "description": "Escenario, mejoras, autorizaciones, investigación, repliegue, doctrina, órdenes, contratos y Estado Mayor."
+    },
+    {
+      "id": "per.prog.scenario",
+      "kind": "Record",
+      "key": "prog.scenario",
+      "section": "per.sec.command",
+      "name": "ESCENARIO DE CAMPAÑA",
+      "since": "0.0.95",
+      "order": 5
     },
     {
       "id": "per.prog.upgrades",

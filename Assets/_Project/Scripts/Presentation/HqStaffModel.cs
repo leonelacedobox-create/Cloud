@@ -61,7 +61,7 @@ namespace Retaguardia.Presentation
 
         public bool Visible { get; private set; }
 
-        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.95): la cadena que dice lo mismo ya no lo delata.</summary>
+        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.96): la cadena que dice lo mismo ya no lo delata.</summary>
         public int Compositions { get; private set; }
 
         /// <summary>"JEFATURA DE ESTADO MAYOR · DELEGADAS EST, DOC · 1 PROPUESTA ABIERTA".</summary>
@@ -123,7 +123,7 @@ namespace Retaguardia.Presentation
             _minute = now;
             Compositions++;
 
-            // Cada texto se compone en el búfer y conserva su cadena si dice lo mismo, y las filas se reutilizan (0.0.95).
+            // Cada texto se compone en el búfer y conserva su cadena si dice lo mismo, y las filas se reutilizan (0.0.96).
             TextComposer t = _text;
             int open = s.OpenCount;
             DeclineHours = s.Office.DeclineHours;

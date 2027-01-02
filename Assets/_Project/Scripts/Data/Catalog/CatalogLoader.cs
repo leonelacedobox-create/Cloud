@@ -166,6 +166,9 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Plan de apertura del Alto Mando y hitos de apertura (0.0.86).</summary>
         public const string Opening = "opening";
 
+        /// <summary>Escenarios de campaña y dificultad (0.0.95).</summary>
+        public const string Scenarios = "scenarios";
+
         /// <summary>Parte de ausencia (0.0.92): secciones, renglones y reglas de alto del cómputo fuera de línea.</summary>
         public const string Absence = "absence";
 
@@ -174,7 +177,7 @@ namespace Retaguardia.Data.Catalog
 
         public const string Style = "style";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends, Glossary, Instruction, Notices, Palette, Records, Weather, Display, Inspection, Opening, Absence, Persistence, Style };
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends, Glossary, Instruction, Notices, Palette, Records, Weather, Display, Inspection, Opening, Absence, Persistence, Style, Scenarios };
     }
 
     /// <summary>
@@ -429,6 +432,11 @@ namespace Retaguardia.Data.Catalog
             AbsenceValidator.Validate(reader, absence, itemCatalog, sectors, calibers, settings);
             reader.ThrowIfErrors();
 
+            var scenarios = reader.ParseAll(CatalogDocuments.Scenarios, true, o => ParseScenario(reader, o));
+            scenarios.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            ScenarioValidator.Validate(reader, scenarios);
+            reader.ThrowIfErrors();
+
             var persistence = reader.ParseAll(CatalogDocuments.Persistence, true, o => ParsePersistence(o));
             persistence.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind)
                 : a.Kind == PersistenceKind.Record && a.Section != b.Section ? string.CompareOrdinal(a.Section, b.Section)
@@ -543,7 +551,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<OpeningDefinition>(opening, "Plan de apertura"),
                 new DefinitionTable<AbsenceDefinition>(absence, "Parte de ausencia"),
                 new DefinitionTable<PersistenceDefinition>(persistence, "Registro de partida"),
-                new StyleCatalog(style, abbreviations));
+                new StyleCatalog(style, abbreviations),
+                new DefinitionTable<ScenarioDefinition>(scenarios, "Escenario de campaña"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -1254,6 +1263,37 @@ namespace Retaguardia.Data.Catalog
                     break;
             }
 
+            return d;
+        }
+
+        private static ScenarioDefinition ParseScenario(CatalogReader r, JsonObject o)
+        {
+            ScenarioKind kind = o.GetEnum<ScenarioKind>("kind");
+            var d = new ScenarioDefinition
+            {
+                Id = CatalogReader.Id(o, kind == ScenarioKind.Rule ? "sce.rule." : "sce."),
+                Kind = kind,
+                Name = CatalogReader.Label(o, "name"),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty).Trim(),
+            };
+            if (kind == ScenarioKind.Rule)
+            {
+                d.Stat = o.GetString("stat", string.Empty).Trim();
+                d.Harder = o.GetEnum<ScenarioHarder>("harder");
+                d.Paragraph = o.GetEnum<ScenarioParagraph>("paragraph");
+                d.Unit = o.GetString("unit", string.Empty).Trim();
+                return d;
+            }
+
+            d.Abbreviation = CatalogReader.Label(o, "abbr");
+            d.Grade = CatalogReader.Integer(o, "grade", -100, 100);
+            d.Default = o.GetBool("default", false);
+            d.Stock = CatalogReader.Number(o, "stock", 0, 10, 1);
+            d.Effects = o.Has("effects") ? CatalogReader.Modifiers(o, "effects") : new StatModifier[0];
+            d.Legend = o.GetString("legend", string.Empty).Trim();
+            d.Situation = o.GetString("situation", string.Empty).Trim();
+            d.Mission = o.GetString("mission", string.Empty).Trim();
             return d;
         }
 

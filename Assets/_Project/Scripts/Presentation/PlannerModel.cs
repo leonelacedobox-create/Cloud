@@ -79,13 +79,13 @@ namespace Retaguardia.Presentation
         private readonly List<ChainRow> _chains = new List<ChainRow>();
         private readonly RefreshGate _gate = new RefreshGate();
 
-        // 0.0.95: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa.
+        // 0.0.96: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa.
         private readonly TextComposer _text = new TextComposer();
 
-        // 0.0.95: el plan se recalcula en los mismos búferes; Plan es siempre el mismo objeto y PlanRevision cuenta los cálculos.
+        // 0.0.96: el plan se recalcula en los mismos búferes; Plan es siempre el mismo objeto y PlanRevision cuenta los cálculos.
         private readonly PlanBuffers _buffers = new PlanBuffers();
 
-        // 0.0.95: lo proyectado de los artículos del plan en vigor, tal como estaba al calcularlo, y cuántas veces se movió.
+        // 0.0.96: lo proyectado de los artículos del plan en vigor, tal como estaba al calcularlo, y cuántas veces se movió.
         private ItemId[] _planItems = new ItemId[16];
         private long[] _planProjected = new long[16];
         private int _planCount;
@@ -120,7 +120,7 @@ namespace Retaguardia.Presentation
         /// <summary>Último plan calculado (para pruebas e inspección).</summary>
         public ProductionPlan Plan { get; private set; }
 
-        /// <summary>Planes calculados desde que se creó el panel (0.0.95): el plan se reescribe en el mismo objeto.</summary>
+        /// <summary>Planes calculados desde que se creó el panel (0.0.96): el plan se reescribe en el mismo objeto.</summary>
         public int PlanRevision { get; private set; }
 
         public void Select(string itemKey)
@@ -146,7 +146,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.95). El plan solo lee, de los artículos que pide, lo proyectado (existencias, ciclos
+            // Puerta de refresco (0.0.96). El plan solo lee, de los artículos que pide, lo proyectado (existencias, ciclos
             // en cola y turnos del libro); de las recetas, si un puesto autorizado las hace y sus factores. Los productos
             // dependen de las autorizaciones y de los modificadores, y las cadenas, del libro. Nada de eso avanza con cada
             // ciclo: la firma lleva si se movió lo proyectado de los artículos del plan en vigor (los mismos artículos con

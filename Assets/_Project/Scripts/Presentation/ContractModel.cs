@@ -92,7 +92,7 @@ namespace Retaguardia.Presentation
 
         public bool Visible { get; private set; }
 
-        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.95): la cadena que dice lo mismo ya no lo delata.</summary>
+        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.96): la cadena que dice lo mismo ya no lo delata.</summary>
         public int Compositions { get; private set; }
 
         public string CreditText { get; private set; } = string.Empty;
@@ -143,7 +143,7 @@ namespace Retaguardia.Presentation
             Visible = game != null && game.Context.Services.TryGet(out s) && s.Configured && s.Started;
             if (Visible)
             {
-                // Puerta de refresco (0.0.95): la oficina y Base Central, de donde salen las entregas.
+                // Puerta de refresco (0.0.96): la oficina y Base Central, de donde salen las entregas.
                 _gate.Begin(game);
                 _gate.Add(s.Revision);
                 _gate.Add(s.Now);
@@ -168,7 +168,7 @@ namespace Retaguardia.Presentation
             using RefreshGate.Reading reads = _gate.Record();
             Compositions++;
 
-            // Cada texto se compone en el búfer y conserva su cadena si dice lo mismo, y las filas se reutilizan (0.0.95).
+            // Cada texto se compone en el búfer y conserva su cadena si dice lo mismo, y las filas se reutilizan (0.0.96).
             TextComposer t = _text;
             long now = Math.Max(0, s.Now);
             double factor = s.RewardFactor;
@@ -312,7 +312,7 @@ namespace Retaguardia.Presentation
             return h > 0 ? h + " H " + m.ToString("00", CultureInfo.InvariantCulture) + " MIN" : m + " MIN";
         }
 
-        /// <summary>El mismo texto que <see cref="Span"/>, compuesto en <paramref name="into"/> (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="Span"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
         public static TextComposer AddSpan(TextComposer into, long minutes)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));

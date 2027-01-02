@@ -430,7 +430,7 @@ namespace Retaguardia.Tests
         [Test]
         public void ReadyEscortsInAReusedListAreTheSameAndInTheSameOrder()
         {
-            // 0.0.95: el panel lee las escoltas listas en una lista que reutiliza. Con ESC-01 de vuelta de un combate con menos
+            // 0.0.96: el panel lee las escoltas listas en una lista que reutiliza. Con ESC-01 de vuelta de un combate con menos
             // munición que ESC-02, el orden ya no es el de los números.
             Form();
             Factor(StatKeys.LogisticsBreakdown, 0);

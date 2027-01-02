@@ -813,9 +813,9 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("ÓRDENES PERMANENTES: 0/12 · 0 ACTIVAS", model.OrdersStatusText);
         }
 
-        // ---------------------------------------------------------------- Textos compuestos (0.0.95)
+        // ---------------------------------------------------------------- Textos compuestos (0.0.96)
 
-        /// <summary>Lo que el panel decía con sus concatenaciones de siempre (antes de la 0.0.95), comprobado texto a texto.</summary>
+        /// <summary>Lo que el panel decía con sus concatenaciones de siempre (antes de la 0.0.96), comprobado texto a texto.</summary>
         private int OldAndNow(RouteOrderModel m, string where)
         {
             SimulationContext context = _game.Context;

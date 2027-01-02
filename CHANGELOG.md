@@ -1,11 +1,11 @@
 # Registro de cambios
 
-## 0.0.96: Tema Core
+## 0.0.97: Tema Core
 
 El Puesto de Mando cambia de aspecto. Pasa del panel de radio oliva y ámbar a un tablero azul
 marino oscuro, con tarjetas redondeadas de borde fino, acento cian y una orden principal en lima,
 como en la referencia de diseño. No cambia nada de lo que muestra ni de la simulación: las huellas
-de la suite sin cabeza son las de la 0.0.95.
+de la suite sin cabeza son las de la 0.0.96.
 
 - **Paleta** (`CommandCenter.uss`, variables de `.cc-root`): fondo, paneles, líneas y texto en
   azules fríos. El ámbar que hacía de acento (títulos, botones elegidos, barras de progreso,
@@ -46,10 +46,10 @@ hoja real a CSS y pinta la barra superior, las pestañas, un panel de líneas, a
 consola de radio. Al abrir el proyecto conviene mirar la consola por si Unity avisa de alguna
 propiedad.
 
-## 0.0.95: Simulación y paneles sin asignaciones de rutina
+## 0.0.96: Simulación y paneles sin asignaciones de rutina
 
-Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 604
-partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.94,
+Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 623
+partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.95,
 y la salida solo cambia en los tiempos y bytes medidos. Los paneles del puesto de mando muestran lo
 mismo que antes, pero ya no recomponen lo que no ha cambiado.
 
@@ -57,8 +57,8 @@ Se midió cada subsistema en toda la suite: cuánta memoria asigna, en qué part
 qué tamaños y si en ese ciclo publicó algún parte. Lo que asigna sin publicar nada es el primer
 sospechoso. Así se separa el trabajo de rutina que asigna sin necesidad de los hechos reales (partes,
 despachos, cambios de estado). Se corrigió el trabajo de rutina. Las cifras en MB de cada punto se
-midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.94; la tabla de
-memoria por ciclo de más abajo compara ya con la 0.0.94.
+midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.95; la tabla de
+memoria por ciclo de más abajo compara ya con la 0.0.95.
 
 - **Mesa de movimientos** (`log.orders`): una orden en espera o con el despacho rechazado ya no
   asigna memoria cada minuto ni en sus reintentos.
@@ -488,7 +488,7 @@ anterior, el panel conserva lo que ya mostraba.
   que no se redacta (también con los requisitos que faltan, unidos con `string.Join`) y su
   situación. Vaciaba y volvía a llenar las normas en vigor y el diario, y concatenaba la forma que
   leen las vistas. Además, cada recomposición creaba el cierre de la comparación que ordena las filas
-  aunque ya estuvieran hechas (como el de investigación en la 0.0.95). Ahora compone todo en un
+  aunque ya estuvieran hechas (como el de investigación en la 0.0.96). Ahora compone todo en un
   búfer, conserva la cadena que dice lo mismo, crea las ramas aparte y cuenta lo que recompone en
   `Compositions`. El título de un expediente, los requisitos que faltan y el motivo para no
   redactar tienen versiones compuestas (`DoctrineDocument.AddTitle`,
@@ -1198,28 +1198,28 @@ de la jefatura de operaciones. Con el desgaste son 19 de 60. Fuera de los sistem
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
 
-| Línea de coste | 0.0.94 | 0.0.95 |
+| Línea de coste | 0.0.95 | 0.0.96 |
 |---|---|---|
-| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 123,4 | 37,9 |
+| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 182,9 | 60,6 |
 | CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,7 | 28,2 |
 | CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 92,9 | 26,4 |
 | CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,4 | 27,4 |
 | CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 56,4 | 14,6 |
 | CON LA SECCIÓN TÉCNICA | 50,6 | 15,1 |
 | EN OFENSIVA GENERAL | 56,8 | 24,0 |
+| CON CONVOYES MIXTOS EN MARCHA | 62,6 | 31,9 |
 | CON MUNICIONAMIENTO | 53,5 | 22,9 |
-| CON CONVOYES MIXTOS EN MARCHA | 60,5 | 30,4 |
 | CON RIESGO EN RUTA | 50,4 | 20,6 |
 | CON LA SECCIÓN DE RECONOCIMIENTO | 51,5 | 22,1 |
 | CON EL ESTADO DE LOS SECTORES | 53,6 | 25,5 |
+| CON CONVOYES EN MARCHA | 45,7 | 18,4 |
 | CON MORAL Y RANCHO | 41,3 | 14,1 |
-| CON CONVOYES EN MARCHA | 44,6 | 17,5 |
 | CON ESCOLTAS | 46,4 | 19,8 |
-| CON EL CUADRO DE MANDO | 40,5 | 15,0 |
+| CON EL CUADRO DE MANDO | 39,8 | 14,5 |
 | CON DEPÓSITO AVANZADO | 48,8 | 23,9 |
 | CON SECTORES CAÍDOS Y RECAPTURAS | 45,7 | 22,6 |
+| CON EL ENLACE DEL ALTO MANDO | 42,7 | 19,7 |
 | CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,9 | 28,9 |
-| CON EL ENLACE DEL ALTO MANDO | 42,3 | 19,4 |
 | CON LA JUNTA DE RECOMPENSAS | 35,0 | 13,2 |
 | CON EL MONITOR | 35,6 | 14,6 |
 | SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 39,4 | 18,8 |
@@ -1234,12 +1234,12 @@ cambio de al menos 5 B:
 | CON EL GABINETE DEL MANDO | 30,6 | 16,4 |
 | CON FATIGA Y ROTACIÓN AUTOMÁTICA | 24,0 | 10,2 |
 | CON 11 LÍNEAS | 52,3 | 39,3 |
-| CON 18 LÍNEAS Y PROGRAMA DE RECICLAJE | 47,4 | 34,5 |
+| CON 18 LÍNEAS Y PROGRAMA DE RECICLAJE | 47,6 | 34,6 |
 | CON RED DE RUTAS | 18,8 | 6,0 |
 | CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,8 | 21,0 |
 | CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 26,6 | 14,9 |
 | CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 20,9 | 9,3 |
-| DE LA CAMPAÑA (JEFATURA) | 38,9 | 27,6 |
+| DE LA CAMPAÑA (JEFATURA) | 39,0 | 27,6 |
 | CON SECTORES SOSTENIDOS | 24,5 | 14,3 |
 | CON EL CENTRO DE OPERACIONES TÁCTICAS | 23,5 | 13,6 |
 | CON LÍNEAS | 35,6 | 25,9 |
@@ -1251,14 +1251,14 @@ cambio de al menos 5 B:
 | CON ALERTAS ABIERTAS | 17,6 | 11,6 |
 | CON 7 LÍNEAS | 21,6 | 16,0 |
 
-Otras 4 líneas bajan entre 2,1 y 3,5 B; ninguna sube.
+Otras 4 líneas bajan entre 2,1 y 3,4 B; ninguna sube.
 
-En el escenario de estrés de la 0.0.94 (diez horas de juego a x100, sin sondas), la simulación pasa
-de 59–264 B por ciclo según la hora a 35–102, y la consola entera, de 6,1–17,8 KB por cuadro a
-1,1–1,8; el refresco rápido (el reloj, la radio y las alertas) pasa de 1,0–7,6 KB a 0,3–0,6. El
-parte de rendimiento del juego pasa de 1.033 a 288 KB/s asignados, y el pico de un cuadro, de 302 a
-43 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
-guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.596 a 6.768 KB, sin
+En el escenario de estrés de la 0.0.95 (diez horas de juego a x100, sin sondas), la simulación pasa
+de 59–227 B por ciclo según la hora a 35–84, y la consola entera, de 6,7–18,3 KB por cuadro a
+1,0–1,6; el refresco rápido (el reloj, la radio y las alertas) pasa de 1,0–8,0 KB a 0,3–0,5. El
+parte de rendimiento del juego pasa de 1.188 a 269 KB/s asignados, y el pico de un cuadro, de 271 a
+49 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
+guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 5.899 a 6.530 KB, sin
 deriva (vigilancia estable).
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
@@ -1271,10 +1271,10 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   corre dentro del ciclo medido. Para buscar la línea de la refinería usaba una lambda sobre la
   receta, y C# creaba el cierre al entrar en el suscriptor, en cada entrega de cualquier línea
   (24 B). Ahora busca con un bucle (`LineWith`), que encuentra la misma línea. La línea de coste
-  del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.94 a 23,6. No
+  del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.95 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1456/1456, de ellas 236 nuevas:
+**Pruebas:** 1472/1472, de ellas 236 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -2216,7 +2216,91 @@ códigos que salen de las letras de su nombre. La línea de diagnóstico del tab
 caracteres con que empieza el búfer de un panel, que crece una vez: su prueba empieza con búfer de
 sobra. La base tampoco mueve las líneas de coste (como mucho 0,1 B) ni el escenario de estrés.
 
-Suite sin cabeza: 857/857 conformes.
+Con la 0.0.95 de la base (escenario y dificultad seleccionable): el panel del repliegue compone como
+aquí el escenario de la campaña siguiente y la etiqueta de escenario de cada expediente; la amenaza,
+la fase siguiente con el adelanto del escenario; y el plan de apertura, la leyenda del apoyo recortada
+por el escenario, con el mismo texto que la ayuda `Legend` de la base. Las puertas del repliegue y de
+la amenaza vigilan también el escenario y su adelanto. Las 16 pruebas nuevas de la base pasan sin
+cambios. La base sube la línea de la partida completa: de 123,4 a 182,9 B por ciclo en la base, y de
+37,9 a 60,6 con este trabajo; las demás líneas se mueven como mucho 2,1 B.
+
+Suite sin cabeza: 875/875 conformes.
+
+## 0.0.95: Escenario y dificultad seleccionable
+
+- **Escenarios de campaña** (`scenarios.json`, `Data.ScenarioCatalog`, `ScenarioValidator`):
+  - Tres escenarios de grado creciente:
+    - ESTÁNDAR (ESD, grado 1): la campaña de referencia, sin ajustes.
+    - DESGASTE SEVERO (DSV, grado 2): existencias iniciales al 70 %; la amenaza se adelanta una jornada.
+    - CRISIS TOTAL (CRT, grado 3): la mitad de las existencias y del apoyo del Alto Mando; la amenaza se adelanta dos jornadas.
+  - 13 reglas, repartidas en los párrafos EJECUCIÓN, LOGÍSTICA y MANDO de la orden de operaciones:
+    - presión enemiga, adelanto de las fases, apoyo de la reserva del Alto Mando y bajas;
+    - relevos, consumo de los puestos, riesgo en ruta y gasóleo de convoy;
+    - desgaste de flota y de maquinaria, averías de línea y rendimiento del salvamento;
+    - valoración de los méritos: +30 % en DSV y +45 % en CRT, como compensación del Alto Mando.
+  - El validador exige:
+    - un solo escenario de referencia, sin ajustes y con todas las existencias;
+    - grados y códigos únicos;
+    - existencias entre el 30 % y el 100 %;
+    - ajustes en el sentido que endurece su regla;
+    - la compensación en todo escenario más duro que el de referencia.
+- **Elección y orden de operaciones** (`ScenarioState`, `ScenarioSystem`, `SelectScenarioCommand`, `ScenarioService`):
+  - La consola abre cada campaña en pausa, con la capa de elección del escenario. El escenario solo se elige antes del primer ciclo.
+  - Al confirmar:
+    - se rehacen las existencias iniciales de la Base Central;
+    - rigen los ajustes desde el primer ciclo;
+    - el Alto Mando transmite una sola vez la ORDEN DE OPERACIONES: situación, misión y cada regla con su valor.
+  - Sin elección, el primer ciclo fija ESTÁNDAR. Después el escenario ya no cambia, y una segunda orden se deniega con su motivo.
+  - La amenaza adelanta sus fases y el plan de apertura escala su apoyo según el escenario.
+- **Repliegue y campaña nueva** (`RegroupService`, `CampaignService`):
+  - Al replegarse, el mando elige el escenario de la campaña siguiente. La hoja de servicios anota el de la campaña cerrada (DSV, CRT).
+  - La orden CAMPAÑA NUEVA abre una campaña con el escenario elegido, semilla nueva y sin legado. Antes deja un guardado de respaldo.
+  - La pestaña ARCHIVO consulta la orden de operaciones en vigor.
+- **Persistencia**:
+  - El escenario se guarda con la campaña y se restaura con sus ajustes, sin reescalar las existencias.
+  - Un archivo anterior a 0.0.95 sigue con ESTÁNDAR fijado y sin orden nueva.
+- **Reserva de repuestos de la dirección** (`DirectorateOperations.SpareParts`, contador `ind.dir.crews`):
+  - Con las órdenes delegadas, la dirección mantiene en Base Central los repuestos que piden:
+    - las revisiones en curso o vencidas;
+    - las líneas averiadas;
+    - como mínimo, la mayor reparación de la planta.
+  - Si faltan, manda cuadrillas al taller manual a fabricarlos y lo anota en el diario: «ORDEN: RESERVA DE REPUESTOS: 3 DE 4. CUADRILLAS A FABRICACIÓN DE REPUESTOS, RECOLECCIÓN DE CHATARRA».
+  - Corrige el diagnóstico de 0.0.92: la planta desatendida no se atascaba por el techo del polvorín.
+    - Las líneas averiadas esperaban repuestos que nadie fabricaba.
+    - La línea de taller necesita una autorización que la campaña no concede.
+  - Ahora una ausencia de 8 h fabrica 272 000 cartuchos, frente a 119 200 en 1 h. Antes fabricaba 59 200 en los dos casos.
+- **Balance de los depósitos de los puestos** (`OutpostUpkeepLine`):
+  - Cada línea de sostenimiento anota lo perdido con el depósito al caer el sector y lo sacado por las evacuaciones. Se guarda con la línea y entra en la huella.
+  - La campaña de fase 3 cuadra, por artículo, lo entregado con lo consumido, lo perdido, lo evacuado y lo que queda. Con la reserva de repuestos cae un sector en esa campaña, y antes la comprobación no descontaba lo perdido.
+- **Primer prestigio reajustado** (`prestige.json`, `tree.json`):
+  - Con la reserva, la campaña 1 sostiene la planta y culmina en la jornada 8 con la semilla por defecto.
+  - Cada expediente en archivo da ahora, hasta 50:
+    - +1.5 % de cadencia de las líneas y del taller manual (antes +1 %);
+    - +2 % de estudio;
+    - +0.25 % de eficacia de fuego (nuevo).
+  - La norma CADENCIA DE LAS LÍNEAS da +15 % por grado (antes +10 %). Cinco expedientes rinden el doble en el árbol que en archivo.
+  - A la jornada 7, con las semillas 11 y 22, el árbol fabrica el 90 % y el 86 % de lo que fabrica el archivo. En 0.0.91 fabricaba el 66 % y el 94 %.
+- **Verificación**:
+  - Escenario sin cabeza `Scenarios` (31 verificaciones), con tres semillas a la jornada 7:
+    - contactos y bajas crecen con el grado (573 / 727 / 873 y 107 / 152 / 195);
+    - sectores caídos: 0 / 3 / 6;
+    - DSV y CRT fabrican el 81 % y el 87 % de ESD;
+    - CRT sigue en marcha con sectores en pie;
+    - sostener DSV vale más expedientes que ESD (49.15 frente a 45.53);
+    - guardado, archivo anterior, repliegue y campaña nueva.
+  - `Absence`: nueva verificación PLANTA DESATENDIDA, 26/26.
+    - La medición del coste compacta el montón antes de cada recuperación.
+    - En la batería completa, lo que dejaban los escenarios anteriores alargaba una recolección menor hasta 80-100 ms.
+    - Ahora el cuadro más largo es de 18 ms.
+  - `LatePhase`: la medición de cada campaña 2 llega a la jornada 9.
+    - Semilla por defecto: 28/28.
+    - Semilla 11: 4 verificaciones de la campaña 2 sin cumplir.
+      - Archiva 13 expedientes en vez de 15.
+      - No alcanza el máximo media jornada antes.
+      - No gana 2 expedientes de valoración.
+      - Sin repliegue, la campaña 1 recupera su máximo.
+    - Semilla 22: 2 sin cumplir. No alcanza el máximo media jornada antes y no gana 2 expedientes de valoración, aunque el archivo vale 1.65 expedientes más que el control y el árbol 2.05.
+  - 1236 pruebas unitarias: nuevas `ScenarioTests`, la prueba de la reserva de repuestos en `DirectorateTests` y la del balance del depósito de un puesto evacuado y caído en `EvacuationTests`.
 
 ## 0.0.94: Pulido final de textos militares
 

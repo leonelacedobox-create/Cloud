@@ -423,7 +423,7 @@ namespace Retaguardia.Logistics.Convoys
             double ratio = c.MassKg > 1e-9 ? Math.Max(0, Math.Min(1, (backMass + c.TareKg) / c.MassKg)) : 0;
             for (int k = 0; k < c.UnitLoadKg.Length; k++) c.UnitLoadKg[k] *= ratio;
             _state.Touch();
-            // 0.0.95: el parte se redacta en el búfer del sistema, con las listas en los suyos.
+            // 0.0.96: el parte se redacta en el búfer del sistema, con las listas en los suyos.
             TextComposer sb = c.AddLabel(Draft()).Add(" DESCARGA EN ").Add(c.Target.Name).Add(": ");
             bool any = false;
             if (palletBoxes > 0)
@@ -692,7 +692,7 @@ namespace Retaguardia.Logistics.Convoys
             return total <= 1e-9 ? 0 : Math.Max(0, Math.Min(1, travelled / total));
         }
 
-        /// <summary>El mismo texto que <see cref="UnitsText"/>, compuesto sin crear cadenas (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="UnitsText"/>, compuesto sin crear cadenas (0.0.96).</summary>
         public static TextComposer AddUnitsText(TextComposer into, FleetState fleet, Convoy c)
         {
             int start = into.Length;
@@ -736,7 +736,7 @@ namespace Retaguardia.Logistics.Convoys
             return sb.Length > 0 ? " · ESCOLTA: " + sb : string.Empty;
         }
 
-        /// <summary>El mismo texto que <see cref="PolicyText"/>, compuesto sin crear cadenas (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="PolicyText"/>, compuesto sin crear cadenas (0.0.96).</summary>
         public static TextComposer AddPolicyText(TextComposer into, EscortPolicy policy, int escorts)
         {
             switch (policy)
@@ -761,7 +761,7 @@ namespace Retaguardia.Logistics.Convoys
             }
         }
 
-        /// <summary>El mismo texto que <see cref="CargoText"/>, compuesto sin crear cadenas (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="CargoText"/>, compuesto sin crear cadenas (0.0.96).</summary>
         public static TextComposer AddCargoText(TextComposer into, GameCatalog catalog, Convoy c)
         {
             int start = into.Length;
@@ -850,13 +850,13 @@ namespace Retaguardia.Logistics.Convoys
             sb.Append(text);
         }
 
-        /// <summary>Búferes de las listas de un parte de descarga, transbordo, traslado o regreso (0.0.95).</summary>
+        /// <summary>Búferes de las listas de un parte de descarga, transbordo, traslado o regreso (0.0.96).</summary>
         private readonly TextComposer _listA = new TextComposer(256), _listB = new TextComposer(256);
 
-        /// <summary>La lista lista para otro elemento: con ", " si ya tiene alguno, como <see cref="Append"/> (0.0.95).</summary>
+        /// <summary>La lista lista para otro elemento: con ", " si ya tiene alguno, como <see cref="Append"/> (0.0.96).</summary>
         private static TextComposer Next(TextComposer list) => list.Length > 0 ? list.Add(", ") : list;
 
-        /// <summary>". INCIDENCIAS EN RUTA: …" si el convoy las tuvo, como con <see cref="IncidentsText"/> (0.0.95).</summary>
+        /// <summary>". INCIDENCIAS EN RUTA: …" si el convoy las tuvo, como con <see cref="IncidentsText"/> (0.0.96).</summary>
         private static void AddIncidents(TextComposer into, Convoy c)
         {
             int start = into.Add(". INCIDENCIAS EN RUTA: ").Length;
@@ -865,12 +865,12 @@ namespace Retaguardia.Logistics.Convoys
 
         public static string Km(double km) => Math.Max(0, km).ToString("0", CultureInfo.InvariantCulture);
 
-        /// <summary>El mismo texto que <see cref="Km"/>, compuesto sin crear cadenas (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="Km"/>, compuesto sin crear cadenas (0.0.96).</summary>
         public static TextComposer AddKm(TextComposer into, double km) => into.Add(Math.Max(0, km), "0");
 
         public static string Count(double n) => Math.Max(0, n).ToString("0", CultureInfo.InvariantCulture);
 
-        /// <summary>El mismo texto que <see cref="Count"/>, compuesto sin crear cadenas (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="Count"/>, compuesto sin crear cadenas (0.0.96).</summary>
         public static TextComposer AddCount(TextComposer into, double n) => into.Add(Math.Max(0, n), "0");
     }
 }

@@ -30,7 +30,7 @@ namespace Retaguardia.Tests
             Assert.IsTrue(Catalog.HasStyle);
             StyleCatalog s = Catalog.Style;
             CollectionAssert.AreEqual(new[] { "TONO", "ORTOGRAFÍA", "VOCABULARIO", "CIFRAS Y UNIDADES", "ABREVIATURAS Y CÓDIGOS" }, s.Sections.Select(d => d.Name).ToArray());
-            Assert.AreEqual(11, s.Families.Count);
+            Assert.AreEqual(12, s.Families.Count);
             Assert.Greater(s.Words.Count, 60, "Vocabulario vetado y formas sin tilde.");
             Assert.AreEqual(10, s.Patterns.Count);
             Assert.AreEqual(16, s.Pairs.Count);

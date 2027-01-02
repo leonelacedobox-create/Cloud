@@ -74,7 +74,7 @@ namespace Retaguardia.Presentation
         private readonly List<UpgradeRow> _upgrades = new List<UpgradeRow>();
 
         /// <summary>
-        /// La fila de cada obra que se ha ofrecido (0.0.95): al ofrecerse otra en medio, las siguientes no pasan a la fila de
+        /// La fila de cada obra que se ha ofrecido (0.0.96): al ofrecerse otra en medio, las siguientes no pasan a la fila de
         /// otra obra ni vuelven a escribir sus efectos y su coste.
         /// </summary>
         private readonly Dictionary<string, UpgradeRow> _upgradeRows = new Dictionary<string, UpgradeRow>(System.StringComparer.Ordinal);
@@ -91,14 +91,14 @@ namespace Retaguardia.Presentation
         public int OfferedCount { get; private set; }
 
         /// <summary>
-        /// Veces que el panel ha recompuesto (0.0.95): sus textos conservan la cadena mientras dicen lo mismo, así que la
+        /// Veces que el panel ha recompuesto (0.0.96): sus textos conservan la cadena mientras dicen lo mismo, así que la
         /// cadena ya no dice si ha recompuesto.
         /// </summary>
         public int Compositions { get; private set; }
 
         public void Refresh(GameManager game)
         {
-            // Puerta de refresco (0.0.95): la situación y las obras cambian en el minuto o por una orden; entre
+            // Puerta de refresco (0.0.96): la situación y las obras cambian en el minuto o por una orden; entre
             // minutos, las existencias de Base Central (obras y autorizaciones) y los contadores de campaña
             // (autorizaciones), que cuentan por lo que se lee de ellos. Entran también las autorizaciones concedidas
             // y las obras compradas.
@@ -115,7 +115,7 @@ namespace Retaguardia.Presentation
             using RefreshGate.Reading reads = _gate.Record();
             Compositions++;
 
-            // Textos compuestos (0.0.95): lo que dice lo mismo conserva su cadena.
+            // Textos compuestos (0.0.96): lo que dice lo mismo conserva su cadena.
             TextComposer t = game.CurrentTime.AddTo(_text.Begin()).Add(" · ").Add(game.CurrentPhase.ToLabel())
               .Add(" · NOCHES RESISTIDAS ").Add(game.Context.Counters.Get("cal.nights"), "0")
               .Add(" · OBRAS ").Add(game.Context.Counters.Get("prog.upgrades.bought"), "0");
@@ -162,7 +162,7 @@ namespace Retaguardia.Presentation
                 if (row == _upgrades.Count) _upgrades.Add(r);
                 else _upgrades[row] = r;
                 row++;
-                // El estado de Evaluate, sin crear el coste ni lo que falta (0.0.95); el coste se escribe sin crear el lote.
+                // El estado de Evaluate, sin crear el coste ni lo que falta (0.0.96); el coste se escribe sin crear el lote.
                 PurchaseStatus status = upgrades.Check(def.Id, economy.Base, out int level, out UpgradeRequirement requirement);
                 r.Id = def.Id;
                 r.Name = def.Name;
@@ -215,7 +215,7 @@ namespace Retaguardia.Presentation
                 }
 
                 // Las condiciones solo dependen de la autorización y de los nombres de artículos, obras y autorizaciones
-                // (0.0.95): se escriben una vez y en cada refresco se compone el avance.
+                // (0.0.96): se escriben una vez y en cada refresco se compone el avance.
                 if (!ReferenceEquals(r.Definition, def) || !ReferenceEquals(r.Catalog, catalog) || !ReferenceEquals(r.Upgrades, upgrades)
                     || !ReferenceEquals(r.State, unlocks))
                 {

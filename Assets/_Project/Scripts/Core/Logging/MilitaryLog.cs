@@ -169,7 +169,7 @@ namespace Retaguardia.Core.Logging
         }
 
         /// <summary>
-        /// Da el parte compuesto en <paramref name="message"/> (0.0.95). Si ya está en estilo de radio, se le pone aquí el
+        /// Da el parte compuesto en <paramref name="message"/> (0.0.96). Si ya está en estilo de radio, se le pone aquí el
         /// punto final que le pondría la normalización, y el parte se publica con una sola cadena, la suya; si no, sigue el
         /// camino de siempre. El parte es el mismo que con el texto como cadena. El búfer se queda con el punto.
         /// </summary>
@@ -414,7 +414,7 @@ namespace Retaguardia.Core.Logging
                 throw new ArgumentException("Un parte de radio no puede estar vacío.", nameof(message));
             }
 
-            // 0.0.95: el parte ya redactado en estilo de radio queda igual al normalizarlo; se usa sin copiarlo.
+            // 0.0.96: el parte ya redactado en estilo de radio queda igual al normalizarlo; se usa sin copiarlo.
             string text = IsNormalized(message) ? message : Collapse(message, stripExclamations: true).ToUpperInvariant();
             if (text.Length == 0)
             {
@@ -443,7 +443,7 @@ namespace Retaguardia.Core.Logging
         }
 
         /// <summary>
-        /// Texto que <see cref="Collapse"/> (sin '!' ni '¡') y <c>ToUpperInvariant</c> dejarían igual (0.0.95): una línea
+        /// Texto que <see cref="Collapse"/> (sin '!' ni '¡') y <c>ToUpperInvariant</c> dejarían igual (0.0.96): una línea
         /// sin espacios en los extremos ni seguidos, cuyos blancos son espacios, sin '!' ni '¡' y en mayúsculas. Ante un par
         /// sustituto responde que no: esos caracteres siguen el camino completo.
         /// </summary>

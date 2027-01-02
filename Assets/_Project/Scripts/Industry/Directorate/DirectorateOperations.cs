@@ -108,7 +108,7 @@ namespace Retaguardia.Industry.Directorate
             // La prioridad de llenado es del artículo en su depósito, la pida quien la pida.
             int item = d.RootItem.IsValid ? d.RootItem.Index : -1;
             ProductionLine subject = d.Remedy == RemedyKind.FillPriority ? null : d.RemedyLine ?? d.Line;
-            // Mientras la orden se enfría se pide en cada evaluación: se compone solo si cambia (0.0.95).
+            // Mientras la orden se enfría se pide en cada evaluación: se compone solo si cambia (0.0.96).
             if (d.OrderKey != null && d.OrderKeyRemedy == d.Remedy && ReferenceEquals(d.OrderKeyLine, subject) && d.OrderKeyItem == item) return d.OrderKey;
             d.OrderKey = subject == null
                 ? "fill|" + item.ToString(CultureInfo.InvariantCulture)
@@ -118,6 +118,127 @@ namespace Retaguardia.Industry.Directorate
             d.OrderKeyItem = item;
             return d.OrderKey;
         }
+
+        // ---------------------------------------------------------------- RESERVA DE REPUESTOS
+
+        /// <summary>Plazo entre dos anotaciones de la reserva de repuestos en el diario.</summary>
+        public const int CrewNoteMinutes = 120;
+
+        /// <summary>
+        /// Repuestos que piden las líneas averiadas que aún no están en reparación y las que han
+        /// llegado a su umbral de mantenimiento, con la mayor reparación de la planta (la reserva
+        /// que cubre la próxima avería).
+        /// </summary>
+        public static int SparesNeeded(LineState lines, out int broken, out int largestRepair)
+        {
+            broken = 0;
+            largestRepair = 0;
+            int need = 0;
+            IReadOnlyList<ProductionLine> list = lines.Lines;
+            for (int i = 0; i < list.Count; i++)
+            {
+                ProductionLine line = list[i];
+                if (line.Machines <= 0 || !line.Definition.HasWear) continue;
+                int repair = line.Definition.MaintenancePartsFor(line.Machines) * LineDefinition.RepairPartsFactor;
+                if (repair > largestRepair) largestRepair = repair;
+                if (line.ServiceRemaining > 0) continue;
+                if (line.Broken)
+                {
+                    broken++;
+                    need += line.PartsForService;
+                }
+                else if (line.MaintenanceOrdered || (line.MaintenancePolicy > 0 && line.Wear + 1e-9 >= line.MaintenancePolicy))
+                {
+                    need += line.PartsForService;
+                }
+            }
+
+            return need;
+        }
+
+        /// <summary>
+        /// Reserva de repuestos (0.0.95), con las órdenes delegadas: una línea averiada sin repuestos
+        /// no vuelve sola, y la planta no los fabrica hasta tener taller. La dirección cubre las
+        /// reparaciones pendientes, los mantenimientos en su umbral y la próxima avería poniendo
+        /// cuadrillas en la fabricación manual de repuestos y, si le faltan insumos, en la
+        /// recolección. Va antes que el acopio: la reparación no espera a la obra.
+        /// </summary>
+        public static void SpareParts(SimulationContext context, DirectorateState state, EconomyState economy, LineState lines)
+        {
+            ManualProductionState manual;
+            ItemId parts;
+            if (!context.Services.TryGet(out manual) || !economy.Catalog.TryGet(ItemKeys.SpareParts, out parts)) return;
+            int broken;
+            int largest;
+            int need = SparesNeeded(lines, out broken, out largest);
+            double target = Math.Max(need, largest);
+            double have = economy.Base.Get(parts);
+            if (target - have <= 1e-9) return;
+            string crews = Supply(context, manual, economy.Base, parts, target - have, ManualProductionState.QueueLimit(context.Modifiers));
+            if (crews.Length == 0) return;
+            CrewNote(context, state, parts, "RESERVA DE REPUESTOS: " + Whole(have) + " DE " + Whole(target)
+                + (broken > 0 ? " CON " + broken.ToString(CultureInfo.InvariantCulture) + (broken == 1 ? " LÍNEA AVERIADA" : " LÍNEAS AVERIADAS") : string.Empty)
+                + ". CUADRILLAS A " + crews);
+        }
+
+        /// <summary>
+        /// Carga en los puestos manuales que fabrican el artículo los ciclos que cubren la falta (hasta
+        /// el límite de la cola) y, si al puesto le faltan insumos, la recolección que los da.
+        /// Devuelve los puestos a los que se han mandado cuadrillas nuevas (vacío si ninguno).
+        /// </summary>
+        private static string Supply(SimulationContext context, ManualProductionState manual, Stockpile stock, ItemId item, double shortfall, int limit)
+        {
+            StringBuilder text = null;
+            for (int i = 0; i < manual.Stations.Count && shortfall > 1e-9; i++)
+            {
+                ManualStation s = manual.Stations[i];
+                if (!s.Unlocked) continue;
+                double yield = s.Recipe.Outputs.AmountOf(item) * s.YieldFactor;
+                if (yield <= 1e-9 || s.Recipe.Inputs.AmountOf(item) > 0) continue;
+                int cycles = (int)Math.Min(limit, Math.Ceiling(shortfall / yield - 1e-9));
+                int pending = s.Pending;
+                shortfall -= Math.Max(cycles, pending) * yield;
+                if (cycles <= pending) continue;
+                int accepted;
+                ManualOperations.Order(s, cycles - pending, context, out accepted);
+                if (accepted <= 0) continue;
+                Append(ref text, s.Recipe.Name);
+                if (s.Recipe.Inputs.Count == 0) continue;
+
+                // Lo que gastará el puesto con toda su cola: si no está en almacén, a recolección.
+                ItemBundle inputs = s.Recipe.Inputs.Scale(s.Pending);
+                for (int j = 0; j < manual.Stations.Count; j++)
+                {
+                    ManualStation feeder = manual.Stations[j];
+                    if (j == i || !CrewFor(feeder, inputs, stock) || feeder.Pending >= DirectorateState.CrewCycles) continue;
+                    ManualOperations.Order(feeder, DirectorateState.CrewCycles - feeder.Pending, context, out accepted);
+                    if (accepted > 0) Append(ref text, feeder.Recipe.Name);
+                }
+            }
+
+            return text != null ? text.ToString() : string.Empty;
+        }
+
+        private static void Append(ref StringBuilder text, string name)
+        {
+            if (text == null) text = new StringBuilder();
+            else if (text.ToString().IndexOf(name, StringComparison.Ordinal) >= 0) return;
+            else text.Append(", ");
+            text.Append(name);
+        }
+
+        /// <summary>Anota las cuadrillas en el diario, como mucho una vez por plazo y artículo.</summary>
+        private static void CrewNote(SimulationContext context, DirectorateState state, ItemId item, string note)
+        {
+            state.OrdersApplied++;
+            context.Counters.Increment(ProductionCounters.DirectorateCrews);
+            string key = "crew|" + item.Index.ToString(CultureInfo.InvariantCulture);
+            if (state.OrderCooling(key, CrewNoteMinutes)) return;
+            state.MarkOrder(key);
+            state.Note(DirectorateEntryKind.Order, "ORDEN: " + note);
+        }
+
+        private static string Whole(double value) => Math.Floor(value + 1e-9).ToString("0", CultureInfo.InvariantCulture);
 
         // ---------------------------------------------------------------- OBRAS
 
@@ -154,7 +275,7 @@ namespace Retaguardia.Industry.Directorate
             public ItemBundle Cost;
             public string Text;
 
-            // De qué se compone el texto (0.0.95): sin material y con el acopio en enfriamiento la obra
+            // De qué se compone el texto (0.0.96): sin material y con el acopio en enfriamiento la obra
             // se evalúa sin usarlo, y solo se compone (Describe) cuando se cursa, se acopia o se aplaza.
             public LineDiagnosis Diagnosis;
             public LineDefinition Line;

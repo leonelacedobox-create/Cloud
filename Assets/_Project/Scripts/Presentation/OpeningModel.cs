@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Retaguardia.Core;
+using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Text;
+using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy.Personnel;
 using Retaguardia.Progression.Opening;
@@ -117,13 +119,13 @@ namespace Retaguardia.Presentation
             Waiting = false;
             NextProgress = 0;
 
-            // 0.0.95: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            // 0.0.96: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
             TextComposer t = _text;
             if (!s.Linked)
             {
                 HeaderText = t.Begin().Add(plan.Plan.Name).Add(" · PENDIENTE DEL ENLACE CON LOS SECTORES").Text(HeaderText);
                 OpeningDefinition first = plan.Stages[0];
-                SupportText = t.Begin().Add("AL ENLAZAR, LA RESERVA DEL ALTO MANDO CUBRE: ").Add(first.Legend).Add('.').Text(SupportText);
+                SupportText = AddLegend(t.Begin().Add("AL ENLAZAR, LA RESERVA DEL ALTO MANDO CUBRE: "), game, s, first).Add('.').Text(SupportText);
                 NextText = "EL PLAN ENTRA EN VIGOR CON EL CENTRO DE CONTROL DE RUTAS Y EL ENLACE CON LAS GUARNICIONES DEL PERÍMETRO.";
             }
             else
@@ -131,7 +133,7 @@ namespace Retaguardia.Presentation
                 OpeningDefinition current = s.Current;
                 HeaderText = t.Begin().Add(plan.Plan.Name).Add(" · FASE ").Add(s.Stage + 1, "0").Add('/').Add(total, "0").Add(' ').Add(current != null ? current.Name : string.Empty).Text(HeaderText);
                 SupportText = s.InForce && current != null && current.Effects.Count > 0
-                    ? t.Begin().Add("APOYO DE LA RESERVA: ").Add(current.Legend).Add('.').Text(SupportText)
+                    ? AddLegend(t.Begin().Add("APOYO DE LA RESERVA: "), game, s, current).Add('.').Text(SupportText)
                     : "SIN APOYO DE LA RESERVA: CONSUMO DE LOS PUESTOS Y PRESIÓN SOBRE LOS ACCESOS DE PLENA CAMPAÑA.";
                 OpeningDefinition next = s.Next;
                 if (next == null)
@@ -153,7 +155,7 @@ namespace Retaguardia.Presentation
                     else t.Add(" (VENCIDA)");
                     if (next.Conditions.Count > 0) AddPercent(t.Add(" CON ").Add(next.Requirement).Add(" ("), requirement).Add(')');
                     t.Add(". ");
-                    if (next.Effects.Count > 0) t.Add("EL APOYO QUEDA EN ").Add(next.Legend);
+                    if (next.Effects.Count > 0) AddLegend(t.Add("EL APOYO QUEDA EN "), game, s, next);
                     else t.Add("LA RESERVA SE RETIRA DEL PERÍMETRO");
                     NextText = t.Add('.').Text(NextText);
                 }
@@ -166,7 +168,9 @@ namespace Retaguardia.Presentation
                 t.Begin().Add(!s.Linked ? "·" : i < s.Stage ? "■" : i == s.Stage ? "▶" : "·").Add(' ').Add(d.Name).Add(" · ");
                 if (s.Linked) RearPersonnelState.AddWhen(t.Add("DESDE "), s.DueAt(d));
                 else AddElapsed(t.Add("ENLACE + "), d.After);
-                t.Add(" · ").Add(d.Effects.Count > 0 ? d.Legend : "SIN APOYO");
+                t.Add(" · ");
+                if (d.Effects.Count > 0) AddLegend(t, game, s, d);
+                else t.Add("SIN APOYO");
                 if (d.Conditions.Count > 0) t.Add(" · CON ").Add(d.Requirement);
                 if (i < _stages.Count) _stages[i] = t.Text(_stages[i]);
                 else _stages.Add(t.ToString());
@@ -221,14 +225,14 @@ namespace Retaguardia.Presentation
             return h.ToString(CultureInfo.InvariantCulture) + " H" + (r > 0 ? " " + r.ToString(CultureInfo.InvariantCulture) + " MIN" : string.Empty);
         }
 
-        /// <summary>El mismo texto que <see cref="Clock"/>, compuesto en <paramref name="into"/> (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="Clock"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
         public static TextComposer AddClock(TextComposer into, long minutes)
         {
             long m = Math.Max(0, minutes);
             return into.Add(m / 60, "00").Add(':').Add(m % 60, "00");
         }
 
-        /// <summary>El mismo texto que <see cref="Elapsed"/>, compuesto en <paramref name="into"/> (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="Elapsed"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
         public static TextComposer AddElapsed(TextComposer into, long minutes)
         {
             long m = Math.Max(0, minutes);
@@ -239,6 +243,65 @@ namespace Retaguardia.Presentation
         }
 
         private static TextComposer AddPercent(TextComposer into, double v) => into.Add(Math.Max(0, Math.Min(1, v)) * 100, "0").Add(" %");
+
+        /// <summary>
+        /// Leyenda del apoyo de una fase (0.0.95): la del catálogo con el escenario de referencia; recortada por el escenario
+        /// en curso, calculada de sus efectos con los nombres de las reglas del escenario ("CONSUMO DE LOS PUESTOS −45 %").
+        /// </summary>
+        public static string Legend(GameManager game, OpeningState s, OpeningDefinition stage)
+        {
+            if (stage == null) return string.Empty;
+            double scale = s.SupportScale;
+            if (Math.Abs(scale - 1) < 1e-9) return stage.Legend;
+            var parts = new List<string>(stage.Effects.Count);
+            for (int i = 0; i < stage.Effects.Count; i++)
+            {
+                StatModifier e = stage.Effects[i].Scaled(scale);
+                ScenarioDefinition rule = game.Context.Services.Get<GameCatalog>().Scenarios.RuleFor(e.Stat);
+                string name = rule != null ? rule.Name : e.Stat.ToUpperInvariant();
+                parts.Add(name + " " + ScenarioCatalog.Signed(e, rule != null ? rule.Unit : string.Empty));
+            }
+
+            return string.Join(", ", parts) + " (" + Math.Round(scale * 100).ToString("0", CultureInfo.InvariantCulture) + " % DEL PLAN)";
+        }
+
+        /// <summary>
+        /// El mismo texto que <see cref="Legend"/>, compuesto en <paramref name="into"/> (0.0.96): con el escenario de
+        /// referencia, la leyenda del catálogo; recortada por otro escenario, sin la lista ni una cadena por efecto.
+        /// </summary>
+        public static TextComposer AddLegend(TextComposer into, GameManager game, OpeningState s, OpeningDefinition stage)
+        {
+            if (stage == null) return into;
+            double scale = s.SupportScale;
+            if (Math.Abs(scale - 1) < 1e-9) return into.Add(stage.Legend);
+            ScenarioCatalog rules = game.Context.Services.Get<GameCatalog>().Scenarios;
+            for (int i = 0; i < stage.Effects.Count; i++)
+            {
+                StatModifier e = stage.Effects[i].Scaled(scale);
+                ScenarioDefinition rule = rules.RuleFor(e.Stat);
+                if (i > 0) into.Add(", ");
+                if (rule != null) into.Add(rule.Name);
+                else into.AddUpperInvariant(e.Stat);
+                AddSigned(into.Add(' '), e, rule != null ? rule.Unit : string.Empty);
+            }
+
+            return into.Add(" (").Add(Math.Round(scale * 100), "0").Add(" % DEL PLAN)");
+        }
+
+        /// <summary>El mismo texto que <see cref="ScenarioCatalog.Signed"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        private static TextComposer AddSigned(TextComposer into, StatModifier effect, string unit)
+        {
+            if (effect.Kind == ModifierKind.Multiply) return into.Add('×').Add(effect.Value, "0.##");
+            double magnitude = Math.Abs(effect.Value);
+            into.Add(effect.Value < 0 ? "−" : "+");
+            if (effect.Kind != ModifierKind.Add) return into.Add(Math.Round(magnitude * 100), "0").Add(" %");
+            into.Add(magnitude, "0.##");
+            if (string.IsNullOrEmpty(unit)) return into;
+            into.Add(' ').Add(unit);
+            if (Math.Abs(magnitude - 1) < 1e-9) return into;
+            char last = unit[unit.Length - 1];
+            return into.Add(last == 'A' || last == 'E' || last == 'O' ? "S" : "ES");
+        }
 
         /// <summary>Apoyo vigente de la reserva sobre una estadística (fracción negativa; 0 sin apoyo).</summary>
         public static double Support(GameManager game, string stat)

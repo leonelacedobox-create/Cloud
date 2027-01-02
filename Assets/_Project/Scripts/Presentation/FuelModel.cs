@@ -49,7 +49,7 @@ namespace Retaguardia.Presentation
         private readonly List<DutyRow> _duties = new List<DutyRow>();
         private readonly double[] _signature = new double[32];
 
-        // 0.0.95: cuando la firma cambia (la telemetría avanza cada minuto) los textos se componen aquí y solo se crea la
+        // 0.0.96: cuando la firma cambia (la telemetría avanza cada minuto) los textos se componen aquí y solo se crea la
         // cadena del que dice otra cosa; los demás conservan la suya.
         private readonly TextComposer _text = new TextComposer();
         private int _slot;
@@ -162,7 +162,7 @@ namespace Retaguardia.Presentation
             Sig(Active ? 1 : 0);
             Sig(dieselLines);
             Sig(dieselMachines);
-            // Las cifras tal como se escriben (0.0.95). Antes se anotaba Math.Round, que va al par, y el "0" de los textos se
+            // Las cifras tal como se escriben (0.0.96). Antes se anotaba Math.Round, que va al par, y el "0" de los textos se
             // aleja de cero: con 244,5 L la firma decía 244 y el texto 245. El porcentaje del parque no se anotaba: con los
             // mismos litros redondeados podía pasar del 31 % al 30 % sin que el texto cambiara.
             Sig(TextComposer.Printed(crudePerHour, "0.0"));
@@ -288,7 +288,7 @@ namespace Retaguardia.Presentation
             Alert = Active && (state.LowAutonomy || state.ReserveBreached || dutyAlert) || grid.FuelOut;
         }
 
-        /// <summary>"PRÓXIMA SALIDA EN 0.4 H · TRAE EL CUPO DE GASÓLEO", o por qué no hay salidas (compuesto en 0.0.95).</summary>
+        /// <summary>"PRÓXIMA SALIDA EN 0.4 H · TRAE EL CUPO DE GASÓLEO", o por qué no hay salidas (compuesto en 0.0.96).</summary>
         private static TextComposer AddNext(TextComposer into, SimulationContext context, DutyService service, PowerGridState grid)
         {
             switch (service)

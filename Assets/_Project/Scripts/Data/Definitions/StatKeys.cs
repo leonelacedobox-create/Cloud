@@ -215,6 +215,12 @@ namespace Retaguardia.Data.Definitions
         /// <summary>Equipos de reconocimiento sobre la plantilla de la Sección de Reconocimiento (aditivo, 0.0.67).</summary>
         public const string ReconTeams = "combat.recon.teams";
 
+        /// <summary>Jornadas de adelanto de las fases de la amenaza sobre su calendario (aditivo, entero; 0.0.95: escenario).</summary>
+        public const string ThreatLead = "combat.threat.lead";
+
+        /// <summary>Factor del apoyo de la reserva del Alto Mando en el plan de apertura (porcentaje; −0,25 = un cuarto menos; 0.0.95).</summary>
+        public const string OpeningSupport = "command.opening.support";
+
         private static readonly string[] Families =
         {
             "storage.", "manual.", "ind.", "power.", "log.", "fleet.", "combat.", "sector.", "personnel.",
@@ -232,7 +238,7 @@ namespace Retaguardia.Data.Definitions
 
         /// <summary>
         /// Capacidad de almacenamiento de una familia ("storage.cap.bulk"). Las claves de las familias
-        /// declaradas se componen una sola vez (0.0.95): la economía las pide para cada artículo del
+        /// declaradas se componen una sola vez (0.0.96): la economía las pide para cada artículo del
         /// catálogo al cambiar los modificadores.
         /// </summary>
         public static string StorageCapacity(StorageClass storageClass)

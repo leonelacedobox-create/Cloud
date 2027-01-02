@@ -89,6 +89,12 @@ namespace Retaguardia.SaveSystem
 
         /// <summary>Campaña en curso apartada antes de una importación (0.0.83), en la ranura previa.</summary>
         BeforeImport = 7,
+
+        /// <summary>Campaña en curso apartada antes de abrir una campaña nueva (0.0.95), en la ranura previa.</summary>
+        BeforeNewCampaign = 8,
+
+        /// <summary>Campaña nueva por orden del mando (0.0.95), sin legado: sustituye al archivo de la anterior.</summary>
+        NewCampaign = 9,
     }
 
     public enum LoadStatus
@@ -252,6 +258,33 @@ namespace Retaguardia.SaveSystem
         /// ranura principal. El anfitrión retira la campaña anterior y sigue con el núcleo devuelto. Si la carga falla, la
         /// campaña en curso sigue y la apartada queda como copia de seguridad.
         /// </summary>
+        /// <summary>
+        /// Aparta la campaña en curso en la ranura previa antes de abrir una campaña nueva (0.0.95). Devuelve si quedó
+        /// apartada; si no, el motivo en texto de parte y nada ha cambiado.
+        /// </summary>
+        public bool StashPrevious(GameManager current, out string detail)
+        {
+            detail = string.Empty;
+            if (current == null || !(current.State == GameState.Running || current.State == GameState.Shutdown))
+            {
+                detail = "SIN CAMPAÑA EN CURSO";
+                return false;
+            }
+
+            try
+            {
+                _storage.Write(PreviousSlot, Serialize(current, SaveReason.BeforeNewCampaign));
+                PreviousRevision++;
+                detail = current.CurrentTime.ToString();
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
+            {
+                detail = "LA CAMPAÑA EN CURSO NO PUDO APARTARSE (" + ex.Message.ToUpperInvariant() + ")";
+                return false;
+            }
+        }
+
         public ImportOutcome Import(GameManager current, TransferPreview preview, Func<GameConfig, GameManager> factory, GameConfig template)
         {
             Guard.NotNull(factory, nameof(factory));

@@ -146,7 +146,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(430, r.ReportMinute);
             Assert.AreEqual(50, r.BonusCap);
             Assert.AreEqual(12, r.Records);
-            Assert.AreEqual(3, r.Effects.Count);
+            Assert.AreEqual(4, r.Effects.Count, "Líneas, taller manual, estudio y, desde 0.0.95, eficacia de fuego.");
             Assert.AreEqual(10, _catalog.Merits.Count);
             Assert.AreEqual("prs.merit.days", _catalog.Merits[0].Id, "En orden.");
             Assert.AreEqual(3, _catalog.Merits.Count(m => m.Weight < 0), "Tres deméritos: sectores caídos, bajas y contratos incumplidos.");
@@ -312,7 +312,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(Precedence.Priority, e.Precedence);
             StringAssert.Contains("LA VALORACIÓN CAE A 1 EXPEDIENTES DESDE EL MÁXIMO DE 4 (" + PrestigeState.Clock(peakAt) + ")", e.Message);
             StringAssert.Contains("DEMÉRITOS: SECTORES PERDIDOS -4, BAJAS PROPIAS -0.5", e.Message);
-            StringAssert.Contains("EL ALTO MANDO RECOMIENDA EL REPLIEGUE ESTRATÉGICO. TRAS EL REPLIEGUE: 2 EXPEDIENTES EN ARCHIVO (1 DE LA VALORACIÓN, 1 DE HITOS DEL MANDO), EN VIGOR CADENCIA DE LAS LÍNEAS +2 %", e.Message);
+            StringAssert.Contains("EL ALTO MANDO RECOMIENDA EL REPLIEGUE ESTRATÉGICO. TRAS EL REPLIEGUE: 2 EXPEDIENTES EN ARCHIVO (1 DE LA VALORACIÓN, 1 DE HITOS DEL MANDO), EN VIGOR CADENCIA DE LAS LÍNEAS +3 %", e.Message);
             for (int i = 0; i < 3; i++) ToHour();
             Assert.AreEqual(1, CountLog(_game, "PUNTO CULMINANTE DE LA CAMPAÑA 1 REBASADO"), "Una sola vez mientras siga bajo el máximo.");
             while (_prestige.Now % 1440 != 430) Minutes(1);
@@ -379,7 +379,7 @@ namespace Retaguardia.Tests
             _eco.Base.Add(Dossiers, 3);
             Minutes(1);
             Assert.AreEqual(3, _prestige.Applied);
-            Assert.AreEqual(1.03, _game.Context.Modifiers.Factor(StatKeys.IndustrySpeed), 1e-12);
+            Assert.AreEqual(1.045, _game.Context.Modifiers.Factor(StatKeys.IndustrySpeed), 1e-12);
             Merits();
             Count("cmb.infected", 9000);  // √9 = 3 → 9 expedientes
             _eco.Base.Add(_eco.Catalog.Require("res.scrap"), 50);
@@ -417,7 +417,7 @@ namespace Retaguardia.Tests
                 Assert.AreEqual(10, fresh.Records[0].Merits.Count);
                 Assert.AreEqual(12, fresh.Held, 1e-12, "Los 3 archivados más los 9 ganados.");
                 Assert.AreEqual(12, fresh.Inherited, 1e-12);
-                Assert.AreEqual(1.12, next.Context.Modifiers.Factor(StatKeys.IndustrySpeed), 1e-12, "La bonificación ya rige al abrir.");
+                Assert.AreEqual(1.18, next.Context.Modifiers.Factor(StatKeys.IndustrySpeed), 1e-12, "La bonificación ya rige al abrir.");
                 Assert.AreEqual(1.24, next.Context.Modifiers.Factor(StatKeys.ResearchSpeed), 1e-12);
                 Assert.AreEqual(0, next.Context.Counters.Get("prod.rounds"), "La campaña nueva empieza de cero.");
                 Assert.AreNotEqual(scrap, eco.Base.Get(eco.Catalog.Require("res.scrap")), "Lo demás no se conserva.");
@@ -428,7 +428,7 @@ namespace Retaguardia.Tests
                 LogEntry open = next.Log.FindLatestContaining("CAMPAÑA 2 ABIERTA");
                 Assert.IsTrue(open.IsValid);
                 StringAssert.Contains("1 REPLIEGUE, 9 EXPEDIENTES GANADOS EN 6 JORNADAS. RECIBIDOS 12 EXPEDIENTES", open.Message);
-                StringAssert.Contains("CADENCIA DE LAS LÍNEAS +12 %", open.Message);
+                StringAssert.Contains("CADENCIA DE LAS LÍNEAS +18 %", open.Message);
             }
             finally
             {
@@ -480,8 +480,8 @@ namespace Retaguardia.Tests
             _eco.Base.Add(Dossiers, 80);
             Minutes(1);
             Assert.AreEqual(50, _prestige.Counted);
-            Assert.AreEqual(1.5, _game.Context.Modifiers.Factor(StatKeys.IndustrySpeed), 1e-12);
-            Assert.AreEqual(1.5, _game.Context.Modifiers.Factor(StatKeys.ManualSpeed), 1e-12);
+            Assert.AreEqual(1.75, _game.Context.Modifiers.Factor(StatKeys.IndustrySpeed), 1e-12);
+            Assert.AreEqual(1.75, _game.Context.Modifiers.Factor(StatKeys.ManualSpeed), 1e-12);
             Assert.AreEqual(2.0, _game.Context.Modifiers.Factor(StatKeys.ResearchSpeed), 1e-12);
             StringAssert.Contains("ARCHIVO DE DOCTRINA: 50 EXPEDIENTES EN VIGOR", _game.Log.FindLatestContaining("ARCHIVO DE DOCTRINA").Message);
             _eco.Base.SetAmount(Dossiers, 0);
@@ -675,7 +675,7 @@ namespace Retaguardia.Tests
             StringAssert.Contains(" DE HITOS DEL MANDO", model.NextText);
         }
 
-        // ---------------------------------------------------------------- Textos compuestos (0.0.95)
+        // ---------------------------------------------------------------- Textos compuestos (0.0.96)
 
         /// <summary>Lo que el panel REPLIEGUE decía con sus concatenaciones de la 0.0.88, frente a lo que dice ahora.</summary>
         private int OldAndNow(PrestigeModel m, string where)

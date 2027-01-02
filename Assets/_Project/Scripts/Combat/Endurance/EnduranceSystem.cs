@@ -141,7 +141,7 @@ namespace Retaguardia.Combat.Endurance
             if (level > e.Worst) e.Worst = level;
 
             // Las mejoras solo se notifican al salir de tiempo bajo o peor: entre sostenido y ajustado
-            // el nivel cambia sin parte. Desde la 0.0.95 se mira antes de componer el parte, que en
+            // el nivel cambia sin parte. Desde la 0.0.96 se mira antes de componer el parte, que en
             // ese caso se tiraba (584 B por cambio).
             if (!worse && from < EnduranceLevel.Low) return;
             EnduranceLevelDefinition d = _state.LevelDefinition(level);

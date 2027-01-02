@@ -94,8 +94,8 @@ namespace Retaguardia.Tests.EditMode
             Assert.IsTrue(Catalog.HasGlossary);
             GlossaryCatalog g = Glossary;
             Assert.AreEqual(10, g.Sections.Count, "Nueve secciones de pestaña y, desde 0.0.94, ABREVIATURAS Y CÓDIGOS.");
-            Assert.AreEqual(113, g.Terms, "Términos redactados en glossary.json (desde 0.0.83, CÓDIGO DE CAMPAÑA y CAMPAÑA APARTADA; desde 0.0.85, FICHA TÉCNICA; desde 0.0.86, PLAN DE APERTURA; desde 0.0.92, PARTE y RÉGIMEN DE AUSENCIA; desde 0.0.93, PARTE DE MIGRACIÓN y COPIA DE ORIGEN; desde 0.0.94, NORMA DE REDACCIÓN y CUADRO DE ABREVIATURAS).");
-            Assert.AreEqual(288, g.Cards, "153 fichas de veintiuna tablas del catálogo y, desde 0.0.94, 135 del cuadro de abreviaturas.");
+            Assert.AreEqual(115, g.Terms, "Términos redactados en glossary.json (desde 0.0.83, CÓDIGO DE CAMPAÑA y CAMPAÑA APARTADA; desde 0.0.85, FICHA TÉCNICA; desde 0.0.86, PLAN DE APERTURA; desde 0.0.92, PARTE y RÉGIMEN DE AUSENCIA; desde 0.0.93, PARTE DE MIGRACIÓN y COPIA DE ORIGEN; desde 0.0.94, NORMA DE REDACCIÓN y CUADRO DE ABREVIATURAS; desde 0.0.95, ESCENARIO DE CAMPAÑA y ORDEN DE OPERACIONES).");
+            Assert.AreEqual(291, g.Cards, "153 fichas de veintiuna tablas del catálogo y, desde 0.0.94, 135 del cuadro de abreviaturas (138 desde 0.0.95, con ESD, DSV y CRT).");
             Assert.AreEqual(g.Terms + g.Cards, g.Entries.Count);
             for (int i = 0; i < g.Entries.Count; i++) Assert.AreEqual(i, g.Entries[i].Index);
             foreach (SettingDefinition d in Catalog.Settings.Where(s => s.Id.StartsWith("set.key.tab.", StringComparison.Ordinal)))
@@ -131,7 +131,7 @@ namespace Retaguardia.Tests.EditMode
             GlossarySection abbr = g.Sections.Single(x => x.Id == "glo.sec.abbr");
             Assert.IsTrue(abbr.General);
             Assert.AreEqual(2, abbr.Terms);
-            Assert.AreEqual(135, abbr.Cards);
+            Assert.AreEqual(138, abbr.Cards, "Desde 0.0.95, con los códigos de escenario ESD, DSV y CRT.");
             GlossaryEntry amx = abbr.Entries.Single(e => e.Headword == "AMX");
             Assert.AreEqual("ALERTA MÁXIMA EN EL PERÍMETRO", amx.Title);
             Assert.AreEqual("Orden ejecutiva del mando.", amx.Text);

@@ -18,8 +18,12 @@ namespace Retaguardia.Headless
         /// <summary>Jornada 10 (hora 4 de juego a X1): fin de la campaña 1 medida sin repliegue.</summary>
         private const int LateC1To = 10 * 1440;
 
-        /// <summary>Jornada 7 (hora 2.8): fin de la medición de cada campaña 2 y de su control.</summary>
-        private const int LateC2To = 7 * 1440;
+        /// <summary>
+        /// Jornada 9 (hora 3.6): fin de la medición de cada campaña 2 y de su control. Los cortes siguen en la jornada 7;
+        /// desde 0.0.95 la campaña 1 sostiene la planta y puede culminar hasta la jornada 9, y la campaña 2 ha de poder
+        /// alcanzar ese máximo media jornada antes dentro de la medición.
+        /// </summary>
+        private const int LateC2To = 9 * 1440;
 
         /// <summary>Jornadas de corte de la comparación.</summary>
         private static readonly int[] LateCuts = { 1, 3, 5, 7 };
@@ -203,7 +207,10 @@ namespace Retaguardia.Headless
                          rt.Valuation[7] >= 0.9 * rh.Valuation[7] && rt.Rounds[7] >= 0.8 * rh.Rounds[7]);
         }
 
-        /// <summary>Una campaña 2 (o su control) hasta la jornada 7 con el mismo mando de la fase media.</summary>
+        /// <summary>
+        /// Una campaña 2 (o su control) con el mismo mando de la fase media: hasta el último corte si ya alcanzó el máximo
+        /// de la campaña 1, y si no hasta la jornada 9.
+        /// </summary>
         private static void LateCampaign(GameManager g, LateRun run, bool invest, double target)
         {
             if (!g.IsRunning) g.Start();
@@ -237,6 +244,7 @@ namespace Retaguardia.Headless
                 if (minute == 30) run.ScrapAt30 = eco.Base.Get(scrap);
                 if (run.ReachAt < 0 && minute % 60 == 0 && p.Valuation >= target - 1e-9) run.ReachAt = minute;
                 if (minute % 1440 == 0) LateCut(g, run, minute / 1440);
+                if (minute >= LateCuts[LateCuts.Length - 1] * 1440 && run.ReachAt >= 0) break;
             }
         }
 

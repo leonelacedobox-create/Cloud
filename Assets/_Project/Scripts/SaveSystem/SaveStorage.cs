@@ -9,7 +9,7 @@ namespace Retaguardia.SaveSystem
     /// <summary>Almacén de partidas por ranura ("save" → save.json), con copia de respaldo de la escritura anterior.</summary>
     public interface ISaveStorage
     {
-        /// <summary>Dónde está la ranura, para el jugador. Es fija para cada ranura: el panel ARCHIVO la pide de nuevo solo si cambian el almacén o la ranura (0.0.95).</summary>
+        /// <summary>Dónde está la ranura, para el jugador. Es fija para cada ranura: el panel ARCHIVO la pide de nuevo solo si cambian el almacén o la ranura (0.0.96).</summary>
         string Describe(string slot);
 
         bool Exists(string slot);

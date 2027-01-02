@@ -1,6 +1,6 @@
 /*
  * RETAGUARDIA — Puesto de Mando.
- * Tema Core (0.0.96): azul marino oscuro sobre cuadrícula, tarjetas redondeadas, acento cian
+ * Tema Core (0.0.97): azul marino oscuro sobre cuadrícula, tarjetas redondeadas, acento cian
  * y lima para la orden principal. Ámbar, rojo y verde quedan para los avisos y estados.
  * Títulos, pestañas, reloj y cifras grandes en Rajdhani; el resto, en IBM Plex Mono.
  * Las variables cuelgan de .cc-root (no de :root) porque la hoja se aplica también
@@ -9243,4 +9243,162 @@
 .absence__note-text {
     color: var(--c-text);
     font-size: 12px;
+}
+
+/* 0.0.95: ESCENARIO DE CAMPAÑA. Panel sobre la consola: escenarios por grado a la izquierda y la ORDEN DE OPERACIONES
+   del marcado a la derecha. Al abrir una campaña no se cierra hasta fijar el escenario. */
+.scenario {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 56px 8% 40px 8%;
+    background-color: rgba(17, 20, 14, 0.95);
+}
+
+.scenario__head {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 6px;
+    border-bottom-width: 1px;
+    border-color: var(--c-line-bright);
+    padding-bottom: 6px;
+}
+
+.scenario__title {
+    flex-grow: 1;
+    color: var(--c-amber);
+}
+
+.scenario__back {
+    min-width: 120px;
+}
+
+.scenario__current {
+    color: var(--c-green);
+    font-size: 13px;
+    margin-bottom: 8px;
+}
+
+.scenario__body {
+    flex-direction: row;
+    flex-grow: 1;
+    min-height: 0;
+}
+
+.scenario__list {
+    flex-grow: 2;
+    flex-basis: 0;
+    margin-right: 8px;
+    min-width: 0;
+}
+
+.scenario__row {
+    flex-direction: column;
+    align-items: stretch;
+    margin: 0 0 6px 0;
+    padding: 6px 8px;
+    border-width: 1px;
+    border-left-width: 4px;
+    border-color: var(--c-line);
+    border-left-color: var(--c-green);
+    background-color: var(--c-bg);
+    -unity-text-align: upper-left;
+}
+
+.scenario__row--grade2 {
+    border-left-color: var(--c-amber);
+}
+
+.scenario__row--grade3 {
+    border-left-color: var(--c-red);
+}
+
+.scenario__row--selected {
+    border-color: var(--c-line-bright);
+    background-color: var(--c-panel-3);
+}
+
+.scenario__row-name {
+    color: var(--c-text);
+    font-size: 14px;
+    -unity-font-style: bold;
+}
+
+.scenario__row-code {
+    color: var(--c-dim);
+    font-size: 11px;
+    margin-bottom: 2px;
+}
+
+.scenario__row-legend {
+    color: var(--c-text);
+    font-size: 12px;
+    margin-bottom: 2px;
+}
+
+.scenario__row-terms {
+    color: var(--c-amber);
+    font-size: 11px;
+    white-space: normal;
+}
+
+.scenario__order {
+    flex-grow: 3;
+    flex-basis: 0;
+    min-width: 0;
+}
+
+.scenario__order-title {
+    color: var(--c-dim);
+    font-size: 12px;
+    margin-bottom: 4px;
+}
+
+.scenario__sheet {
+    flex-grow: 1;
+    border-width: 1px;
+    border-color: var(--c-line);
+    background-color: var(--c-bg);
+}
+
+.scenario__paragraph {
+    padding: 4px 8px;
+    border-bottom-width: 1px;
+    border-color: var(--c-line);
+}
+
+.scenario__paragraph-title {
+    color: var(--c-amber);
+    font-size: 12px;
+    -unity-font-style: bold;
+    margin-bottom: 2px;
+}
+
+.scenario__line {
+    color: var(--c-text);
+    font-size: 12px;
+    padding: 1px 0 1px 12px;
+}
+
+.scenario__foot {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 8px;
+}
+
+.scenario__feedback {
+    flex-grow: 1;
+    color: var(--c-amber);
+    font-size: 12px;
+}
+
+.scenario__confirm {
+    min-width: 240px;
+}
+
+.scenario__confirm--armed {
+    border-color: var(--c-red);
+    color: var(--c-red);
 }

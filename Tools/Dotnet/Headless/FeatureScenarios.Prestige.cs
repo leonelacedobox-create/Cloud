@@ -74,8 +74,9 @@ namespace Retaguardia.Headless
             bool legacy2 = p2.Campaign == 2 && p2.Regroups == 1 && p2.TotalEarned == e1 && p2.Records.Count == 1 && p2.Records[0].Earned == e1
                            && Math.Abs(p2.Held - e1) < 1e-9 && Math.Abs(p2.Inherited - e1) < 1e-9;
             IReadOnlyList<StatModifier> bonus = a2.Context.Modifiers.GetSource(PrestigeState.BonusSource);
-            bool bonus2 = e1 > 0 && bonus != null && bonus.Count == 3
-                          && Math.Abs(bonus.First(m => m.Stat == StatKeys.IndustrySpeed).Value - 0.01 * e1) < 1e-12
+            bool bonus2 = e1 > 0 && bonus != null && bonus.Count == 4
+                          && Math.Abs(bonus.First(m => m.Stat == StatKeys.IndustrySpeed).Value - 0.015 * e1) < 1e-12
+                          && Math.Abs(bonus.First(m => m.Stat == StatKeys.CombatDamage).Value - 0.0025 * e1) < 1e-12
                           && Math.Abs(bonus.First(m => m.Stat == StatKeys.ResearchSpeed).Value - 0.02 * e1) < 1e-12
                           && !control.Context.Modifiers.HasSource(PrestigeState.BonusSource);
             double factor2 = a2.Context.Modifiers.Factor(StatKeys.ResearchSpeed) / control.Context.Modifiers.Factor(StatKeys.ResearchSpeed);
@@ -163,7 +164,7 @@ namespace Retaguardia.Headless
                 l1.Daily == PrsDays && l2.Daily == PrsDays && l1.DailyFaults == 0 && l2.DailyFaults == 0);
             report.Check("REPLIEGUE 1: confirmado en plazo, parte FLASH y campaña 2 con la hoja de servicios y los expedientes ganados en archivo",
                 executed1 && flash1 && legacy2 && e1 > 0);
-            report.Check("BONIFICACIÓN: los expedientes en archivo rigen desde el primer ciclo de la campaña nueva (líneas y taller +1 %, estudio +2 % por expediente) y no en CONTROL",
+            report.Check("BONIFICACIÓN: los expedientes en archivo rigen desde el primer ciclo de la campaña nueva (líneas y taller +1.5 %, estudio +2 %, eficacia de fuego +0.25 % por expediente) y no en CONTROL",
                 bonus2 && Math.Abs(factor2 - (1 + 0.02 * e1)) < 1e-9 && r2.TotalStudied + r2.IdleHours > rc.TotalStudied + rc.IdleHours);
             report.Check("PLAZO: la solicitud sin confirmar caduca a los 120 minutos, se anota y la campaña sigue", l2.LapseOk && p2.Lapsed == 1);
             report.Check("REPLIEGUE 2: campaña 3 con dos campañas en la hoja de servicios (la más reciente primero), totales y archivo acumulados",

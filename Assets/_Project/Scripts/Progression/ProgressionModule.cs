@@ -10,13 +10,14 @@ using Retaguardia.Progression.Incidents;
 using Retaguardia.Progression.Opening;
 using Retaguardia.Progression.Prestige;
 using Retaguardia.Progression.Research;
+using Retaguardia.Progression.Scenario;
 using Retaguardia.Progression.Staff;
 using Retaguardia.Progression.Unlocks;
 using Retaguardia.Progression.Upgrades;
 
 namespace Retaguardia.Progression
 {
-    /// <summary>Progresión de la retaguardia: autorizaciones (0.0.5), mejoras (0.0.3), Sección Técnica de Investigación (0.0.59), repliegue estratégico con su valoración y hoja de servicios (0.0.60) y Oficina de Doctrina con sus expedientes codificados entre campañas (0.0.61) y Árbol Permanente de Doctrina con sus normas adoptadas entre campañas (0.0.62).</summary>
+    /// <summary>Progresión de la retaguardia: escenario de campaña (0.0.95), autorizaciones (0.0.5), mejoras (0.0.3), Sección Técnica de Investigación (0.0.59), repliegue estratégico con su valoración y hoja de servicios (0.0.60) y Oficina de Doctrina con sus expedientes codificados entre campañas (0.0.61) y Árbol Permanente de Doctrina con sus normas adoptadas entre campañas (0.0.62).</summary>
     public sealed class ProgressionModule : IGameModule
     {
         public const string ModuleName = "PROGRESIÓN";
@@ -26,6 +27,9 @@ namespace Retaguardia.Progression
         public void Install(GameManager game)
         {
             GameCatalog catalog = game.Context.Services.Get<GameCatalog>();
+            // 0.0.95: el escenario de campaña se abre antes que nadie lea las existencias iniciales o sus ajustes.
+            game.Context.Services.Register(new ScenarioState(catalog, game.Context.Modifiers, game.Context.Services.Get<EconomyState>()));
+            game.RegisterSystem(new ScenarioSystem());
             UnlockState unlocks = game.Context.Services.Register(new UnlockState(catalog.Unlocks));
             game.Context.Services.Alias<IUnlockQuery>(unlocks);
             UpgradeState upgrades = game.Context.Services.Register(new UpgradeState(catalog.Upgrades, unlocks.IsUnlocked));

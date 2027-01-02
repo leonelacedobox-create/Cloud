@@ -327,7 +327,7 @@ namespace Retaguardia.Presentation
         public int StructureRevision { get; private set; }
 
         /// <summary>
-        /// Veces que el frente ha recompuesto (0.0.95): sus textos conservan la cadena mientras dicen lo mismo, así que
+        /// Veces que el frente ha recompuesto (0.0.96): sus textos conservan la cadena mientras dicen lo mismo, así que
         /// la vista lo mira para saber si hay algo nuevo que pintar.
         /// </summary>
         public int Compositions { get; private set; }
@@ -340,7 +340,7 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>
-        /// Puerta de refresco (0.0.95): el frente cambia en el minuto o por una orden, y entre minutos solo
+        /// Puerta de refresco (0.0.96): el frente cambia en el minuto o por una orden, y entre minutos solo
         /// cambian las existencias de la base central (material de obras, formación, recuperación y evacuación).
         /// La firma lleva además las revisiones de los estados que leen el panel y sus subpaneles, los depósitos
         /// de los sectores y las elecciones del jugador. Sin cambio, se conserva lo compuesto.
@@ -423,7 +423,7 @@ namespace Retaguardia.Presentation
                 for (int k = 0; k < s.Positions.Count; k++) if (s.Positions[k].Disabled) disabled++;
             }
 
-            // 0.0.95: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            // 0.0.96: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
             TextComposer t = _text;
             AddThousands(t.Begin().Add("PERÍMETRO: ").Add(state.Sectors.Count).Add(" SECTORES · "), state.FrontageM).Add(" M DE FRENTE · ").Add(state.BuiltCount).Add(" DE ")
                 .Add(state.PositionCount).Add(" POSICIONES CONSTRUIDAS · MÁS DÉBIL ").Add(weakest.Callsign).Add(" (");
@@ -511,7 +511,7 @@ namespace Retaguardia.Presentation
             Monitor.Refresh(game, SelectedId);
             Operations.Refresh(game);
 
-            // La forma se compone en el búfer; solo crea su cadena cuando cambia (0.0.95).
+            // La forma se compone en el búfer; solo crea su cadena cuando cambia (0.0.96).
             t.Begin().Add(SelectedId).Add('|').Add(state.Sectors.Count).Add('|').Add(_approaches.Count).Add('|').Add(_positions.Count).Add('|').Add(_contacts.Count).Add('|');
             Garrison.AddShape(t).Add('|');
             Threat.AddShape(t).Add('|');
@@ -968,7 +968,7 @@ namespace Retaguardia.Presentation
                 t.Add(c.Close ? " · CORTA DISTANCIA" : " · DETECTADO A DISTANCIA").Add(" · ").Add(c.Damage);
                 if (c.Losses.Length > 0) t.Add(" · BAJAS: ").Add(c.Losses);
 
-                // Cada línea conserva su cadena mientras dice lo mismo (0.0.95).
+                // Cada línea conserva su cadena mientras dice lo mismo (0.0.96).
                 if (i < _contacts.Count)
                 {
                     _contacts[i] = t.Text(_contacts[i]);
@@ -1070,7 +1070,7 @@ namespace Retaguardia.Presentation
             return into.Add(hours, hours < 10 ? "0.0" : "0").Add(" H");
         }
 
-        /// <summary>El mismo texto que <see cref="Ago"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="Ago"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
         public static TextComposer AddAgo(TextComposer into, long minutes)
         {
             minutes = Math.Max(0, minutes);
@@ -1080,7 +1080,7 @@ namespace Retaguardia.Presentation
             return m == 0 ? into : into.Add(' ').Add(m).Add(" MIN");
         }
 
-        /// <summary>El mismo texto que <see cref="Thousands"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="Thousands"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
         public static TextComposer AddThousands(TextComposer into, double value)
         {
             int start = into.Length;

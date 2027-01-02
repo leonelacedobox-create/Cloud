@@ -68,7 +68,7 @@ namespace Retaguardia.Presentation
     /// Panel OBRAS DE VÍAS de la pestaña LOGÍSTICA (0.0.37): secciones de zapadores (despeje, obra,
     /// libres) y ritmo, cola de obras, puntos únicos de fallo de la red y el catálogo de obras con
     /// estado, coste, plazo, efecto e impacto medido con el planificador sobre la red supuesta.
-    /// Desde la 0.0.95 compone sus textos en un búfer y conserva la cadena de lo que no cambia, y los
+    /// Desde la 0.0.96 compone sus textos en un búfer y conserva la cadena de lo que no cambia, y los
     /// puntos únicos de fallo se recalculan solo si cambia qué tramos son transitables.
     /// </summary>
     public sealed class RoadWorksModel
@@ -114,10 +114,10 @@ namespace Retaguardia.Presentation
 
         public int StructureRevision { get; private set; }
 
-        /// <summary>Veces que el panel ha recompuesto (0.0.95): solo cuando lo que lee ha cambiado.</summary>
+        /// <summary>Veces que el panel ha recompuesto (0.0.96): solo cuando lo que lee ha cambiado.</summary>
         public int Compositions { get; private set; }
 
-        /// <summary>Veces que ha recalculado los puntos únicos de fallo de la red (0.0.95): cuando cambia algún tramo transitable.</summary>
+        /// <summary>Veces que ha recalculado los puntos únicos de fallo de la red (0.0.96): cuando cambia algún tramo transitable.</summary>
         public int WeakComputations { get; private set; }
 
         public void Refresh(GameManager game)
@@ -141,7 +141,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.95): la firma común de la logística (entre minutos, el material de Base Central).
+            // Puerta de refresco (0.0.96): la firma común de la logística (entre minutos, el material de Base Central).
             _gate.Begin(game);
             LogisticsSignature.Add(_gate, context);
             if (!_gate.End()) return;
@@ -300,7 +300,7 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>
-        /// El mismo texto que <see cref="StateOf"/>, compuesto sin crear cadenas (0.0.95): la situación de una obra
+        /// El mismo texto que <see cref="StateOf"/>, compuesto sin crear cadenas (0.0.96): la situación de una obra
         /// en la cola cambia con su avance, y la del plano y la del panel se componen al recomponer.
         /// </summary>
         public static TextComposer AddStateOf(TextComposer into, RoadWorksState state, RoadWork w, string block)
@@ -323,7 +323,7 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>
-        /// El mismo texto que <see cref="BlockOf"/>, compuesto sin crear cadenas (0.0.95); no escribe nada si la obra
+        /// El mismo texto que <see cref="BlockOf"/>, compuesto sin crear cadenas (0.0.96); no escribe nada si la obra
         /// se puede ordenar.
         /// </summary>
         public static TextComposer AddBlockOf(TextComposer into, SimulationContext context, RoadWorksState state, EconomyState economy, RoadWork w)
@@ -348,7 +348,7 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>
-        /// Puntos únicos de fallo de la red real (0.0.95). Dependen solo de qué tramos son transitables, porque los
+        /// Puntos únicos de fallo de la red real (0.0.96). Dependen solo de qué tramos son transitables, porque los
         /// tramos, los puestos y Base Central de una red no cambian; así que se recalculan cuando cambia alguno
         /// (o la red), no en cada refresco.
         /// </summary>
@@ -369,7 +369,7 @@ namespace Retaguardia.Presentation
         /// <summary>
         /// Impacto de cada obra pendiente con el planificador sobre la red supuesta: tiempos más rápidos
         /// a los puestos que mejoran y puntos únicos de fallo; para los puestos de control, el riesgo de
-        /// la ruta. Se recalcula solo si cambian la red, las obras o la marcha; desde la 0.0.95 lo decide
+        /// la ruta. Se recalcula solo si cambian la red, las obras o la marcha; desde la 0.0.96 lo decide
         /// sin componer una clave, y conserva la cadena del impacto que dice lo mismo que antes.
         /// </summary>
         private void Impacts(SimulationContext context, RoadWorksState state, RouteNetworkState network, List<RouteWeakPoint> weak, List<RouteNodeDefinition> exposed)

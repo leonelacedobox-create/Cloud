@@ -411,7 +411,7 @@ namespace Retaguardia.Tests
         [Test]
         public void EveryConvoyReportSaysWordForWordWhatItSaidWhenItWasConcatenated()
         {
-            // 0.0.95: cada parte se redacta en el búfer del sistema y se publica con una sola cadena.
+            // 0.0.96: cada parte se redacta en el búfer del sistema y se publica con una sola cadena.
             TestGames.NoUpkeep(_game);
             Form();
             var sink = new ListLogSink();

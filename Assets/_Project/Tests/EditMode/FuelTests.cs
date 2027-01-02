@@ -520,14 +520,14 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// 0.0.95: el panel de combustible y las líneas del tablero componen sus textos y solo crean la cadena del que dice
+        /// 0.0.96: el panel de combustible y las líneas del tablero componen sus textos y solo crean la cadena del que dice
         /// otra cosa. En cada minuto dicen lo mismo que unos recién creados y lo que no cambia es la misma cadena, con
         /// regímenes automáticos y por orden, reserva de flota, refinería, salidas y taller.
         /// </summary>
         [Test]
         public void TheFuelPanelSignsTheLitresAsTheyAreWritten()
         {
-            // Antes de la 0.0.95 la firma anotaba Math.Round de los litros (al par) y el texto los escribe con "0" (lejos
+            // Antes de la 0.0.96 la firma anotaba Math.Round de los litros (al par) y el texto los escribe con "0" (lejos
             // de cero): de 244,4 a 244,5 L la firma seguía en 244 y el texto se quedaba en 244 cuando uno nuevo decía 245.
             // El porcentaje del parque no se anotaba: con los mismos litros redondeados podía pasar del 31 % al 30 %.
             ProductionLine a, b, r;
@@ -558,7 +558,7 @@ namespace Retaguardia.Tests
         {
             // El rendimiento del perímetro baja a escalones de 5 puntos que no caen en litros enteros: de 618,6 a 619,0 L el
             // texto de los litros sigue diciendo 619 y el rendimiento pasa del 100 % al 95 % («VEHÍCULOS AGOTÁNDOSE»). La firma
-            // anota el rendimiento como se escribe y sus tramos (0.0.95); el texto, con la concatenación de siempre.
+            // anota el rendimiento como se escribe y sus tramos (0.0.96); el texto, con la concatenación de siempre.
             ProductionLine a, b, r;
             GridLoad(out a, out b, out r);
             Grant(FuelState.Unlock);
@@ -694,7 +694,7 @@ namespace Retaguardia.Tests
 
         private static string L1(double v) => v.ToString("0.0", CultureInfo.InvariantCulture);
 
-        /// <summary>Los textos del panel de combustible con las concatenaciones de antes de la 0.0.95, leídos de la partida.</summary>
+        /// <summary>Los textos del panel de combustible con las concatenaciones de antes de la 0.0.96, leídos de la partida.</summary>
         private System.Collections.Generic.Dictionary<string, string> FuelAsBefore()
         {
             var x = new System.Collections.Generic.Dictionary<string, string>();

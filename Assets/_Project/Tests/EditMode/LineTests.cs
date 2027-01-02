@@ -126,7 +126,8 @@ namespace Retaguardia.Tests
             Stock(brass: 200, scrap: 500);
             BuildLineCommand denied = Run(new BuildLineCommand(PressType));
             Assert.AreEqual(LineOrderStatus.Locked, denied.Status);
-            StringAssert.Contains("PENDIENTE DE AUTORIZACIÓN", _game.Log.Latest.Message);
+            Assert.IsTrue(_game.Log.FindLatestContaining("OBRA DENEGADA: LÍNEA DE PRENSA AUTOMÁTICA").IsValid);
+            StringAssert.Contains("PENDIENTE DE AUTORIZACIÓN", _game.Log.FindLatestContaining("OBRA DENEGADA: LÍNEA DE PRENSA AUTOMÁTICA").Message);
 
             Grant("unl.lines.press");
             SetAmount(ItemKeys.Scrap, 100);
@@ -239,7 +240,7 @@ namespace Retaguardia.Tests
         [Test]
         public void StarvedTextsAreComposedOncePerRecipeAndMissingInputs()
         {
-            // 0.0.95: «FALTA …» se compone una vez por receta y por entradas que faltan. Al alternar
+            // 0.0.96: «FALTA …» se compone una vez por receta y por entradas que faltan. Al alternar
             // lo que falta, o tras invalidar los textos, la línea vuelve a la misma cadena.
             Stock();
             ProductionLine line = BuildPress();
@@ -970,8 +971,8 @@ namespace Retaguardia.Tests
         }
     }
     /// <summary>
-    /// Lo que escribían las concatenaciones del panel de líneas y del diagnóstico hasta la 0.0.95, para comparar con lo que
-    /// componen (0.0.95): cada prueba del panel lo comprueba campo por campo, y que conserve la cadena cuando dice lo mismo.
+    /// Lo que escribían las concatenaciones del panel de líneas y del diagnóstico hasta la 0.0.96, para comparar con lo que
+    /// componen (0.0.96): cada prueba del panel lo comprueba campo por campo, y que conserve la cadena cuando dice lo mismo.
     /// </summary>
     internal static class LinePanelTexts
     {

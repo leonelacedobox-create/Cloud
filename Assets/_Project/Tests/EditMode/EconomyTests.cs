@@ -566,8 +566,10 @@ namespace Retaguardia.Tests
 
             Assert.AreEqual(150, economy.Base.Get(powder));
             Assert.AreEqual(55, grant.Wasted, 1e-9);
-            Assert.AreEqual(Precedence.Priority, game.Log.Latest.Precedence);
-            StringAssert.Contains("EXCEDENTE PERDIDO", game.Log.Latest.Message);
+            // El primer ciclo cierra con la orden de operaciones del escenario (0.0.95): el parte se busca por su texto.
+            LogEntry overflow = game.Log.FindLatestContaining("EXCEDENTE PERDIDO");
+            Assert.IsTrue(overflow.IsValid);
+            Assert.AreEqual(Precedence.Priority, overflow.Precedence);
 
             game.Enqueue(new GrantItemsCommand("loc.none", ItemBundle.Single(powder, 1), null));
             game.Step(1);

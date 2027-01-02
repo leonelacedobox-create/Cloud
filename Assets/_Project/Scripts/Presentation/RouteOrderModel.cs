@@ -137,7 +137,7 @@ namespace Retaguardia.Presentation
         public bool Visible { get; private set; }
 
         /// <summary>
-        /// Veces que el panel ha recompuesto (0.0.95): sus textos conservan la cadena mientras dicen lo mismo, así que la
+        /// Veces que el panel ha recompuesto (0.0.96): sus textos conservan la cadena mientras dicen lo mismo, así que la
         /// cadena ya no dice si ha recompuesto.
         /// </summary>
         public int Compositions { get; private set; }
@@ -238,7 +238,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.95): la firma común de la logística y la orden en preparación.
+            // Puerta de refresco (0.0.96): la firma común de la logística y la orden en preparación.
             _gate.Begin(game);
             LogisticsSignature.Add(_gate, context);
             _gate.Add(_originIndex);
@@ -292,7 +292,7 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>
-        /// Al recomponer, los textos se componen en un búfer y conservan la cadena que dice lo mismo (0.0.95); antes se
+        /// Al recomponer, los textos se componen en un búfer y conservan la cadena que dice lo mismo (0.0.96); antes se
         /// concatenaban y cada fila creaba dos <see cref="StringBuilder"/>.
         /// </summary>
         private bool BindOutposts(OutpostState state, RouteOrderState orders, double factor)
@@ -572,7 +572,7 @@ namespace Retaguardia.Presentation
         /// <summary>"SOSTENIMIENTO: AUTONOMÍA MÍNIMA 1.2 DÍAS (AD) · 1 BAJO MÍNIMO · ÓRDENES 3/4 ACTIVAS · 1 EN ESPERA".</summary>
         public static string DashboardText(GameManager game) => AddDashboardText(new TextComposer(), game).ToString();
 
-        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
         public static TextComposer AddDashboardText(TextComposer into, GameManager game)
         {
             OutpostState outposts;

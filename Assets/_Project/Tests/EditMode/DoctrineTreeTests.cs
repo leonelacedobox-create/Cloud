@@ -305,9 +305,9 @@ namespace Retaguardia.Tests
                 PrestigeState prestige = next.Context.Services.Get<PrestigeState>();
                 Assert.AreEqual((int)held - 8, prestige.Counted);
                 Core.Modifiers.ModifierRegistry mods = next.Context.Modifiers;
-                Assert.AreEqual(0.10, mods.GetSource(DoctrineTreeState.SourcePrefix + "tre.ind.lines").Single(x => x.Stat == StatKeys.IndustrySpeed).Value, 1e-12,
-                    "Cinco expedientes de cadencia normalizada rinden el doble que en archivo (+10 % frente a +5 %).");
-                Assert.AreEqual(0.01 * prestige.Counted, mods.GetSource(PrestigeState.BonusSource).Single(x => x.Stat == StatKeys.IndustrySpeed).Value, 1e-12);
+                Assert.AreEqual(0.15, mods.GetSource(DoctrineTreeState.SourcePrefix + "tre.ind.lines").Single(x => x.Stat == StatKeys.IndustrySpeed).Value, 1e-12,
+                    "Cinco expedientes de cadencia normalizada rinden el doble que en archivo (+15 % frente a +7.5 %).");
+                Assert.AreEqual(0.015 * prestige.Counted, mods.GetSource(PrestigeState.BonusSource).Single(x => x.Stat == StatKeys.IndustrySpeed).Value, 1e-12);
                 Assert.AreEqual(1, CountLog(next, "ENTREGA INMEDIATA EN BASE CENTRAL: 150 CHATARRA"));
             }
             finally
@@ -524,7 +524,7 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("False:", model.Shape());
         }
 
-        // ---------------------------------------------------------------- Textos compuestos (0.0.95)
+        // ---------------------------------------------------------------- Textos compuestos (0.0.96)
 
         /// <summary>
         /// El catálogo del proyecto con una norma de dos requisitos (los analistas piden también el criterio R2), otra con
@@ -565,7 +565,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// El panel del árbol (0.0.95) dice en cada paso lo mismo que un panel recién creado y que las concatenaciones de
+        /// El panel del árbol (0.0.96) dice en cada paso lo mismo que un panel recién creado y que las concatenaciones de
         /// siempre, y lo que no cambia sigue siendo la misma cadena: oculto, con la oficina sin constituir y constituida,
         /// con el archivo en decimales, en tres campañas (sin normas heredadas, con una y con varias, y con su acopio
         /// entregado), con cada situación de una norma y cada motivo, uno y dos requisitos que faltan, cada clase de efecto
@@ -654,7 +654,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// Las versiones compuestas del árbol (0.0.95) dicen lo mismo que las de cadena, también detrás de otro texto: el
+        /// Las versiones compuestas del árbol (0.0.96) dicen lo mismo que las de cadena, también detrás de otro texto: el
         /// título, lo que rige cada rango (efectos, acopio, autorizaciones y las tres cosas), los requisitos que faltan,
         /// cada motivo para no adoptar y las cifras del archivo; y rechazan un búfer nulo.
         /// </summary>
@@ -735,7 +735,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// El panel del árbol (0.0.95) recompone sin asignar memoria cuando lo que dice no cambia: un pelo más de archivo
+        /// El panel del árbol (0.0.96) recompone sin asignar memoria cuando lo que dice no cambia: un pelo más de archivo
         /// cambia lo que lee de Base Central, pero no la cifra que escribe ni ninguna situación.
         /// </summary>
         [Test]
@@ -778,7 +778,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// 0.0.95: refresca un panel del árbol y lo compara con uno recién creado y con lo que escribía antes de componer en el
+    /// 0.0.96: refresca un panel del árbol y lo compara con uno recién creado y con lo que escribía antes de componer en el
     /// búfer; lo que dice lo mismo que en el refresco anterior tiene que ser la misma cadena.
     /// </summary>
     internal sealed class TreePanelCheck
@@ -837,7 +837,7 @@ namespace Retaguardia.Tests
             return s.Measures(d, rank);
         }
 
-        /// <summary>Los textos del árbol como los concatenaba la 0.0.95 antes de componerlos en el búfer.</summary>
+        /// <summary>Los textos del árbol como los concatenaba la 0.0.96 antes de componerlos en el búfer.</summary>
         private void AsBefore(GameManager game, string where)
         {
             DoctrineTreeState s = game.Context.Services.Get<DoctrineTreeState>();

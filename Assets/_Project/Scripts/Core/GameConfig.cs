@@ -35,6 +35,7 @@ namespace Retaguardia.Core
         private bool _randomIncidents = true;
         private bool _dynamicWeather = true;
         private double _frameBudgetMs;
+        private string _scenario = string.Empty;
 
         /// <summary>Ciclos de simulación por segundo (resolución temporal). Por defecto 10.</summary>
         public int TicksPerSecond { get => _ticksPerSecond; set { ThrowIfFrozen(); _ticksPerSecond = value; } }
@@ -90,6 +91,13 @@ namespace Retaguardia.Core
         /// host lo ajusta en marcha desde AJUSTES DE MANDO · RENDIMIENTO.
         /// </summary>
         public double FrameBudgetMs { get => _frameBudgetMs; set { ThrowIfFrozen(); _frameBudgetMs = value; } }
+
+        /// <summary>
+        /// Escenario de campaña (0.0.95, identificador de scenarios.json). Vacío: el de referencia, pendiente de que el mando
+        /// lo confirme en la apertura. Fijado: la campaña nace con ese escenario ya confirmado (repliegue, campaña nueva).
+        /// Una partida cargada conserva el suyo, sea cual sea este valor.
+        /// </summary>
+        public string Scenario { get => _scenario; set { ThrowIfFrozen(); _scenario = value ?? string.Empty; } }
 
         public bool IsFrozen => _frozen;
 

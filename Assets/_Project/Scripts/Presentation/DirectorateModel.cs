@@ -187,7 +187,7 @@ namespace Retaguardia.Presentation
 
         private void Compose(DirectorateState state, DiagnosticsState diag, EconomyState economy, LineState lines, ResourceBrake primary)
         {
-            // Cada texto se compone en el búfer y conserva su cadena mientras dice lo mismo (0.0.95).
+            // Cada texto se compone en el búfer y conserva su cadena mientras dice lo mismo (0.0.96).
             Compositions++;
             TextComposer t = _text;
             ItemCatalog catalog = economy.Catalog;
@@ -369,7 +369,7 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>
-        /// <see cref="DashboardText"/> compuesto en <paramref name="into"/> desde el estado de la dirección, sin su panel (0.0.95): el
+        /// <see cref="DashboardText"/> compuesto en <paramref name="into"/> desde el estado de la dirección, sin su panel (0.0.96): el
         /// cuadro de mando solo muestra esta línea, y antes guardaba un panel entero que componía el diario, las competencias y el
         /// acopio para ella. Sin dirección de producción no añade nada.
         /// </summary>
@@ -386,7 +386,7 @@ namespace Retaguardia.Presentation
             return into.Add("DIRECCIÓN: SIN COMPETENCIAS DELEGADAS");
         }
 
-        /// <summary>Hay un acopio en curso (<see cref="AcopioActive"/>), sin componer el panel (0.0.95).</summary>
+        /// <summary>Hay un acopio en curso (<see cref="AcopioActive"/>), sin componer el panel (0.0.96).</summary>
         public static bool DashboardAlert(GameManager game)
         {
             DirectorateState state;
@@ -425,7 +425,7 @@ namespace Retaguardia.Presentation
 
         /// <summary>
         /// Lo reunido del acopio en [0, 1]: la fracción del artículo más corto. Empieza en 1 y solo baja, así que un artículo de
-        /// sobra no la sube (hasta la 0.0.95 cada fracción se topaba antes en 1, y sobraba).
+        /// sobra no la sube (hasta la 0.0.96 cada fracción se topaba antes en 1, y sobraba).
         /// </summary>
         private static double Progress(DirectorateState state, Stockpile stock)
         {
@@ -476,7 +476,7 @@ namespace Retaguardia.Presentation
         /// <summary>"2 H", "1.5 H".</summary>
         public static string Hours(double hours) => hours.ToString("0.#", CultureInfo.InvariantCulture) + " H";
 
-        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
         public static TextComposer AddHours(TextComposer into, double hours)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -520,7 +520,7 @@ namespace Retaguardia.Presentation
             return "HACE " + (minutes / 60) + " H " + (minutes % 60).ToString("00", CultureInfo.InvariantCulture);
         }
 
-        /// <summary>El mismo texto que <see cref="Age"/>, compuesto en <paramref name="into"/> (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="Age"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
         public static TextComposer AddAge(TextComposer into, long minutes)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -544,7 +544,7 @@ namespace Retaguardia.Presentation
             return v.ToString(Math.Abs(v - Math.Round(v)) < 0.05 ? "0" : "0.0", CultureInfo.InvariantCulture);
         }
 
-        /// <summary>El mismo texto que <see cref="Number"/>, compuesto en <paramref name="into"/> (0.0.95).</summary>
+        /// <summary>El mismo texto que <see cref="Number"/>, compuesto en <paramref name="into"/> (0.0.96).</summary>
         public static TextComposer AddNumber(TextComposer into, double v)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
