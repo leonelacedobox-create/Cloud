@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using NUnit.Framework;
 using Retaguardia.Combat.Endurance;
 using Retaguardia.Combat.Evacuation;
@@ -13,6 +14,8 @@ using Retaguardia.Combat.Threat;
 using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Json;
+using Retaguardia.Core.Logging;
+using Retaguardia.Core.Modifiers;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
@@ -143,6 +146,30 @@ namespace Retaguardia.Tests
             Until(() => _integrity.Of(f).Status == SectorStatus.Red && _integrity.Of(f).RiskText.Length > 0, 30, "Sin nadie en posición el sector pasa a rojo con riesgo de caída.");
             Assert.IsFalse(f.Fallen);
         }
+
+        /// <summary>
+        /// Los sectores del parte como los escribía la concatenación de 0.0.95: los que no pasaron el periodo en verde, con su
+        /// tiempo en ámbar, en rojo y caído; «TODOS EN VERDE» si ninguno.
+        /// </summary>
+        private static string OldSectors(OperationsReport r)
+        {
+            string Word(SectorStatus s) => s == SectorStatus.Green ? "VERDE" : s == SectorStatus.Amber ? "ÁMBAR" : s == SectorStatus.Red ? "ROJO" : "CAÍDO";
+            string Hours(int minutes, string label) => minutes > 0 ? GarrisonState.Minutes(minutes) + " EN " + label + ", " : string.Empty;
+            var sectors = new StringBuilder();
+            foreach (OperationsReportRow row in r.Rows)
+            {
+                if (row.Minutes[1] + row.Minutes[2] + row.Minutes[3] <= 0 && row.Status == SectorStatus.Green) continue;
+                if (sectors.Length > 0) sectors.Append(", ");
+                sectors.Append(row.Callsign).Append(' ').Append(Word(row.Status));
+                string time = Hours(row.Minutes[1], "ÁMBAR") + Hours(row.Minutes[2], "ROJO") + Hours(row.Minutes[3], "CAÍDO");
+                if (time.Length > 0) sectors.Append(" (").Append(time.Substring(0, time.Length - 2)).Append(')');
+            }
+
+            return sectors.Length > 0 ? sectors.ToString() : "TODOS EN VERDE";
+        }
+
+        /// <summary>El parte nombra sus sectores como la concatenación de 0.0.95 (0.0.96: se escriben en el búfer del parte).</summary>
+        private static void AssertSectors(OperationsReport r) => StringAssert.Contains(". SECTORES: " + OldSectors(r) + ". ", r.Text, r.Text);
 
         /// <summary>Avanza hasta el minuto siguiente al próximo repaso de la Jefatura.</summary>
         private void Review()
@@ -414,6 +441,8 @@ namespace Retaguardia.Tests
             Assert.AreEqual(3, _ops.Reports.Count);
             Until(() => _ops.Reports.Count == 4, 1440, "Tercer parte diario.");
             foreach (OperationsReportRow row in _ops.Reports[0].Rows) Assert.AreEqual(1440, row.Minutes.Sum(), "El parte inmediato no corta el libro.");
+            foreach (OperationsReport each in _ops.Reports) AssertSectors(each);
+            Assert.IsTrue(_ops.Reports.Any(each => each.Text.Contains(". SECTORES: TODOS EN VERDE. ")), "Un día sin nada que contar en ningún sector.");
         }
 
         [Test]
@@ -598,6 +627,150 @@ namespace Retaguardia.Tests
             Assert.Greater(moved, 2500);
             Assert.Greater(reconKept, 300);
             Assert.Greater(reconMoved, 30);
+        }
+
+        /// <summary>
+        /// 0.0.96: los partes y las anotaciones de la Jefatura se componen en un búfer y crean una sola cadena, que comparten
+        /// el libro y el registro: dicen palabra por palabra lo que decía su concatenación. Puesta en servicio, medidas del
+        /// dispositivo y del repliegue, propuestas de cinco clases, veto, propuestas sin objeto, dos valoraciones (una con un
+        /// sector caído), el parte diario con un sector en ámbar y otro perdido y un parte inmediato.
+        /// </summary>
+        [Test]
+        public void TheStaffsPartsAndJournalSayWordForWordWhatTheirConcatenationSaid()
+        {
+            Create();
+            var sink = new ListLogSink();
+            _game.Log.AddSink(sink);
+            Link();
+            Assert.AreEqual(OperationsResult.Done, Run(new SetFrontDelegationCommand(FrontDelegation.Device, true)).Result);
+            Weaken(Pn);
+            Review();
+            Run(new SetSectorPostureCommand(Pn, SectorPosture.Normal));
+            Review();
+            Strip(Ce);
+            Review();
+            Run(new SetFrontDelegationCommand(FrontDelegation.Withdrawal, true));
+            Review();
+            Until(() => _ops.Reports.Count == 1, 1441, "Parte diario.");
+            Minutes(30);
+            Assert.AreEqual(OperationsResult.Done, Run(new RequestOperationsReportCommand()).Result);
+            Minutes(1);
+
+            string[] expectedLog =
+            {
+                "Routine · JEFATURA DE OPERACIONES EN SERVICIO: VALORACIÓN DE LA TENSIÓN DE LOS 6 SECTORES CADA MINUTO, MEDIDAS Y PROPUESTAS AL MANDO CADA 30 MIN Y PARTE DIARIO DE OPERACIONES A LAS 0600. FRENTE ESTABLE (ÍNDICE 1). COMPETENCIAS DELEGABLES: DISPOSITIVO, FUERZAS, OBRAS Y REPLIEGUE; NINGUNA DELEGADA.",
+                "Routine · COMPETENCIA DISPOSITIVO DELEGADA EN LA JEFATURA DE OPERACIONES: POSTURA DE CADA SECTOR: REFORZADA EN TENSIÓN O AMENAZA ALTA, MÁXIMA EN ROJO, HORDA O TENSIÓN CRÍTICA; BAJA UN GRADO TRAS 12 H DE CALMA.",
+                "Routine · MEDIDA DE LA JEFATURA (DISPOSITIVO): POSTURA ALERTA REFORZADA EN PN. MOTIVO: TENSIÓN 25 (ESTADO +25).",
+                "Routine · PROPUESTA 1 AL MANDO: FORMAR UNA ESCUADRA DE FUSILEROS DE REFUERZO PARA PN. MOTIVO: TENSIÓN 25 (ESTADO +25) CON PLAZA DE ESCUADRA LIBRE. APROBAR O DESESTIMAR EN LA JEFATURA DE OPERACIONES.",
+                "Routine · PROPUESTA 2 AL MANDO: CONSTRUIR PROYECTOR DEL ESTRIBO EN PN. MOTIVO: POSICIÓN SIN CONSTRUIR, TENSIÓN 25 (ESTADO +25). APROBAR O DESESTIMAR EN LA JEFATURA DE OPERACIONES.",
+                "Routine · PROPUESTA 3 AL MANDO: CONSTRUIR PROYECTORES DE LA PLAYA DE VÍAS EN DF. MOTIVO: POSICIÓN SIN CONSTRUIR, TENSIÓN 2 (AMENAZA +2). APROBAR O DESESTIMAR EN LA JEFATURA DE OPERACIONES.",
+                "Routine · PROPUESTA 4 AL MANDO: CONSTRUIR PROYECTORES DEL PATIO EN HC. MOTIVO: POSICIÓN SIN CONSTRUIR, TENSIÓN 2 (AMENAZA +2). APROBAR O DESESTIMAR EN LA JEFATURA DE OPERACIONES.",
+                "Routine · PROPUESTA 5 AL MANDO: CONSTRUIR BALIZAS Y PROYECTORES DE PISTA EN AD. MOTIVO: POSICIÓN SIN CONSTRUIR, TENSIÓN 2 (AMENAZA +2). APROBAR O DESESTIMAR EN LA JEFATURA DE OPERACIONES.",
+                "Routine · PROPUESTA 6 AL MANDO: CONSTRUIR ALAMBRADA DE LA TRINCHERA EN DF. MOTIVO: POSICIÓN SIN CONSTRUIR, TENSIÓN 0 (SIN FACTORES DE TENSIÓN). APROBAR O DESESTIMAR EN LA JEFATURA DE OPERACIONES.",
+                "Routine · MEDIDA DE LA JEFATURA (DISPOSITIVO): POSTURA MÁXIMA ALERTA EN CE. MOTIVO: TENSIÓN 60 (ESTADO +50 · AMENAZA +2 · PLANTILLAS +8).",
+                "Priority · PROPUESTA 7 AL MANDO: REPLIEGUE DEL DEPÓSITO DE CE. MOTIVO: SECTOR EN ROJO, SIN NADIE EN POSICIÓN: CAE EN 9.6 H, 787 KG EN EL DEPÓSITO. APROBAR O DESESTIMAR EN LA JEFATURA DE OPERACIONES.",
+                "Priority · PROPUESTA 8 AL MANDO: EVACUACIÓN TOTAL DE CE. MOTIVO: SECTOR EN ROJO, SIN NADIE EN POSICIÓN: CAE EN 9.6 H. APROBAR O DESESTIMAR EN LA JEFATURA DE OPERACIONES.",
+                "Routine · COMPETENCIA REPLIEGUE DELEGADA EN LA JEFATURA DE OPERACIONES: SACA DEL DEPÓSITO DE UN SECTOR EN ROJO CON RIESGO DE CAÍDA. LA EVACUACIÓN TOTAL SIEMPRE LA ORDENA EL MANDO.",
+                "Routine · VALORACIÓN DEL FRENTE: TENSO (ANTES ESTABLE), ÍNDICE 42. SECTOR MÁS COMPROMETIDO: CE (60: ESTADO +50 · AMENAZA +2 · PLANTILLAS +8).",
+                "Routine · MEDIDA DE LA JEFATURA (REPLIEGUE): REPLIEGUE DEL DEPÓSITO DE CE. MOTIVO: SECTOR EN ROJO, SIN NADIE EN POSICIÓN: CAE EN 9.1 H, 787 KG EN EL DEPÓSITO.",
+                "Priority · PROPUESTA 9 AL MANDO: EVACUACIÓN TOTAL DE CE. MOTIVO: SECTOR EN ROJO, SIN NADIE EN POSICIÓN: CAE EN 8.1 H. APROBAR O DESESTIMAR EN LA JEFATURA DE OPERACIONES.",
+                "Immediate · VALORACIÓN DEL FRENTE: DESBORDADO (ANTES TENSO), ÍNDICE 69. SECTOR MÁS COMPROMETIDO: CE (100: SECTOR CAÍDO).",
+                "Routine · MEDIDA DE LA JEFATURA (DISPOSITIVO): POSTURA ALERTA REFORZADA EN HC. MOTIVO: TENSIÓN 6 (AMENAZA +6).",
+                "Routine · MEDIDA DE LA JEFATURA (DISPOSITIVO): POSTURA ALERTA REFORZADA EN ZI. MOTIVO: TENSIÓN 6 (AMENAZA +6).",
+                "Routine · MEDIDA DE LA JEFATURA (DISPOSITIVO): POSTURA ALERTA REFORZADA EN AD. MOTIVO: TENSIÓN 6 (AMENAZA +6).",
+                "Routine · MEDIDA DE LA JEFATURA (DISPOSITIVO): POSTURA VIGILANCIA NORMAL EN AD. MOTIVO: TIEMPO DE COMBATE BAJO: SE REBAJA LA ALERTA PARA AHORRAR MUNICIÓN.",
+                "Routine · MEDIDA DE LA JEFATURA (DISPOSITIVO): POSTURA VIGILANCIA NORMAL EN HC. MOTIVO: TIEMPO DE COMBATE BAJO: SE REBAJA LA ALERTA PARA AHORRAR MUNICIÓN.",
+                "Routine · PROPUESTA 10 AL MANDO: ROTACIÓN AUTOMÁTICA DE ESCUADRAS EN HC. MOTIVO: UNA ESCUADRA AGOTADA EN LA LÍNEA. APROBAR O DESESTIMAR EN LA JEFATURA DE OPERACIONES.",
+                "Routine · MEDIDA DE LA JEFATURA (DISPOSITIVO): POSTURA ALERTA REFORZADA EN AD. MOTIVO: TENSIÓN 10 (TIEMPO DE COMBATE +4 · AMENAZA +6).",
+                "Routine · MEDIDA DE LA JEFATURA (DISPOSITIVO): POSTURA VIGILANCIA NORMAL EN ZI. MOTIVO: TIEMPO DE COMBATE BAJO: SE REBAJA LA ALERTA PARA AHORRAR MUNICIÓN.",
+                "Immediate · PARTE DIARIO DE OPERACIONES D+1 06:00: FRENTE DESBORDADO, ÍNDICE 72 (HACE 24 H 72, SIN CAMBIOS). CONSUMO: 28 260 DISPAROS Y 82 CAJAS DE LOS DEPÓSITOS. CONTACTOS 30 (15 A CORTA DISTANCIA), 339 INFECTADOS ABATIDOS. BAJAS: 2 MUERTOS Y 4 HERIDOS. ALERTAS: 6. SECTORES PERDIDOS: 1. SECTORES: PN ÁMBAR (24 H EN ÁMBAR), CE CAÍDO (10 H EN ROJO, 13 H EN CAÍDO). MÁS COMPROMETIDO: CE (TENSIÓN MEDIA 79, MÁXIMA 100). JEFATURA: 10 MEDIDAS, 10 PROPUESTAS, 6 PENDIENTES DEL MANDO.",
+                "Routine · MEDIDA DE LA JEFATURA (DISPOSITIVO): POSTURA ALERTA REFORZADA EN HC. MOTIVO: TENSIÓN 12 (TIEMPO DE COMBATE +4 · AMENAZA +6 · FATIGA +2).",
+                "Immediate · PARTE INMEDIATO DE OPERACIONES D+1 06:31: FRENTE DESBORDADO, ÍNDICE 71 (HACE 24 H 72, SIN CAMBIOS). CONSUMO: 399 DISPAROS Y 1 CAJAS DE LOS DEPÓSITOS. CONTACTOS 0 (0 A CORTA DISTANCIA), 0 INFECTADOS ABATIDOS. BAJAS: 0 MUERTOS Y 0 HERIDOS. ALERTAS: 0. SECTORES: PN ÁMBAR (31 MIN EN ÁMBAR), CE CAÍDO (31 MIN EN CAÍDO). MÁS COMPROMETIDO: CE (TENSIÓN MEDIA 100, MÁXIMA 100). JEFATURA: 1 MEDIDA, 0 PROPUESTAS, 6 PENDIENTES DEL MANDO.",
+            };
+            string[] expectedJournal =
+            {
+                "420 Lapsed · PROPUESTA 3 SIN OBJETO: CONSTRUIR PROYECTORES DE LA PLAYA DE VÍAS EN DF.",
+                "420 Veto · VETO DEL MANDO: POSTURA VIGILANCIA NORMAL EN PN FIJADA POR EL PUESTO DE MANDO; LA JEFATURA NO LA TOCA HASTA D+1 07:00.",
+                "510 Lapsed · PROPUESTA 8 SIN OBJETO: EVACUACIÓN TOTAL DE CE.",
+                "1050 Lapsed · PROPUESTA 9 SIN OBJETO: EVACUACIÓN TOTAL DE CE.",
+                "1800 Report · PARTE DIARIO D+1 06:00: FRENTE DESBORDADO, ÍNDICE 72.",
+                "1831 Report · PARTE INMEDIATO D+1 06:31: FRENTE DESBORDADO, ÍNDICE 71.",
+            };
+            string[] expectedProposals =
+            {
+                "10 Rotation Open · ROTACIÓN AUTOMÁTICA DE ESCUADRAS EN HC | UNA ESCUADRA AGOTADA EN LA LÍNEA | ",
+                "9 Evacuate Lapsed · EVACUACIÓN TOTAL DE CE | SECTOR EN ROJO, SIN NADIE EN POSICIÓN: CAE EN 8.1 H | YA NO PROCEDE",
+                "8 Evacuate Lapsed · EVACUACIÓN TOTAL DE CE | SECTOR EN ROJO, SIN NADIE EN POSICIÓN: CAE EN 9.6 H | YA NO PROCEDE",
+                "7 DepotLift Lapsed · REPLIEGUE DEL DEPÓSITO DE CE | SECTOR EN ROJO, SIN NADIE EN POSICIÓN: CAE EN 9.6 H, 787 KG EN EL DEPÓSITO | CUMPLIDA POR LA JEFATURA",
+                "6 Build Open · CONSTRUIR ALAMBRADA DE LA TRINCHERA EN DF | POSICIÓN SIN CONSTRUIR, TENSIÓN 0 (SIN FACTORES DE TENSIÓN) | ",
+                "5 Build Open · CONSTRUIR BALIZAS Y PROYECTORES DE PISTA EN AD | POSICIÓN SIN CONSTRUIR, TENSIÓN 2 (AMENAZA +2) | ",
+                "4 Build Open · CONSTRUIR PROYECTORES DEL PATIO EN HC | POSICIÓN SIN CONSTRUIR, TENSIÓN 2 (AMENAZA +2) | ",
+                "3 Build Lapsed · CONSTRUIR PROYECTORES DE LA PLAYA DE VÍAS EN DF | POSICIÓN SIN CONSTRUIR, TENSIÓN 2 (AMENAZA +2) | YA NO PROCEDE",
+                "2 Build Open · CONSTRUIR PROYECTOR DEL ESTRIBO EN PN | POSICIÓN SIN CONSTRUIR, TENSIÓN 25 (ESTADO +25) | ",
+                "1 Form Open · FORMAR UNA ESCUADRA DE FUSILEROS DE REFUERZO PARA PN | TENSIÓN 25 (ESTADO +25) CON PLAZA DE ESCUADRA LIBRE | ",
+            };
+
+            LogEntry[] said = sink.Entries.Where(e => e.Origin == FrontOperationsState.Callsign).ToArray();
+            CollectionAssert.AreEqual(expectedLog, said.Select(e => e.Precedence + " · " + e.Message).ToArray());
+
+            // Lo que el libro no comparte con el registro: las propuestas sin objeto, el veto y la anotación de cada parte.
+            OperationsEntry[] journal = _ops.Journal.Reverse().ToArray();
+            CollectionAssert.AreEqual(expectedJournal, journal.Where(e => e.Kind == OperationsEntryKind.Lapsed || e.Kind == OperationsEntryKind.Veto || e.Kind == OperationsEntryKind.Report)
+                .Select(e => e.Minute + " " + e.Kind + " · " + e.Text).ToArray());
+
+            // Lo que comparte: cada medida, propuesta y valoración es, en su orden, el parte que se dio.
+            CollectionAssert.AreEqual(
+                said.Where(e => e.Message.StartsWith("MEDIDA ", StringComparison.Ordinal) || e.Message.StartsWith("PROPUESTA ", StringComparison.Ordinal) || e.Message.StartsWith("VALORACIÓN ", StringComparison.Ordinal)).Select(e => e.Message).ToArray(),
+                journal.Where(e => e.Kind == OperationsEntryKind.Measure || e.Kind == OperationsEntryKind.Proposal || e.Kind == OperationsEntryKind.Assessment).Select(e => e.Text).ToArray());
+            CollectionAssert.AreEqual(expectedProposals, _ops.Proposals.Select(p => p.Number + " " + p.Measure + " " + p.Status + " · " + p.Text + " | " + p.Reason + " | " + p.Result).ToArray());
+            Assert.AreEqual(said.Last(e => e.Message.StartsWith("PARTE DIARIO ", StringComparison.Ordinal)).Message, _ops.Reports[1].Text);
+            Assert.AreEqual(said.Last(e => e.Message.StartsWith("PARTE INMEDIATO ", StringComparison.Ordinal)).Message, _ops.Reports[0].Text);
+            foreach (OperationsReport r in _ops.Reports) AssertSectors(r);
+        }
+
+        /// <summary>
+        /// 0.0.96: una medida delegada que no se puede cursar queda en el libro con su texto y la razón de la orden, no
+        /// con su motivo: la escuadra de refuerzo sin su material en Base Central.
+        /// </summary>
+        [Test]
+        public void ADelegatedReinforcementWithoutItsMaterialIsNotCarriedOutAndTheJournalSaysWhy()
+        {
+            Create();
+            Link();
+            Run(new SetFrontDelegationCommand(FrontDelegation.Forces, true));
+            EconomyState eco = _game.Context.Services.Get<EconomyState>();
+            ItemBundle cost = _ops.Reinforcement.FormCost;
+            Assert.IsFalse(cost.IsEmpty, "La escuadra de refuerzo cuesta material.");
+            for (int i = 0; i < cost.Count; i++) eco.Base.SetAmount(cost[i].Item, 0);
+            Weaken(Pn);
+            Review();
+            OperationsEntry refused = _ops.Journal.FirstOrDefault(e => e.Kind == OperationsEntryKind.Refused);
+            Assert.IsNotNull(refused, "La Jefatura intenta formar el refuerzo y no puede.");
+            Assert.AreEqual("MEDIDA NO CURSADA: FORMAR UNA ESCUADRA DE FUSILEROS DE REFUERZO PARA PN: MATERIAL INSUFICIENTE EN BASE CENTRAL.", refused.Text);
+            Assert.AreEqual(1, _ops.TotalRefused);
+            Assert.AreEqual(0, _ops.MeasuresOf(OperationsMeasure.Form));
+        }
+
+        /// <summary>
+        /// 0.0.96: con bajas sin cubrir y la cobertura automática apagada, la Jefatura propone cubrirlas con la reserva; la
+        /// propuesta dice el sector, las plazas y los hombres en posición, y los partes de esos días nombran sus sectores
+        /// como antes.
+        /// </summary>
+        [Test]
+        public void TheStaffProposesToCoverTheCasualtiesOfASectorWithTheReserve()
+        {
+            Create();
+            Link();
+            Run(new SetAutoReplaceCommand(false));
+            _game.Context.Modifiers.SetSource("test.threat", new[] { new StatModifier(StatKeys.CombatThreat, ModifierKind.Multiply, 12) });
+            Until(() => _ops.Proposals.Any(p => p.Measure == OperationsMeasure.Replace), 4 * 1440, "Bajas sin cubrir y propuesta de cubrirlas.");
+            OperationsProposal replace = _ops.Proposals.First(p => p.Measure == OperationsMeasure.Replace);
+            Assert.AreEqual("CUBRIR LAS BAJAS DE HC CON LA RESERVA", replace.Text);
+            Assert.AreEqual("2 PLAZAS SIN CUBRIR, 17 DE 20 HOMBRES EN POSICIÓN", replace.Reason);
+            Assert.AreEqual("PROPUESTA " + replace.Number + " AL MANDO: " + replace.Text + ". MOTIVO: " + replace.Reason + ". APROBAR O DESESTIMAR EN LA JEFATURA DE OPERACIONES.",
+                _game.Log.FindLatestContaining("PROPUESTA " + replace.Number + " AL MANDO: ").Message);
+            Until(() => _ops.Reports.Count == 2, 2 * 1441, "Dos partes diarios con la amenaza multiplicada.");
+            foreach (OperationsReport r in _ops.Reports) AssertSectors(r);
         }
 
         // ---------------------------------------------------------------- Guardado

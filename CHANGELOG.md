@@ -878,6 +878,23 @@ anterior, el panel conserva lo que ya mostraba.
   enteras, de 43,5 KB a 20,0; la línea de coste de la partida completa pasa de 54,5 a 50,6 B por
   ciclo, y las de obras en curso, salvamento y red básica con 12 órdenes permanentes, de 25,3, 24,6 y
   25,1 a 22,4, 22,9 y 23,6.
+- **Jefatura de Operaciones: propuestas, medidas, valoración y partes compuestos en un búfer**
+  (`FrontOperationsSystem` y `FrontOperationsActions`): cada medida que la Jefatura estudiaba en la
+  revisión concatenaba su texto y su motivo (la tensión con su desglose, el tiempo de combate, las
+  plazas sin cubrir, el riesgo de caída y los kilos del depósito), y el parte de la propuesta o de la
+  medida los concatenaba de nuevo; la valoración del frente, el parte diario o inmediato, con un
+  `StringBuilder` para los sectores, el veto, la propuesta sin objeto y la anotación de cada parte
+  también se concatenaban. Ahora la medida compone texto y motivo en dos búferes de la Jefatura
+  (`FrontOperationsActions.Want` los recibe; al aprobar una propuesta solo se pregunta si procede y
+  con qué argumento, sin componerlos), cada parte se compone en el del sistema y crea una sola
+  cadena, que comparten el libro y el registro, y la lista de sectores del parte se escribe en el
+  mismo búfer. Los textos son los mismos, letra a letra: no entran en la huella, y el registro entero
+  de la suite sin cabeza (618.814 partes, 21.966 de la Jefatura) y el de las pruebas (263.596) son
+  los de antes, parte a parte. En los 600 minutos medidos de la partida completa de la suite, la
+  revisión con dos propuestas pasa de unos 3,7 KB a 2,7, la valoración de 1,4 KB a 648 B, la revisión
+  sin partes de 272 a 176 B y la Jefatura entera, de 34,1 KB a 23,7; la línea de coste de la partida
+  completa pasa de 50,6 a 48,9 B por ciclo, la de la evacuación total de 62,8 a 61,7 y la de la
+  campaña con la Jefatura, de 27,6 a 27,1.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1240,47 +1257,47 @@ cambio de al menos 5 B:
 
 | Línea de coste | 0.0.95 | 0.0.96 |
 |---|---|---|
-| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 182,9 | 50,6 |
-| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,7 | 22,9 |
-| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 92,9 | 22,4 |
+| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 182,9 | 48,9 |
+| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,7 | 22,8 |
+| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 92,9 | 22,3 |
 | CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,4 | 23,6 |
-| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 56,4 | 14,3 |
-| CON LA SECCIÓN TÉCNICA | 50,6 | 15,1 |
-| EN OFENSIVA GENERAL | 56,8 | 24,0 |
-| CON RIESGO EN RUTA | 50,4 | 19,1 |
-| CON CONVOYES MIXTOS EN MARCHA | 62,6 | 31,4 |
-| CON MUNICIONAMIENTO | 53,5 | 22,9 |
-| CON LA SECCIÓN DE RECONOCIMIENTO | 51,5 | 22,1 |
-| CON CONVOYES EN MARCHA | 45,7 | 17,3 |
-| CON EL ESTADO DE LOS SECTORES | 53,6 | 25,5 |
-| CON ESCOLTAS | 46,4 | 19,1 |
+| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 56,4 | 14,2 |
+| CON LA SECCIÓN TÉCNICA | 50,6 | 14,8 |
+| EN OFENSIVA GENERAL | 56,8 | 23,5 |
+| CON CONVOYES MIXTOS EN MARCHA | 62,6 | 30,9 |
+| CON RIESGO EN RUTA | 50,4 | 19,0 |
+| CON MUNICIONAMIENTO | 53,5 | 22,3 |
+| CON LA SECCIÓN DE RECONOCIMIENTO | 51,5 | 22,0 |
+| CON CONVOYES EN MARCHA | 45,7 | 17,1 |
+| CON EL ESTADO DE LOS SECTORES | 53,6 | 25,0 |
+| CON ESCOLTAS | 46,4 | 18,9 |
 | CON MORAL Y RANCHO | 41,3 | 14,1 |
+| CON DEPÓSITO AVANZADO | 48,8 | 23,3 |
 | CON EL CUADRO DE MANDO | 39,8 | 14,5 |
-| CON DEPÓSITO AVANZADO | 48,8 | 23,6 |
-| CON SECTORES CAÍDOS Y RECAPTURAS | 45,7 | 22,6 |
-| CON EL ENLACE DEL ALTO MANDO | 42,7 | 19,7 |
-| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,9 | 28,9 |
+| CON SECTORES CAÍDOS Y RECAPTURAS | 45,7 | 22,1 |
+| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,9 | 28,5 |
+| CON EL ENLACE DEL ALTO MANDO | 42,7 | 19,5 |
 | CON LA JUNTA DE RECOMPENSAS | 35,0 | 13,2 |
-| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 39,4 | 18,3 |
+| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 39,4 | 18,0 |
 | CON EL MONITOR | 35,6 | 14,6 |
 | CON 17 LÍNEAS CON DESGASTE | 55,4 | 35,2 |
 | CON 17 LÍNEAS Y 3 COLAS | 50,8 | 30,7 |
-| DURANTE LA EVACUACIÓN TOTAL | 81,1 | 62,8 |
+| DURANTE LA EVACUACIÓN TOTAL | 81,1 | 61,7 |
 | CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 27,1 | 9,2 |
-| CON LA FILIACIÓN Y AMENAZA ×2 | 40,1 | 23,6 |
+| CON LA FILIACIÓN Y AMENAZA ×2 | 40,1 | 23,1 |
 | CON LA JEFATURA DE ESTADO MAYOR | 34,4 | 17,9 |
-| CON MUELLE DE EXPEDICIÓN | 61,0 | 46,1 |
+| CON MUELLE DE EXPEDICIÓN | 61,0 | 46,0 |
+| CON EL GABINETE DEL MANDO | 30,6 | 16,2 |
 | CON 17 LÍNEAS | 54,5 | 40,2 |
-| CON EL GABINETE DEL MANDO | 30,6 | 16,4 |
 | CON FATIGA Y ROTACIÓN AUTOMÁTICA | 24,0 | 10,2 |
-| CON 11 LÍNEAS | 52,3 | 39,3 |
-| CON 18 LÍNEAS Y PROGRAMA DE RECICLAJE | 47,6 | 34,6 |
+| CON 11 LÍNEAS | 52,3 | 38,6 |
+| CON 18 LÍNEAS Y PROGRAMA DE RECICLAJE | 47,6 | 34,2 |
 | CON RED DE RUTAS | 18,8 | 6,0 |
-| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,8 | 21,0 |
+| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,8 | 20,8 |
+| DE LA CAMPAÑA (JEFATURA) | 39,0 | 27,1 |
 | CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 26,6 | 14,9 |
 | CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 20,9 | 9,3 |
-| DE LA CAMPAÑA (JEFATURA) | 39,0 | 27,6 |
-| CON SECTORES SOSTENIDOS | 24,5 | 14,3 |
+| CON SECTORES SOSTENIDOS | 24,5 | 14,2 |
 | CON EL CENTRO DE OPERACIONES TÁCTICAS | 23,5 | 13,6 |
 | CON LÍNEAS | 35,6 | 25,9 |
 | CON EL CUADRO DE VETERANOS | 18,5 | 9,9 |
@@ -1314,7 +1331,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.95 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1483/1483, de ellas 247 nuevas:
+**Pruebas:** 1486/1486, de ellas 250 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -2175,7 +2192,18 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   convoyes con escolta, con su formación y su aviso: uno con la suya elegida y ninguna más lista, que
   avisa de escolta incompleta y no de salida sin escolta, y otro al que se suman dos; y un camión
   blindado, que lleva carga y sale sin munición, no figura como escolta hasta que tiene la suya. Las
-  tres pruebas pasan también con el código anterior.
+  tres pruebas pasan también con el código anterior;
+- los partes y el libro de la Jefatura de Operaciones dicen palabra por palabra lo de antes: su
+  puesta en servicio, dos competencias delegadas, medidas del dispositivo y del repliegue, diez
+  propuestas de cinco clases (refuerzo, obra, rotación, repliegue del depósito y evacuación), el veto
+  del mando, tres propuestas sin objeto, dos valoraciones (una con un sector caído), el parte diario
+  con un sector en ámbar y otro perdido, con su tiempo en cada estado, y un parte inmediato; cada
+  medida, propuesta y valoración del libro es el parte que se dio. Una medida delegada que no se
+  puede cursar (el refuerzo sin su material en Base Central) queda en el libro con la razón de la
+  orden, y con bajas sin cubrir la Jefatura propone cubrirlas con la reserva, con las plazas y los
+  hombres en posición. Los partes nombran sus sectores como la concatenación de antes, también en
+  un día sin nada que contar («TODOS EN VERDE») y en dos días con la amenaza multiplicada por 12.
+  Las tres pruebas pasan también con el código anterior.
 
 En las cuatro de investigación y doctrina, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
 

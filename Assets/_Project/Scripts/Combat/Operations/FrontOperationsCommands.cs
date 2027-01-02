@@ -1,4 +1,3 @@
-using System.Globalization;
 using Retaguardia.Combat.Evacuation;
 using Retaguardia.Combat.Fatigue;
 using Retaguardia.Combat.Garrison;
@@ -6,8 +5,10 @@ using Retaguardia.Combat.Integrity;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Combat.Threat;
 using Retaguardia.Core.Commands;
+using Retaguardia.Core.Diagnostics;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy;
 
@@ -114,7 +115,9 @@ namespace Retaguardia.Combat.Operations
             }
         }
 
-        private static string Tension(FrontOperationsState state, SectorOperations s) => "TENSIÓN " + s.Tension.ToString(CultureInfo.InvariantCulture) + " (" + state.Breakdown(s) + ")";
+        /// <summary>"TENSIÓN 37 (ESTADO +25 · AMENAZA +10 · FATIGA +2)", compuesto en <paramref name="into"/>.</summary>
+        private static TextComposer AddTension(TextComposer into, FrontOperationsState state, SectorOperations s)
+            => state.AddBreakdown(into.Add("TENSIÓN ").Add(s.Tension).Add(" ("), s).Add(')');
 
         private static int OpenPlaces(FrontSector f)
         {
@@ -139,22 +142,26 @@ namespace Retaguardia.Combat.Operations
             return true;
         }
 
-        /// <summary>¿Pide el sector la medida? Con su argumento, su texto y su motivo.</summary>
-        public static bool Want(FrontOperationsState state, SimulationContext context, SectorOperations s, OperationsMeasure m, long now, out int arg, out string text, out string reason)
-            => Want(state, context, s, m, now, true, out arg, out text, out reason);
+        /// <summary>
+        /// ¿Pide el sector la medida? Con su argumento; su texto y su motivo se componen en <paramref name="text"/> y
+        /// <paramref name="reason"/>, que empiezan vacíos (0.0.96: antes los devolvía en cadenas, cada una concatenada).
+        /// </summary>
+        public static bool Want(FrontOperationsState state, SimulationContext context, SectorOperations s, OperationsMeasure m, long now, out int arg, TextComposer text, TextComposer reason)
+        {
+            Guard.NotNull(text, nameof(text));
+            Guard.NotNull(reason, nameof(reason));
+            text.Begin();
+            reason.Begin();
+            return Want(state, context, s, m, now, true, out arg, text, reason);
+        }
 
         /// <summary>Si la medida procede y con qué argumento, sin componer textos (repaso de cada 30 min, sin asignaciones).</summary>
         public static bool Want(FrontOperationsState state, SimulationContext context, SectorOperations s, OperationsMeasure m, long now, out int arg)
-        {
-            string text, reason;
-            return Want(state, context, s, m, now, false, out arg, out text, out reason);
-        }
+            => Want(state, context, s, m, now, false, out arg, null, null);
 
-        private static bool Want(FrontOperationsState state, SimulationContext context, SectorOperations s, OperationsMeasure m, long now, bool describe, out int arg, out string text, out string reason)
+        private static bool Want(FrontOperationsState state, SimulationContext context, SectorOperations s, OperationsMeasure m, long now, bool describe, out int arg, TextComposer text, TextComposer reason)
         {
             arg = 0;
-            text = string.Empty;
-            reason = string.Empty;
             FrontSector f = s.Front;
             if (f.Fallen) return false;
             string cs = f.Callsign;
@@ -167,21 +174,21 @@ namespace Retaguardia.Combat.Operations
                     if (desired > current)
                     {
                         arg = (int)desired;
-                        if (describe) reason = Tension(state, s);
+                        if (describe) AddTension(reason, state, s);
                     }
                     else if (current > cap)
                     {
                         arg = (int)cap;
-                        if (describe) reason = "TIEMPO DE COMBATE " + EnduranceWord(s.Steps[(int)TensionFactor.Endurance]) + ": SE REBAJA LA ALERTA PARA AHORRAR MUNICIÓN";
+                        if (describe) reason.Add("TIEMPO DE COMBATE ").Add(EnduranceWord(s.Steps[(int)TensionFactor.Endurance])).Add(": SE REBAJA LA ALERTA PARA AHORRAR MUNICIÓN");
                     }
                     else if (desired < current && s.CalmSince >= 0 && now - s.CalmSince >= FrontOperationsState.CalmMinutes)
                     {
                         arg = (int)current - 1;
-                        if (describe) reason = "12 H DE CALMA EN EL SECTOR, " + Tension(state, s);
+                        if (describe) AddTension(reason.Add("12 H DE CALMA EN EL SECTOR, "), state, s);
                     }
                     else return false;
 
-                    if (describe) text = "POSTURA " + PerimeterState.Label((SectorPosture)arg) + " EN " + cs;
+                    if (describe) text.Add("POSTURA ").Add(PerimeterState.Label((SectorPosture)arg)).Add(" EN ").Add(cs);
                     return true;
                 }
 
@@ -190,8 +197,8 @@ namespace Retaguardia.Combat.Operations
                     SectorRotation rot = state.Fatigue != null ? state.Fatigue.Of(f) : null;
                     int exhausted = s.Steps[(int)TensionFactor.Fatigue];
                     if (rot == null || rot.Auto || exhausted <= 0) return false;
-                    if (describe) text = "ROTACIÓN AUTOMÁTICA DE ESCUADRAS EN " + cs;
-                    if (describe) reason = (exhausted >= 3 ? "TRES O MÁS ESCUADRAS AGOTADAS" : exhausted == 1 ? "UNA ESCUADRA AGOTADA" : "DOS ESCUADRAS AGOTADAS") + " EN LA LÍNEA";
+                    if (describe) text.Add("ROTACIÓN AUTOMÁTICA DE ESCUADRAS EN ").Add(cs);
+                    if (describe) reason.Add(exhausted >= 3 ? "TRES O MÁS ESCUADRAS AGOTADAS" : exhausted == 1 ? "UNA ESCUADRA AGOTADA" : "DOS ESCUADRAS AGOTADAS").Add(" EN LA LÍNEA");
                     return true;
                 }
 
@@ -200,8 +207,8 @@ namespace Retaguardia.Combat.Operations
                     if (state.Garrison.AutoReplace || state.Garrison.ReserveCount <= 0 || s.Steps[(int)TensionFactor.Manning] <= 0) return false;
                     int open = OpenPlaces(f);
                     if (open <= 0) return false;
-                    if (describe) text = "CUBRIR LAS BAJAS DE " + cs + " CON LA RESERVA";
-                    if (describe) reason = open + (open == 1 ? " PLAZA SIN CUBRIR" : " PLAZAS SIN CUBRIR") + ", " + f.Manned + " DE " + f.Establishment + " HOMBRES EN POSICIÓN";
+                    if (describe) text.Add("CUBRIR LAS BAJAS DE ").Add(cs).Add(" CON LA RESERVA");
+                    if (describe) reason.Add(open).Add(open == 1 ? " PLAZA SIN CUBRIR" : " PLAZAS SIN CUBRIR").Add(", ").Add(f.Manned).Add(" DE ").Add(f.Establishment).Add(" HOMBRES EN POSICIÓN");
                     return true;
                 }
 
@@ -213,8 +220,8 @@ namespace Retaguardia.Combat.Operations
                     if (state.Evacuation != null && state.Evacuation.OperationIn(f) != null) return false;
                     // Un refuerzo en un sector sin munición para sostenerlo solo acelera su caída.
                     if (s.Steps[(int)TensionFactor.Endurance] >= (int)EnduranceLevel.Low) return false;
-                    if (describe) text = "FORMAR UNA " + d.Name + " DE REFUERZO PARA " + cs;
-                    if (describe) reason = Tension(state, s) + " CON PLAZA DE ESCUADRA LIBRE";
+                    if (describe) text.Add("FORMAR UNA ").Add(d.Name).Add(" DE REFUERZO PARA ").Add(cs);
+                    if (describe) AddTension(reason, state, s).Add(" CON PLAZA DE ESCUADRA LIBRE");
                     return true;
                 }
 
@@ -236,8 +243,8 @@ namespace Retaguardia.Combat.Operations
                         for (int k = 0; k < f.Jobs.Count && !queued; k++) queued = f.Jobs[k].Position == p;
                         if (queued) continue;
                         arg = i;
-                        if (describe) text = "CONSTRUIR " + p.Name + " EN " + cs;
-                        if (describe) reason = "POSICIÓN SIN CONSTRUIR, " + Tension(state, s);
+                        if (describe) text.Add("CONSTRUIR ").Add(p.Name).Add(" EN ").Add(cs);
+                        if (describe) AddTension(reason.Add("POSICIÓN SIN CONSTRUIR, "), state, s);
                         return true;
                     }
 
@@ -254,8 +261,12 @@ namespace Retaguardia.Combat.Operations
                     // Sin carga que merezca la columna, la saca del depósito no se propone ni se cursa.
                     double kg = m == OperationsMeasure.DepotLift ? state.Evacuation.Forecast(plan, f).DepotKg : 0;
                     if (m == OperationsMeasure.DepotLift && kg < FrontOperationsState.MinLiftKg) return false;
-                    if (describe) text = plan.Name + " DE " + cs;
-                    if (describe) reason = "SECTOR EN ROJO, " + risk + (m == OperationsMeasure.DepotLift ? ", " + EvacuationState.Kg(kg) + " EN EL DEPÓSITO" : string.Empty);
+                    if (describe) text.Add(plan.Name).Add(" DE ").Add(cs);
+                    if (describe)
+                    {
+                        reason.Add("SECTOR EN ROJO, ").Add(risk);
+                        if (m == OperationsMeasure.DepotLift) EvacuationState.AddKg(reason.Add(", "), kg).Add(" EN EL DEPÓSITO");
+                    }
                     return true;
                 }
             }
@@ -451,8 +462,8 @@ namespace Retaguardia.Combat.Operations
 
             long now = state.Now;
             int arg;
-            string text, reason;
-            if (!FrontOperationsActions.Want(state, context, p.Sector, p.Measure, now, out arg, out text, out reason) || arg != p.Arg)
+            // Solo importa si la medida sigue procediendo y con qué argumento: sin componer su texto ni su motivo (0.0.96).
+            if (!FrontOperationsActions.Want(state, context, p.Sector, p.Measure, now, out arg) || arg != p.Arg)
             {
                 state.Close(p, ProposalStatus.Lapsed, now, "YA NO PROCEDE");
                 state.Record(now, OperationsEntryKind.Lapsed, "PROPUESTA " + p.Number + " SIN OBJETO AL APROBARLA: " + p.Text + ".");
