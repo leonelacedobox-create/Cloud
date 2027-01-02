@@ -503,5 +503,84 @@ namespace Retaguardia.Tests
             StringAssert.Contains("NADA QUE AUDITAR", fresh.AuditText);
             game.Dispose();
         }
+
+        [Test]
+        public void ArchiveTabRereadsTheCampaignLegacyEachMinuteWithoutAllocating()
+        {
+            // 0.0.95: el renglón LEGADO DE CAMPAÑA se relee una vez por minuto de campaña compuesto en el búfer del panel.
+            // Dice lo mismo que LegacyLine, con el legado íntegro o con daños, y conserva su cadena mientras no cambia. Lo
+            // que asigna se mide contra otro panel sin carga en el mismo cuadro: las filas del ciclo y de la hora cambian
+            // cada minuto en los dos por igual.
+            foreach (bool damaged in new[] { false, true })
+            {
+                SaveCorpusFile f = Pick(damaged ? "0.0.91" : "0.0.64", 'b');
+                string text = damaged ? Rewrite(f.Text, doc => doc.GetObject("game").GetObject("participants").Remove("prog.doctrine")) : f.Text;
+                LoadOutcome outcome = Load(text, out SaveGameService _, out MemorySaveStorage _);
+                GameManager game = outcome.Game;
+                GameManager other = Factory(TestGames.Config());
+                try
+                {
+                    SaveAuditReport audit = outcome.Audit;
+                    Assert.AreEqual(!damaged, audit.LegacyIntact);
+                    var model = new ArchiveModel();
+                    var plain = new ArchiveModel();
+                    for (int i = 0; i < 2; i++)
+                    {
+                        model.Refresh(game, null, outcome);
+                        plain.Refresh(game, null, null);
+                    }
+
+                    string first = Legacy(model);
+                    Assert.AreEqual(ArchiveModel.LegacyLine(game, audit), first);
+                    StringAssert.StartsWith(damaged ? "CON DAÑOS · CAMPAÑA " : "ÍNTEGRO (", first);
+
+                    long extra = long.MinValue;
+                    int kept = 0;
+                    for (int minute = 0; minute < 20; minute++)
+                    {
+                        string previous = Legacy(model);
+                        game.Step(game.Config.TicksPerSecond);
+                        long before = GC.GetAllocatedBytesForCurrentThread();
+                        model.Refresh(game, null, outcome);
+                        long mid = GC.GetAllocatedBytesForCurrentThread();
+                        plain.Refresh(game, null, null);
+                        long after = GC.GetAllocatedBytesForCurrentThread();
+                        extra = Math.Max(extra, (mid - before) - (after - mid));
+                        string now = Legacy(model);
+                        Assert.AreEqual(ArchiveModel.LegacyLine(game, audit), now, "minuto " + minute);
+                        if (now == previous)
+                        {
+                            Assert.AreSame(previous, now, "minuto " + minute + ": el mismo legado conserva su cadena.");
+                            kept++;
+                        }
+                    }
+
+                    Assert.Greater(kept, 0);
+                    Assert.AreEqual(0, extra, "Releer el legado cada minuto no asigna.");
+
+                    // Otra partida con la misma carga: el legado cambia y el renglón lo dice.
+                    other.Start();
+                    model.Refresh(other, null, outcome);
+                    Assert.AreEqual(ArchiveModel.LegacyLine(other, audit), Legacy(model));
+                    Assert.AreNotEqual(first, Legacy(model));
+                }
+                finally
+                {
+                    other.Dispose();
+                    game.Dispose();
+                }
+            }
+
+            static string Legacy(ArchiveModel m)
+            {
+                foreach (KeyValuePair<string, string> r in m.AuditRows)
+                {
+                    if (r.Key == "LEGADO DE CAMPAÑA") return r.Value;
+                }
+
+                Assert.Fail("Sin renglón LEGADO DE CAMPAÑA.");
+                return null;
+            }
+        }
     }
 }

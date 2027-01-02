@@ -111,11 +111,12 @@ namespace Retaguardia.Presentation
             long tick = game.Engine.CompletedTicks;
             if (ReferenceEquals(audit, _audited) && _auditRows.Count > 0)
             {
-                // El legado cambia con la campaña: se relee una vez por minuto de campaña como mucho.
+                // El legado cambia con la campaña: se relee una vez por minuto de campaña como mucho. Se compone en el
+                // búfer del panel (0.0.95) y conserva la cadena de antes si dice lo mismo.
                 if (tick - _legacyTick >= game.Config.TicksPerSecond || tick < _legacyTick)
                 {
                     _legacyTick = tick;
-                    _auditRows[4] = Row("LEGADO DE CAMPAÑA", LegacyLine(game, audit));
+                    _auditRows[4] = Row("LEGADO DE CAMPAÑA", ComposeLegacy(game, audit).Text(_auditRows[4].Value));
                 }
 
                 return;
@@ -131,7 +132,7 @@ namespace Retaguardia.Presentation
                 + (audit.Retained > 0 ? " · " + audit.Retained + " CONSERVADOS SIN LECTURA" : string.Empty)));
             _auditRows.Add(Row("CAMPOS COTEJADOS", SaveAuditReport.Thousands(audit.Compared) + " · " + audit.Lost + " PERDIDOS · " + audit.Altered + " ALTERADOS"));
             _auditRows.Add(Row("RECARGA", audit.ReloadName + (audit.ReloadChecked ? " (" + Math.Round(audit.ReloadMilliseconds).ToString(CultureInfo.InvariantCulture) + " MS)" : string.Empty)));
-            _auditRows.Add(Row("LEGADO DE CAMPAÑA", LegacyLine(game, audit)));
+            _auditRows.Add(Row("LEGADO DE CAMPAÑA", ComposeLegacy(game, audit).ToString()));
             _auditRows.Add(Row("COPIA DE ORIGEN", audit.PreservedAs.Length > 0 ? SaveGameService.SlotLabel(audit.PreservedAs)
                 : audit.FromOtherVersion ? "NO CONSERVADA" : "NO NECESARIA: MISMA VERSIÓN"));
             _auditRows.Add(Row("VEREDICTO", audit.VerdictName));
@@ -181,6 +182,28 @@ namespace Retaguardia.Presentation
             }
 
             AuditText = text.ToString();
+        }
+
+        /// <summary>
+        /// Lo mismo que <see cref="LegacyLine"/>, compuesto en el búfer del panel (0.0.95): la relectura de cada minuto
+        /// no crea cadenas intermedias, ni siquiera la del nombre del legado.
+        /// </summary>
+        private TextComposer ComposeLegacy(GameManager game, SaveAuditReport audit)
+        {
+            TextComposer t = _text.Begin();
+            if (audit.LegacyIntact) t.Add("ÍNTEGRO (").Add(audit.LegacyRecords).Add(" REGISTROS)");
+            else t.Add("CON DAÑOS");
+            PrestigeState prestige;
+            DoctrineState doctrine;
+            DoctrineTreeState tree;
+            CadreState cadre;
+            HonoursState honours;
+            if (game.Context.Services.TryGet(out prestige)) t.Add(" · CAMPAÑA ").Add(prestige.Campaign).Add(", ").Add(prestige.TotalEarned).Add(" MÉRITOS");
+            if (game.Context.Services.TryGet(out doctrine)) t.Add(" · ").Add(doctrine.CodifiedCount()).Add(" EXPEDIENTES CODIFICADOS");
+            if (game.Context.Services.TryGet(out tree)) t.Add(" · ").Add(tree.RanksAdopted()).Add(" RANGOS DEL ÁRBOL");
+            if (game.Context.Services.TryGet(out cadre)) t.Add(" · ").Add(cadre.Members.Count).Add(" VETERANOS");
+            if (game.Context.Services.TryGet(out honours)) t.Add(" · ").Add(honours.HeldCount()).Add(" CONDECORACIONES");
+            return t;
         }
 
         /// <summary>Legado que pasaría hoy a la campaña siguiente, leído de los registros restaurados.</summary>

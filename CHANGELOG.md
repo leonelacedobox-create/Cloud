@@ -799,7 +799,11 @@ anterior, el panel conserva lo que ya mostraba.
   su cadena si dice lo mismo, y la ruta del archivo y la fecha del último solo se rehacen si cambian el
   almacén, la ranura o el archivo. La duración del autoguardado se compone con el mismo texto que
   `NumberFormatter.FormatDuration`. En dos horas del escenario de estrés, el panel pasa de 12,8 KB a 3,8
-  en sus 24 refrescos; lo que queda es el ciclo, la hora y la fecha de cada archivo nuevo.
+  en sus 24 refrescos; lo que queda es el ciclo, la hora y la fecha de cada archivo nuevo. En una
+  partida cargada, el renglón LEGADO DE CAMPAÑA del parte de migración se relee una vez por minuto de
+  campaña, y cada relectura rehacía el nombre del legado, el texto entero y su cadena: 736 B con el
+  legado íntegro y 648 con daños. Ahora se compone también en el búfer del panel y no asigna mientras
+  dice lo mismo.
 - **Convoyes: cada artículo del manifiesto y cada convoy conservan su fila** (`ConvoyModel`): el
   manifiesto tiraba la fila de un artículo cuando bajaba de una unidad y la creaba de nuevo al volver,
   y al desplazarse, cada fila heredaba los textos del artículo que ocupaba antes su puesto y los
@@ -1255,7 +1259,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.94 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1452/1452, de ellas 232 nuevas:
+**Pruebas:** 1453/1453, de ellas 233 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1988,6 +1992,10 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   ilegible e importada. Lo que dice lo mismo es la misma cadena, también la fecha de otro archivo en el
   mismo segundo, y sin nada de por medio el panel no asigna. La semilla sale con sus 16 cifras
   hexadecimales, y la duración compuesta dice lo mismo que `FormatDuration` en decenas de miles de valores;
+- el renglón LEGADO DE CAMPAÑA de una partida cargada dice minuto a minuto lo mismo que `LegacyLine`,
+  con el legado íntegro (una partida de la 0.0.64) y con daños (una de la 0.0.91 sin su doctrina),
+  sigue siendo la misma cadena mientras no cambia y releerlo no asigna; con otra partida, dice el
+  legado de esa;
 - un artículo que sale del manifiesto y vuelve recupera su fila con lo que tenía, el que se desplaza
   conserva la suya, ni salir ni volver asigna, y el panel dice lo mismo que uno recién creado con el
   artículo dentro y fuera. En el recorrido del panel de convoyes hay tantas filas de convoy como
