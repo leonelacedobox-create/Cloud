@@ -800,6 +800,15 @@ anterior, el panel conserva lo que ya mostraba.
   almacén, la ranura o el archivo. La duración del autoguardado se compone con el mismo texto que
   `NumberFormatter.FormatDuration`. En dos horas del escenario de estrés, el panel pasa de 12,8 KB a 3,8
   en sus 24 refrescos; lo que queda es el ciclo, la hora y la fecha de cada archivo nuevo.
+- **Convoyes: cada artículo del manifiesto y cada convoy conservan su fila** (`ConvoyModel`): el
+  manifiesto tiraba la fila de un artículo cuando bajaba de una unidad y la creaba de nuevo al volver,
+  y al desplazarse, cada fila heredaba los textos del artículo que ocupaba antes su puesto y los
+  recomponía. Con los convoyes pasaba lo mismo cuando terminaba uno de los de delante. Ahora cada
+  artículo transportable tiene su fila, y cada convoy recupera la suya por su número; las de los que
+  terminan quedan de reserva para los nuevos. En dos horas del escenario de estrés, el manifiesto de
+  los dos modelos de convoyes (el del panel y el del plano) pasa de 13,5 KB a 8,5, y sus cadenas, de
+  7,8 KB a 3,4; lo que queda es la primera vez que sale cada artículo y lo que hay en Base Central
+  cuando cambia. El panel de convoyes baja de 71,1 KB a 67,6 en sus 24 recomposiciones.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1226,7 +1235,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.91 a 29,4. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1397/1397, de ellas 230 nuevas:
+**Pruebas:** 1398/1398, de ellas 231 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1959,6 +1968,11 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   ilegible e importada. Lo que dice lo mismo es la misma cadena, también la fecha de otro archivo en el
   mismo segundo, y sin nada de por medio el panel no asigna. La semilla sale con sus 16 cifras
   hexadecimales, y la duración compuesta dice lo mismo que `FormatDuration` en decenas de miles de valores;
+- un artículo que sale del manifiesto y vuelve recupera su fila con lo que tenía, el que se desplaza
+  conserva la suya, ni salir ni volver asigna, y el panel dice lo mismo que uno recién creado con el
+  artículo dentro y fuera. En el recorrido del panel de convoyes hay tantas filas de convoy como
+  convoyes a la vez y una por artículo del manifiesto, y la prueba del panel que conserva lo que dice
+  compara ya cada artículo y cada convoy consigo mismo, no con el que ocupa su posición;
 - el búfer busca lo último compuesto en un tramo de lo anterior igual que `IndexOf` ordinal sobre la
   cadena de antes, en listas vacías, con una parte, con varias, con mayúsculas y acentos, y con
   trozos que solo encajan a medias; y rechaza cada argumento fuera de rango con su nombre;

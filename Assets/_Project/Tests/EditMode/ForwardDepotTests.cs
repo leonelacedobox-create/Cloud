@@ -732,6 +732,11 @@ namespace Retaguardia.Tests
         private int _changed;
         private Dictionary<string, string> _last;
         private readonly HashSet<string> _seen = new HashSet<string>();
+        // 0.0.92: las filas que ha mostrado el panel, cuántos convoyes a la vez como mucho y qué artículos en el manifiesto.
+        private readonly HashSet<object> _convoyRows = new HashSet<object>();
+        private readonly HashSet<object> _manifestRows = new HashSet<object>();
+        private readonly HashSet<string> _manifestItems = new HashSet<string>();
+        private int _mostConvoys;
 
         /// <summary>Lo que el panel tiene que llegar a escribir a lo largo del recorrido.</summary>
         private static readonly string[] Marks =
@@ -771,9 +776,20 @@ namespace Retaguardia.Tests
 
             PanelTexts.AreEqual(expected, now, where + " (recién creado) ");
             AsBefore(model, where);
-            PanelTexts.Kept(_last, now, where + " ", ref _kept, ref _changed);
-            _last = now;
+            // Lo que conserva cada fila del manifiesto se mira por su artículo y lo de cada convoy por su número (0.0.92): así
+            // también se ve que no recomponen al desplazarse cuando sale otro de la lista.
+            Dictionary<string, string> owned = ByOwner(model, now);
+            PanelTexts.Kept(_last, owned, where + " ", ref _kept, ref _changed);
+            _last = owned;
             _checks++;
+            _mostConvoys = Math.Max(_mostConvoys, model.Convoys.Count);
+            foreach (ConvoyRow row in model.Convoys) _convoyRows.Add(row);
+            foreach (ManifestRow row in model.Manifest)
+            {
+                _manifestRows.Add(row);
+                _manifestItems.Add(row.Item);
+            }
+
             foreach (string text in now.Values)
             {
                 for (int i = 0; i < Marks.Length; i++)
@@ -781,6 +797,27 @@ namespace Retaguardia.Tests
                     if (text.IndexOf(Marks[i], StringComparison.Ordinal) >= 0) _seen.Add(Marks[i]);
                 }
             }
+        }
+
+        /// <summary>Los textos del panel con cada fila del manifiesto por su artículo y cada convoy por su número, no por su puesto.</summary>
+        private static Dictionary<string, string> ByOwner(ConvoyModel model, Dictionary<string, string> texts)
+        {
+            var owned = new Dictionary<string, string>();
+            foreach (KeyValuePair<string, string> kv in texts)
+            {
+                string key = Owner(kv.Key, ".Manifest[", i => model.Manifest[i].Item) ?? Owner(kv.Key, ".Convoys[", i => "#" + model.Convoys[i].Number) ?? kv.Key;
+                owned.Add(key, kv.Value);
+            }
+
+            return owned;
+        }
+
+        private static string Owner(string key, string list, Func<int, string> owner)
+        {
+            if (!key.StartsWith(list, StringComparison.Ordinal)) return null;
+            int close = key.IndexOf(']', list.Length);
+            int index = int.Parse(key.Substring(list.Length, close - list.Length), CultureInfo.InvariantCulture);
+            return list.Substring(0, list.Length - 1) + "<" + owner(index) + ">" + key.Substring(close + 1);
         }
 
         private void Watch(ConvoyModel model, int minutes, string where, Func<bool> until = null)
@@ -1236,8 +1273,89 @@ namespace Retaguardia.Tests
             Watch(model, 3000, "todo de regreso", () => _convoys.Convoys.Count == 0);
 
             foreach (string mark in Marks) Assert.IsTrue(_seen.Contains(mark), "El panel no llegó a escribir «" + mark + "».");
+            // Una fila por artículo y, para los convoyes, las que hicieron falta a la vez: las de los que terminan sirven a los nuevos.
+            TestContext.WriteLine("FILAS: " + _convoyRows.Count + " de convoy para " + _mostConvoys + " a la vez · " + _manifestRows.Count + " del manifiesto para "
+                + _manifestItems.Count + " artículos · " + _kept + " conservados · " + _changed + " cambiados");
+            Assert.Greater(_mostConvoys, 1);
+            Assert.AreEqual(_mostConvoys, _convoyRows.Count, "Filas de convoy creadas.");
+            Assert.AreEqual(_manifestItems.Count, _manifestRows.Count, "Filas del manifiesto creadas.");
             Assert.Greater(_checks, 800);
             Assert.Greater(_kept, 10 * _changed, "Lo que dice lo mismo se conserva: " + _kept + " conservados, " + _changed + " cambiados.");
+        }
+
+        [Test]
+        public void EachManifestItemKeepsItsRowWhenAnotherLeavesTheListAndReturnsWithoutAllocating()
+        {
+            TestGames.NoUpkeep(_game);
+            var model = new ConvoyModel();
+            Form();
+            SetStock(ItemKeys.SpareParts, 40);
+            SetStock(Box, 25);
+            SetStock(Plt, 3);
+            SetStock(ItemKeys.Fuel, 6000);
+            model.Refresh(_game);
+            List<string> listed = model.Manifest.Select(r => r.Item).ToList();
+            Assert.Contains(ItemKeys.SpareParts, listed);
+            Assert.Contains(Box, listed);
+            int parts = listed.IndexOf(ItemKeys.SpareParts);
+            int box = listed.IndexOf(Box);
+            // Los repuestos salen de la lista y vuelven; las cajas, que van detrás o delante, no cambian.
+            string leaving = parts < box ? ItemKeys.SpareParts : Box;
+            string staying = parts < box ? Box : ItemKeys.SpareParts;
+            Assert.Less(listed.IndexOf(leaving), listed.IndexOf(staying));
+            double had = leaving == Box ? 25 : 40;
+            ManifestRow kept = model.Manifest[listed.IndexOf(staying)];
+            string packing = kept.PackingText, stock = kept.StockText, name = kept.Name;
+            ManifestRow gone = model.Manifest[listed.IndexOf(leaving)];
+            string gonePacking = gone.PackingText, goneStock = gone.StockText;
+            long[] spent = new long[6];
+            int shape = model.StructureRevision;
+            for (int round = 0; round < 3; round++)
+            {
+                SetStock(leaving, 0.4);
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                model.Refresh(_game);
+                spent[2 * round] = GC.GetAllocatedBytesForCurrentThread() - before;
+                Assert.IsFalse(model.Manifest.Any(r => r.Item == leaving), "Con menos de una unidad y sin pedir, la fila no sale.");
+                Assert.AreEqual(listed.Count - 1, model.Manifest.Count);
+                ManifestRow moved = model.Manifest.First(r => r.Item == staying);
+                Assert.AreSame(kept, moved, "La fila que se desplaza es la del mismo artículo.");
+                Assert.AreSame(packing, moved.PackingText);
+                Assert.AreSame(stock, moved.StockText);
+                Assert.AreSame(name, moved.Name);
+                Assert.AreNotEqual(shape, model.StructureRevision, "La vista rehace las filas.");
+                shape = model.StructureRevision;
+
+                SetStock(leaving, had);
+                before = GC.GetAllocatedBytesForCurrentThread();
+                model.Refresh(_game);
+                spent[2 * round + 1] = GC.GetAllocatedBytesForCurrentThread() - before;
+                CollectionAssert.AreEqual(listed, model.Manifest.Select(r => r.Item).ToList());
+                Assert.AreSame(kept, model.Manifest[listed.IndexOf(staying)]);
+                Assert.AreSame(gone, model.Manifest[listed.IndexOf(leaving)], "El artículo que vuelve recupera su fila.");
+                Assert.AreSame(gonePacking, gone.PackingText);
+                Assert.AreSame(goneStock, gone.StockText, "Vuelve con lo mismo que tenía.");
+                Assert.AreSame(packing, kept.PackingText);
+                Assert.AreSame(stock, kept.StockText);
+                Assert.AreNotEqual(shape, model.StructureRevision);
+                shape = model.StructureRevision;
+            }
+
+            // Como antes: lo que escribe un panel recién creado, con el artículo fuera y dentro.
+            PanelTexts.AreEqual(PanelTexts.Of(Fresh()), PanelTexts.Of(model), "de vuelta ");
+            SetStock(leaving, 0.4);
+            model.Refresh(_game);
+            PanelTexts.AreEqual(PanelTexts.Of(Fresh()), PanelTexts.Of(model), "fuera ");
+            TestContext.WriteLine("MANIFIESTO: " + string.Join(", ", listed) + " · SALE " + leaving + " · QUEDA " + staying + " · BYTES " + string.Join(", ", spent));
+            Assert.AreEqual(0, spent[4], "Sale de la lista sin asignar.");
+            Assert.AreEqual(0, spent[5], "Vuelve a la lista sin asignar.");
+
+            ConvoyModel Fresh()
+            {
+                var fresh = new ConvoyModel();
+                fresh.Refresh(_game);
+                return fresh;
+            }
         }
 
         [Test]

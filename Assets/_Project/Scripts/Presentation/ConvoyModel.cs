@@ -166,6 +166,9 @@ namespace Retaguardia.Presentation
     {
         private readonly List<ConvoySectorRow> _sectors = new List<ConvoySectorRow>();
         private readonly List<ConvoyRow> _convoys = new List<ConvoyRow>();
+        // 0.0.92: las filas del refresco anterior, mientras cada convoy recupera la suya, y las que dejaron los que terminaron.
+        private readonly List<ConvoyRow> _convoysBefore = new List<ConvoyRow>();
+        private readonly List<ConvoyRow> _spareConvoys = new List<ConvoyRow>();
         private readonly List<int> _serials = new List<int>();
         private readonly List<ConvoyLoad> _cargo = new List<ConvoyLoad>();
         private RoutePlan[] _plans = new RoutePlan[0];
@@ -176,6 +179,8 @@ namespace Retaguardia.Presentation
         private readonly List<ManifestUnitRow> _manifestUnits = new List<ManifestUnitRow>();
         private readonly List<FleetUnit> _units = new List<FleetUnit>();
         private List<ItemId> _cargoItems;
+        // 0.0.92: la fila de cada artículo transportable, en el orden de _cargoItems (null hasta que sale por primera vez).
+        private ManifestRow[] _cargoRows;
         private GameCatalog _cargoCatalog;
         private (int State, long Stock, int Fleet, long Ready) _manifestKey = (-1, -1, -1, -1);
         private string _manifestBlock = string.Empty;
@@ -634,6 +639,8 @@ namespace Retaguardia.Presentation
                         if (catalog.CargoOf(id) == rule) _cargoItems.Add(id);
                     }
                 }
+
+                _cargoRows = new ManifestRow[_cargoItems.Count];
             }
 
             int n = 0;
@@ -650,8 +657,12 @@ namespace Retaguardia.Presentation
                 double have = lacking && !shortSeen ? stock.Get(id) : 0;
                 double whole = !lacking ? shown : !shortSeen ? Math.Floor(have + 1e-9) : stock.View(id, Stockpile.Whole);
                 CargoDefinition rule = catalog.CargoOf(id);
-                if (_manifest.Count <= n) _manifest.Add(new ManifestRow());
-                ManifestRow row = _manifest[n++];
+                // Cada artículo conserva su fila aunque otro entre en la lista o salga de ella (0.0.92): no se crean filas
+                // y sus textos se comparan con los del mismo artículo, no con los del que ocupaba antes su puesto.
+                ManifestRow row = _cargoRows[i] ?? (_cargoRows[i] = new ManifestRow());
+                if (_manifest.Count <= n) _manifest.Add(row);
+                else _manifest[n] = row;
+                n++;
                 ItemDefinition def = items[id];
                 row.Item = def.Id;
                 row.Name = def.Name;
@@ -879,8 +890,28 @@ namespace Retaguardia.Presentation
         private void BindConvoys(ConvoyState state, FleetState fleet, RouteNetworkState network)
         {
             int n = state.Convoys.Count;
-            while (_convoys.Count < n) _convoys.Add(new ConvoyRow());
-            if (_convoys.Count > n) _convoys.RemoveRange(n, _convoys.Count - n);
+            // Cada convoy conserva su fila aunque termine uno de los de delante (0.0.92): sus textos se comparan con los suyos.
+            // Las filas de los que terminaron quedan de reserva para los nuevos, y solo se crea otra si no queda ninguna.
+            _convoysBefore.Clear();
+            for (int i = 0; i < _convoys.Count; i++) _convoysBefore.Add(_convoys[i]);
+            _convoys.Clear();
+            for (int i = 0; i < n; i++) _convoys.Add(TakeRow(state.Convoys[i].Number));
+            for (int i = 0; i < _convoysBefore.Count; i++) _spareConvoys.Add(_convoysBefore[i]);
+            _convoysBefore.Clear();
+            for (int i = 0; i < n; i++)
+            {
+                if (_convoys[i] != null) continue;
+                int last = _spareConvoys.Count - 1;
+                if (last < 0)
+                {
+                    _convoys[i] = new ConvoyRow();
+                    continue;
+                }
+
+                _convoys[i] = _spareConvoys[last];
+                _spareConvoys.RemoveAt(last);
+            }
+
             for (int i = 0; i < n; i++)
             {
                 Convoy c = state.Convoys[i];
@@ -929,6 +960,20 @@ namespace Retaguardia.Presentation
 
                 row.RiskText = RouteNetworkSystem.AddPercent(t.Add(" · RIESGO RESTANTE "), RemainingRisk(state, network, c)).Text(row.RiskText);
             }
+        }
+
+        /// <summary>La fila que tenía en el refresco anterior el convoy <paramref name="number"/>, que deja de estar libre; null si no tenía (0.0.92).</summary>
+        private ConvoyRow TakeRow(int number)
+        {
+            for (int i = 0; i < _convoysBefore.Count; i++)
+            {
+                ConvoyRow row = _convoysBefore[i];
+                if (row.Number != number) continue;
+                _convoysBefore.RemoveAt(i);
+                return row;
+            }
+
+            return null;
         }
 
         /// <summary>"CONVOY 3 · PN", "CONVOY 4 · DIE › ZI", "CONVOY 5 · TRASLADO A DIN" (0.0.32).</summary>
