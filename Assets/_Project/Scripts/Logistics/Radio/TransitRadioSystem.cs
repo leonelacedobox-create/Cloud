@@ -1,10 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Logistics.Convoys;
 using Retaguardia.Logistics.Map;
@@ -52,6 +51,9 @@ namespace Retaguardia.Logistics.Radio
         private readonly List<int> _edges = new List<int>(4);
         private readonly List<TransitTrack> _gone = new List<TransitTrack>();
         private readonly Dictionary<string, string> _loadingText = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        // Búfer de los partes de la red (0.0.96): cada parte se compone aquí y se crea con una sola cadena.
+        private readonly TextComposer _text = new TextComposer(256);
         private long _coverageKey = long.MinValue;
         private double _rangeFactor = 1;
 
@@ -172,9 +174,10 @@ namespace Retaguardia.Logistics.Radio
 
                 _state.Touch();
                 UpdateCoverage();
-                Report(LogChannel.Logistics, work == RelayWork.Install ? Precedence.Priority : Precedence.Routine,
-                    (work == RelayWork.Install ? "REPETIDOR INSTALADO Y EN SERVICIO: " : "REPETIDOR REPARADO Y EN SERVICIO: ") + s.Definition.Name + ". COBERTURA DE LA RED "
-                    + TransitRadio.Percent(before) + " → " + TransitRadio.Percent(_state.Coverage));
+                TextComposer done = Draft().Add(work == RelayWork.Install ? "REPETIDOR INSTALADO Y EN SERVICIO: " : "REPETIDOR REPARADO Y EN SERVICIO: ").Add(s.Definition.Name)
+                    .Add(". COBERTURA DE LA RED ");
+                TransitRadio.AddPercent(TransitRadio.AddPercent(done, before).Add(" → "), _state.Coverage);
+                Report(LogChannel.Logistics, work == RelayWork.Install ? Precedence.Priority : Precedence.Routine, done);
             }
 
             if (_state.Minute % 60 != 0) return;
@@ -206,9 +209,10 @@ namespace Retaguardia.Logistics.Radio
                 UpdateCoverage();
                 MapIncidents.Record(Context, MapIncidentKind.RelayDown, TransitRadio.PointOf(s.Definition), string.Empty, string.Empty,
                     s.Definition.Name + ": " + cause, Precedence.Priority);
-                Report(LogChannel.Logistics, Precedence.Priority, "REPETIDOR FUERA DE SERVICIO: " + s.Definition.Name + ", " + cause
-                    + ". COBERTURA DE LA RED " + TransitRadio.Percent(before) + " → " + TransitRadio.Percent(_state.Coverage)
-                    + ". LA SECCIÓN DE TRANSMISIONES LO REPARA EN " + RouteNetworkSystem.Hours(s.Definition.RepairHours * 60) + " DE TRABAJO");
+                TextComposer down = Draft().Add("REPETIDOR FUERA DE SERVICIO: ").Add(s.Definition.Name).Add(", ").Add(cause).Add(". COBERTURA DE LA RED ");
+                TransitRadio.AddPercent(TransitRadio.AddPercent(down, before).Add(" → "), _state.Coverage)
+                    .Add(". LA SECCIÓN DE TRANSMISIONES LO REPARA EN ").Add(RouteNetworkSystem.Hours(s.Definition.RepairHours * 60)).Add(" DE TRABAJO");
+                Report(LogChannel.Logistics, Precedence.Priority, down);
             }
         }
 
@@ -305,24 +309,27 @@ namespace Retaguardia.Logistics.Radio
                     t.Destination = c.Target.Callsign;
                     t.EtaPlanned = t.EtaReported = eta;
                     t.LastOwnReport = _state.Minute;
-                    Post(t, TransitReportKind.Departure, Precedence.Routine, "SALIDA DE " + c.Origin.Callsign + " HACIA " + c.Target.Callsign + " CON " + c.Serials.Length
-                        + (c.Serials.Length == 1 ? " VEHÍCULO" : " VEHÍCULOS") + ". LLEGADA " + TransitRadio.Clock(Context, eta), p, true, route, "EN MARCHA", eta);
+                    int vehicles = c.Serials.Length;
+                    TextComposer s = Text().Add("SALIDA DE ").Add(c.Origin.Callsign).Add(" HACIA ").Add(c.Target.Callsign).Add(" CON ").Add(vehicles)
+                        .Add(vehicles == 1 ? " VEHÍCULO" : " VEHÍCULOS").Add(". LLEGADA ");
+                    Post(t, TransitReportKind.Departure, Precedence.Routine, AddClock(s, eta), p, true, route, "EN MARCHA", eta);
                 }
                 else if (c.Phase == ConvoyPhase.Unloading)
                 {
                     long late = t.EtaPlanned >= 0 ? _state.Minute - t.EtaPlanned : 0;
                     t.EtaPlanned = t.EtaReported = -1;
                     t.LastOwnReport = _state.Minute;
-                    Post(t, TransitReportKind.Arrival, Precedence.Routine, "LLEGADA A " + c.Target.Callsign + (late >= 5 ? " CON " + late + " MIN DE RETRASO" : string.Empty)
-                        + ". DESCARGA EN CURSO", p, true, null, "DESCARGA EN " + c.Target.Callsign, -1);
+                    TextComposer s = Text().Add("LLEGADA A ").Add(c.Target.Callsign);
+                    if (late >= 5) s.Add(" CON ").Add(late).Add(" MIN DE RETRASO");
+                    Post(t, TransitReportKind.Arrival, Precedence.Routine, s.Add(". DESCARGA EN CURSO"), p, true, null, "DESCARGA EN " + c.Target.Callsign, -1);
                 }
                 else if (c.Phase == ConvoyPhase.Return)
                 {
                     t.Destination = c.Origin.Callsign;
                     t.EtaPlanned = t.EtaReported = eta;
                     t.LastOwnReport = _state.Minute;
-                    Post(t, TransitReportKind.Departure, Precedence.Routine, "SALIDA DE " + c.Target.Callsign + " DE REGRESO A " + c.Origin.Callsign + ". LLEGADA "
-                        + TransitRadio.Clock(Context, eta), p, true, route, "DE REGRESO", eta);
+                    TextComposer s = Text().Add("SALIDA DE ").Add(c.Target.Callsign).Add(" DE REGRESO A ").Add(c.Origin.Callsign).Add(". LLEGADA ");
+                    Post(t, TransitReportKind.Departure, Precedence.Routine, AddClock(s, eta), p, true, route, "DE REGRESO", eta);
                 }
 
                 t.LastPhase = phase;
@@ -336,7 +343,7 @@ namespace Retaguardia.Logistics.Radio
                 {
                     t.LastNode = node;
                     t.LastOwnReport = _state.Minute;
-                    Post(t, TransitReportKind.Checkpoint, Precedence.Routine, "PASO POR " + c.At.Callsign + ". LLEGADA " + TransitRadio.Clock(Context, eta), p, true, route, StatusOf(c), eta);
+                    Post(t, TransitReportKind.Checkpoint, Precedence.Routine, AddClock(Text().Add("PASO POR ").Add(c.At.Callsign).Add(". LLEGADA "), eta), p, true, route, StatusOf(c), eta);
                 }
 
                 int halt = (int)c.Halt;
@@ -347,8 +354,9 @@ namespace Retaguardia.Logistics.Radio
                     if (c.Halt != ConvoyHalt.None) Incident(t, c, p, route, eta);
                     else if (was == (int)ConvoyHalt.Contact || was == (int)ConvoyHalt.Repair)
                     {
-                        Post(t, TransitReportKind.Incident, Precedence.Routine, "REANUDA LA MARCHA" + (c.Towing ? " CON UNA UNIDAD A REMOLQUE" : string.Empty) + ". LLEGADA "
-                            + TransitRadio.Clock(Context, eta), p, true, route, StatusOf(c), eta);
+                        TextComposer s = Text().Add("REANUDA LA MARCHA");
+                        if (c.Towing) s.Add(" CON UNA UNIDAD A REMOLQUE");
+                        Post(t, TransitReportKind.Incident, Precedence.Routine, AddClock(s.Add(". LLEGADA "), eta), p, true, route, StatusOf(c), eta);
                     }
                 }
 
@@ -356,16 +364,17 @@ namespace Retaguardia.Logistics.Radio
                 {
                     long over = t.EtaPlanned >= 0 ? eta - t.EtaPlanned : eta - t.EtaReported;
                     t.EtaReported = eta;
-                    Post(t, TransitReportKind.Delay, Precedence.Priority, "RETRASO: LLEGADA " + TransitRadio.Clock(Context, eta) + " (+" + over + " MIN SOBRE LO PREVISTO)"
-                        + DelayCause(c), p, true, route, StatusOf(c), eta);
+                    TextComposer s = AddClock(Text().Add("RETRASO: LLEGADA "), eta).Add(" (+").Add(over).Add(" MIN SOBRE LO PREVISTO)").Add(DelayCause(c));
+                    Post(t, TransitReportKind.Delay, Precedence.Priority, s, p, true, route, StatusOf(c), eta);
                 }
             }
 
             if (_state.Minute - t.LastOwnReport >= _state.Cadence)
             {
                 t.LastOwnReport = _state.Minute;
-                Post(t, TransitReportKind.Position, Precedence.Routine, "POSICIÓN: " + WhereOf(c) + ". " + StatusOf(c) + (eta >= 0 ? ". LLEGADA " + TransitRadio.Clock(Context, eta) : string.Empty),
-                    p, true, route, StatusOf(c), eta);
+                TextComposer s = AddWhere(Text().Add("POSICIÓN: "), c).Add(". ").Add(StatusOf(c));
+                if (eta >= 0) AddClock(s.Add(". LLEGADA "), eta);
+                Post(t, TransitReportKind.Position, Precedence.Routine, s, p, true, route, StatusOf(c), eta);
             }
 
             if (c.Moving) Warn(t, c.Leg, c.Path.Count > 0 ? c.Path[0] : null);
@@ -373,22 +382,24 @@ namespace Retaguardia.Logistics.Radio
 
         private void Incident(TransitTrack t, Convoy c, MapPoint p, RouteDefinition route, long eta)
         {
-            string where = WhereOf(c);
+            TextComposer s = Text();
             switch (c.Halt)
             {
                 case ConvoyHalt.Contact:
-                    Post(t, TransitReportKind.Incident, Precedence.Immediate, "CONTACTO EN " + where + ". DETENIDO " + Math.Round(c.HaltMinutes) + " MIN PARA REAGRUPAR", p, true, route,
-                        "DETENIDO POR CONTACTO", eta);
+                    AddWhere(s.Add("CONTACTO EN "), c).Add(". DETENIDO ").Add(Math.Round(c.HaltMinutes)).Add(" MIN PARA REAGRUPAR");
+                    Post(t, TransitReportKind.Incident, Precedence.Immediate, s, p, true, route, "DETENIDO POR CONTACTO", eta);
                     break;
                 case ConvoyHalt.Repair:
-                    Post(t, TransitReportKind.Incident, Precedence.Priority, "AVERÍA EN " + where + ". REPARACIÓN EN RUTA, " + Math.Round(c.HaltMinutes) + " MIN", p, true, route,
-                        "EN REPARACIÓN", eta);
+                    AddWhere(s.Add("AVERÍA EN "), c).Add(". REPARACIÓN EN RUTA, ").Add(Math.Round(c.HaltMinutes)).Add(" MIN");
+                    Post(t, TransitReportKind.Incident, Precedence.Priority, s, p, true, route, "EN REPARACIÓN", eta);
                     break;
                 case ConvoyHalt.LegBlocked:
-                    Post(t, TransitReportKind.Incident, Precedence.Priority, "DETENIDO EN " + where + ": VÍA CORTADA. ESPERA AL DESPEJE", p, true, route, "DETENIDO: VÍA CORTADA", eta);
+                    AddWhere(s.Add("DETENIDO EN "), c).Add(": VÍA CORTADA. ESPERA AL DESPEJE");
+                    Post(t, TransitReportKind.Incident, Precedence.Priority, s, p, true, route, "DETENIDO: VÍA CORTADA", eta);
                     break;
                 default:
-                    Post(t, TransitReportKind.Incident, Precedence.Priority, "DETENIDO EN " + where + ": SIN RUTA TRANSITABLE. ESPERA ÓRDENES", p, true, route, "DETENIDO: SIN RUTA", eta);
+                    AddWhere(s.Add("DETENIDO EN "), c).Add(": SIN RUTA TRANSITABLE. ESPERA ÓRDENES");
+                    Post(t, TransitReportKind.Incident, Precedence.Priority, s, p, true, route, "DETENIDO: SIN RUTA", eta);
                     break;
             }
         }
@@ -403,13 +414,22 @@ namespace Retaguardia.Logistics.Radio
             return text;
         }
 
-        private static string WhereOf(Convoy c)
+        /// <summary>El parte en el búfer de la red, vacío (0.0.96).</summary>
+        private TextComposer Text() => _text.Begin();
+
+        private TextComposer AddClock(TextComposer into, long minute) => TransitRadio.AddClock(into, Context, minute);
+
+        /// <summary>"N-1 A 3.5 KM DE DIN", "EN PN": dónde va el convoy, compuesto en <paramref name="into"/> (0.0.96).</summary>
+        private static TextComposer AddWhere(TextComposer into, Convoy c)
         {
-            if (c.Phase == ConvoyPhase.Unloading) return "EN " + c.Target.Callsign;
-            if (c.Leg == null) return "EN " + (c.At ?? c.Origin).Callsign;
+            if (c.Phase == ConvoyPhase.Unloading) return into.Add("EN ").Add(c.Target.Callsign);
+            if (c.Leg == null) return into.Add("EN ").Add((c.At ?? c.Origin).Callsign);
             RouteNodeDefinition at = c.At ?? (c.Phase == ConvoyPhase.Return ? c.Target : c.Origin);
-            return c.Leg.Definition.Name + " A " + TransitRadio.Km(Math.Min(c.Leg.Definition.DistanceKm, c.LegKm)) + " KM DE " + at.Callsign;
+            return TransitRadio.AddKm(into.Add(c.Leg.Definition.Name).Add(" A "), Math.Min(c.Leg.Definition.DistanceKm, c.LegKm)).Add(" KM DE ").Add(at.Callsign);
         }
+
+        /// <summary>El título de los restos del equipo ("LOS RESTOS" sin ellos), compuesto en <paramref name="into"/> (0.0.96).</summary>
+        private static TextComposer AddTarget(TextComposer into, SalvageSite site) => site != null ? site.AddTitle(into) : into.Add("LOS RESTOS");
 
         private static string StatusOf(Convoy c)
         {
@@ -455,8 +475,8 @@ namespace Retaguardia.Logistics.Radio
             if (leg == null && team.Phase == SalvageTeamPhase.Working && team.Legs.Count > 0) leg = team.Legs[team.Legs.Count - 1];
             RouteDefinition route = leg != null ? leg.Edge.Definition : null;
             Link(t, p, team.Away ? route : null, TeamStatus(team));
+            // El título de los restos solo se escribe cuando hay parte (0.0.96): antes se componía cada minuto.
             SalvageSite site = _salvage.Site(team.Site);
-            string target = site != null ? site.Title : "LOS RESTOS";
             long eta = team.Phase == SalvageTeamPhase.Outbound || team.Phase == SalvageTeamPhase.Return
                 ? _state.Minute + (long)Math.Round(team.RemainingKm / SalvageState.TeamKmh * 60) + Math.Max(0, team.HaltUntil - _state.Minute)
                 : -1;
@@ -469,22 +489,30 @@ namespace Retaguardia.Logistics.Radio
                 switch (team.Phase)
                 {
                     case SalvageTeamPhase.Outbound:
-                        t.Destination = target;
-                        Post(t, TransitReportKind.Departure, Precedence.Routine, "SALIDA DE BC HACIA " + target + ". LLEGADA " + TransitRadio.Clock(Context, eta), p, true, route, "HACIA LOS RESTOS", eta);
+                        t.Destination = site != null ? site.Title : "LOS RESTOS";
+                        Post(t, TransitReportKind.Departure, Precedence.Routine, AddClock(Text().Add("SALIDA DE BC HACIA ").Add(t.Destination).Add(". LLEGADA "), eta), p, true, route,
+                            "HACIA LOS RESTOS", eta);
                         break;
                     case SalvageTeamPhase.Working:
-                        Post(t, TransitReportKind.Arrival, Precedence.Routine, "EN " + target + ". INICIA LA CARGA", p, true, route, "CARGANDO", -1);
+                        Post(t, TransitReportKind.Arrival, Precedence.Routine, AddTarget(Text().Add("EN "), site).Add(". INICIA LA CARGA"), p, true, route, "CARGANDO", -1);
                         break;
                     case SalvageTeamPhase.Return:
                         t.Destination = "BC";
+                        TextComposer back = Text();
+                        if (was == SalvageTeamPhase.Working) _salvage.AddDescribe(back.Add("CARGA TERMINADA: "), team.Load).Add(". REGRESA A BC");
+                        else
+                        {
+                            back.Add("SE REPLIEGA SIN CARGA HACIA BC");
+                            if (team.Casualties) back.Add(" CON BAJAS");
+                        }
+
                         Post(t, was == SalvageTeamPhase.Working ? TransitReportKind.Departure : TransitReportKind.Incident,
-                            was == SalvageTeamPhase.Working ? Precedence.Routine : Precedence.Priority,
-                            (was == SalvageTeamPhase.Working ? "CARGA TERMINADA: " + _salvage.Describe(team.Load) + ". REGRESA A BC" : "SE REPLIEGA SIN CARGA HACIA BC" + (team.Casualties ? " CON BAJAS" : string.Empty))
-                            + ". LLEGADA " + TransitRadio.Clock(Context, eta), p, true, route, "DE REGRESO", eta);
+                            was == SalvageTeamPhase.Working ? Precedence.Routine : Precedence.Priority, AddClock(back.Add(". LLEGADA "), eta), p, true, route, "DE REGRESO", eta);
                         break;
                     default:
                         Restore(t, 1);
-                        Post(t, TransitReportKind.Arrival, Precedence.Routine, "EN BASE CENTRAL" + (team.Casualties ? " CON BAJAS: FUERA DE SERVICIO" : ". SIN NOVEDAD"), p, true, null, "EN BASE", -1);
+                        Post(t, TransitReportKind.Arrival, Precedence.Routine, team.Casualties ? "EN BASE CENTRAL CON BAJAS: FUERA DE SERVICIO" : "EN BASE CENTRAL. SIN NOVEDAD", p, true, null,
+                            "EN BASE", -1);
                         t.Seen = false;
                         return;
                 }
@@ -497,7 +525,7 @@ namespace Retaguardia.Logistics.Radio
                 string where = route != null ? route.Name : "RUTA";
                 if (halt == 1)
                 {
-                    Post(t, TransitReportKind.Incident, Precedence.Immediate, "CONTACTO EN " + where + ". DETENIDO HASTA LAS " + TransitRadio.Clock(Context, team.HaltUntil), p, true, route,
+                    Post(t, TransitReportKind.Incident, Precedence.Immediate, AddClock(Text().Add("CONTACTO EN ").Add(where).Add(". DETENIDO HASTA LAS "), team.HaltUntil), p, true, route,
                         "DETENIDO POR CONTACTO", eta);
                 }
                 else if (halt == 2)
@@ -509,11 +537,20 @@ namespace Retaguardia.Logistics.Radio
             if (_state.Minute - t.LastOwnReport >= _state.Cadence)
             {
                 t.LastOwnReport = _state.Minute;
-                string status = team.Phase == SalvageTeamPhase.Working
-                    ? "CARGANDO EN " + target + ", " + TransitRadio.Percent(team.WorkTotal > 0 ? 1 - team.WorkLeft / team.WorkTotal : 0)
-                    : (team.Phase == SalvageTeamPhase.Return ? "DE REGRESO" : "HACIA " + target) + ", " + TransitRadio.Km(team.RemainingKm) + " KM POR RECORRER";
-                Post(t, TransitReportKind.Position, Precedence.Routine, "POSICIÓN: " + (route != null ? route.Name : "BC") + ". " + status
-                    + (eta >= 0 ? ". LLEGADA " + TransitRadio.Clock(Context, eta) : string.Empty), p, true, route, status, eta);
+                TextComposer s = Text();
+                if (team.Phase == SalvageTeamPhase.Working) TransitRadio.AddPercent(AddTarget(s.Add("CARGANDO EN "), site).Add(", "), team.WorkTotal > 0 ? 1 - team.WorkLeft / team.WorkTotal : 0);
+                else
+                {
+                    if (team.Phase == SalvageTeamPhase.Return) s.Add("DE REGRESO");
+                    else AddTarget(s.Add("HACIA "), site);
+                    TransitRadio.AddKm(s.Add(", "), team.RemainingKm).Add(" KM POR RECORRER");
+                }
+
+                // El estado queda en el parte: esa cadena sí hace falta; el parte entero se compone después con ella.
+                string status = s.ToString();
+                s = Text().Add("POSICIÓN: ").Add(route != null ? route.Name : "BC").Add(". ").Add(status);
+                if (eta >= 0) AddClock(s.Add(". LLEGADA "), eta);
+                Post(t, TransitReportKind.Position, Precedence.Routine, s, p, true, route, status, eta);
             }
 
             if (team.Phase == SalvageTeamPhase.Outbound || team.Phase == SalvageTeamPhase.Return || team.Phase == SalvageTeamPhase.Working)
@@ -576,8 +613,10 @@ namespace Retaguardia.Logistics.Radio
             }
 
             int held = t.Pending.Count;
-            var restored = NewMessage(t, TransitReportKind.Restored, Precedence.Priority, "ENLACE RESTABLECIDO TRAS " + lost + " MIN FUERA DE COBERTURA"
-                + (held > 0 ? ". " + held + (held == 1 ? " PARTE DIFERIDO" : " PARTES DIFERIDOS") : ". SIN PARTES PENDIENTES"));
+            TextComposer s = Text().Add("ENLACE RESTABLECIDO TRAS ").Add(lost).Add(" MIN FUERA DE COBERTURA");
+            if (held > 0) s.Add(". ").Add(held).Add(held == 1 ? " PARTE DIFERIDO" : " PARTES DIFERIDOS");
+            else s.Add(". SIN PARTES PENDIENTES");
+            var restored = NewMessage(t, TransitReportKind.Restored, Precedence.Priority, s.ToString());
             restored.HasPosition = route != null || p.X != 0 || p.Y != 0;
             restored.X = p.X;
             restored.Y = p.Y;
@@ -632,8 +671,9 @@ namespace Retaguardia.Logistics.Radio
                 int idx = e.Definition.Index;
                 if (t.Warned.Contains(idx) || t.WarnQueued.Contains(idx)) continue;
                 t.WarnQueued.Add(idx);
-                TransitMessage m = NewMessage(t, TransitReportKind.Warning, Precedence.Immediate, "AVISO DE AMENAZA A " + t.Callsign + ": ACTIVIDAD HOSTIL EN "
-                    + e.Definition.Name + " (" + TransitRadio.Percent(e.Activity) + "). EXTREMAR LA VIGILANCIA Y MANTENER LAS DISTANCIAS");
+                TextComposer s = TransitRadio.AddPercent(Text().Add("AVISO DE AMENAZA A ").Add(t.Callsign).Add(": ACTIVIDAD HOSTIL EN ").Add(e.Definition.Name).Add(" ("), e.Activity)
+                    .Add("). EXTREMAR LA VIGILANCIA Y MANTENER LAS DISTANCIAS");
+                TransitMessage m = NewMessage(t, TransitReportKind.Warning, Precedence.Immediate, s.ToString());
                 m.Outbound = true;
                 m.WarnEdge = idx;
                 m.Airtime = TransitRadioState.BriefAirtime;
@@ -657,6 +697,10 @@ namespace Retaguardia.Logistics.Radio
                 Airtime = precedence >= Precedence.Immediate ? TransitRadioState.BriefAirtime : TransitRadioState.RoutineAirtime,
             };
         }
+
+        /// <summary>El parte compuesto en el búfer de la red, creado con una sola cadena (0.0.96).</summary>
+        private void Post(TransitTrack t, TransitReportKind kind, Precedence precedence, TextComposer text, MapPoint p, bool hasPosition, RouteDefinition route, string status, long eta) =>
+            Post(t, kind, precedence, text.ToString(), p, hasPosition, route, status, eta);
 
         /// <summary>Redacta un parte de la unidad: a la cola con enlace (el doble de tiempo con señal débil) o retenido sin él.</summary>
         private void Post(TransitTrack t, TransitReportKind kind, Precedence precedence, string text, MapPoint p, bool hasPosition, RouteDefinition route, string status, long eta)
@@ -830,7 +874,7 @@ namespace Retaguardia.Logistics.Radio
                 if (alarm > 0 && _state.Minute - t.KnownMinute < TransitRadioState.NoNewsMinutes)
                 {
                     t.NoNews = 0;
-                    Report(LogChannel.Logistics, Precedence.Routine, "RESTABLECIDO EL CONTACTO CON " + t.Callsign + " TRAS " + age + " MIN SIN NOTICIAS: " + m.Text);
+                    Report(LogChannel.Logistics, Precedence.Routine, Draft().Add("RESTABLECIDO EL CONTACTO CON ").Add(t.Callsign).Add(" TRAS ").Add(age).Add(" MIN SIN NOTICIAS: ").Add(m.Text));
                 }
             }
 
@@ -856,43 +900,43 @@ namespace Retaguardia.Logistics.Radio
 
                 t.NoNews = level;
                 _state.Touch();
-                string where = KnownWhere(t);
                 var point = new MapPoint(t.KnownX, t.KnownY);
                 if (level == 2 || t.KnownPosition)
                 {
-                    MapIncidents.Record(Context, MapIncidentKind.NoNews, point, t.KnownRoute, string.Empty, t.Callsign + ": SIN NOTICIAS DESDE LAS "
-                        + TransitRadio.Clock(Context, t.KnownMinute), level == 2 ? Precedence.Immediate : Precedence.Priority);
+                    MapIncidents.Record(Context, MapIncidentKind.NoNews, point, t.KnownRoute, string.Empty, AddClock(Text().Add(t.Callsign).Add(": SIN NOTICIAS DESDE LAS "), t.KnownMinute).ToString(),
+                        level == 2 ? Precedence.Immediate : Precedence.Priority);
                 }
 
-                Report(LogChannel.Logistics, level == 2 ? Precedence.Immediate : Precedence.Priority, "SIN NOTICIAS DE " + t.Callsign + " DESDE LAS "
-                    + TransitRadio.Clock(Context, t.KnownMinute) + " (" + age + " MIN). ÚLTIMA POSICIÓN CONOCIDA: " + where
-                    + (level == 2 ? ". SE MANTIENE LA ESCUCHA EN TODAS LAS ESTACIONES" : ". SE INTENTA RESTABLECER EL ENLACE"));
+                TextComposer r = AddClock(Draft().Add("SIN NOTICIAS DE ").Add(t.Callsign).Add(" DESDE LAS "), t.KnownMinute).Add(" (").Add(age).Add(" MIN). ÚLTIMA POSICIÓN CONOCIDA: ");
+                AddKnownWhere(r, t).Add(level == 2 ? ". SE MANTIENE LA ESCUCHA EN TODAS LAS ESTACIONES" : ". SE INTENTA RESTABLECER EL ENLACE");
+                Report(LogChannel.Logistics, level == 2 ? Precedence.Immediate : Precedence.Priority, r);
             }
         }
 
-        private string KnownWhere(TransitTrack t)
+        /// <summary>La última posición conocida de la unidad, compuesta en <paramref name="into"/> (0.0.96).</summary>
+        private TextComposer AddKnownWhere(TextComposer into, TransitTrack t)
         {
-            if (!t.KnownPosition) return "DESCONOCIDA";
+            if (!t.KnownPosition) return into.Add("DESCONOCIDA");
             RouteEdgeState e = t.KnownRoute.Length > 0 ? _network.Edge(t.KnownRoute) : null;
-            string status = t.KnownStatus.Length > 0 ? " (" + t.KnownStatus + ")" : string.Empty;
-            if (e != null) return e.Definition.Name + status;
-            return "EN " + TransitRadio.NearestNode(_state.Catalog, new MapPoint(t.KnownX, t.KnownY)) + status;
+            if (e != null) into.Add(e.Definition.Name);
+            else into.Add("EN ").Add(TransitRadio.NearestNode(_state.Catalog, new MapPoint(t.KnownX, t.KnownY)));
+            return t.KnownStatus.Length > 0 ? into.Add(" (").Add(t.KnownStatus).Add(")") : into;
         }
 
         private void PeriodicReport()
         {
             if (_state.PeriodReports == 0 && _state.PeriodWarnings == 0 && _state.InTransit == 0) return;
             double latency = _state.PeriodReports > 0 ? _state.PeriodLatency / _state.PeriodReports : 0;
-            var sb = new StringBuilder("PARTE DE LA RED DE TRÁNSITO: ").Append(_state.InTransit).Append(_state.InTransit == 1 ? " UNIDAD" : " UNIDADES").Append(" EN RUTA");
+            TextComposer sb = Draft().Add("PARTE DE LA RED DE TRÁNSITO: ").Add(_state.InTransit).Add(_state.InTransit == 1 ? " UNIDAD" : " UNIDADES").Add(" EN RUTA");
             int lost = _state.LostCount;
-            if (lost > 0) sb.Append(", ").Append(lost).Append(" SIN CONTACTO");
-            sb.Append(". EN 6 H: ").Append(_state.PeriodReports).Append(" PARTES CURSADOS (").Append(_state.PeriodDeferred).Append(" DIFERIDOS), DEMORA MEDIA ")
-                .Append(Math.Round(latency, 1).ToString("0.#", CultureInfo.InvariantCulture)).Append(" MIN, ").Append(_state.PeriodWarnings).Append(" AVISOS DE AMENAZA");
-            if (_state.PeriodDropped > 0) sb.Append(", ").Append(_state.PeriodDropped).Append(" PARTES DE POSICIÓN DESCARTADOS POR SATURACIÓN");
-            sb.Append(". COBERTURA ").Append(TransitRadio.Percent(_state.Coverage));
+            if (lost > 0) sb.Add(", ").Add(lost).Add(" SIN CONTACTO");
+            sb.Add(". EN 6 H: ").Add(_state.PeriodReports).Add(" PARTES CURSADOS (").Add(_state.PeriodDeferred).Add(" DIFERIDOS), DEMORA MEDIA ")
+                .Add(Math.Round(latency, 1), "0.#").Add(" MIN, ").Add(_state.PeriodWarnings).Add(" AVISOS DE AMENAZA");
+            if (_state.PeriodDropped > 0) sb.Add(", ").Add(_state.PeriodDropped).Add(" PARTES DE POSICIÓN DESCARTADOS POR SATURACIÓN");
+            TransitRadio.AddPercent(sb.Add(". COBERTURA "), _state.Coverage);
             int down = _state.RelaysDown;
-            if (down > 0) sb.Append(", ").Append(down).Append(down == 1 ? " REPETIDOR CAÍDO" : " REPETIDORES CAÍDOS");
-            Report(LogChannel.Logistics, lost > 0 || _state.PeriodDropped > 0 || down > 0 ? Precedence.Priority : Precedence.Routine, sb.ToString());
+            if (down > 0) sb.Add(", ").Add(down).Add(down == 1 ? " REPETIDOR CAÍDO" : " REPETIDORES CAÍDOS");
+            Report(LogChannel.Logistics, lost > 0 || _state.PeriodDropped > 0 || down > 0 ? Precedence.Priority : Precedence.Routine, sb);
             _state.PeriodReports = 0;
             _state.PeriodDeferred = 0;
             _state.PeriodWarnings = 0;

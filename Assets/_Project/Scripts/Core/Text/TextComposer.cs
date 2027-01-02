@@ -131,6 +131,15 @@ namespace Retaguardia.Core.Text
             return this;
         }
 
+        /// <summary>Número como en la concatenación (<c>"…" + x</c>), es decir, <c>x.ToString()</c> (0.0.96).</summary>
+        public TextComposer Add(double value)
+        {
+            int written;
+            while (!value.TryFormat(Free(), out written)) Grow();
+            _length += written;
+            return this;
+        }
+
         /// <summary>Número como <c>value.ToString(format, CultureInfo.InvariantCulture)</c>.</summary>
         public TextComposer Add(double value, string format)
         {

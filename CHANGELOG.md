@@ -848,6 +848,19 @@ anterior, el panel conserva lo que ya mostraba.
   evaluaciones con cuadrillas y las mismas 4 notas, la reserva pasa de 25,3 KB a 2,2, y la dirección
   entera, de 35,9 KB a 12,7; la línea de coste de la partida completa pasa de 60,6 a 56,7 B
   por ciclo.
+- **Red de tránsito: cada parte de radio se compone en un búfer y se crea con una sola cadena**
+  (`TransitRadioSystem`): los partes de los convoyes y del equipo de salvamento (salida, paso,
+  llegada, regreso, posición, retraso e incidencias), el de enlace restablecido, el aviso de amenaza
+  y los del registro (repetidores instalados, caídos y reparados, sin noticias, contacto restablecido
+  y el parte periódico de cada 6 h) se concatenaban por trozos, y cada trozo era una cadena; el
+  periódico usaba además un `StringBuilder`. Ahora se componen en un búfer del sistema y cada parte
+  crea una sola cadena. El barrido del equipo de salvamento ya no pide cada minuto el título de los
+  restos (72 B): lo pide solo cuando da parte. Los textos son los mismos, letra a letra; entran en
+  la huella, y las 623 huellas son las de la 0.0.95. En los 600 minutos medidos de la partida
+  completa de la suite, con los mismos 77 partes, el barrido de la red pasa de 36,0 KB a 23,8 (de
+  unos 467 B por parte a 308), el parte periódico de 1,5 KB a 320 B y la red entera de 37,7 KB a
+  24,3; la línea de coste de la partida completa pasa de 56,7 a 54,5 B por ciclo. `TextComposer`
+  escribe además un número sin formato como la concatenación (`Add(double)`).
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1210,29 +1223,29 @@ cambio de al menos 5 B:
 
 | Línea de coste | 0.0.95 | 0.0.96 |
 |---|---|---|
-| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 182,9 | 56,7 |
-| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,7 | 28,2 |
-| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 92,9 | 26,4 |
-| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,4 | 27,4 |
-| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 56,4 | 14,6 |
+| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 182,9 | 54,5 |
+| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,7 | 24,6 |
+| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,4 | 25,1 |
+| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 92,9 | 25,3 |
+| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 56,4 | 14,3 |
 | CON LA SECCIÓN TÉCNICA | 50,6 | 15,1 |
 | EN OFENSIVA GENERAL | 56,8 | 24,0 |
-| CON CONVOYES MIXTOS EN MARCHA | 62,6 | 31,7 |
+| CON RIESGO EN RUTA | 50,4 | 19,1 |
+| CON CONVOYES MIXTOS EN MARCHA | 62,6 | 31,4 |
 | CON MUNICIONAMIENTO | 53,5 | 22,9 |
-| CON RIESGO EN RUTA | 50,4 | 20,6 |
 | CON LA SECCIÓN DE RECONOCIMIENTO | 51,5 | 22,1 |
+| CON CONVOYES EN MARCHA | 45,7 | 17,3 |
 | CON EL ESTADO DE LOS SECTORES | 53,6 | 25,5 |
-| CON CONVOYES EN MARCHA | 45,7 | 18,0 |
+| CON ESCOLTAS | 46,4 | 19,1 |
 | CON MORAL Y RANCHO | 41,3 | 14,1 |
-| CON ESCOLTAS | 46,4 | 19,8 |
 | CON EL CUADRO DE MANDO | 39,8 | 14,5 |
-| CON DEPÓSITO AVANZADO | 48,8 | 23,9 |
+| CON DEPÓSITO AVANZADO | 48,8 | 23,6 |
 | CON SECTORES CAÍDOS Y RECAPTURAS | 45,7 | 22,6 |
 | CON EL ENLACE DEL ALTO MANDO | 42,7 | 19,7 |
 | CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,9 | 28,9 |
 | CON LA JUNTA DE RECOMPENSAS | 35,0 | 13,2 |
 | CON EL MONITOR | 35,6 | 14,6 |
-| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 39,4 | 18,8 |
+| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 39,4 | 18,6 |
 | CON 17 LÍNEAS CON DESGASTE | 55,4 | 35,2 |
 | CON 17 LÍNEAS Y 3 COLAS | 50,8 | 30,7 |
 | DURANTE LA EVACUACIÓN TOTAL | 81,1 | 62,8 |
@@ -1284,7 +1297,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.95 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1474/1474, de ellas 238 nuevas:
+**Pruebas:** 1480/1480, de ellas 244 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -2123,6 +2136,22 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   entera aunque haya para un ciclo; dentro del plazo cuenta las cuadrillas sin anotarlas, el plazo
   se guarda con la misma clave y, pasados 120 minutos, vuelve a anotar. Las dos pruebas pasan también
   con el código anterior.
+- un número sin formato en `TextComposer` se escribe como en la concatenación: -0, NaN, infinitos,
+  extremos, el menor positivo, potencias de diez grandes y un barrido de minutos redondeados, en cinco
+  culturas;
+- los partes de la red de tránsito dicen palabra por palabra lo que decía la concatenación de
+  siempre: los de tres convoyes (salida, paso, llegada, regreso, posición, retraso, enlace
+  restablecido, aviso de amenaza y las incidencias de avería, contacto y reanudación, forzadas); los
+  del equipo de salvamento de ida, en los restos y de vuelta, también tras un ataque y tras una
+  trampa que lo hace replegarse sin carga y con bajas; los de un convoy que la red encuentra en plena
+  descarga y de otro retenido sin ruta a mitad de camino; y los del registro (el periódico, también
+  con un repetidor caído, sin noticias en sus dos niveles con su incidencia en el plano, contacto
+  restablecido, vía cortada y un repetidor instalado, caído y reparado), con unos noventa convoyes
+  más a un hospital mientras la actividad hostil tumba el repetidor. Las cuatro pruebas pasan también
+  con el código anterior;
+- un minuto sin partes no le cuesta memoria a la red, con el equipo de salvamento fuera y un convoy en
+  ruta (220 minutos sin partes en cuatro horas). Con el código anterior falla: el título de los restos,
+  72 B por minuto.
 
 En las cuatro de investigación y doctrina, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
 
@@ -2237,7 +2266,8 @@ la fase siguiente con el adelanto del escenario; y el plan de apertura, la leyen
 por el escenario, con el mismo texto que la ayuda `Legend` de la base. Las puertas del repliegue y de
 la amenaza vigilan también el escenario y su adelanto. Las 16 pruebas nuevas de la base pasan sin
 cambios. La base sube la línea de la partida completa: de 123,4 a 182,9 B por ciclo en la base, y de
-37,9 a 60,6 con este trabajo, y la reserva de repuestos sin asignar de más (arriba) la deja en 56,7; el
+37,9 a 60,6 con este trabajo; la reserva de repuestos sin asignar de más (arriba) la deja en 56,7, y
+los partes de la red de tránsito en un búfer (arriba), en 54,5; el
 resto de la subida sigue a la trayectoria nueva de la partida, con más salidas de convoy y órdenes en
 el tramo medido. Las demás líneas se mueven como mucho 2,1 B.
 

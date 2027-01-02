@@ -22,6 +22,7 @@ using Retaguardia.Logistics.Depots;
 using Retaguardia.Logistics.Map;
 using Retaguardia.Logistics.Radio;
 using Retaguardia.Logistics.Routes;
+using Retaguardia.Logistics.Salvage;
 using Retaguardia.Presentation;
 using Retaguardia.Progression.Unlocks;
 using Retaguardia.Progression.Upgrades;
@@ -962,6 +963,575 @@ namespace Retaguardia.Tests
             HoldsStill("con un repetidor en servicio, más alcance y material que falta");
             Assert.Greater(model.Traffic.Count, 3);
             Assert.IsTrue(model.Relays.Any(r => r.InstallBlock.StartsWith("FALTAN ", StringComparison.Ordinal)));
+        }
+
+        // ---------------------------------------------------------------- Partes palabra por palabra (0.0.96)
+
+        /// <summary>Lo que la red sabía de cada unidad antes del barrido (para rehacer los partes que dependen de ello).</summary>
+        private sealed class Before
+        {
+            public string Destination;
+            public long Planned;
+            public long Reported;
+            public long LostSince;
+            public int Held;
+            public int Phase;
+        }
+
+        private Dictionary<string, Before> Snapshot()
+        {
+            var d = new Dictionary<string, Before>();
+            foreach (TransitTrack t in _radio.Tracks)
+            {
+                d[t.Key] = new Before
+                {
+                    Destination = t.Destination, Planned = t.EtaPlanned, Reported = t.EtaReported, LostSince = t.LostSince,
+                    Held = t.Pending.Count(m => m.Kind != TransitReportKind.Position), Phase = t.LastPhase,
+                };
+            }
+
+            return d;
+        }
+
+        /// <summary>Avanza ciclo a ciclo hasta el del barrido siguiente: las unidades quedan como las vio la red.</summary>
+        private void ToNextSweep()
+        {
+            long minute = _radio.Minute;
+            for (int i = 0; i < 2 * _tps + 2 && _radio.Minute == minute; i++) _game.Step(1);
+            Assert.AreNotEqual(minute, _radio.Minute, "La red barre una vez por minuto.");
+        }
+
+        /// <summary>Partes redactados desde el número <paramref name="from"/>: en la cola, retenidos o ya cursados.</summary>
+        private List<TransitMessage> Drafted(int from)
+        {
+            var found = new Dictionary<int, TransitMessage>();
+            foreach (TransitMessage m in _radio.Queue) if (m.Number >= from) found[m.Number] = m;
+            foreach (TransitMessage m in _radio.Traffic) if (m.Number >= from) found[m.Number] = m;
+            foreach (TransitTrack t in _radio.Tracks)
+            {
+                foreach (TransitMessage m in t.Pending) if (m.Number >= from) found[m.Number] = m;
+            }
+
+            return found.Values.OrderBy(m => m.Number).ToList();
+        }
+
+        private static string Clock(GameManager game, long minute) => TransitRadio.Clock(game.Context, minute);
+
+        private string RestoredSaid(TransitMessage m, Before was)
+        {
+            long lost = was != null && was.LostSince >= 0 ? m.Created - was.LostSince : 0;
+            int held = was != null ? was.Held : 0;
+            return "ENLACE RESTABLECIDO TRAS " + lost + " MIN FUERA DE COBERTURA" + (held > 0 ? ". " + held + (held == 1 ? " PARTE DIFERIDO" : " PARTES DIFERIDOS") : ". SIN PARTES PENDIENTES");
+        }
+
+        private string WarningSaid(TransitMessage m)
+        {
+            RouteEdgeState e = _network.Edges.First(x => x.Definition.Index == m.WarnEdge);
+            return "AVISO DE AMENAZA A " + m.Unit + ": ACTIVIDAD HOSTIL EN " + e.Definition.Name + " (" + TransitRadio.Percent(e.Activity) + "). EXTREMAR LA VIGILANCIA Y MANTENER LAS DISTANCIAS";
+        }
+
+        // Las cadenas de siempre (0.0.95), copiadas tal cual.
+        private static string WhereOf(Convoy c)
+        {
+            if (c.Phase == ConvoyPhase.Unloading) return "EN " + c.Target.Callsign;
+            if (c.Leg == null) return "EN " + (c.At ?? c.Origin).Callsign;
+            RouteNodeDefinition at = c.At ?? (c.Phase == ConvoyPhase.Return ? c.Target : c.Origin);
+            return c.Leg.Definition.Name + " A " + TransitRadio.Km(Math.Min(c.Leg.Definition.DistanceKm, c.LegKm)) + " KM DE " + at.Callsign;
+        }
+
+        private static string StatusOf(Convoy c)
+        {
+            if (c.Phase == ConvoyPhase.Unloading) return "DESCARGA EN CURSO";
+            switch (c.Halt)
+            {
+                case ConvoyHalt.Contact: return "DETENIDO POR CONTACTO";
+                case ConvoyHalt.Repair: return "EN REPARACIÓN";
+                case ConvoyHalt.LegBlocked: return "DETENIDO: VÍA CORTADA";
+                case ConvoyHalt.NoRoute: return "DETENIDO: SIN RUTA";
+            }
+
+            return c.Towing ? "EN MARCHA CON UNA UNIDAD A REMOLQUE" : "SIN NOVEDAD";
+        }
+
+        private static string DelayCause(Convoy c)
+        {
+            switch (c.Halt)
+            {
+                case ConvoyHalt.Contact: return " POR CONTACTO";
+                case ConvoyHalt.Repair: return " POR AVERÍA";
+                case ConvoyHalt.LegBlocked: return " POR CORTE DE VÍA";
+                case ConvoyHalt.NoRoute: return " SIN RUTA TRANSITABLE";
+            }
+
+            return c.Towing ? " POR REMOLQUE" : " POR EL ESTADO DE LA VÍA";
+        }
+
+        private string ConvoySaid(TransitMessage m, Before was)
+        {
+            if (m.Kind == TransitReportKind.Restored) return RestoredSaid(m, was);
+            if (m.Kind == TransitReportKind.Warning) return WarningSaid(m);
+            if (m.Outbound) return null;
+            Convoy c = _convoys.Convoys.FirstOrDefault(x => TransitRadioState.ConvoyKey(x.Number) == m.Key);
+            if (c == null)
+            {
+                string destination = was != null ? was.Destination : string.Empty;
+                return "FIN DE MISIÓN EN " + (destination.Length > 0 ? destination : "DESTINO") + ". SIN NOVEDAD";
+            }
+
+            string clock = Clock(_game, m.Eta);
+            switch (m.Kind)
+            {
+                case TransitReportKind.Departure:
+                    return c.Phase == ConvoyPhase.Outbound
+                        ? "SALIDA DE " + c.Origin.Callsign + " HACIA " + c.Target.Callsign + " CON " + c.Serials.Length + (c.Serials.Length == 1 ? " VEHÍCULO" : " VEHÍCULOS") + ". LLEGADA " + clock
+                        : "SALIDA DE " + c.Target.Callsign + " DE REGRESO A " + c.Origin.Callsign + ". LLEGADA " + clock;
+                case TransitReportKind.Arrival:
+                    long late = was != null && was.Planned >= 0 ? m.Created - was.Planned : 0;
+                    Assert.AreEqual("DESCARGA EN " + c.Target.Callsign, m.Status, "Lo que sabe el mando al llegar.");
+                    return "LLEGADA A " + c.Target.Callsign + (late >= 5 ? " CON " + late + " MIN DE RETRASO" : string.Empty) + ". DESCARGA EN CURSO";
+                case TransitReportKind.Checkpoint:
+                    return "PASO POR " + c.At.Callsign + ". LLEGADA " + clock;
+                case TransitReportKind.Position:
+                    Assert.AreEqual(StatusOf(c), m.Status);
+                    return "POSICIÓN: " + WhereOf(c) + ". " + StatusOf(c) + (m.Eta >= 0 ? ". LLEGADA " + clock : string.Empty);
+                case TransitReportKind.Delay:
+                    TransitTrack now = _radio.ConvoyTrack(c.Number);
+                    long over = now.EtaPlanned >= 0 ? m.Eta - now.EtaPlanned : m.Eta - was.Reported;
+                    return "RETRASO: LLEGADA " + clock + " (+" + over + " MIN SOBRE LO PREVISTO)" + DelayCause(c);
+                case TransitReportKind.Incident:
+                    switch (c.Halt)
+                    {
+                        case ConvoyHalt.Contact: return "CONTACTO EN " + WhereOf(c) + ". DETENIDO " + Math.Round(c.HaltMinutes) + " MIN PARA REAGRUPAR";
+                        case ConvoyHalt.Repair: return "AVERÍA EN " + WhereOf(c) + ". REPARACIÓN EN RUTA, " + Math.Round(c.HaltMinutes) + " MIN";
+                        case ConvoyHalt.LegBlocked: return "DETENIDO EN " + WhereOf(c) + ": VÍA CORTADA. ESPERA AL DESPEJE";
+                        case ConvoyHalt.NoRoute: return "DETENIDO EN " + WhereOf(c) + ": SIN RUTA TRANSITABLE. ESPERA ÓRDENES";
+                        default: return "REANUDA LA MARCHA" + (c.Towing ? " CON UNA UNIDAD A REMOLQUE" : string.Empty) + ". LLEGADA " + clock;
+                    }
+            }
+
+            return null;
+        }
+
+        [Test]
+        public void EveryConvoyReportSaysWordForWordWhatItsConcatenationSaid()
+        {
+            // 0.0.96: cada parte se compone en un búfer de la red y se crea con una sola cadena. Dice, palabra por palabra,
+            // lo que decía la concatenación de siempre; se comprueba en el ciclo del barrido, con lo que ve la red: salidas,
+            // pasos, posiciones cada 15 min, avería, contacto y reanudación, retrasos, llegadas con y sin retraso, fin de
+            // misión, el enlace que vuelve con partes diferidos y el aviso de amenaza.
+            Ready();
+            Assert.AreEqual(TransitOrderResult.Done, Run(new SetTransitCadenceCommand(15)).Result);
+            var seen = new Dictionary<string, int>();
+            Convoy north = Send("sec.north_bridge");
+            Modifier(StatKeys.LogisticsBreakdown, ModifierKind.Multiply, 1000);
+            Follow(() => north.Breakdowns > 0, 240, ConvoySaid, seen, "Avería forzada.");
+            Modifier(StatKeys.LogisticsBreakdown, ModifierKind.Multiply, 0);
+            Modifier(StatKeys.LogisticsRisk, ModifierKind.Multiply, 1000);
+            Follow(() => north.Ambushes > 0 || !_convoys.Convoys.Contains(north), 600, ConvoySaid, seen, "Contacto forzado.");
+            Modifier(StatKeys.LogisticsRisk, ModifierKind.Multiply, 0);
+            Assert.Greater(north.Ambushes, 0, "Contacto en ruta.");
+            Follow(() => !_convoys.Convoys.Contains(north), 900, ConvoySaid, seen, "El primero vuelve.");
+
+            Send("sec.airfield");
+            Send("sec.central_hospital");
+            RouteEdgeState bridge = _network.Edge("rt.hospital");
+            for (int i = 0; i < 6; i++) RouteIncidents.Sighting(_game.Context, _network, bridge, RouteNetworkState.SightingActivity);
+            Follow(() => _convoys.Convoys.Count == 0, 2400, ConvoySaid, seen, "Los tres convoyes vuelven.");
+
+            string counts = string.Join(", ", seen.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key + " " + kv.Value));
+            TestContext.WriteLine("PARTES DE CONVOY COMPROBADOS: " + counts);
+            foreach (string kind in new[] { "Departure", "Checkpoint", "Position", "Arrival", "Restored", "Warning", "Delay", "Incident EN REPARACIÓN", "Incident DETENIDO POR CONTACTO", "Incident SIN NOVEDAD" })
+            {
+                Assert.IsTrue(seen.ContainsKey(kind), kind + ": " + counts);
+            }
+
+            Assert.GreaterOrEqual(seen["Departure"], 6, "Salida y regreso de los tres.");
+            Assert.GreaterOrEqual(seen["Arrival"], 6, "Llegada y fin de misión de los tres.");
+        }
+
+        [Test]
+        public void EverySalvageTeamReportSaysWordForWordWhatItsConcatenationSaid()
+        {
+            // 0.0.96: lo mismo con el equipo de recuperación: salida hacia los restos, llegada, posiciones en marcha y
+            // cargando, regreso con la carga y llegada a la base. El título de los restos ya no se compone cada minuto.
+            Grant(SalvageState.Unlock);
+            Ready();
+            Assert.AreEqual(TransitOrderResult.Done, Run(new SetTransitCadenceCommand(15)).Result);
+            var salvage = _game.Context.Services.Get<SalvageState>();
+            Func<string, bool, SalvageSite> find = (edge, trapped) =>
+            {
+                for (int i = 0; i < 200; i++)
+                {
+                    SalvageSite s = SalvageSites.Record(_game.Context, SalvageSource.Wreck, _network.Edge(edge), 0.5, "PRUEBA", null);
+                    Assert.IsNotNull(s, "Restos registrados.");
+                    if (s.Trapped == trapped) return s;
+                    Assert.IsTrue(Run(new DiscardSalvageCommand(s.Number)).Succeeded);
+                }
+
+                return null;
+            };
+            SalvageSite site = find("rt.bridge", false);
+            Assert.IsNotNull(site, "Restos sin trampa.");
+            Assert.AreEqual(SalvageOrderResult.Done, Run(new DispatchSalvageCommand(site.Number)).Result);
+            SalvageTeam team = salvage.Teams[0];
+            var seen = new Dictionary<string, int>();
+            Func<TransitMessage, Before, string> said = (m, was) =>
+            {
+                if (m.Kind == TransitReportKind.Restored) return RestoredSaid(m, was);
+                if (m.Kind == TransitReportKind.Warning) return WarningSaid(m);
+                if (m.Outbound || m.Key != TransitRadioState.TeamKey(team.Index)) return null;
+                SalvageSite at = salvage.Site(team.Site);
+                string target = at != null ? at.Title : "LOS RESTOS";
+                string route = m.Route.Length > 0 ? _network.Edge(m.Route).Definition.Name : null;
+                string clock = Clock(_game, m.Eta);
+                if (m.Kind == TransitReportKind.Position)
+                {
+                    string status = team.Phase == SalvageTeamPhase.Working
+                        ? "CARGANDO EN " + target + ", " + TransitRadio.Percent(team.WorkTotal > 0 ? 1 - team.WorkLeft / team.WorkTotal : 0)
+                        : (team.Phase == SalvageTeamPhase.Return ? "DE REGRESO" : "HACIA " + target) + ", " + TransitRadio.Km(team.RemainingKm) + " KM POR RECORRER";
+                    Assert.AreEqual(status, m.Status);
+                    return "POSICIÓN: " + (route ?? "BC") + ". " + status + (m.Eta >= 0 ? ". LLEGADA " + clock : string.Empty);
+                }
+
+                if (m.Status == "DETENIDO POR CONTACTO") return "CONTACTO EN " + (route ?? "RUTA") + ". DETENIDO HASTA LAS " + Clock(_game, team.HaltUntil);
+                if (m.Status == "DETENIDO: VÍA CORTADA") return "DETENIDO EN " + (route ?? "RUTA") + ": VÍA CORTADA";
+                switch (team.Phase)
+                {
+                    case SalvageTeamPhase.Outbound: return "SALIDA DE BC HACIA " + target + ". LLEGADA " + clock;
+                    case SalvageTeamPhase.Working: return "EN " + target + ". INICIA LA CARGA";
+                    case SalvageTeamPhase.Return:
+                        return (was != null && was.Phase == (int)SalvageTeamPhase.Working
+                            ? "CARGA TERMINADA: " + salvage.Describe(team.Load) + ". REGRESA A BC"
+                            : "SE REPLIEGA SIN CARGA HACIA BC" + (team.Casualties ? " CON BAJAS" : string.Empty)) + ". LLEGADA " + clock;
+                    default: return "EN BASE CENTRAL" + (team.Casualties ? " CON BAJAS: FUERA DE SERVICIO" : ". SIN NOVEDAD");
+                }
+            };
+
+            Follow(() => !team.Away && _radio.TeamTrack(team.Index) == null, 900, said, seen, "El equipo vuelve a la base.");
+
+            // Un ataque en una ruta de riesgo: el parte de contacto da la hora hasta la que queda detenido.
+            Modifier(StatKeys.LogisticsRisk, ModifierKind.Percent, 20);
+            for (int k = 0; k < 6 && salvage.TotalAttacks == 0; k++)
+            {
+                Follow(() => !team.Away && salvage.Minute >= team.ReadyAt, 1500, said, seen, "El equipo, listo.");
+                SalvageSite wreck = find("rt.salt_flats", false);
+                Assert.AreEqual(SalvageOrderResult.Done, Run(new DispatchSalvageCommand(wreck.Number)).Result);
+                Follow(() => !team.Away, 900, said, seen, "De vuelta.");
+            }
+
+            Assert.Greater(salvage.TotalAttacks, 0, "Un ataque contra el equipo.");
+            Modifier(StatKeys.LogisticsRisk, ModifierKind.Percent, 0);
+
+            // Una trampa sin detectar: el equipo se repliega sin carga y con bajas, y llega fuera de servicio.
+            Modifier(StatKeys.SalvageEod, ModifierKind.Add, -1);
+            Follow(() => !team.Away && salvage.Minute >= team.ReadyAt, 1500, said, seen, "El equipo, listo.");
+            SalvageSite trap = find("rt.bridge", true);
+            Assert.IsNotNull(trap, "Restos con trampa.");
+            Assert.AreEqual(SalvageOrderResult.Done, Run(new DispatchSalvageCommand(trap.Number)).Result);
+            Follow(() => !team.Away && _radio.TeamTrack(team.Index) == null, 900, said, seen, "Vuelve con bajas.");
+            Assert.AreEqual(1, salvage.TotalTraps, "La trampa estalla.");
+
+            string counts = string.Join(", ", seen.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key + " " + kv.Value));
+            TestContext.WriteLine("PARTES DEL EQUIPO COMPROBADOS: " + counts);
+            Assert.IsTrue(seen.ContainsKey("Incident DETENIDO POR CONTACTO"), "Contacto: " + counts);
+            Assert.GreaterOrEqual(seen.TryGetValue("Departure", out int departures) ? departures : 0, 2, "Salida y regreso: " + counts);
+            Assert.GreaterOrEqual(seen.TryGetValue("Arrival", out int arrivals) ? arrivals : 0, 2, "En los restos y en la base: " + counts);
+            Assert.GreaterOrEqual(seen.TryGetValue("Position", out int positions) ? positions : 0, 3, "En marcha y cargando: " + counts);
+        }
+
+        [Test]
+        public void AConvoyFoundUnloadingOrHeldAtANodeIsReportedWordForWordAsBefore()
+        {
+            // 0.0.96: la red que empieza a seguir un convoy en plena descarga da su posición en el destino, y un convoy
+            // retenido sin ruta en un nudo a mitad de camino, ya sin tramo, da ese nudo. Los partes dicen, palabra por
+            // palabra, lo que decía la concatenación de siempre.
+            Grant(RouteNetworkState.Unlock);
+            Minutes(1);
+            Convoy first = Send("sec.central_hospital");
+            Until(() => first.Phase == ConvoyPhase.Unloading, 600, "Descarga antes de la red.");
+            Grant(TransitRadioState.Unlock);
+            var seen = new Dictionary<string, int>();
+            Follow(() => seen.ContainsKey("Position"), 3, ConvoySaid, seen, "La red lo encuentra descargando.");
+            Assert.AreEqual(ConvoyPhase.Unloading, first.Phase, "Su primera posición es la de la descarga.");
+
+            Assert.AreEqual(TransitOrderResult.Done, Run(new SetTransitCadenceCommand(15)).Result);
+            Convoy held = Send("sec.airfield");
+            Follow(() => held.Leg != null, 120, ConvoySaid, seen, "En el primer tramo.");
+            Assert.Greater(held.Path.Count, 0, "Le quedan tramos después del primero.");
+            foreach (RouteEdgeState e in _network.Edges)
+            {
+                if (e != held.Leg && e.Passable) RouteIncidents.Block(_game.Context, _network, e, 5000, 1);
+            }
+
+            Follow(() => held.Halt == ConvoyHalt.NoRoute, 300, ConvoySaid, seen, "Retenido en el nudo, sin ruta.");
+            Assert.IsNull(held.Leg);
+            Assert.AreNotEqual(held.Origin.Id, held.At.Id, "A mitad de camino.");
+            int positions = seen["Position"];
+            Follow(() => seen["Position"] >= positions + 2, 45, ConvoySaid, seen, "Posiciones en el nudo.");
+            Follow(() => seen.ContainsKey("periódico"), 400, ConvoySaid, seen, "Parte periódico.");
+
+            string counts = string.Join(", ", seen.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key + " " + kv.Value));
+            TestContext.WriteLine("PARTES COMPROBADOS: " + counts);
+            Assert.IsTrue(seen.ContainsKey("Incident DETENIDO: SIN RUTA"), counts);
+            Assert.GreaterOrEqual(seen["Position"], 3, counts);
+        }
+
+        /// <summary>Lo que la red contaba antes del barrido (para rehacer los partes del registro que dependen de ello).</summary>
+        private sealed class Counts
+        {
+            public int Reports, Deferred, Warnings, Dropped, TotalReports, TotalDeferred, TotalWarnings, TotalDropped;
+            public double Latency, TotalLatency, Coverage;
+            public Dictionary<string, bool> Operational = new Dictionary<string, bool>();
+            public Dictionary<string, int> Outages = new Dictionary<string, int>();
+            public Dictionary<string, int> Alarms = new Dictionary<string, int>();
+            public Dictionary<string, long> Known = new Dictionary<string, long>();
+        }
+
+        private Counts Count()
+        {
+            var c = new Counts
+            {
+                Reports = _radio.PeriodReports, Deferred = _radio.PeriodDeferred, Warnings = _radio.PeriodWarnings, Dropped = _radio.PeriodDropped,
+                TotalReports = _radio.TotalReports, TotalDeferred = _radio.TotalDeferred, TotalWarnings = _radio.TotalWarnings, TotalDropped = _radio.TotalDropped,
+                Latency = _radio.PeriodLatency, TotalLatency = _radio.TotalLatency, Coverage = _radio.Coverage,
+            };
+            foreach (RadioSiteState s in _radio.Sites)
+            {
+                c.Operational[s.Definition.Id] = s.Operational;
+                c.Outages[s.Definition.Id] = s.Outages;
+            }
+
+            foreach (TransitTrack t in _radio.Tracks)
+            {
+                c.Alarms[t.Key] = t.NoNews;
+                c.Known[t.Key] = t.KnownMinute;
+            }
+
+            return c;
+        }
+
+        // La última posición conocida, como la escribía la cadena de siempre (0.0.95).
+        private string KnownWhere(TransitTrack t)
+        {
+            if (!t.KnownPosition) return "DESCONOCIDA";
+            RouteEdgeState e = t.KnownRoute.Length > 0 ? _network.Edge(t.KnownRoute) : null;
+            string status = t.KnownStatus.Length > 0 ? " (" + t.KnownStatus + ")" : string.Empty;
+            if (e != null) return e.Definition.Name + status;
+            return "EN " + TransitRadio.NearestNode(_radio.Catalog, new MapPoint(t.KnownX, t.KnownY)) + status;
+        }
+
+        private static readonly string[] OutageCauses = { "MÁSTIL DERRIBADO", "GRUPO ELECTRÓGENO DESTRUIDO", "CABLEADO ARRANCADO", "CASETA DE EQUIPOS ASALTADA" };
+
+        /// <summary>
+        /// Barre minuto a minuto hasta <paramref name="done"/> y compara cada parte nuevo de la red (los de radio con lo que
+        /// <paramref name="said"/> dice que escribía la concatenación de siempre, y los del registro con la suya); cuenta en
+        /// <paramref name="seen"/> los comprobados por clase.
+        /// </summary>
+        private void Follow(Func<bool> done, int maxMinutes, Func<TransitMessage, Before, string> said, Dictionary<string, int> seen, string what, Action everyMinute = null)
+        {
+            for (int i = 0; i < maxMinutes && !done(); i++)
+            {
+                everyMinute?.Invoke();
+                Counts was = Count();
+                Dictionary<string, Before> before = Snapshot();
+                int from = _radio.NextNumber;
+                long sequence = _game.Log.Latest.Sequence;
+                int incidents = _game.Context.Services.Get<MapIncidentLog>().NextNumber;
+                ToNextSweep();
+                long minute = _radio.Minute;
+                foreach (TransitMessage m in Drafted(from))
+                {
+                    if (m.Created != minute) continue;
+                    Before prior;
+                    before.TryGetValue(m.Key, out prior);
+                    string expectedText = said(m, prior);
+                    if (expectedText == null) continue;
+                    Assert.AreEqual(expectedText, m.Text, m.Kind + " de " + m.Unit + " en el minuto " + m.Created);
+                    string messageKind = m.Kind + (m.Kind == TransitReportKind.Incident ? " " + m.Status : string.Empty);
+                    seen[messageKind] = seen.TryGetValue(messageKind, out int count) ? count + 1 : 1;
+                }
+
+                var fresh = new List<LogEntry>();
+                for (int k = _game.Log.Count - 1; k >= 0 && _game.Log[k].Sequence > sequence; k--)
+                {
+                    if (_game.Log[k].Origin == TransitRadioState.Callsign) fresh.Insert(0, _game.Log[k]);
+                }
+
+                foreach (LogEntry e in fresh)
+                {
+                    string text = e.Message, kind, expected;
+                    if (text.StartsWith("REPETIDOR INSTALADO", StringComparison.Ordinal) || text.StartsWith("REPETIDOR REPARADO", StringComparison.Ordinal))
+                    {
+                        RadioSiteState s = _radio.Sites.Single(x => x.Operational && !was.Operational[x.Definition.Id]);
+                        kind = text.StartsWith("REPETIDOR INSTALADO", StringComparison.Ordinal) ? "instalado" : "reparado";
+                        expected = (kind == "instalado" ? "REPETIDOR INSTALADO Y EN SERVICIO: " : "REPETIDOR REPARADO Y EN SERVICIO: ") + s.Definition.Name + ". COBERTURA DE LA RED "
+                            + TransitRadio.Percent(was.Coverage) + " → " + TransitRadio.Percent(_radio.Coverage);
+                    }
+                    else if (text.StartsWith("REPETIDOR FUERA DE SERVICIO", StringComparison.Ordinal))
+                    {
+                        RadioSiteState s = _radio.Sites.Single(x => x.Outages != was.Outages[x.Definition.Id]);
+                        kind = "caído";
+                        expected = OutageCauses.Select(cause => "REPETIDOR FUERA DE SERVICIO: " + s.Definition.Name + ", " + cause
+                            + ". COBERTURA DE LA RED " + TransitRadio.Percent(was.Coverage) + " → " + TransitRadio.Percent(_radio.Coverage)
+                            + ". LA SECCIÓN DE TRANSMISIONES LO REPARA EN " + RouteNetworkSystem.Hours(s.Definition.RepairHours * 60) + " DE TRABAJO").FirstOrDefault(x => x + "." == text)
+                            ?? "REPETIDOR FUERA DE SERVICIO: " + s.Definition.Name + ", (UNA DE LAS CUATRO CAUSAS)";
+                    }
+                    else if (text.StartsWith("PARTE DE LA RED DE TRÁNSITO", StringComparison.Ordinal))
+                    {
+                        // Lo que cursó la red en el minuto del parte, antes de poner a cero lo del periodo.
+                        int reports = was.Reports + _radio.TotalReports - was.TotalReports;
+                        int deferred = was.Deferred + _radio.TotalDeferred - was.TotalDeferred;
+                        int warnings = was.Warnings + _radio.TotalWarnings - was.TotalWarnings;
+                        int dropped = was.Dropped + _radio.TotalDropped - was.TotalDropped;
+                        double latency = reports > 0 ? (was.Latency + _radio.TotalLatency - was.TotalLatency) / reports : 0;
+                        var sb = new StringBuilder("PARTE DE LA RED DE TRÁNSITO: ").Append(_radio.InTransit).Append(_radio.InTransit == 1 ? " UNIDAD" : " UNIDADES").Append(" EN RUTA");
+                        int lost = _radio.LostCount;
+                        if (lost > 0) sb.Append(", ").Append(lost).Append(" SIN CONTACTO");
+                        sb.Append(". EN 6 H: ").Append(reports).Append(" PARTES CURSADOS (").Append(deferred).Append(" DIFERIDOS), DEMORA MEDIA ")
+                            .Append(Math.Round(latency, 1).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)).Append(" MIN, ").Append(warnings).Append(" AVISOS DE AMENAZA");
+                        if (dropped > 0) sb.Append(", ").Append(dropped).Append(" PARTES DE POSICIÓN DESCARTADOS POR SATURACIÓN");
+                        sb.Append(". COBERTURA ").Append(TransitRadio.Percent(_radio.Coverage));
+                        int down = _radio.RelaysDown;
+                        if (down > 0) sb.Append(", ").Append(down).Append(down == 1 ? " REPETIDOR CAÍDO" : " REPETIDORES CAÍDOS");
+                        expected = sb.ToString();
+                        kind = down > 0 ? "periódico con repetidor caído" : "periódico";
+                        Assert.AreEqual(lost > 0 || dropped > 0 || down > 0 ? Precedence.Priority : Precedence.Routine, e.Precedence, text);
+                        Assert.AreEqual(0, _radio.PeriodReports + _radio.PeriodDeferred + _radio.PeriodWarnings + _radio.PeriodDropped, "El periodo vuelve a cero.");
+                    }
+                    else if (text.StartsWith("SIN NOTICIAS DE ", StringComparison.Ordinal))
+                    {
+                        TransitTrack t = _radio.Tracks.Single(x => was.Alarms.ContainsKey(x.Key) && x.NoNews > was.Alarms[x.Key]);
+                        long age = minute - t.KnownMinute;
+                        kind = "sin noticias " + t.NoNews;
+                        expected = "SIN NOTICIAS DE " + t.Callsign + " DESDE LAS " + Clock(_game, t.KnownMinute) + " (" + age + " MIN). ÚLTIMA POSICIÓN CONOCIDA: " + KnownWhere(t)
+                            + (t.NoNews == 2 ? ". SE MANTIENE LA ESCUCHA EN TODAS LAS ESTACIONES" : ". SE INTENTA RESTABLECER EL ENLACE");
+                        Assert.AreEqual(t.NoNews == 2 ? Precedence.Immediate : Precedence.Priority, e.Precedence);
+                        if (t.NoNews == 2 || t.KnownPosition)
+                        {
+                            MapIncident last = _game.Context.Services.Get<MapIncidentLog>().Incidents.Last(x => x.Number >= incidents && x.Kind == MapIncidentKind.NoNews);
+                            Assert.AreEqual(t.Callsign + ": SIN NOTICIAS DESDE LAS " + Clock(_game, t.KnownMinute), last.Text, "Incidencia en el plano.");
+                        }
+                    }
+                    else if (text.StartsWith("RESTABLECIDO EL CONTACTO CON ", StringComparison.Ordinal))
+                    {
+                        TransitTrack t = _radio.Tracks.Single(x => was.Alarms.ContainsKey(x.Key) && was.Alarms[x.Key] > 0 && x.NoNews == 0);
+                        long age = minute - was.Known[t.Key];
+                        kind = "restablecido";
+                        // El parte cursado que lo restablece: el primero del minuto, o uno posterior del mismo minuto.
+                        expected = _radio.Traffic.Where(m => m.Key == t.Key && m.Delivered == minute)
+                            .Select(m => "RESTABLECIDO EL CONTACTO CON " + t.Callsign + " TRAS " + age + " MIN SIN NOTICIAS: " + m.Text)
+                            .FirstOrDefault(x => (x.EndsWith(".", StringComparison.Ordinal) ? x : x + ".") == text)
+                            ?? "RESTABLECIDO EL CONTACTO CON " + t.Callsign + " TRAS " + age + " MIN SIN NOTICIAS: (UN PARTE CURSADO EN EL MINUTO)";
+                    }
+                    else continue;
+
+                    // El registro cierra con punto el parte que no lo lleva.
+                    Assert.AreEqual(expected.EndsWith(".", StringComparison.Ordinal) ? expected : expected + ".", text, kind + " en el minuto " + minute);
+                    seen[kind] = seen.TryGetValue(kind, out int n) ? n + 1 : 1;
+                }
+            }
+
+            Assert.IsTrue(done(), what);
+        }
+
+        [Test]
+        public void TheNetworkLogReportsSayWordForWordWhatTheirConcatenationSaid()
+        {
+            // 0.0.96: los partes de la red en el registro (el periódico de cada 6 h, los repetidores instalados, caídos y
+            // reparados, las alarmas sin noticias con su incidencia en el plano y el contacto restablecido) se componen en
+            // el búfer del sistema. Dicen, palabra por palabra, lo que decía la concatenación de siempre.
+            Ready();
+            var seen = new Dictionary<string, int>();
+            Convoy c = Send("sec.airfield");
+            TransitTrack t = null;
+            Follow(() => (t = _radio.ConvoyTrack(c.Number)) != null && t.Contact == TransitContact.Lost, 600, ConvoySaid, seen, "Entra en el hueco de cobertura.");
+            Assert.IsTrue(RouteIncidents.Block(_game.Context, _network, c.Leg, 2000, 1, 0.95));
+            Follow(() => t.NoNews == 2, 400, ConvoySaid, seen, "Las dos alarmas sin noticias.");
+            Modifier(StatKeys.RadioRange, ModifierKind.Percent, 1.0);
+            Follow(() => t.NoNews == 0, 30, ConvoySaid, seen, "El enlace vuelve.");
+            Modifier(StatKeys.RadioRange, ModifierKind.Percent, 0);
+            Follow(() => seen.ContainsKey("periódico"), 400, ConvoySaid, seen, "Parte periódico con el convoy en ruta.");
+
+            Stock(ItemKeys.Scrap, 500);
+            Stock(ItemKeys.SpareParts, 100);
+            Stock(ItemKeys.Fuel, 400);
+            Assert.AreEqual(TransitOrderResult.Done, Run(new InstallRelayCommand("rad.relay.salinas")).Result);
+            RadioSiteState salinas = _radio.Site("rad.relay.salinas");
+            Follow(() => salinas.Operational, 9 * 60, ConvoySaid, seen, "Instalado.");
+            Action hostile = () =>
+            {
+                foreach (string id in new[] { "rt.airfield", "rt.salt_flats" })
+                {
+                    RouteEdgeState e = _network.Edge(id);
+                    while (e.Activity < 0.9) RouteIncidents.Sighting(_game.Context, _network, e, RouteNetworkState.SightingActivity);
+                }
+            };
+            Follow(() => salinas.Outages > 0, 200 * 60, ConvoySaid, seen, "Actividad hostil sostenida: el repetidor cae.", hostile);
+            Follow(() => salinas.Operational, 5 * 60 + 5, ConvoySaid, seen, "Reparado.");
+
+            // Sigue la actividad, con un convoy siempre en ruta, hasta que el parte periódico cuente un repetidor caído.
+            Follow(() => seen.ContainsKey("periódico con repetidor caído"), 400 * 60, ConvoySaid, seen, "Parte periódico con el repetidor caído.", () =>
+            {
+                hostile();
+                if (_radio.InTransit > 0) return;
+                Stock("plt.762", 4);
+                Run(new QuickConvoyCommand("sec.central_hospital", ConvoyKind.Pallets));
+            });
+
+            string counts = string.Join(", ", seen.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key + " " + kv.Value));
+            TestContext.WriteLine("PARTES DEL REGISTRO COMPROBADOS: " + counts);
+            foreach (string kind in new[] { "sin noticias 1", "sin noticias 2", "restablecido", "periódico", "instalado", "caído", "reparado", "Incident DETENIDO: VÍA CORTADA", "periódico con repetidor caído" })
+            {
+                Assert.IsTrue(seen.ContainsKey(kind), kind + ": " + counts);
+            }
+        }
+
+        [Test]
+        public void AMinuteWithoutReportsCostsTheNetworkNoMemory()
+        {
+            // 0.0.96: con un convoy en marcha y un equipo de recuperación fuera, el barrido de un minuto sin partes no
+            // asigna memoria; antes componía cada minuto el título de los restos del equipo aunque no diera parte.
+            Grant(SalvageState.Unlock);
+            Ready();
+            Assert.AreEqual(TransitOrderResult.Done, Run(new SetTransitCadenceCommand(60)).Result);
+            var salvage = _game.Context.Services.Get<SalvageState>();
+            SalvageSite site = null;
+            for (int i = 0; i < 200 && site == null; i++)
+            {
+                SalvageSite s = SalvageSites.Record(_game.Context, SalvageSource.Wreck, _network.Edge("rt.bridge"), 0.5, "PRUEBA", null);
+                if (!s.Trapped) site = s;
+                else Assert.IsTrue(Run(new DiscardSalvageCommand(s.Number)).Succeeded);
+            }
+
+            Assert.AreEqual(SalvageOrderResult.Done, Run(new DispatchSalvageCommand(site.Number)).Result);
+            SalvageTeam team = salvage.Teams[0];
+            Convoy c = Send("sec.central_hospital");
+            // El flujo de azar de los repetidores se crea en la primera tirada horaria: una vez por partida, no cada minuto.
+            _game.Context.GetRandomStream(TransitRadioSystem.RandomStream);
+            _game.Systems.AllocationProbe = GC.GetAllocatedBytesForCurrentThread;
+            _game.Systems.ProfilingEnabled = true;
+            int quiet = 0, away = 0, moving = 0;
+            for (int i = 0; i < 240; i++)
+            {
+                int number = _radio.NextNumber, queued = _radio.Queue.Count, tracks = _radio.Tracks.Count, alarms = _radio.Tracks.Sum(t => t.NoNews);
+                int outages = _radio.TotalOutages, relays = _radio.TotalRelays;
+                double coverage = _radio.Coverage;
+                Assert.IsTrue(_game.Systems.TryGetTiming(TransitRadioSystem.SystemId, out SystemTiming before));
+                ToNextSweep();
+                Assert.IsTrue(_game.Systems.TryGetTiming(TransitRadioSystem.SystemId, out SystemTiming after));
+                bool news = _radio.NextNumber != number || queued > 0 || _radio.Queue.Count > 0 || _radio.Tracks.Count != tracks || _radio.Tracks.Sum(t => t.NoNews) != alarms
+                    || _radio.TotalOutages != outages || _radio.TotalRelays != relays || _radio.Coverage != coverage || _radio.Minute % TransitRadioState.ReportMinutes == 0;
+                if (news) continue;
+                quiet++;
+                if (team.Away && _radio.TeamTrack(team.Index) != null) away++;
+                if (_convoys.Convoys.Contains(c) && c.Moving) moving++;
+                Assert.AreEqual(0, after.AllocatedBytes - before.AllocatedBytes, "Minuto " + _radio.Minute + " sin partes.");
+            }
+
+            TestContext.WriteLine("MINUTOS SIN PARTES: " + quiet + " · CON EL EQUIPO FUERA: " + away + " · CON EL CONVOY EN MARCHA: " + moving);
+            Assert.Greater(quiet, 120);
+            Assert.Greater(away, 30, "El equipo fuera durante buena parte de los minutos sin partes.");
+            Assert.Greater(moving, 30, "El convoy en marcha también.");
         }
     }
 

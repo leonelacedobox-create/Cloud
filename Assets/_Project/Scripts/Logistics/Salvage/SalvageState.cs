@@ -465,7 +465,6 @@ namespace Retaguardia.Logistics.Salvage
             return false;
         }
 
-        /// <summary>"12 CHATARRA, 3 REPUESTOS" con unidades enteras (salvo líquidos).</summary>
         /// <summary>El mismo texto que <see cref="Describe"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.96).</summary>
         public TextComposer AddDescribe(TextComposer into, List<ConvoyLoad> lines)
         {
@@ -481,6 +480,7 @@ namespace Retaguardia.Logistics.Salvage
             return into.Length > start ? into : into.Add("NADA APROVECHABLE");
         }
 
+        /// <summary>"12 CHATARRA, 3 REPUESTOS" con unidades enteras (salvo líquidos).</summary>
         public string Describe(List<ConvoyLoad> lines)
         {
             var sb = new StringBuilder();

@@ -60,6 +60,33 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void ANumberWithoutFormatIsWrittenAsItsConcatenationWritesIt()
+        {
+            // 0.0.96: los partes de la red de tránsito escriben minutos redondeados con el número sin formato, como
+            // «"…" + Math.Round(x)». Lo mismo en cualquier cultura, con ceros negativos, no números e infinitos.
+            var t = new TextComposer(8);
+            double[] values =
+            {
+                0, -0.0, Math.Round(-0.3), 1, 12, 90, 1234567, 0.1, 1.0 / 3, -2.5, 1e14, 1e15, 1e16, 123456789012345678, 1e-7,
+                double.Epsilon, double.MaxValue, double.MinValue, double.NaN, double.PositiveInfinity, double.NegativeInfinity,
+            };
+            System.Globalization.CultureInfo before = System.Globalization.CultureInfo.CurrentCulture;
+            try
+            {
+                foreach (string culture in new[] { "", "es-ES", "de-CH", "ar-SA", "fa-IR" })
+                {
+                    System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo(culture);
+                    foreach (double v in values) Assert.AreEqual("X=" + v, t.Begin().Add("X=").Add(v).ToString(), culture + " " + v.ToString("R", CultureInfo.InvariantCulture));
+                    for (double v = -40; v < 400; v += 0.37) Assert.AreEqual("DETENIDO " + Math.Round(v) + " MIN", t.Begin().Add("DETENIDO ").Add(Math.Round(v)).Add(" MIN").ToString(), culture);
+                }
+            }
+            finally
+            {
+                System.Globalization.CultureInfo.CurrentCulture = before;
+            }
+        }
+
+        [Test]
         public void TextKeepsTheSameStringWhileTheContentIsUnchanged()
         {
             var t = new TextComposer();
