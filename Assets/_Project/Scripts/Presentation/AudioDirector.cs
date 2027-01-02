@@ -223,6 +223,22 @@ namespace Retaguardia.Presentation
             return sb.Append('.').ToString();
         }
 
+        /// <summary>
+        /// Da por oídos los partes emitidos hasta ahora sin hacerlos sonar (0.0.92: los del cómputo de la ausencia, que el
+        /// mando recibe por escrito en el parte y no como una ráfaga de señales al volver).
+        /// </summary>
+        public void Skip(MilitaryLog log)
+        {
+            if (!ReferenceEquals(log, _log))
+            {
+                Bind(log);
+                return;
+            }
+
+            if (log != null && log.Count > 0) _lastSequence = log.Latest.Sequence;
+            _lastMinute = long.MinValue;
+        }
+
         private void Bind(MilitaryLog log)
         {
             _log = log;

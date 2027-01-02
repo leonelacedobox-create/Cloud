@@ -50,6 +50,12 @@ namespace Retaguardia.SaveSystem.Settings
         public const string OpenSpeed = "set.campaign.speed";
         public const string FocusPause = "set.campaign.focus";
         public const string Autosave = "set.campaign.autosave";
+
+        /// <summary>Régimen de ausencia (0.0.92): cómputo completo, alto en un suceso o sin cómputo.</summary>
+        public const string AbsenceRegime = "set.campaign.absence";
+
+        /// <summary>Límite de ausencia computada, en horas reales (0.0.92).</summary>
+        public const string AbsenceCap = "set.campaign.absence.cap";
         public const string SettingsKey = "set.key.settings";
         public const string Highlight = "set.radio.highlight";
         public const string SearchKey = "set.key.search";

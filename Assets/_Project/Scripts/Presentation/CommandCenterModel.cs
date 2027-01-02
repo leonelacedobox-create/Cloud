@@ -32,6 +32,9 @@ namespace Retaguardia.Presentation
 
         public ArchiveModel Archive { get; } = new ArchiveModel();
 
+        /// <summary>Parte de ausencia y avance de su cómputo al volver (0.0.92).</summary>
+        public AbsenceModel Absence { get; } = new AbsenceModel();
+
         /// <summary>Exportación e importación de partida en la pestaña ARCHIVO (0.0.83).</summary>
         public TransferModel Transfer { get; } = new TransferModel();
 

@@ -18,6 +18,13 @@ namespace Retaguardia.Combat
         public const string MoraleFront = "cmb.morale.front";
         public const string Men = "cmb.men";
 
+        /// <summary>Cartuchos disparados en la campaña, todos los calibres (0.0.92).</summary>
+        public const string FiredTotal = "cmb.fired.total";
+
+        /// <summary>Alertas de frente abiertas y, de ellas, sin acuse de recibo (0.0.92).</summary>
+        public const string AlertsOpen = "cmb.alerts.open";
+        public const string AlertsUnacknowledged = "cmb.alerts.unacked";
+
         public static void Register(GaugeRegistry gauges, SectorIntegrityState integrity, EnduranceState endurance, GarrisonState garrison, MoraleState morale)
         {
             gauges.Register(IntegrityMean, () => Integrity(integrity, false));
@@ -29,6 +36,33 @@ namespace Retaguardia.Combat
             // 0.0.75: lecturas por sector para las fichas del glosario ("integrity:sec.pn", "endurance:sec.pn").
             gauges.RegisterFamily(GaugeKeys.Integrity, id => SectorIntegrityOf(integrity, id));
             gauges.RegisterFamily(GaugeKeys.Endurance, id => SectorEnduranceOf(endurance, id));
+        }
+
+        /// <summary>
+        /// Consumo y alertas para el parte de ausencia (0.0.92): cartuchos disparados por calibre ("fired:cal.9mm") y en
+        /// total, y alertas abiertas y sin acuse. Sin enlace con el frente leen NaN.
+        /// </summary>
+        public static void RegisterSupply(GaugeRegistry gauges, Ammunition.AmmunitionState ammo, Alerts.FrontAlertState alerts)
+        {
+            gauges.Register(FiredTotal, () => FiredOf(ammo, null));
+            gauges.RegisterFamily(GaugeKeys.Fired, id => ammo == null ? null : (Func<double>)(() => FiredOf(ammo, id)));
+            gauges.Register(AlertsOpen, () => alerts != null && alerts.Configured ? alerts.Count(false) : double.NaN);
+            gauges.Register(AlertsUnacknowledged, () => alerts != null && alerts.Configured ? alerts.Count(true) : double.NaN);
+        }
+
+        private static double FiredOf(Ammunition.AmmunitionState ammo, string caliberId)
+        {
+            if (ammo == null) return double.NaN;
+            long fired = 0;
+            bool found = caliberId == null;
+            foreach (Ammunition.AmmoCaliber c in ammo.Calibers)
+            {
+                if (caliberId != null && c.Definition.Id != caliberId) continue;
+                fired += c.Fired;
+                found = true;
+            }
+
+            return found ? fired : double.NaN;
         }
 
         /// <summary>Integridad del sector (0 si cayó); nulo si el perímetro no tiene ese sector.</summary>

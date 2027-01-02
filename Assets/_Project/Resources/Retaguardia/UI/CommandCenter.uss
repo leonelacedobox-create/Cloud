@@ -8973,3 +8973,179 @@
 .monitor__inspect {
     margin-left: 6px;
 }
+
+/* 0.0.92: PARTE DE AUSENCIA. Panel a pantalla completa sobre la consola al volver: avance del cómputo, cabecera,
+   secciones del parte y partes INMEDIATO y FLASH recibidos. */
+.absence {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 56px 10% 40px 10%;
+    background-color: rgba(17, 20, 14, 0.94);
+}
+
+.absence__head {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 6px;
+    border-bottom-width: 1px;
+    border-color: var(--c-line-bright);
+    padding-bottom: 6px;
+}
+
+.absence__title {
+    flex-grow: 1;
+    color: var(--c-amber);
+}
+
+.absence__assume {
+    min-width: 180px;
+}
+
+.absence__status {
+    color: var(--c-green);
+    font-size: 13px;
+    margin-bottom: 8px;
+}
+
+.absence__status--halted {
+    color: var(--c-red);
+}
+
+.absence__progress {
+    margin-top: 24px;
+}
+
+.absence__track {
+    height: 14px;
+    border-width: 1px;
+    border-color: var(--c-line-bright);
+    background-color: var(--c-bg);
+}
+
+.absence__fill {
+    height: 100%;
+    width: 0;
+    background-color: var(--c-amber);
+}
+
+.absence__progress-text {
+    color: var(--c-text);
+    font-size: 13px;
+    margin-top: 6px;
+    -unity-text-align: middle-center;
+}
+
+.absence__header {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+
+.absence__pair {
+    flex-direction: row;
+    width: 50%;
+    padding: 1px 8px 1px 0;
+}
+
+.absence__body {
+    flex-direction: row;
+    flex-grow: 1;
+    min-height: 0;
+}
+
+.absence__sheet {
+    flex-grow: 3;
+    flex-basis: 0;
+    margin-right: 8px;
+    border-width: 1px;
+    border-color: var(--c-line);
+    background-color: var(--c-bg);
+}
+
+.absence__radio {
+    flex-grow: 2;
+    flex-basis: 0;
+    min-width: 0;
+}
+
+.absence__notes-title {
+    color: var(--c-dim);
+    font-size: 12px;
+    margin-bottom: 4px;
+}
+
+.absence__notes {
+    flex-grow: 1;
+    border-width: 1px;
+    border-color: var(--c-line);
+    background-color: var(--c-bg);
+}
+
+.absence__block {
+    padding: 4px 8px;
+    border-bottom-width: 1px;
+    border-color: var(--c-line);
+}
+
+.absence__block-title {
+    color: var(--c-dim);
+    font-size: 12px;
+    -unity-font-style: bold;
+    margin-bottom: 2px;
+}
+
+.absence__block-title--adverse {
+    color: var(--c-amber);
+}
+
+.absence__row {
+    flex-direction: row;
+    padding: 1px 0;
+}
+
+.absence__key {
+    width: 45%;
+    color: var(--c-dim);
+    font-size: 12px;
+}
+
+.absence__value {
+    flex-grow: 1;
+    color: var(--c-text);
+    font-size: 12px;
+    white-space: normal;
+}
+
+.absence__value--adverse {
+    color: var(--c-amber);
+}
+
+.absence__value--quiet {
+    color: var(--c-dim);
+}
+
+.absence__note {
+    padding: 3px 6px;
+    border-bottom-width: 1px;
+    border-left-width: 3px;
+    border-color: var(--c-line);
+    border-left-color: var(--c-amber);
+}
+
+.absence__note--flash {
+    border-left-color: var(--c-red);
+    background-color: var(--c-flash);
+}
+
+.absence__note-stamp {
+    color: var(--c-dim);
+    font-size: 11px;
+}
+
+.absence__note-text {
+    color: var(--c-text);
+    font-size: 12px;
+}

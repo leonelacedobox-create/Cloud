@@ -51,7 +51,7 @@ namespace Retaguardia.Tests.EditMode
         public void TheCatalogDefinesTheCommandSettingsInFiveSections()
         {
             Assert.IsTrue(Catalog.HasSettings);
-            Assert.AreEqual(60, Catalog.Settings.Count, "33 de 0.0.71, 3 volúmenes de 0.0.72, 10 de la consola de radio de 0.0.73, la pestaña TENDENCIAS de 0.0.74, AYUDA Y GLOSARIO de 0.0.75, INSTRUCCIÓN INICIAL (ajuste y tecla) de 0.0.76, BANDEJA DE AVISOS de 0.0.77, PALETA DE ÓRDENES de 0.0.78 los 3 de RENDIMIENTO de 0.0.79 TRANSICIONES SUAVES de 0.0.81, VIBRACIÓN DE LA RADIO de 0.0.82, MODO DE VENTANA (ajuste y tecla) de 0.0.84 y FICHA TÉCNICA de 0.0.85.");
+            Assert.AreEqual(62, Catalog.Settings.Count, "33 de 0.0.71, 3 volúmenes de 0.0.72, 10 de la consola de radio de 0.0.73, la pestaña TENDENCIAS de 0.0.74, AYUDA Y GLOSARIO de 0.0.75, INSTRUCCIÓN INICIAL (ajuste y tecla) de 0.0.76, BANDEJA DE AVISOS de 0.0.77, PALETA DE ÓRDENES de 0.0.78 los 3 de RENDIMIENTO de 0.0.79 TRANSICIONES SUAVES de 0.0.81, VIBRACIÓN DE LA RADIO de 0.0.82, MODO DE VENTANA (ajuste y tecla) de 0.0.84, FICHA TÉCNICA de 0.0.85 y RÉGIMEN y LÍMITE DE AUSENCIA de 0.0.92.");
             foreach (SettingSection s in Enum.GetValues(typeof(SettingSection)))
                 Assert.IsTrue(Catalog.Settings.Any(d => d.Section == s), "Sección sin ajustes: " + s);
             SettingDefinition[] keys = Catalog.Settings.Where(d => d.Kind == SettingKind.Key).ToArray();

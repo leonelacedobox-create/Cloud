@@ -373,6 +373,60 @@
       "description": "Intervalo de tiempo real entre guardados automáticos de la campaña."
     },
     {
+      "id": "set.campaign.absence",
+      "section": "Campaign",
+      "kind": "Choice",
+      "name": "RÉGIMEN DE AUSENCIA",
+      "default": "abs.halt.fall",
+      "order": 152,
+      "options": [
+        {
+          "value": "full",
+          "label": "CÓMPUTO COMPLETO"
+        },
+        {
+          "value": "abs.halt.fall",
+          "label": "ALTO EN CAÍDA DE SECTOR"
+        },
+        {
+          "value": "abs.halt.flash",
+          "label": "ALTO EN ALERTA FLASH"
+        },
+        {
+          "value": "none",
+          "label": "SIN CÓMPUTO"
+        }
+      ],
+      "description": "Al volver, la campaña avanza a X1 el tiempo fuera de línea. Con alto, el cómputo se detiene en el minuto del suceso y el resto no se computa. Una campaña archivada en pausa no avanza."
+    },
+    {
+      "id": "set.campaign.absence.cap",
+      "section": "Campaign",
+      "kind": "Choice",
+      "name": "LÍMITE DE AUSENCIA",
+      "default": "24",
+      "order": 154,
+      "options": [
+        {
+          "value": "1",
+          "label": "1 H"
+        },
+        {
+          "value": "4",
+          "label": "4 H"
+        },
+        {
+          "value": "8",
+          "label": "8 H"
+        },
+        {
+          "value": "24",
+          "label": "24 H"
+        }
+      ],
+      "description": "Tiempo real fuera de línea que se computa como mucho al volver. Una hora real son 60 horas de campaña a X1."
+    },
+    {
       "id": "set.perf.refresh",
       "section": "Performance",
       "kind": "Choice",

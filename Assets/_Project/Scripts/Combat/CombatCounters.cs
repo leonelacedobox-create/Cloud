@@ -87,6 +87,12 @@ namespace Retaguardia.Combat
         /// <summary>Sectores que entran en tiempo restante crítico o agotándose (0.0.48).</summary>
         public const string EnduranceCritical = "cmb.endurance.critical";
 
+        /// <summary>Alertas de frente abiertas (0.0.92).</summary>
+        public const string AlertsRaised = "cmb.alerts.raised";
+
+        /// <summary>Alertas de frente que llegan a FLASH al abrirse, agravarse o elevarse por falta de acuse (0.0.92).</summary>
+        public const string AlertsFlash = "cmb.alerts.flash";
+
         /// <summary>Misiones de fuego ordenadas (0.0.49).</summary>
         public const string FireMissions = "cmb.fires.missions";
 

@@ -6,6 +6,7 @@ using Retaguardia.Core.Diagnostics;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Timing;
 
 namespace Retaguardia.SaveSystem
 {
@@ -27,6 +28,21 @@ namespace Retaguardia.SaveSystem
         public long OfflineChunkTicks { get; set; } = 6000;
 
         public bool ApplyOfflineProgress { get; set; } = true;
+
+        /// <summary>
+        /// Régimen de ausencia (0.0.92): «full» computa hasta el límite, «none» no computa y el identificador de una regla de
+        /// alto de absence.json detiene el cómputo en el minuto del suceso.
+        /// </summary>
+        public string OfflineRegime { get; set; } = OfflineProgress.Full;
+
+        /// <summary>Una campaña archivada en pausa por el mando no computa la ausencia (0.0.92).</summary>
+        public bool OfflineRespectPause { get; set; } = true;
+
+        /// <summary>
+        /// La carga deja la recuperación pendiente en <see cref="LoadOutcome.PendingOffline"/> para que el anfitrión la
+        /// avance por tramos con el avance a la vista, sin congelar el cuadro (0.0.92).
+        /// </summary>
+        public bool DeferOfflineProgress { get; set; }
     }
 
     public enum SaveReason
@@ -66,6 +82,18 @@ namespace Retaguardia.SaveSystem
         public SaveHeader Header { get; internal set; }
 
         public OfflineReport Offline { get; internal set; }
+
+        /// <summary>Recuperación de ausencia que el anfitrión avanza por tramos (con <see cref="SaveOptions.DeferOfflineProgress"/>).</summary>
+        public OfflineCatchUp PendingOffline { get; internal set; }
+
+        /// <summary>Cierra la recuperación pendiente (la avanzada hasta aquí) y deja su parte en <see cref="Offline"/>.</summary>
+        public OfflineReport FinishOffline()
+        {
+            if (PendingOffline == null) return Offline;
+            Offline = PendingOffline.Finish();
+            PendingOffline = null;
+            return Offline;
+        }
 
         public IReadOnlyList<string> Warnings { get; internal set; } = Array.Empty<string>();
 
@@ -144,7 +172,7 @@ namespace Retaguardia.SaveSystem
                 throw new InvalidOperationException("Estado del núcleo no exportable: " + game.State + ".");
             }
 
-            JsonObject doc = SaveDocument.Build(game, _utcNow(), "EXPORT");
+            JsonObject doc = SaveDocument.Build(game, _utcNow(), "EXPORT", CommanderSpeed(game));
             header = SaveDocument.ReadHeader(doc);
             string text = JsonWriter.Write(doc, false);
             string code = CampaignCode.Encode(text);
@@ -223,8 +251,16 @@ namespace Retaguardia.SaveSystem
         /// </summary>
         public string Serialize(GameManager game, SaveReason reason)
         {
-            return JsonWriter.Write(SaveDocument.Build(game, _utcNow(), reason.ToString().ToUpperInvariant()), false);
+            return JsonWriter.Write(SaveDocument.Build(game, _utcNow(), reason.ToString().ToUpperInvariant(), CommanderSpeed(game)), false);
         }
+
+        /// <summary>
+        /// Velocidad del mando que se archiva (0.0.92). Por defecto la del núcleo; el anfitrión da la anterior a una pausa que
+        /// no ordenó el mando (PAUSA SIN FOCO), para que esa pausa no se tome por una orden.
+        /// </summary>
+        public Func<GameManager, SimSpeed> SpeedProbe { get; set; }
+
+        private SimSpeed CommanderSpeed(GameManager game) => SpeedProbe != null ? SpeedProbe(game) : game.Speed;
 
         /// <summary>Guarda la partida. Devuelve false y registra el fallo sin lanzar excepción.</summary>
         public bool Save(GameManager game, SaveReason reason)
@@ -368,7 +404,14 @@ namespace Retaguardia.SaveSystem
                         elapsed = 0;
                     }
 
-                    outcome.Offline = OfflineProgress.Run(game, elapsed, Options);
+                    if (Options.DeferOfflineProgress)
+                    {
+                        outcome.PendingOffline = new OfflineCatchUp(game, elapsed, Options, header.ArchivedPaused);
+                    }
+                    else
+                    {
+                        outcome.Offline = OfflineProgress.Run(game, elapsed, Options, header.ArchivedPaused);
+                    }
                 }
 
                 error = null;

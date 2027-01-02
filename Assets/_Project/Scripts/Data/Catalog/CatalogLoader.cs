@@ -166,7 +166,10 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Plan de apertura del Alto Mando y hitos de apertura (0.0.86).</summary>
         public const string Opening = "opening";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends, Glossary, Instruction, Notices, Palette, Records, Weather, Display, Inspection, Opening };
+        /// <summary>Parte de ausencia (0.0.92): secciones, renglones y reglas de alto del cómputo fuera de línea.</summary>
+        public const string Absence = "absence";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends, Glossary, Instruction, Notices, Palette, Records, Weather, Display, Inspection, Opening, Absence };
     }
 
     /// <summary>
@@ -416,6 +419,11 @@ namespace Retaguardia.Data.Catalog
             OpeningValidator.Validate(reader, opening, unlocks);
             reader.ThrowIfErrors();
 
+            var absence = reader.ParseAll(CatalogDocuments.Absence, true, o => ParseAbsence(o));
+            absence.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            AbsenceValidator.Validate(reader, absence, itemCatalog, sectors, calibers, settings);
+            reader.ThrowIfErrors();
+
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             vehicles.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             sectors.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -512,7 +520,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<WeatherDefinition>(weather, "Estado del tiempo"),
                 new DefinitionTable<DisplayDefinition>(display, "Pantalla y ventana"),
                 new DefinitionTable<InspectionDefinition>(inspection, "Ficha técnica"),
-                new DefinitionTable<OpeningDefinition>(opening, "Plan de apertura"));
+                new DefinitionTable<OpeningDefinition>(opening, "Plan de apertura"),
+                new DefinitionTable<AbsenceDefinition>(absence, "Parte de ausencia"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -1052,6 +1061,41 @@ namespace Retaguardia.Data.Catalog
                 d.Target = o.Has("target") ? o.GetEnum<InspectionTarget>("target") : InspectionMetrics.TargetOf(d.Metric);
                 d.Warning = CatalogReader.Number(o, "warning", -1e9, 1e9);
                 d.Critical = CatalogReader.Number(o, "critical", -1e9, 1e9);
+            }
+
+            return d;
+        }
+
+        private static AbsenceDefinition ParseAbsence(JsonObject o)
+        {
+            AbsenceKind kind = o.GetEnum<AbsenceKind>("kind");
+            var d = new AbsenceDefinition
+            {
+                Id = CatalogReader.Id(o, "abs."),
+                Kind = kind,
+                Name = CatalogReader.Label(o, "name"),
+                Abbreviation = o.GetString("abbr", string.Empty).Trim(),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty).Trim(),
+            };
+            switch (kind)
+            {
+                case AbsenceKind.Line:
+                    d.Section = o.GetString("section").Trim();
+                    d.Gauge = o.GetString("gauge").Trim();
+                    d.Mode = o.GetEnum("mode", AbsenceMode.Delta);
+                    d.Expand = o.GetEnum("expand", AbsenceExpand.None);
+                    d.Unit = o.GetString("unit", string.Empty).Trim();
+                    d.Decimals = CatalogReader.Integer(o, "decimals", 0, 3, 0);
+                    d.Scale = CatalogReader.Number(o, "scale", 1e-6, 1e6, 1);
+                    d.Adverse = o.GetBool("adverse", false);
+                    d.Summary = o.GetBool("summary", false);
+                    d.HideUnchanged = o.GetBool("hideUnchanged", false);
+                    break;
+                case AbsenceKind.Halt:
+                    d.Gauge = o.GetString("gauge").Trim();
+                    d.Message = o.GetString("message", string.Empty).Trim();
+                    break;
             }
 
             return d;

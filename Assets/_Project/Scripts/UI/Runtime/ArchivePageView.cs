@@ -19,6 +19,7 @@ namespace Retaguardia.UI
         private readonly List<KeyValueView> _rows = new List<KeyValueView>();
         private readonly Label _lastLoad;
         private readonly Label _offline;
+        private readonly Button _showAbsence;
         private readonly Button _save;
         private readonly PrestigePanelView _prestige;
         private readonly ContractPanelView _contracts;
@@ -31,7 +32,7 @@ namespace Retaguardia.UI
         private int _mode;
 
         public ArchivePageView(ArchiveModel model, PrestigeModel prestige, ContractModel contracts, CampaignRecordModel records, HintLine hints, Action save,
-            PrestigeActions actions, ContractActions contractActions, TransferModel transfer, TransferActions transferActions)
+            PrestigeActions actions, ContractActions contractActions, TransferModel transfer, TransferActions transferActions, Action showAbsence = null)
         {
             _model = model;
             _recordModel = records;
@@ -75,6 +76,13 @@ namespace Retaguardia.UI
             side.Add(Ui.Panel("PARTE DE AUSENCIA", out body));
             _offline = Ui.Text(string.Empty, "cc-wrap");
             body.Add(_offline);
+            if (showAbsence != null)
+            {
+                _showAbsence = Ui.Command("VER PARTE DE AUSENCIA", showAbsence);
+                _showAbsence.style.marginLeft = 0;
+                hints.Attach(_showAbsence, () => "VUELVE A ABRIR EL PARTE DE AUSENCIA DE LA SESIÓN: SECCIONES, RENGLONES Y PARTES INMEDIATOS Y FLASH RECIBIDOS.");
+                body.Add(_showAbsence);
+            }
         }
 
         public VisualElement Root { get; }
@@ -123,6 +131,7 @@ namespace Retaguardia.UI
 
             Ui.SetText(_lastLoad, _model.LastLoadText);
             Ui.SetText(_offline, _model.OfflineText);
+            if (_showAbsence != null) _showAbsence.SetEnabled(_model.HasAbsenceReport);
             _save.SetEnabled(_model.CanSave);
             _transfer.Refresh();
             _prestige.Refresh();

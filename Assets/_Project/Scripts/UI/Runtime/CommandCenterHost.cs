@@ -55,6 +55,7 @@ namespace Retaguardia.UI
         private NoticeTrayView _noticeView;
         private CommandPaletteView _paletteView;
         private InspectionOverlayView _inspectionView;
+        private AbsenceOverlayView _absenceView;
         private readonly ShortcutMap _shortcuts = new ShortcutMap();
         private VisualElement _root;
         private GridBackground _grid;
@@ -290,7 +291,7 @@ namespace Retaguardia.UI
                 Recover = RecoverPreviousCampaign,
                 Import = ConfirmImport,
                 Cancel = () => _model.Transfer.Cancel(),
-            });
+            }, () => _model.Absence.Reopen());
             var planner = new PlannerView(_model.Planner, SelectPlanTarget, SetPlanMultiplier, OrderPlan, CancelChain);
             var lineActions = new LineActions
             {
@@ -666,6 +667,10 @@ namespace Retaguardia.UI
             // 0.0.78: paleta de órdenes sobre la consola.
             _paletteView = new CommandPaletteView(_model.Palette, _hints, ExecutePaletteRow);
             root.Add(_paletteView.Root);
+
+            // 0.0.92: parte de ausencia y avance de su cómputo, por encima de todo salvo el aviso de enlace.
+            _absenceView = new AbsenceOverlayView(_model.Absence, _hints, AssumeCommand);
+            root.Add(_absenceView.Root);
             root.Add(_standby);
 
             if (docRoot.panel != null)
@@ -735,6 +740,16 @@ namespace Retaguardia.UI
 
             _boundGame = game;
             ApplySettings();
+
+            // 0.0.92: mientras se computa la ausencia, solo el avance; al cerrarse, el parte hasta que el mando lo asume.
+            _model.Absence.Refresh(host.CatchUp, host.Absence);
+            _absenceView.Refresh();
+            if (_model.Absence.Computing)
+            {
+                if (_audio != null) _audio.Director.Skip(game.Log);
+                return game;
+            }
+
             _model.RefreshFast(game);
             _topBar.RefreshFast(_model.Clock);
             _alertBanner.Refresh();
@@ -1082,6 +1097,14 @@ namespace Retaguardia.UI
         }
 
         /// <summary>Atajo y paleta: abre la ficha de la pestaña en curso o la cierra.</summary>
+        /// <summary>El mando asume el parte de ausencia: el panel se retira y la consola vuelve a admitir órdenes (0.0.92).</summary>
+        private void AssumeCommand()
+        {
+            if (_model.Absence.Computing) return;
+            _model.Absence.Acknowledge();
+            _model.Cadence.Force();
+        }
+
         private void ToggleInspection()
         {
             if (!_model.Inspection.Open) CloseForInspection();
@@ -1455,6 +1478,14 @@ namespace Retaguardia.UI
         private void OnKeyDown(KeyDownEvent evt)
         {
             if (evt.keyCode == KeyCode.None) return;
+            // 0.0.92: con el parte de ausencia a la vista, ENTER lo asume y ninguna otra tecla llega a la consola.
+            if (_model.Absence.Open)
+            {
+                if (evt.keyCode == KeyCode.Return || evt.keyCode == KeyCode.KeypadEnter) AssumeCommand();
+                evt.StopPropagation();
+                return;
+            }
+
             // 0.0.78: con la paleta abierta, sus teclas de navegación; las demás son del campo de búsqueda.
             if (_model.Palette.Open)
             {

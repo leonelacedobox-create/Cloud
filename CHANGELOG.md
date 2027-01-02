@@ -1,5 +1,77 @@
 # Registro de cambios
 
+## 0.0.92: Pruebas de progreso offline
+
+- **Catálogo del parte de ausencia** (`absence.json`, `Data.AbsenceCatalog`, `AbsenceValidator`):
+  - Cinco secciones: PRODUCCIÓN, CONSUMO, LOGÍSTICA, FRENTE y ALERTAS.
+  - Cada renglón cita un indicador del registro y un modo: diferencia, nivel o mínimo con su hora.
+  - Se abre por sector (integridad) o por calibre (munición disparada).
+  - Ocho renglones con abreviatura forman el resumen de radio: FAB., DISP., ENTR., PERD., INTEG., BAJAS, CAÍDAS y FLASH.
+  - Dos reglas de alto: CAÍDA DE SECTOR y ALERTA FLASH.
+  - El validador rechaza:
+    - una diferencia sobre un indicador que no es acumulado, o un acumulado leído como nivel;
+    - una sección sin renglones;
+    - abreviaturas de resumen repetidas;
+    - una regla de alto que no vigila un acumulado;
+    - opciones del régimen sin regla de alto.
+- **Indicadores nuevos del frente**:
+  - munición disparada total (`cmb.fired.total`) y por calibre (`fired:<calibre>`);
+  - alertas abiertas y sin acuse;
+  - los acumulados de alertas abiertas y de alertas que llegan a FLASH al abrirse, empeorar o escalar.
+- **Recuperación por tramos** (`SaveSystem.OfflineCatchUp`):
+  - El tiempo real desde el último archivo se simula a x1 con el mismo motor, hasta el límite.
+  - Avanza en tramos que cierran minutos de campaña. Tras cada minuto anota los mínimos del parte y mira la regla de alto.
+  - Con alto, se detiene al cierre del minuto del suceso, da el parte INMEDIATO y deja la campaña en pausa a la espera del mando.
+  - Durante el cómputo solo los partes INMEDIATO y FLASH llegan a los destinos. El parte conserva por escrito los 200 primeros; el resto queda en el historial de radio.
+  - `OfflineProgress.Run` la lleva de una vez. La carga puede dejarla pendiente para el anfitrión.
+- **Libro de la ausencia** (`OfflineLedger`, `OfflineReport`):
+  - Lecturas al salir y al volver, mínimos con su hora, y partes por precedencia.
+  - Disparos por calibre, balance de existencias y resumen de radio.
+- **Archivo**:
+  - La cabecera lleva la velocidad del mando. La PAUSA SIN FOCO no cuenta como orden: se archiva la velocidad anterior.
+  - Una campaña archivada en pausa no computa ausencia.
+  - VELOCIDAD AL ABRIR «LA DEL ARCHIVO» restaura la velocidad archivada; hasta ahora no hacía nada.
+  - Los archivos anteriores no llevan velocidad y computan como antes.
+- **Ajustes de CAMPAÑA**:
+  - RÉGIMEN DE AUSENCIA: CÓMPUTO COMPLETO, ALTO EN CAÍDA DE SECTOR (por defecto), ALTO EN ALERTA FLASH o SIN CÓMPUTO.
+  - LÍMITE DE AUSENCIA: 1, 4, 8 o 24 h.
+- **Anfitrión**:
+  - La recuperación avanza en cada cuadro con 12 ms de presupuesto, seis minutos de campaña por llamada.
+  - Mientras dura, la campaña no corre por tiempo real y no se archiva. Si el proceso se cierra a medias, el archivo sigue siendo el de antes y la próxima carga la recomputa.
+  - Al terminar aplica la velocidad al abrir (salvo alto) y archiva.
+- **Consola: PARTE DE AUSENCIA** (`Presentation.AbsenceModel`, `UI.AbsenceOverlayView`):
+  - Panel a pantalla completa con la barra de avance y la hora de campaña alcanzada. No admite órdenes y no suena la red de audio.
+  - Al cerrar el cómputo:
+    - cabecera: tiempo fuera de línea, régimen, tramo de campaña, tiempo computado y no computado, alto y partes en red;
+    - secciones del parte, con los cambios adversos en ámbar;
+    - existencias en base;
+    - partes INMEDIATO y FLASH recibidos.
+  - ASUMIR EL MANDO (o ENTER) lo retira. La pestaña ARCHIVO muestra el régimen y VER PARTE DE AUSENCIA lo reabre.
+  - Glosario: PARTE DE AUSENCIA y RÉGIMEN DE AUSENCIA.
+- **Escenario sin cabeza `Absence`** (11 verificaciones):
+  - Una campaña de dos días, con la dirección de producción, el Estado Mayor y 12 órdenes permanentes delegados, se archiva con reloj inyectado.
+  - Se recupera por tramos tras 1 h, 8 h y 24 h reales (60 horas, 20 días y 60 días de campaña).
+  - Cada recuperación se compara con un gemelo restaurado del mismo archivo y llevado minuto a minuto:
+    - huella idéntica;
+    - cada renglón (antes, después y mínimo);
+    - disparos por calibre contra el total;
+    - carga entregada, alertas, alertas FLASH y caídas;
+    - partes FLASH, INMEDIATO, PRIORITARIO y RUTINA;
+    - existencias artículo a artículo.
+  - Tras 24 h: la integridad cae del 86 % al 0 % y caen los 6 sectores.
+  - ALTO EN ALERTA FLASH para a las D+2 11:36 y ALTO EN CAÍDA DE SECTOR a las D+5 03:31, en el mismo minuto y con la misma huella que el gemelo.
+  - La campaña archivada en pausa y el régimen SIN CÓMPUTO no avanzan ni un ciclo tras 8 h.
+  - 24 h se recuperan en unos 8 s. El cuadro más largo es de unos 25 ms; solo las recolecciones completas del montón de .NET pasan de ahí.
+- **Pruebas** (`AbsenceTests`, 9):
+  - catálogo y validador;
+  - tramos frente a una vez frente a juego continuo;
+  - libro frente a contadores y partes;
+  - alto en la primera caída;
+  - pausa archivada y régimen SIN CÓMPUTO;
+  - velocidad en la cabecera y archivos antiguos;
+  - modelo del parte y pestaña ARCHIVO.
+- **Pendiente para 0.0.95**: con la campaña desatendida, la planta se atasca porque el techo del polvorín frena las prensas mientras el empaque espera lotes completos. El parte lo muestra: la producción apenas varía entre 1 h y 8 h de ausencia.
+
 ## 0.0.91: Balance de escuadras pesadas y calibres
 
 - **Coste de fabricación por artículo** (`Economy.Costing.ProductionCost`, servicio del módulo Economía):

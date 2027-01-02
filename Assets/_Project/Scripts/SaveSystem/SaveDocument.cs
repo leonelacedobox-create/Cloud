@@ -4,6 +4,7 @@ using Retaguardia.Core;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Timing;
 
 namespace Retaguardia.SaveSystem
 {
@@ -23,11 +24,18 @@ namespace Retaguardia.SaveSystem
         public ulong Seed { get; internal set; }
 
         public string Reason { get; internal set; }
+
+        /// <summary>Velocidad que tenía el mando al archivar (0.0.92); nula en archivos anteriores.</summary>
+        public SimSpeed? Speed { get; internal set; }
+
+        /// <summary>El mando archivó la campaña en pausa: la ausencia no se computa (0.0.92).</summary>
+        public bool ArchivedPaused => Speed.HasValue && Speed.Value == SimSpeed.Paused;
     }
 
     /// <summary>
     /// Documento save.json: { format, schema, gameVersion, savedAtUtc, campaignTime, tick, seed,
-    /// reason, checksum, game }. La suma de control (FNV-1a de la serialización compacta de
+    /// reason, speed, checksum, game }. La velocidad del mando (0.0.92) va fuera de la suma de control: la restaura el
+    /// ajuste VELOCIDAD AL ABRIR LA CAMPAÑA y una campaña archivada en pausa no computa la ausencia. La suma de control (FNV-1a de la serialización compacta de
     /// "game") detecta archivos truncados o editados a mano.
     /// </summary>
     public static class SaveDocument
@@ -37,7 +45,9 @@ namespace Retaguardia.SaveSystem
         /// <summary>Esquema actual del documento. Cada cambio incompatible añade una migración.</summary>
         public const int CurrentSchema = 1;
 
-        public static JsonObject Build(GameManager game, DateTime savedAtUtc, string reason)
+        public static JsonObject Build(GameManager game, DateTime savedAtUtc, string reason) => Build(game, savedAtUtc, reason, game.Speed);
+
+        public static JsonObject Build(GameManager game, DateTime savedAtUtc, string reason, SimSpeed speed)
         {
             JsonObject snapshot = GameSnapshot.Capture(game);
             return new JsonObject()
@@ -49,6 +59,7 @@ namespace Retaguardia.SaveSystem
                 .Set("tick", game.Engine.CompletedTicks)
                 .Set("seed", GameSnapshot.Hex(game.Config.Seed))
                 .Set("reason", reason ?? "MANUAL")
+                .Set("speed", speed.ToString().ToUpperInvariant())
                 .Set("checksum", Checksum(snapshot))
                 .Set("game", snapshot);
         }
@@ -91,6 +102,19 @@ namespace Retaguardia.SaveSystem
             return doc;
         }
 
+        /// <summary>Velocidad archivada; nula si falta o no se reconoce (archivos anteriores a 0.0.92).</summary>
+        public static SimSpeed? ParseSpeed(string text)
+        {
+            switch ((text ?? string.Empty).Trim().ToUpperInvariant())
+            {
+                case "PAUSED": return SimSpeed.Paused;
+                case "X1": return SimSpeed.X1;
+                case "X2": return SimSpeed.X2;
+                case "X4": return SimSpeed.X4;
+                default: return null;
+            }
+        }
+
         public static SaveHeader ReadHeader(JsonObject doc)
         {
             DateTime saved;
@@ -109,6 +133,7 @@ namespace Retaguardia.SaveSystem
                 Tick = doc.GetLong("tick", 0),
                 Seed = GameSnapshot.ParseHex(doc.GetString("seed"), "seed"),
                 Reason = doc.GetString("reason", "?"),
+                Speed = ParseSpeed(doc.GetString("speed", string.Empty)),
             };
         }
     }

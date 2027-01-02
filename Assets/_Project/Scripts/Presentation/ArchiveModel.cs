@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using Retaguardia.Core;
 using Retaguardia.Core.Numerics;
+using Retaguardia.Data;
+using Retaguardia.Data.Definitions;
 using Retaguardia.SaveSystem;
 
 namespace Retaguardia.Presentation
@@ -38,12 +40,29 @@ namespace Retaguardia.Presentation
                     ? "DESACTIVADO"
                     : "EN " + NumberFormatter.FormatDuration(saves.SecondsUntilAutosave)));
                 _rows.Add(Row("LÍMITE DE AUSENCIA", saves.Options.OfflineCapHours.ToString("0.#", CultureInfo.InvariantCulture) + " H"));
+                _rows.Add(Row("RÉGIMEN DE AUSENCIA", RegimeName(game, saves.Options.OfflineRegime)));
                 if (!string.IsNullOrEmpty(saves.LastError)) _rows.Add(Row("ÚLTIMO FALLO", saves.LastError.ToUpperInvariant()));
             }
 
             CanSave = saves != null && game.State == GameState.Running;
             LastLoadText = Describe(lastLoad);
-            OfflineText = lastLoad != null && lastLoad.Offline != null && lastLoad.Offline.Applied ? lastLoad.Offline.Summary : "SIN AUSENCIA COMPUTADA EN ESTA SESIÓN";
+            OfflineText = lastLoad != null && lastLoad.PendingOffline != null
+                ? "CÓMPUTO DE AUSENCIA EN CURSO"
+                : lastLoad != null && lastLoad.Offline != null && lastLoad.Offline.Reported ? lastLoad.Offline.Summary : "SIN AUSENCIA COMPUTADA EN ESTA SESIÓN";
+            HasAbsenceReport = lastLoad != null && lastLoad.Offline != null && lastLoad.Offline.Reported;
+        }
+
+        /// <summary>Hay parte de ausencia de la sesión que volver a abrir (0.0.92).</summary>
+        public bool HasAbsenceReport { get; private set; }
+
+        /// <summary>Nombre del régimen de ausencia: el del catálogo para una regla de alto (0.0.92).</summary>
+        public static string RegimeName(GameManager game, string regime)
+        {
+            if (string.IsNullOrEmpty(regime) || regime == OfflineProgress.Full) return OfflineProgress.FullName;
+            if (regime == OfflineProgress.None) return OfflineProgress.NoneName;
+            GameCatalog catalog;
+            AbsenceDefinition halt = game.Context.Services.TryGet(out catalog) && catalog.Absence != null ? catalog.Absence.Halt(regime) : null;
+            return halt != null ? halt.Name : OfflineProgress.FullName;
         }
 
         public static string Describe(LoadOutcome load)
