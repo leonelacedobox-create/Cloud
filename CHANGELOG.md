@@ -895,6 +895,19 @@ anterior, el panel conserva lo que ya mostraba.
   sin partes de 272 a 176 B y la Jefatura entera, de 34,1 KB a 23,7; la línea de coste de la partida
   completa pasa de 50,6 a 48,9 B por ciclo, la de la evacuación total de 62,8 a 61,7 y la de la
   campaña con la Jefatura, de 27,6 a 27,1.
+- **Red eléctrica: deslastre, sobrecarga, gasóleo y cupo compuestos en un búfer** (`PowerSystem`):
+  el parte del deslastre automático concatenaba la demanda y la capacidad, y la lista de líneas
+  desconectadas con un `StringBuilder`; el de la sobrecarga, con el apagón, el de la subestación
+  saturada, el de los grupos parados en la reserva de la flota y el del cupo del Alto Mando, con el
+  enlace y los litros perdidos, también se concatenaban, y los de rearme, gasóleo repuesto y grupos
+  sin gasóleo, fijos, se copiaban al añadirles el punto final. Ahora cada parte se compone en el
+  búfer del sistema y crea una sola cadena (`AddLiters` sustituye a `Liters`), y los fijos llevan su
+  punto. Los textos son los mismos, letra a letra: no entran en la huella, y el registro entero de la
+  suite sin cabeza (618.814 partes, 11.385 de la red) y el de las pruebas (263.605) son los de antes,
+  parte a parte. En los 600 minutos medidos de la partida completa de la suite, con los mismos 22
+  partes, el del deslastre con siete o diez líneas pasa de unos 2,2 KB a 824 B, el de la sobrecarga
+  de 1.176 a 632 B, el de su fin de 328 a 192 B, el del cupo de 688 a 344 B y la red entera, de
+  25,3 KB a 11,6; la línea de coste de la partida completa pasa de 48,9 a 46,6 B por ciclo.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1257,18 +1270,18 @@ cambio de al menos 5 B:
 
 | Línea de coste | 0.0.95 | 0.0.96 |
 |---|---|---|
-| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 182,9 | 48,9 |
+| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 182,9 | 46,6 |
 | CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,7 | 22,8 |
 | CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 92,9 | 22,3 |
 | CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,4 | 23,6 |
 | CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 56,4 | 14,2 |
-| CON LA SECCIÓN TÉCNICA | 50,6 | 14,8 |
+| CON LA SECCIÓN TÉCNICA | 50,6 | 14,6 |
 | EN OFENSIVA GENERAL | 56,8 | 23,5 |
-| CON CONVOYES MIXTOS EN MARCHA | 62,6 | 30,9 |
+| CON CONVOYES MIXTOS EN MARCHA | 62,6 | 30,8 |
 | CON RIESGO EN RUTA | 50,4 | 19,0 |
 | CON MUNICIONAMIENTO | 53,5 | 22,3 |
 | CON LA SECCIÓN DE RECONOCIMIENTO | 51,5 | 22,0 |
-| CON CONVOYES EN MARCHA | 45,7 | 17,1 |
+| CON CONVOYES EN MARCHA | 45,7 | 17,0 |
 | CON EL ESTADO DE LOS SECTORES | 53,6 | 25,0 |
 | CON ESCOLTAS | 46,4 | 18,9 |
 | CON MORAL Y RANCHO | 41,3 | 14,1 |
@@ -1280,18 +1293,18 @@ cambio de al menos 5 B:
 | CON LA JUNTA DE RECOMPENSAS | 35,0 | 13,2 |
 | SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 39,4 | 18,0 |
 | CON EL MONITOR | 35,6 | 14,6 |
-| CON 17 LÍNEAS CON DESGASTE | 55,4 | 35,2 |
+| CON 17 LÍNEAS CON DESGASTE | 55,4 | 35,3 |
 | CON 17 LÍNEAS Y 3 COLAS | 50,8 | 30,7 |
 | DURANTE LA EVACUACIÓN TOTAL | 81,1 | 61,7 |
 | CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 27,1 | 9,2 |
 | CON LA FILIACIÓN Y AMENAZA ×2 | 40,1 | 23,1 |
 | CON LA JEFATURA DE ESTADO MAYOR | 34,4 | 17,9 |
-| CON MUELLE DE EXPEDICIÓN | 61,0 | 46,0 |
+| CON MUELLE DE EXPEDICIÓN | 61,0 | 45,9 |
+| CON 17 LÍNEAS | 54,5 | 40,0 |
 | CON EL GABINETE DEL MANDO | 30,6 | 16,2 |
-| CON 17 LÍNEAS | 54,5 | 40,2 |
 | CON FATIGA Y ROTACIÓN AUTOMÁTICA | 24,0 | 10,2 |
-| CON 11 LÍNEAS | 52,3 | 38,6 |
-| CON 18 LÍNEAS Y PROGRAMA DE RECICLAJE | 47,6 | 34,2 |
+| CON 11 LÍNEAS | 52,3 | 38,5 |
+| CON 18 LÍNEAS Y PROGRAMA DE RECICLAJE | 47,6 | 34,1 |
 | CON RED DE RUTAS | 18,8 | 6,0 |
 | CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,8 | 20,8 |
 | DE LA CAMPAÑA (JEFATURA) | 39,0 | 27,1 |
@@ -1299,7 +1312,7 @@ cambio de al menos 5 B:
 | CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 20,9 | 9,3 |
 | CON SECTORES SOSTENIDOS | 24,5 | 14,2 |
 | CON EL CENTRO DE OPERACIONES TÁCTICAS | 23,5 | 13,6 |
-| CON LÍNEAS | 35,6 | 25,9 |
+| CON LÍNEAS | 35,6 | 25,8 |
 | CON EL CUADRO DE VETERANOS | 18,5 | 9,9 |
 | CON LA CENTRAL DE FUEGOS Y EL PLAN AUTOMÁTICO | 23,7 | 15,2 |
 | CON PARQUE MÓVIL | 24,6 | 16,5 |
@@ -2201,13 +2214,13 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   medida, propuesta y valoración del libro es el parte que se dio. Una medida delegada que no se
   puede cursar (el refuerzo sin su material en Base Central) queda en el libro con la razón de la
   orden, y con bajas sin cubrir la Jefatura propone cubrirlas con la reserva, con las plazas y los
-  hombres en posición. Los partes nombran sus sectores como la concatenación de antes, también en
-  un día sin nada que contar («TODOS EN VERDE») y en dos días con la amenaza multiplicada por 12.
-  Las tres pruebas pasan también con el código anterior.
+  hombres en posición, y los partes de los dos días siguientes, con la amenaza multiplicada por 12,
+  nombran sus sectores como la concatenación de antes. Las tres pruebas pasan también con el código
+  anterior.
 
 En las cuatro de investigación y doctrina, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
 
-Además, treinta pruebas existentes comprueban algo más: los paneles de industria dicen con la otra
+Además, treinta y ocho pruebas existentes comprueban algo más: los paneles de industria dicen con la otra
 notación lo mismo que uno recién creado y conservan la cadena tras un ciclo si no cambia; el tablero
 conserva tras un ciclo el resumen de puestos que no cambia y recompone con una orden; sus líneas de
 la red y del reciclaje dicen ciclo a ciclo lo mismo que la concatenación de siempre, con sobrecarga,
@@ -2227,7 +2240,14 @@ orden autorizada fuera de un ciclo, y las obras no recomponen mientras faltan la
 enteras), y el plano sigue los palés que lee su panel de convoyes después de recomponer por una capa
 sin él. Siete de órdenes permanentes, tiempo de combate y escoltas comparan el parte entero de la
 orden (por existencias, por servicio, por repuestos, por gasóleo, por tiempo de combate y vencida),
-el de formación de su convoy y los avisos de escolta, donde antes comparaban un trozo.
+el de formación de su convoy y los avisos de escolta, donde antes comparaban un trozo. El parte
+diario de la Jefatura de Operaciones nombra sus sectores como la concatenación de antes, también en
+un día sin nada que contar («TODOS EN VERDE»). Cinco de la red eléctrica y dos del gasóleo comparan
+el parte entero de la sobrecarga, el rearme, el deslastre y su fin, la subestación saturada, los
+grupos parados sin gasóleo o en la reserva de la flota, el gasóleo repuesto y el cupo del Alto Mando
+(con el enlace y con litros perdidos), los de la red con su precedencia y el cupo con su canal,
+donde antes buscaban un trozo; la del deslastre desconecta además dos líneas, que el parte nombra en
+el orden en que se construyeron.
 
 En la suite sin cabeza, las fases 3, 4 y 5 (campaña 2) comprueban que refrescar sin cambios un panel ya
 compuesto no asigna memoria ni altera la partida, el reloj incluido. Los de líneas, salvamento,

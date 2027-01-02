@@ -126,6 +126,15 @@ namespace Retaguardia.Tests
 
         private bool Logged(string text) => _game.Log.FindLatestContaining(text).IsValid;
 
+        /// <summary>El último parte del jefe de red que contiene <paramref name="text"/>, entero, para compararlo palabra por palabra (0.0.96).</summary>
+        private string Said(string text)
+        {
+            LogEntry e = _game.Log.FindLatestContaining(text);
+            Assert.IsTrue(e.IsValid, text);
+            Assert.AreEqual(PowerSystem.GridCallsign, e.Origin, text);
+            return e.Message;
+        }
+
         [Test]
         public void CatalogDefinesCivilFeedGeneratorsAndLineLoads()
         {
@@ -206,7 +215,7 @@ namespace Retaguardia.Tests
             Assert.IsTrue(_grid.Tripped, "3 minutos sostenidos abren el disyuntor.");
             Assert.AreEqual(1, _grid.Trips);
             Assert.AreEqual(1, _game.Context.Counters.Get(ProductionCounters.PowerTrips), 1e-9);
-            Assert.IsTrue(Logged("SOBRECARGA EN RED DE RETAGUARDIA: DEMANDA 85 KW SOBRE 80 KW. DISYUNTOR GENERAL ABIERTO. APAGÓN DE 10 MIN EN LÍNEAS SIN PRIORIDAD ALTA"));
+            Assert.AreEqual("SOBRECARGA EN RED DE RETAGUARDIA: DEMANDA 85 KW SOBRE 80 KW. DISYUNTOR GENERAL ABIERTO. APAGÓN DE 10 MIN EN LÍNEAS SIN PRIORIDAD ALTA.", Said("SOBRECARGA EN RED"));
             Assert.AreEqual(Precedence.Flash, _game.Log.FindLatestContaining("SOBRECARGA EN RED").Precedence);
 
             _game.Step(1);
@@ -223,7 +232,8 @@ namespace Retaguardia.Tests
 
             _game.Step(49);
             Assert.IsFalse(_grid.Tripped, "Diez minutos de apagón y rearme.");
-            Assert.IsTrue(Logged("DISYUNTOR GENERAL REARMADO. RED DE RETAGUARDIA RESTABLECIDA"));
+            Assert.AreEqual("DISYUNTOR GENERAL REARMADO. RED DE RETAGUARDIA RESTABLECIDA.", Said("DISYUNTOR GENERAL REARMADO"));
+            Assert.AreEqual(Precedence.Priority, _game.Log.FindLatestContaining("DISYUNTOR GENERAL REARMADO").Precedence);
             Assert.IsTrue(a.Powered);
             _game.Step(31);
             Assert.AreEqual(2, _grid.Trips, "Con la misma demanda vuelve a disparar: hay que reducir carga o instalar grupos.");
@@ -274,7 +284,8 @@ namespace Retaguardia.Tests
             shedding.Refresh(_game);
             Assert.AreEqual(OldPowerText(_grid), shedding.PowerText, "Deslastre.");
             StringAssert.Contains(" · DESLASTRE · 1 LÍNEA(S) DESCONECTADA(S)", shedding.PowerText, "El deslastre se nombra antes que la sobrecarga.");
-            Assert.IsTrue(Logged("DESLASTRE AUTOMÁTICO: DEMANDA 85 KW SOBRE 80 KW. DESCONECTADAS: REF-1"));
+            Assert.AreEqual("DESLASTRE AUTOMÁTICO: DEMANDA 85 KW SOBRE 80 KW. DESCONECTADAS: REF-1.", Said("DESLASTRE AUTOMÁTICO"));
+            Assert.AreEqual(Precedence.Priority, _game.Log.FindLatestContaining("DESLASTRE AUTOMÁTICO").Precedence);
             Seconds(20);
             Assert.AreEqual(0, _grid.Trips, "El cuadro de deslastre evita el disyuntor general.");
             Assert.IsTrue(a.Powered && b.Powered);
@@ -290,8 +301,21 @@ namespace Retaguardia.Tests
             Seconds(4);
             Assert.IsFalse(Logged("DESLASTRE CONCLUIDO"));
             Seconds(1.5);
-            Assert.IsTrue(Logged("DESLASTRE CONCLUIDO: CARGA RESTABLECIDA EN TODAS LAS LÍNEAS"));
+            Assert.AreEqual("DESLASTRE CONCLUIDO: CARGA RESTABLECIDA EN TODAS LAS LÍNEAS.", Said("DESLASTRE CONCLUIDO"));
+            Assert.AreEqual(Precedence.Routine, _game.Log.FindLatestContaining("DESLASTRE CONCLUIDO").Precedence);
             Assert.AreEqual(0, _grid.ShedLines);
+
+            // Un deslastre de dos líneas las nombra en el orden de construcción, separadas por comas (0.0.96).
+            ProductionLine r2 = Refinery();
+            Priority(r2, PowerPriority.Low);
+            Seconds(1);
+            Assert.AreEqual(0, _grid.ShedLines, "65 KW caben en la acometida.");
+            Assert.AreEqual(LineOrderStatus.Done, Run(new ToggleLineCommand(b.Key, true)).Status);
+            Seconds(25);
+            Assert.AreEqual(2, _grid.ShedLines);
+            Assert.AreEqual(PowerCut.Shed, b.Cut);
+            Assert.AreEqual(PowerCut.Shed, r2.Cut);
+            Assert.AreEqual("DESLASTRE AUTOMÁTICO: DEMANDA 95 KW SOBRE 80 KW. DESCONECTADAS: " + b.Callsign + ", " + r2.Callsign + ".", Said("DESLASTRE AUTOMÁTICO"));
         }
 
         [Test]
@@ -312,7 +336,8 @@ namespace Retaguardia.Tests
             Assert.AreEqual("GE-1", ge.Callsign);
             Assert.AreEqual(105, _grid.InstalledKw, 1e-9, "Con la red diésel autorizada la acometida civil queda en 45 KW.");
             Assert.IsTrue(_grid.CivilRestricted);
-            Assert.IsTrue(Logged("SUBESTACIÓN MUNICIPAL SATURADA: ACOMETIDA DE RED CIVIL RESTRINGIDA A 45 KW"));
+            Assert.AreEqual("SUBESTACIÓN MUNICIPAL SATURADA: ACOMETIDA DE RED CIVIL RESTRINGIDA A 45 KW. LA DEMANDA RESTANTE DEBE CUBRIRSE CON GRUPOS ELECTRÓGENOS.", Said("SUBESTACIÓN MUNICIPAL SATURADA"));
+            Assert.AreEqual(Precedence.Priority, _game.Log.FindLatestContaining("SUBESTACIÓN MUNICIPAL SATURADA").Precedence);
 
             ProductionLine a, b;
             BaseLoad(out a, out b);
@@ -361,7 +386,8 @@ namespace Retaguardia.Tests
             SetAmount(ItemKeys.Fuel, 0.001);
             Seconds(1);
             Assert.IsTrue(_grid.FuelOut);
-            Assert.IsTrue(Logged("GRUPOS ELECTRÓGENOS PARADOS: SIN GASÓLEO EN BASE CENTRAL. LA RED QUEDA CON LA ACOMETIDA CIVIL"));
+            Assert.AreEqual("GRUPOS ELECTRÓGENOS PARADOS: SIN GASÓLEO EN BASE CENTRAL. LA RED QUEDA CON LA ACOMETIDA CIVIL.", Said("GRUPOS ELECTRÓGENOS PARADOS"));
+            Assert.AreEqual(Precedence.Flash, _game.Log.FindLatestContaining("GRUPOS ELECTRÓGENOS PARADOS").Precedence);
             Assert.AreEqual(45, _grid.CapacityKw, 1e-9);
             Seconds(3);
             Assert.IsTrue(_grid.Tripped);
@@ -381,7 +407,8 @@ namespace Retaguardia.Tests
             StringAssert.Contains("GASÓLEO 50 L", power.FuelText, "El gasóleo de Base Central cambia fuera del ciclo: el panel lo cuenta.");
             Seconds(0.2);
             Assert.IsFalse(_grid.FuelOut);
-            Assert.IsTrue(Logged("GASÓLEO REPUESTO. GRUPOS ELECTRÓGENOS EN SERVICIO"));
+            Assert.AreEqual("GASÓLEO REPUESTO. GRUPOS ELECTRÓGENOS EN SERVICIO.", Said("GASÓLEO REPUESTO"));
+            Assert.AreEqual(Precedence.Priority, _game.Log.FindLatestContaining("GASÓLEO REPUESTO").Precedence);
             Assert.AreEqual(105, _grid.CapacityKw, 1e-9);
         }
 
@@ -446,12 +473,15 @@ namespace Retaguardia.Tests
             _game.Step(1);
             Assert.AreEqual(60, Amount(ItemKeys.Fuel), 1e-9);
             Assert.AreEqual(1, _game.Context.Counters.Get(ProductionCounters.FuelRations), 1e-9);
-            Assert.IsTrue(Logged("CUPO DE GASÓLEO DEL ALTO MANDO RECIBIDO: 60 L"));
+            Assert.AreEqual("CUPO DE GASÓLEO DEL ALTO MANDO RECIBIDO: 60 L.", Said("CUPO DE GASÓLEO"));
+            LogEntry quota = _game.Log.FindLatestContaining("CUPO DE GASÓLEO");
+            Assert.AreEqual(Precedence.Routine, quota.Precedence);
+            Assert.AreEqual(LogChannel.Logistics, quota.Channel);
 
             SetAmount(ItemKeys.Fuel, 360);
             _game.Step(4800);
             Assert.AreEqual(400, Amount(ItemKeys.Fuel), 1e-9);
-            Assert.IsTrue(Logged("CUPO DE GASÓLEO DEL ALTO MANDO RECIBIDO: 40 L. 20 L PERDIDOS: TANQUES LLENOS"));
+            Assert.AreEqual("CUPO DE GASÓLEO DEL ALTO MANDO RECIBIDO: 40 L. 20 L PERDIDOS: TANQUES LLENOS.", Said("CUPO DE GASÓLEO"));
         }
 
         [Test]

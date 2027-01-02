@@ -3,6 +3,7 @@ using System.Globalization;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
+using Retaguardia.Core.Logging;
 using Retaguardia.Core.Numerics;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
@@ -110,6 +111,15 @@ namespace Retaguardia.Tests
 
         private bool Logged(string text) => _game.Log.FindLatestContaining(text).IsValid;
 
+        /// <summary>El último parte del jefe de red que contiene <paramref name="text"/>, entero (0.0.96).</summary>
+        private string GridSaid(string text)
+        {
+            var e = _game.Log.FindLatestContaining(text);
+            Assert.IsTrue(e.IsValid, text);
+            Assert.AreEqual(PowerSystem.GridCallsign, e.Origin, text);
+            return e.Message;
+        }
+
         /// <summary>
         /// Red autorizada con un grupo de 60 KW y tres líneas: fundición (45 KW, NORMAL),
         /// fundición (30 KW, BAJA) y refinería de fosfatos (10 KW, NORMAL). 85 KW sobre la
@@ -214,7 +224,8 @@ namespace Retaguardia.Tests
             Assert.IsTrue(_grid.FuelOut);
             Assert.AreEqual(39, Amount(ItemKeys.Fuel), 1e-9, "La reserva de flota no se quema.");
             Assert.AreEqual(FuelState.DefaultReserve, _grid.FuelFloor, 1e-12);
-            Assert.IsTrue(Logged("GRUPOS ELECTRÓGENOS PARADOS: GASÓLEO EN RESERVA DE FLOTA (40 L)"));
+            Assert.AreEqual("GRUPOS ELECTRÓGENOS PARADOS: GASÓLEO EN RESERVA DE FLOTA (40 L). LA RED QUEDA CON LA ACOMETIDA CIVIL.", GridSaid("GRUPOS ELECTRÓGENOS PARADOS"));
+            Assert.AreEqual(Precedence.Flash, _game.Log.FindLatestContaining("GRUPOS ELECTRÓGENOS PARADOS").Precedence);
             Assert.IsTrue(_fuel.ReserveBreached);
             Assert.IsTrue(Logged("GASÓLEO POR DEBAJO DE LA RESERVA DE FLOTA: 39 L DE 40 L"));
 
@@ -320,8 +331,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(16.8, liaison.Liters, 1e-9);
             Assert.AreEqual(16.8, Counter(ProductionCounters.FleetFuel), 1e-9);
             Assert.AreEqual(30, Counter(ProductionCounters.RationLiters) - 60, 1e-9);
-            Assert.IsTrue(Logged("CUPO DE GASÓLEO DEL ALTO MANDO RECIBIDO: 30 L"));
-            Assert.IsTrue(Logged("(ENLACE: 16.8 L)"));
+            Assert.AreEqual("CUPO DE GASÓLEO DEL ALTO MANDO RECIBIDO: 30 L (ENLACE: 16.8 L).", GridSaid("CUPO DE GASÓLEO DEL ALTO MANDO RECIBIDO"));
 
             SetAmount(ItemKeys.Fuel, 10);
             double rations = Counter(ProductionCounters.FuelRations);
