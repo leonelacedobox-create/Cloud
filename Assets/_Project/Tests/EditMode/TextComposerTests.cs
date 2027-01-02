@@ -213,6 +213,15 @@ namespace Retaguardia.Tests
                 Assert.AreEqual(CasingReturnSystem.Count(v), CasingReturnSystem.AddCount(t.Begin(), v).ToString(), "Vainas " + at);
                 Assert.AreEqual(DockManifest.Tonnes(v), DockManifest.AddTonnes(t.Begin(), v).ToString(), "T " + at);
                 if (Math.Abs(v) < 1e8) Assert.AreEqual(SetCasingReturnCommand.Minutes(v), SetCasingReturnCommand.AddMinutes(t.Begin(), v).ToString(), "Minutos " + at);
+                Assert.AreEqual(NumberFormatter.FormatDuration(v), NumberFormatter.AddDuration(t.Begin(), v).ToString(), "Duración " + at);
+            }
+
+            // Duraciones en segundos, minutos y horas, hasta el tope de 99 h 59 min 59 s y un poco más.
+            var durations = new List<double> { 59, 59.999, 60, 3599, 3599.5, 3600, 3660, 359998.9, 359999, 359999.5, 360000, -1, -0.5 };
+            for (double v = 0; v < 362000; v += 7.31) durations.Add(v);
+            foreach (double v in durations)
+            {
+                Assert.AreEqual(NumberFormatter.FormatDuration(v), NumberFormatter.AddDuration(t.Begin(), v).ToString(), "Duración " + v.ToString("R", CultureInfo.InvariantCulture));
             }
 
             for (int i = -150; i <= 150; i++)

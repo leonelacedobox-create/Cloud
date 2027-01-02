@@ -129,6 +129,28 @@ namespace Retaguardia.Core.Numerics
             return string.Format(CultureInfo.InvariantCulture, "{0}S", secs);
         }
 
+        /// <summary>El mismo texto que <see cref="FormatDuration"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
+        public static TextComposer AddDuration(TextComposer into, double seconds)
+        {
+            if (!SafeNumber.IsUsable(seconds) || seconds >= 99 * 3600 + 3599)
+            {
+                return into.Add(">99H");
+            }
+
+            if (seconds < 0)
+            {
+                seconds = 0;
+            }
+
+            long total = (long)Math.Floor(seconds);
+            long hours = total / 3600;
+            long minutes = total % 3600 / 60;
+            long secs = total % 60;
+            if (hours > 0) return into.Add(hours, "D").Add("H ").Add(minutes, "00").Add('M');
+            if (minutes > 0) return into.Add(minutes, "D").Add("M ").Add(secs, "00").Add('S');
+            return into.Add(secs, "D").Add('S');
+        }
+
         /// <summary>
         /// El mismo texto que <see cref="Format"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).
         /// </summary>

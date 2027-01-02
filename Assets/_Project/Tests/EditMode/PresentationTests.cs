@@ -826,6 +826,220 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void TheArchiveWritesAsBeforeAndKeepsWhatItSaysWithoutAllocating()
+        {
+            ArchiveModel archive = _model.Archive;
+            var storage = new MemorySaveStorage();
+            var clock = new DateTime(2026, 12, 1, 14, 0, 0, DateTimeKind.Utc);
+            var saves = new SaveGameService(storage, new SaveOptions(), () => clock);
+            Func<GameConfig, GameManager> factory = cfg => GameComposition.CreateGame(cfg);
+            var previous = new Dictionary<string, string>(StringComparer.Ordinal);
+            var dates = new HashSet<string>();
+            var statuses = new HashSet<string>();
+            int checks = 0, kept = 0, changed = 0;
+            void Check(SaveGameService service, LoadOutcome load, string when)
+            {
+                archive.Refresh(_game, service, load);
+                List<KeyValuePair<string, string>> expected = ArchiveRowsAsBefore(_game, service);
+                expected.Add(new KeyValuePair<string, string>("ARRANQUE", ArchiveLoadTextAsBefore(load)));
+                var now = new List<KeyValuePair<string, string>>(archive.Rows) { new KeyValuePair<string, string>("ARRANQUE", archive.LastLoadText) };
+                Assert.AreEqual(expected.Count, now.Count, when);
+                for (int i = 0; i < expected.Count; i++)
+                {
+                    string at = when + " · " + expected[i].Key;
+                    Assert.AreEqual(expected[i].Key, now[i].Key, at);
+                    Assert.AreEqual(expected[i].Value, now[i].Value, at);
+                    if (previous.TryGetValue(now[i].Key, out string before))
+                    {
+                        if (before == now[i].Value)
+                        {
+                            Assert.AreSame(before, now[i].Value, at + ": dice lo mismo y es otra cadena");
+                            kept++;
+                        }
+                        else changed++;
+                    }
+
+                    checks++;
+                }
+
+                string offline = load != null && load.Offline != null && load.Offline.Applied ? load.Offline.Summary : "SIN AUSENCIA COMPUTADA EN ESTA SESIÓN";
+                Assert.AreEqual(offline, archive.OfflineText, when);
+                Assert.AreEqual(service != null && _game.State == GameState.Running, archive.CanSave, when);
+                previous.Clear();
+                foreach (KeyValuePair<string, string> row in now) previous[row.Key] = row.Value;
+                if (previous.TryGetValue("ÚLTIMO ARCHIVO", out string date)) dates.Add(date);
+                statuses.Add(load == null ? "NUEVA" : load.ImportedFrom != null ? "IMPORTADA" : load.Status.ToString());
+            }
+
+            long Spent(SaveGameService service, LoadOutcome load)
+            {
+                archive.Refresh(_game, service, load);
+                archive.Refresh(_game, service, load);
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                archive.Refresh(_game, service, load);
+                return GC.GetAllocatedBytesForCurrentThread() - before;
+            }
+
+            Check(null, null, "sin servicio de archivo");
+            Check(saves, null, "servicio nuevo");
+            long idle = Spent(saves, null);
+            Check(saves, null, "otra vez, sin nada de por medio");
+            _game.Step(1800L * _game.Config.TicksPerSecond);
+            Assert.Greater(_game.Engine.CompletedTicks, 1000L, "El ciclo, con más de tres cifras.");
+            Check(saves, null, "media hora después");
+            saves.Update(_game, 7.5);
+            Check(saves, null, "con el autoguardado en marcha");
+            Assert.IsTrue(saves.Save(_game, SaveReason.Manual));
+            Check(saves, null, "tras archivar");
+
+            // Un guardado que falla: núcleo sin arrancar. Sale la fila del fallo; el siguiente que sale bien la quita.
+            GameManager unstarted = GameComposition.CreateGame(TestGames.Config());
+            try
+            {
+                Assert.IsFalse(saves.Save(unstarted, SaveReason.Manual));
+            }
+            finally
+            {
+                unstarted.Dispose();
+            }
+
+            Check(saves, null, "tras un fallo");
+            Check(saves, null, "con el fallo, otra vez");
+            long failed = Spent(saves, null);
+
+            saves.Options.OfflineCapHours = 12.5;
+            saves.Options.AutosaveIntervalSeconds = 0;
+            saves.Options.Slot = "otra";
+            Check(saves, null, "otra ranura, sin autoguardado");
+            saves.Options.Slot = "save";
+            foreach (double interval in new[] { 90.0, 5 * 3600.0, 1e9, 30.0, 7.0 })
+            {
+                saves.Options.AutosaveIntervalSeconds = interval;
+                Check(saves, null, "autoguardado cada " + interval.ToString(CultureInfo.InvariantCulture) + " s");
+            }
+
+            saves.Options.AutosaveIntervalSeconds = 60;
+            clock = clock.AddMinutes(7).AddSeconds(3);
+            Assert.IsTrue(saves.Save(_game, SaveReason.Manual));
+            Check(saves, null, "tras archivar de nuevo");
+
+            // Otro archivo en el mismo segundo: la fecha dice lo mismo y conserva su cadena.
+            clock = clock.AddMilliseconds(400);
+            Assert.IsTrue(saves.Save(_game, SaveReason.Manual));
+            Check(saves, null, "otro archivo en el mismo segundo");
+
+            var loads = new List<LoadOutcome>();
+            try
+            {
+                loads.Add(new SaveGameService(new MemorySaveStorage(), new SaveOptions()).Load(factory, TestGames.Config()));
+                loads.Add(saves.Load(factory, TestGames.Config()));
+                clock = clock.AddHours(2);
+                Assert.IsTrue(saves.Save(_game, SaveReason.Manual));
+                storage.Write("save", "ilegible");
+                loads.Add(saves.Load(factory, TestGames.Config()));
+                var broken = new MemorySaveStorage();
+                broken.Write("save", "ilegible");
+                broken.Write("save", "ilegible");
+                loads.Add(new SaveGameService(broken, new SaveOptions()).Load(factory, TestGames.Config()));
+                long loaded = 0;
+                foreach (LoadOutcome load in loads)
+                {
+                    Check(saves, load, "arranque " + load.Status);
+                    Check(saves, load, "arranque " + load.Status + ", otra vez");
+                    loaded = Math.Max(loaded, Spent(saves, load));
+                }
+
+                string code = saves.ExportCode(_game, out SaveHeader _);
+                ImportOutcome imported = saves.Import(_game, CampaignTransfer.Inspect(code, null), factory, TestGames.Config());
+                Assert.IsTrue(imported.Executed, imported.Detail);
+                loads.Add(imported.Load);
+                Check(saves, imported.Load, "campaña importada");
+                Check(saves, imported.Load, "campaña importada, otra vez");
+                Assert.IsNotNull(imported.Game);
+
+                Assert.AreEqual(0, idle, "Sin nada de por medio, el panel no asigna.");
+                Assert.AreEqual(0, failed, "Con la fila del fallo, tampoco.");
+                Assert.AreEqual(0, loaded, "Ni con lo que dice el último arranque.");
+            }
+            finally
+            {
+                foreach (LoadOutcome load in loads) load.Game?.Dispose();
+            }
+
+            // La semilla en hexadecimal con sus 16 cifras: con el bit alto puesto, pequeña y cero.
+            foreach (ulong seed in new[] { 0xFEDCBA9876543210UL, 45UL, 0UL })
+            {
+                GameConfig config = TestGames.Config();
+                config.Seed = seed;
+                GameManager seeded = GameComposition.CreateGame(config);
+                try
+                {
+                    seeded.Start();
+                    archive.Refresh(seeded, null, null);
+                    string hex = archive.Rows.Single(r => r.Key == "SEMILLA DE CAMPAÑA").Value;
+                    Assert.AreEqual(config.SeedHex, hex);
+                    Assert.AreEqual(seed.ToString("X16", CultureInfo.InvariantCulture), hex);
+                }
+                finally
+                {
+                    seeded.Dispose();
+                }
+            }
+
+            CollectionAssert.IsSubsetOf(new[] { "NUEVA", "NoSave", "Loaded", "LoadedFromBackup", "Failed", "IMPORTADA" }, statuses);
+            Assert.GreaterOrEqual(dates.Count, 4, "Sin archivo y tres archivos en segundos distintos.");
+            Assert.Greater(checks, 200);
+            Assert.Greater(kept, 100);
+            Assert.Greater(changed, 20);
+            TestContext.WriteLine("ARCHIVO: " + checks + " textos · " + kept + " conservados · " + changed + " cambiados · " + statuses.Count + " arranques · " + dates.Count + " fechas");
+        }
+
+        /// <summary>Las filas de ARCHIVO como las escribía la 0.0.91: <c>ToString</c> y concatenaciones en cada refresco.</summary>
+        private static List<KeyValuePair<string, string>> ArchiveRowsAsBefore(GameManager game, SaveGameService saves)
+        {
+            var rows = new List<KeyValuePair<string, string>>();
+            void Row(string k, string v) => rows.Add(new KeyValuePair<string, string>(k, v));
+            Row("VERSIÓN", GameVersion.Label);
+            Row("SEMILLA DE CAMPAÑA", game.Config.SeedHex);
+            Row("CICLO", game.Engine.CompletedTicks.ToString(CultureInfo.InvariantCulture));
+            Row("HORA DE CAMPAÑA", game.CurrentTime.ToString());
+            if (saves != null)
+            {
+                Row("ARCHIVO", saves.Storage.Describe(saves.Options.Slot));
+                Row("ÚLTIMO ARCHIVO", saves.LastSaveUtc.HasValue
+                    ? saves.LastSaveUtc.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)
+                    : "SIN ARCHIVO");
+                Row("ARCHIVOS EN SESIÓN", saves.SaveCount.ToString(CultureInfo.InvariantCulture)
+                    + (saves.FailureCount > 0 ? " (" + saves.FailureCount + " FALLIDOS)" : string.Empty));
+                Row("AUTOGUARDADO", saves.Options.AutosaveIntervalSeconds <= 0
+                    ? "DESACTIVADO"
+                    : "EN " + NumberFormatter.FormatDuration(saves.SecondsUntilAutosave));
+                Row("LÍMITE DE AUSENCIA", saves.Options.OfflineCapHours.ToString("0.#", CultureInfo.InvariantCulture) + " H");
+                if (!string.IsNullOrEmpty(saves.LastError)) Row("ÚLTIMO FALLO", saves.LastError.ToUpperInvariant());
+            }
+
+            return rows;
+        }
+
+        /// <summary>Lo que decía del último arranque la 0.0.91, concatenado.</summary>
+        private static string ArchiveLoadTextAsBefore(LoadOutcome load)
+        {
+            if (load == null) return "CAMPAÑA NUEVA";
+            if (load.ImportedFrom != null && load.Header != null)
+            {
+                return "CAMPAÑA IMPORTADA DESDE " + load.ImportedFrom + " (" + load.Header.CampaignTime + ", VERSIÓN " + load.Header.GameVersion + "). SIN CÓMPUTO DE AUSENCIA";
+            }
+
+            switch (load.Status)
+            {
+                case LoadStatus.Loaded: return "CAMPAÑA RESTAURADA DE " + load.Header.CampaignTime + " (VERSIÓN " + load.Header.GameVersion + ")";
+                case LoadStatus.LoadedFromBackup: return "CAMPAÑA RESTAURADA DESDE RESPALDO (" + load.Header.CampaignTime + ")";
+                case LoadStatus.Failed: return "ARCHIVO ILEGIBLE APARTADO. CAMPAÑA NUEVA";
+                default: return "SIN ARCHIVO PREVIO. CAMPAÑA NUEVA";
+            }
+        }
+
+        [Test]
         public void IndustryTabListsStationsWithCycleBarsAndOrders()
         {
             _model.RefreshSlow(_game, null, null);

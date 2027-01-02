@@ -793,6 +793,13 @@ anterior, el panel conserva lo que ya mostraba.
   escuadras del sector, se concatenaba con sus cifras; ahora se compone en el búfer del panel y
   conserva su cadena si dice lo mismo. En dos horas del escenario de estrés, el panel de munición
   pasa de 65 KB a 53 en sus 24 recomposiciones, y lo que queda fuera del búfer, de 35 KB a 12.
+- **Archivo** (`ArchiveModel`): el panel de ARCHIVO rehacía sus filas en cada refresco con `ToString` y
+  concatenaciones: semilla, ciclo, hora, ruta del archivo, archivos en sesión, autoguardado, límite de
+  ausencia, último fallo y último arranque. Ahora cada valor se compone en el búfer del panel y conserva
+  su cadena si dice lo mismo, y la ruta del archivo y la fecha del último solo se rehacen si cambian el
+  almacén, la ranura o el archivo. La duración del autoguardado se compone con el mismo texto que
+  `NumberFormatter.FormatDuration`. En dos horas del escenario de estrés, el panel pasa de 12,8 KB a 3,8
+  en sus 24 refrescos; lo que queda es el ciclo, la hora y la fecha de cada archivo nuevo.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1219,7 +1226,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.91 a 29,4. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1396/1396, de ellas 229 nuevas:
+**Pruebas:** 1397/1397, de ellas 230 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1946,6 +1953,12 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   mientras se dispara contra masas de distintos tamaños, con ninguna, una y dos escuadras del mismo
   tipo y con miles de disparos; lo que dice lo mismo es la misma cadena, y formar una escuadra sin
   disparos de por medio cambia el texto;
+- las filas de ARCHIVO dicen lo mismo que las de la 0.0.91 sin servicio de archivo, al archivar, tras un
+  fallo, con otra ranura, con autoguardado de segundos, minutos, horas, más de 99 horas o desactivado, y
+  con cada clase de arranque: campaña nueva, sin archivo previo, restaurada, desde el respaldo, archivo
+  ilegible e importada. Lo que dice lo mismo es la misma cadena, también la fecha de otro archivo en el
+  mismo segundo, y sin nada de por medio el panel no asigna. La semilla sale con sus 16 cifras
+  hexadecimales, y la duración compuesta dice lo mismo que `FormatDuration` en decenas de miles de valores;
 - el búfer busca lo último compuesto en un tramo de lo anterior igual que `IndexOf` ordinal sobre la
   cadena de antes, en listas vacías, con una parte, con varias, con mayúsculas y acentos, y con
   trozos que solo encajan a medias; y rechaza cada argumento fuera de rango con su nombre;

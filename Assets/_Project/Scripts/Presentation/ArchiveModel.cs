@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Retaguardia.Core;
 using Retaguardia.Core.Numerics;
+using Retaguardia.Core.Text;
 using Retaguardia.SaveSystem;
 
 namespace Retaguardia.Presentation
@@ -10,6 +12,12 @@ namespace Retaguardia.Presentation
     public sealed class ArchiveModel
     {
         private readonly List<KeyValuePair<string, string>> _rows = new List<KeyValuePair<string, string>>();
+        private readonly TextComposer _text = new TextComposer();
+        private readonly TextKey _storageKey = new TextKey();
+        private readonly TextKey _savedKey = new TextKey();
+        private string _storageText;
+        private string _savedText;
+        private int _row;
 
         public IReadOnlyList<KeyValuePair<string, string>> Rows => _rows;
 
@@ -21,48 +29,81 @@ namespace Retaguardia.Presentation
 
         public void Refresh(GameManager game, SaveGameService saves, LoadOutcome lastLoad)
         {
-            _rows.Clear();
-            _rows.Add(Row("VERSIÓN", GameVersion.Label));
-            _rows.Add(Row("SEMILLA DE CAMPAÑA", game.Config.SeedHex));
-            _rows.Add(Row("CICLO", game.Engine.CompletedTicks.ToString(CultureInfo.InvariantCulture)));
-            _rows.Add(Row("HORA DE CAMPAÑA", game.CurrentTime.ToString()));
+            // Filas compuestas (0.0.92): cada valor se escribe en el búfer del panel y conserva su cadena si dice lo
+            // mismo que en el refresco anterior; la ruta del archivo y la fecha del último solo se rehacen si cambian.
+            _row = 0;
+            Put("VERSIÓN", GameVersion.Label);
+            Put("SEMILLA DE CAMPAÑA", _text.Begin().Add(unchecked((long)game.Config.Seed), "X16"));
+            Put("CICLO", _text.Begin().Add(game.Engine.CompletedTicks, "D"));
+            Put("HORA DE CAMPAÑA", game.CurrentTime.AddTo(_text.Begin()));
             if (saves != null)
             {
-                _rows.Add(Row("ARCHIVO", saves.Storage.Describe(saves.Options.Slot)));
-                _rows.Add(Row("ÚLTIMO ARCHIVO", saves.LastSaveUtc.HasValue
-                    ? saves.LastSaveUtc.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)
-                    : "SIN ARCHIVO"));
-                _rows.Add(Row("ARCHIVOS EN SESIÓN", saves.SaveCount.ToString(CultureInfo.InvariantCulture)
-                    + (saves.FailureCount > 0 ? " (" + saves.FailureCount + " FALLIDOS)" : string.Empty)));
-                _rows.Add(Row("AUTOGUARDADO", saves.Options.AutosaveIntervalSeconds <= 0
-                    ? "DESACTIVADO"
-                    : "EN " + NumberFormatter.FormatDuration(saves.SecondsUntilAutosave)));
-                _rows.Add(Row("LÍMITE DE AUSENCIA", saves.Options.OfflineCapHours.ToString("0.#", CultureInfo.InvariantCulture) + " H"));
-                if (!string.IsNullOrEmpty(saves.LastError)) _rows.Add(Row("ÚLTIMO FALLO", saves.LastError.ToUpperInvariant()));
+                // La descripción de un almacén es fija para cada ranura: se pide de nuevo al cambiar de almacén o de ranura.
+                string slot = saves.Options.Slot;
+                if (_storageKey.Begin().AddRef(saves.Storage).AddRef(slot).Changed()) _storageText = Kept(saves.Storage.Describe(slot), _storageText);
+                Put("ARCHIVO", _storageText);
+                DateTime? saved = saves.LastSaveUtc;
+                if (_savedKey.Begin().Add(saved.HasValue).Add(saved.HasValue ? saved.Value.Ticks : 0).Add(saved.HasValue ? (int)saved.Value.Kind : -1).Changed())
+                {
+                    _savedText = Kept(saved.HasValue
+                        ? saved.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)
+                        : "SIN ARCHIVO", _savedText);
+                }
+
+                Put("ÚLTIMO ARCHIVO", _savedText);
+                TextComposer t = _text.Begin().Add((long)saves.SaveCount, "D");
+                if (saves.FailureCount > 0) t.Add(" (").Add(saves.FailureCount).Add(" FALLIDOS)");
+                Put("ARCHIVOS EN SESIÓN", t);
+                if (saves.Options.AutosaveIntervalSeconds <= 0) Put("AUTOGUARDADO", "DESACTIVADO");
+                else Put("AUTOGUARDADO", NumberFormatter.AddDuration(_text.Begin().Add("EN "), saves.SecondsUntilAutosave));
+                Put("LÍMITE DE AUSENCIA", _text.Begin().Add(saves.Options.OfflineCapHours, "0.#").Add(" H"));
+                if (!string.IsNullOrEmpty(saves.LastError)) Put("ÚLTIMO FALLO", _text.Begin().AddUpperInvariant(saves.LastError));
             }
 
+            if (_rows.Count > _row) _rows.RemoveRange(_row, _rows.Count - _row);
             CanSave = saves != null && game.State == GameState.Running;
-            LastLoadText = Describe(lastLoad);
+            LastLoadText = AddDescription(_text.Begin(), lastLoad).Text(LastLoadText);
             OfflineText = lastLoad != null && lastLoad.Offline != null && lastLoad.Offline.Applied ? lastLoad.Offline.Summary : "SIN AUSENCIA COMPUTADA EN ESTA SESIÓN";
         }
 
-        public static string Describe(LoadOutcome load)
+        public static string Describe(LoadOutcome load) => AddDescription(new TextComposer(), load).ToString();
+
+        /// <summary>El texto de <see cref="Describe"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
+        private static TextComposer AddDescription(TextComposer into, LoadOutcome load)
         {
-            if (load == null) return "CAMPAÑA NUEVA";
+            if (load == null) return into.Add("CAMPAÑA NUEVA");
             if (load.ImportedFrom != null && load.Header != null)
             {
-                return "CAMPAÑA IMPORTADA DESDE " + load.ImportedFrom + " (" + load.Header.CampaignTime + ", VERSIÓN " + load.Header.GameVersion + "). SIN CÓMPUTO DE AUSENCIA";
+                return into.Add("CAMPAÑA IMPORTADA DESDE ").Add(load.ImportedFrom).Add(" (").Add(load.Header.CampaignTime).Add(", VERSIÓN ")
+                    .Add(load.Header.GameVersion).Add("). SIN CÓMPUTO DE AUSENCIA");
             }
 
             switch (load.Status)
             {
-                case LoadStatus.Loaded: return "CAMPAÑA RESTAURADA DE " + load.Header.CampaignTime + " (VERSIÓN " + load.Header.GameVersion + ")";
-                case LoadStatus.LoadedFromBackup: return "CAMPAÑA RESTAURADA DESDE RESPALDO (" + load.Header.CampaignTime + ")";
-                case LoadStatus.Failed: return "ARCHIVO ILEGIBLE APARTADO. CAMPAÑA NUEVA";
-                default: return "SIN ARCHIVO PREVIO. CAMPAÑA NUEVA";
+                case LoadStatus.Loaded: return into.Add("CAMPAÑA RESTAURADA DE ").Add(load.Header.CampaignTime).Add(" (VERSIÓN ").Add(load.Header.GameVersion).Add(')');
+                case LoadStatus.LoadedFromBackup: return into.Add("CAMPAÑA RESTAURADA DESDE RESPALDO (").Add(load.Header.CampaignTime).Add(')');
+                case LoadStatus.Failed: return into.Add("ARCHIVO ILEGIBLE APARTADO. CAMPAÑA NUEVA");
+                default: return into.Add("SIN ARCHIVO PREVIO. CAMPAÑA NUEVA");
             }
         }
 
-        private static KeyValuePair<string, string> Row(string k, string v) => new KeyValuePair<string, string>(k, v);
+        /// <summary>La cadena de antes si dice lo mismo: otro guardado en el mismo segundo escribe la misma fecha.</summary>
+        private static string Kept(string now, string before) => string.Equals(now, before, StringComparison.Ordinal) ? before : now;
+
+        /// <summary>Fila siguiente con un texto ya hecho.</summary>
+        private void Put(string key, string value)
+        {
+            var row = new KeyValuePair<string, string>(key, value);
+            if (_row == _rows.Count) _rows.Add(row);
+            else _rows[_row] = row;
+            _row++;
+        }
+
+        /// <summary>Fila siguiente con lo compuesto: conserva la cadena de la misma fila si dice lo mismo.</summary>
+        private void Put(string key, TextComposer text)
+        {
+            string previous = _row < _rows.Count && string.Equals(_rows[_row].Key, key, StringComparison.Ordinal) ? _rows[_row].Value : null;
+            Put(key, text.Text(previous));
+        }
     }
 }
