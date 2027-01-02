@@ -48,8 +48,8 @@ propiedad.
 
 ## 0.0.94: Simulación y paneles sin asignaciones de rutina
 
-Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 446
-partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.92,
+Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 603
+partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.93,
 y la salida solo cambia en los tiempos y bytes medidos. Los paneles del puesto de mando muestran lo
 mismo que antes, pero ya no recomponen lo que no ha cambiado.
 
@@ -57,8 +57,8 @@ Se midió cada subsistema en toda la suite: cuánta memoria asigna, en qué part
 qué tamaños y si en ese ciclo publicó algún parte. Lo que asigna sin publicar nada es el primer
 sospechoso. Así se separa el trabajo de rutina que asigna sin necesidad de los hechos reales (partes,
 despachos, cambios de estado). Se corrigió el trabajo de rutina. Las cifras en MB de cada punto se
-midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.92; la tabla de
-memoria por ciclo de más abajo compara ya con la 0.0.92.
+midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.93; la tabla de
+memoria por ciclo de más abajo compara ya con la 0.0.93.
 
 - **Mesa de movimientos** (`log.orders`): una orden en espera o con el despacho rechazado ya no
   asigna memoria cada minuto ni en sus reintentos.
@@ -1179,7 +1179,7 @@ de la jefatura de operaciones. Con el desgaste son 19 de 60. Fuera de los sistem
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
 
-| Línea de coste | 0.0.92 | 0.0.94 |
+| Línea de coste | 0.0.93 | 0.0.94 |
 |---|---|---|
 | DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 123,3 | 37,7 |
 | CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,6 | 30,1 |
@@ -1190,7 +1190,7 @@ cambio de al menos 5 B:
 | EN OFENSIVA GENERAL | 56,8 | 24,0 |
 | CON MUNICIONAMIENTO | 53,5 | 22,9 |
 | CON LA SECCIÓN DE RECONOCIMIENTO | 51,5 | 22,1 |
-| CON CONVOYES MIXTOS EN MARCHA | 60,5 | 31,6 |
+| CON CONVOYES MIXTOS EN MARCHA | 60,6 | 31,6 |
 | CON EL ESTADO DE LOS SECTORES | 53,6 | 25,5 |
 | CON RIESGO EN RUTA | 50,4 | 22,8 |
 | CON MORAL Y RANCHO | 41,3 | 14,1 |
@@ -1223,7 +1223,7 @@ cambio de al menos 5 B:
 | DE LA CAMPAÑA (JEFATURA) | 39,0 | 27,6 |
 | CON SECTORES SOSTENIDOS | 24,5 | 14,3 |
 | CON EL CENTRO DE OPERACIONES TÁCTICAS | 23,5 | 13,6 |
-| CON LÍNEAS | 35,7 | 25,9 |
+| CON LÍNEAS | 35,6 | 25,9 |
 | CON EL CUADRO DE VETERANOS | 18,5 | 9,9 |
 | CON LA CENTRAL DE FUEGOS Y EL PLAN AUTOMÁTICO | 23,7 | 15,2 |
 | CON PARQUE MÓVIL | 24,6 | 16,5 |
@@ -1234,12 +1234,12 @@ cambio de al menos 5 B:
 
 Otras 4 líneas bajan entre 2,1 y 3,5 B; ninguna sube.
 
-En el escenario de estrés de la 0.0.92 (diez horas de juego a x100, sin sondas), la simulación pasa
+En el escenario de estrés de la 0.0.93 (diez horas de juego a x100, sin sondas), la simulación pasa
 de 59–264 B por ciclo según la hora a 37–112, y la consola entera, de 6,0–17,8 KB por cuadro a
 1,1–1,8; el refresco rápido (el reloj, la radio y las alertas) pasa de 1,0–7,6 KB a 0,3–0,6. El
 parte de rendimiento del juego pasa de 1.034 a 296 KB/s asignados, y el pico de un cuadro, de 301 a
 43 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
-guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.212 a 6.380 KB, sin
+guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.217 a 6.425 KB, sin
 deriva (vigilancia estable).
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
@@ -1252,10 +1252,10 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   corre dentro del ciclo medido. Para buscar la línea de la refinería usaba una lambda sobre la
   receta, y C# creaba el cierre al entrar en el suscriptor, en cada entrega de cualquier línea
   (24 B). Ahora busca con un bucle (`LineWith`), que encuentra la misma línea. La línea de coste
-  del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.92 a 23,6. No
+  del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.93 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1408/1408, de ellas 232 nuevas:
+**Pruebas:** 1423/1423, de ellas 232 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -2133,9 +2133,10 @@ La comprobación del coste de la recuperación de la 0.0.92 (escenario `Absence`
 cuadro de la recuperación pase de 60 ms, y deja fuera los cuadros con una recolección completa del
 montón. Tras la suite entera, el montón guarda la basura de los escenarios anteriores (unos 160-210 MB,
 con 2,3 MB vivos en la base y en esta versión), y la pausa de una recolección parcial llevaba un
-cuadro a 61-69 ms, también en la base sola: 68,6 ms, con una recolección de la generación 1 en ese
-cuadro. Ejecutado solo, el escenario no pasa de 27 ms en la base ni en esta versión. Ahora descuenta
-también la pausa de las recolecciones parciales, y su línea dice la mayor.
+cuadro a 60-69 ms, también en la base sola: 68,6 ms en la 0.0.92, con una recolección de la
+generación 1 en ese cuadro, y 60,4 ms en la 0.0.93. Ejecutado solo, el escenario no pasa de 27 ms en
+la base ni en esta versión. Ahora descuenta también la pausa de las recolecciones parciales, y su
+línea dice la mayor.
 
 Dos pruebas de esta versión siguen los cambios de la 0.0.86: sin muelle, la orden de palés espera
 «SIN CAJAS DE LOS CALIBRES…» con el polvorín vacío, y el mapa de rutas se abre con la autorización
@@ -2167,7 +2168,12 @@ cómputo sigue en curso y si hay parte que volver a abrir. La prueba de ARCHIVO 
 filas de la 0.0.92. Las 9 pruebas nuevas de la base pasan, y la base no mueve las líneas de coste de
 la tabla (como mucho 0,3 B) ni el escenario de estrés.
 
-Suite sin cabeza: 842/842 conformes.
+Con la 0.0.93 de la base (auditoría de persistencia y migración): el parte de migración de la pestaña
+ARCHIVO escribe sus renglones como en la base, con la ayuda `Row`, que este trabajo había quitado al
+componer las filas. Las 15 pruebas nuevas de la base pasan, y la base tampoco mueve las líneas de
+coste (como mucho 0,1 B) ni el escenario de estrés.
+
+Suite sin cabeza: 852/852 conformes.
 
 ## 0.0.93: Auditoría completa de persistencia y migración
 
