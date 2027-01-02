@@ -607,7 +607,7 @@ namespace Retaguardia.Tests
             Assert.IsTrue(cc.Staff.Visible, "En la pestaña MANDO.");
         }
 
-        // ---------------------------------------------------------------- Textos compuestos (0.0.91)
+        // ---------------------------------------------------------------- Textos compuestos (0.0.92)
 
         /// <summary>Delega o reasume lo que haga falta para que las competencias delegadas sean las de la máscara.</summary>
         private void DelegateMask(int mask)
@@ -836,7 +836,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// Comprobación de la Jefatura de Estado Mayor al recomponer (0.0.91): dice lo mismo que un panel recién creado y que las
+    /// Comprobación de la Jefatura de Estado Mayor al recomponer (0.0.92): dice lo mismo que un panel recién creado y que las
     /// cadenas de antes, conserva la cadena de lo que dice lo mismo, reutiliza las filas, y la propuesta o la línea del diario que
     /// cambia de fila sigue siendo la misma cadena.
     /// </summary>

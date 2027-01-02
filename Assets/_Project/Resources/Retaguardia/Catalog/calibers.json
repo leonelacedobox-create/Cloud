@@ -61,7 +61,7 @@
       "remesa": 150,
       "damage": 5,
       "penetration": 0.7,
-      "area": 1.5,
+      "area": 3,
       "order": 40,
       "description": "Ametralladora pesada en afuste. Servida por tirador y proveedor."
     },
@@ -75,7 +75,7 @@
       "roundsPerBox": 3,
       "damage": 40,
       "penetration": 1,
-      "area": 4,
+      "area": 5,
       "order": 50,
       "description": "Lanzador sin retroceso. Contra masas acorazadas y concentraciones."
     },

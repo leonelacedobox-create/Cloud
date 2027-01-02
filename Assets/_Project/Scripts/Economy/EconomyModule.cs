@@ -2,6 +2,7 @@ using Retaguardia.Core;
 using Retaguardia.Core.Diagnostics;
 using Retaguardia.Data;
 using Retaguardia.Data.Items;
+using Retaguardia.Economy.Costing;
 using Retaguardia.Economy.Personnel;
 using Retaguardia.Economy.Storage;
 
@@ -29,6 +30,8 @@ namespace Retaguardia.Economy
             }
 
             EconomyState economy = game.Context.Services.Register(new EconomyState(_catalog.Items));
+            // Coste de fabricación por artículo (0.0.91): del catálogo, sin estado de partida.
+            game.Context.Services.Register(new ProductionCost(_catalog));
             game.Context.Services.Register(new StorageState(economy, _catalog.Facilities, game.Context.Modifiers));
             game.RegisterSystem(new EconomySystem());
             game.RegisterSystem(new StorageMonitorSystem());

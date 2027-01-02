@@ -267,7 +267,7 @@ namespace Retaguardia.Tests
         [Test]
         public void ThePlannerRecomputesOnlyWhenWhatItReadsChangesAndWritesAsBefore()
         {
-            // 0.0.91: el plan no se recalcula en cada ciclo, solo cuando cambia lo que lee; los textos se componen.
+            // 0.0.92: el plan no se recalcula en cada ciclo, solo cuando cambia lo que lee; los textos se componen.
             var model = new PlannerModel();
             Dictionary<string, string> before = null;
             ProductionPlan plan0 = null;
@@ -284,7 +284,7 @@ namespace Retaguardia.Tests
                 AsBefore(model, where);
                 PanelTexts.Kept(before, now, where, ref kept, ref changed);
                 before = now;
-                // 0.0.91: el plan se reescribe en el mismo objeto; lo que cuenta los recálculos es su revisión.
+                // 0.0.92: el plan se reescribe en el mismo objeto; lo que cuenta los recálculos es su revisión.
                 Assert.AreSame(plan0 ?? (plan0 = model.Plan), model.Plan, where + ": siempre el mismo plan");
                 if (last != model.PlanRevision) plans++;
                 last = model.PlanRevision;
@@ -356,7 +356,7 @@ namespace Retaguardia.Tests
         [Test]
         public void ThePlanInItsBuffersSaysWhatAFreshPlanSaysAndRecomputesWithoutAllocating()
         {
-            // 0.0.91: el planificador reescribe el plan en sus búferes. Dice lo mismo que uno nuevo con cada producto y cantidad,
+            // 0.0.92: el planificador reescribe el plan en sus búferes. Dice lo mismo que uno nuevo con cada producto y cantidad,
             // con la base vacía, llena, con rendimientos y velocidades, con autorizaciones y con una cadena en espera de turno;
             // recalcularlo no asigna.
             var buffers = new PlanBuffers();
@@ -402,7 +402,7 @@ namespace Retaguardia.Tests
                 }
             }
 
-            // El contexto como lo creaba PlanManual antes de 0.0.91, con sus cierres: lo que dice el plan no depende de cómo se lea.
+            // El contexto como lo creaba PlanManual antes de 0.0.92, con sus cierres: lo que dice el plan no depende de cómo se lea.
             ManualProductionState manual = context.Services.Get<ManualProductionState>();
             ProductionPlan Reference(ItemId target, double amount)
             {
@@ -526,7 +526,7 @@ namespace Retaguardia.Tests
             Assert.Greater(deep, 0);
         }
 
-        /// <summary>Los textos del planificador tal como se escribían antes de 0.0.91.</summary>
+        /// <summary>Los textos del planificador tal como se escribían antes de 0.0.92.</summary>
         private void AsBefore(PlannerModel model, string where)
         {
             ItemCatalog catalog = _eco.Catalog;

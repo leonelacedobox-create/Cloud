@@ -9,7 +9,7 @@ using Retaguardia.Data.Definitions;
 
 namespace Retaguardia.Presentation
 {
-    /// <summary>Lo que sigue en una alerta abierta, como lo dice su fila (0.0.91).</summary>
+    /// <summary>Lo que sigue en una alerta abierta, como lo dice su fila (0.0.92).</summary>
     internal enum AlertNext
     {
         None = 0,
@@ -19,7 +19,7 @@ namespace Retaguardia.Presentation
     }
 
     /// <summary>
-    /// Fila de la cola de alertas: una alerta abierta. Desde la 0.0.91, la edad, lo que sigue y la línea entera se
+    /// Fila de la cola de alertas: una alerta abierta. Desde la 0.0.92, la edad, lo que sigue y la línea entera se
     /// componen al leerlos, con lo que decía la alerta en el último refresco del tablero: la cola solo se pinta
     /// desplegada, y a cadencia alta cada minuto nuevo rehacía las tres cadenas de cada fila aunque nadie las leyera.
     /// </summary>
@@ -164,7 +164,7 @@ namespace Retaguardia.Presentation
         private static readonly Comparison<FrontAlert> ByUrgency = (a, b) =>
         {
             if (a.Acknowledged != b.Acknowledged) return a.Acknowledged ? 1 : -1;
-            if (a.Precedence != b.Precedence) return b.Precedence > a.Precedence ? 1 : -1; // 0.0.91: Enum.CompareTo encajonaba las dos
+            if (a.Precedence != b.Precedence) return b.Precedence > a.Precedence ? 1 : -1; // 0.0.92: Enum.CompareTo encajonaba las dos
             return a.Number.CompareTo(b.Number);
         };
 
@@ -381,7 +381,7 @@ namespace Retaguardia.Presentation
 
         /// <summary>
         /// La edad de la alerta ("HACE 12 MIN", "ACUSADA A LOS 3 MIN") y lo que sigue ("ELEVA A Z EN 18 MIN", "REPITE EN 6
-        /// MIN", "REMITE EN 9 MIN" o nada) en este minuto, para que la fila los escriba cuando se lean (0.0.91).
+        /// MIN", "REMITE EN 9 MIN" o nada) en este minuto, para que la fila los escriba cuando se lean (0.0.92).
         /// </summary>
         private static void Describe(AlertRow r, FrontAlert a, long now)
         {

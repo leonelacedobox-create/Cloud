@@ -526,7 +526,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(RecoveryMode.Consolidating, p.Mode);
         }
 
-        // ---------------------------------------------------------------- Textos compuestos (0.0.91)
+        // ---------------------------------------------------------------- Textos compuestos (0.0.92)
 
         private void Bind(GameManager game)
         {
@@ -861,7 +861,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// El panel de recaptura frente a uno recién creado con las mismas elecciones y a la concatenación de siempre (0.0.91): cada
+    /// El panel de recaptura frente a uno recién creado con las mismas elecciones y a la concatenación de siempre (0.0.92): cada
     /// texto dice lo mismo, lo que no cambia es la misma cadena y la fuerza propuesta es la de siempre.
     /// </summary>
     internal sealed class RecoveryPanelCheck

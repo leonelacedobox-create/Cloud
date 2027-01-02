@@ -1311,7 +1311,7 @@ namespace Retaguardia.Combat.Garrison
             return received;
         }
 
-        /// <summary>El mismo texto que <see cref="Minutes"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
+        /// <summary>El mismo texto que <see cref="Minutes"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
         public static TextComposer AddMinutes(TextComposer into, double minutes)
         {
             double m = Math.Max(0, Math.Ceiling(minutes));

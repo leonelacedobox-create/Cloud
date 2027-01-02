@@ -214,7 +214,7 @@ namespace Retaguardia.Combat.Integrity
             }
         }
 
-        /// <summary>El mismo texto que <see cref="FactorText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
+        /// <summary>El mismo texto que <see cref="FactorText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
         public static TextComposer AddFactorText(TextComposer into, IntegrityFactorDefinition d, SectorIntegrity s)
         {
             into.Add(d.Name);
@@ -224,7 +224,7 @@ namespace Retaguardia.Combat.Integrity
 
         /// <summary>
         /// Lo medido de <see cref="FactorText"/> sin el nombre del factor ni lo que lo separa: "16 %", "28 DE 31 HOMBRES", "A CARGO DEL ALTO MANDO"
-        /// (0.0.91).
+        /// (0.0.92).
         /// </summary>
         public static TextComposer AddMeasured(TextComposer into, IntegrityFactorDefinition d, SectorIntegrity s)
         {

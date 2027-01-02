@@ -343,7 +343,7 @@ namespace Retaguardia.Logistics.Convoys
             return false;
         }
 
-        /// <summary>El mismo texto que <see cref="IncidentsText"/>, compuesto sin crear cadenas (0.0.91).</summary>
+        /// <summary>El mismo texto que <see cref="IncidentsText"/>, compuesto sin crear cadenas (0.0.92).</summary>
         public static TextComposer AddIncidentsText(TextComposer into, Convoy c)
         {
             if (c == null) return into;

@@ -325,7 +325,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual("HORDA RECHAZADA", r.Reason);
             Assert.AreEqual(rec.Shelled, r.Killed);
             Assert.Greater(r.Fired, 0);
-            Assert.AreEqual(0, r.Fired % 4, "Salvas de 4 granadas por grupo con una pieza.");
+            Assert.GreaterOrEqual(r.Fired, 4, "Al menos una salva de 4 granadas con una pieza (0.0.91: granada a granada, la última salva puede quedar corta en la reserva).");
             Assert.IsNotNull(Latest(": BARRERA SOBRE LA OLEADA 1: "));
             Assert.AreEqual(_fires.TotalShelled, _game.Context.Counters.Get(CombatCounters.FireShelled));
         }

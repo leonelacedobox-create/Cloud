@@ -641,7 +641,7 @@ namespace Retaguardia.Tests
             StringAssert.EndsWith("DE 37 EN BASE CENTRAL)", model.Runs.Single(x => x.Id == "hcc.log.fuel").DeliverLabel);
         }
 
-        // ---------------------------------------------------------------- Textos compuestos (0.0.91)
+        // ---------------------------------------------------------------- Textos compuestos (0.0.92)
 
         [Test]
         public void TheComposedContractTextsSayWhatTheStringsSaid()
@@ -932,7 +932,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// Comprobación del panel de contratos al recomponer (0.0.91): dice lo mismo que un panel recién creado y que las cadenas de
+    /// Comprobación del panel de contratos al recomponer (0.0.92): dice lo mismo que un panel recién creado y que las cadenas de
     /// antes, conserva la cadena de lo que dice lo mismo, reutiliza las filas, y la línea del libro o del diario que baja de fila
     /// sigue siendo la misma cadena. De paso, las órdenes con el motivo compuesto responden como las de la cadena.
     /// </summary>

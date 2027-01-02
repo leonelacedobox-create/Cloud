@@ -49,7 +49,7 @@ namespace Retaguardia.Progression.Prestige
             }
         }
 
-        /// <summary>El mismo texto que <see cref="Describe(StatModifier)"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
+        /// <summary>El mismo texto que <see cref="Describe(StatModifier)"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
         public static TextComposer AddDescribe(TextComposer into, StatModifier m)
         {
             switch (m.Stat)

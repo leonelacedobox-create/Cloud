@@ -48,7 +48,10 @@ namespace Retaguardia.Data.Definitions
         /// <summary>Capacidad de perforar blindaje biológico (0–1): eficacia contra acorazadas.</summary>
         public double Penetration { get; internal set; }
 
-        /// <summary>Radio de efecto: objetivos afectados por disparo (1 = puntual).</summary>
+        /// <summary>
+        /// Radio de efecto: infectados que bate cada ráfaga, cohete o granada contra una masa (0.0.91; 1 = puntual).
+        /// Contra grupos dispersos cada infectado pide su ráfaga.
+        /// </summary>
         public double AreaFactor { get; internal set; }
 
         public int Order { get; internal set; }

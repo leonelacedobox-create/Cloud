@@ -107,7 +107,7 @@ namespace Retaguardia.Presentation
         private readonly List<string> _drop = new List<string>();
         private readonly Dictionary<int, string> _serialKeys = new Dictionary<int, string>();
 
-        // 0.0.91: titulares, estados, rótulo y cabecera se componen aquí y conservan su cadena si dicen lo mismo; los
+        // 0.0.92: titulares, estados, rótulo y cabecera se componen aquí y conservan su cadena si dicen lo mismo; los
         // estáticos (Format, When) usan el suyo y solo asignan la cadena que devuelven.
         private readonly StringBuilder _sb = new StringBuilder(256);
         [ThreadStatic] private static StringBuilder s_sb;
@@ -285,7 +285,7 @@ namespace Retaguardia.Presentation
         /// <summary>Hora de campaña de un minuto ("D+1 06:05").</summary>
         public static string When(long minute) => AppendWhen(Shared.Clear(), minute).ToString();
 
-        /// <summary>La hora de <see cref="When"/>, escrita al final de <paramref name="sb"/> sin crear cadenas (0.0.91).</summary>
+        /// <summary>La hora de <see cref="When"/>, escrita al final de <paramref name="sb"/> sin crear cadenas (0.0.92).</summary>
         public static StringBuilder AppendWhen(StringBuilder sb, long minute)
         {
             long day = Math.Max(0, minute) / 1440;
@@ -297,7 +297,7 @@ namespace Retaguardia.Presentation
 
         private static StringBuilder Shared => s_sb ?? (s_sb = new StringBuilder(256));
 
-        /// <summary>El titular de la fila con sus marcas; conserva su cadena si dice lo mismo (0.0.91: un aviso reabierto).</summary>
+        /// <summary>El titular de la fila con sus marcas; conserva su cadena si dice lo mismo (0.0.92: un aviso reabierto).</summary>
         private void SetTitle(NoticeRow r, string template, string name = null, string detail = null, string n = null, string amount = null,
             string unit = null, string when = null, string left = null)
         {
@@ -1007,7 +1007,7 @@ namespace Retaguardia.Presentation
                     return;
                 }
 
-                // 0.0.91: la marca se compara en el propio titular, sin recortarla en una cadena nueva.
+                // 0.0.92: la marca se compara en el propio titular, sin recortarla en una cadena nueva.
                 int start = i + 1, length = close - start;
                 if (Token(template, start, length, "name")) sb.Append(name);
                 else if (Token(template, start, length, "detail")) sb.Append(detail);

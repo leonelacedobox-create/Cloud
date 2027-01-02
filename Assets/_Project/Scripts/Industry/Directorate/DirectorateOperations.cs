@@ -108,7 +108,7 @@ namespace Retaguardia.Industry.Directorate
             // La prioridad de llenado es del artículo en su depósito, la pida quien la pida.
             int item = d.RootItem.IsValid ? d.RootItem.Index : -1;
             ProductionLine subject = d.Remedy == RemedyKind.FillPriority ? null : d.RemedyLine ?? d.Line;
-            // Mientras la orden se enfría se pide en cada evaluación: se compone solo si cambia (0.0.91).
+            // Mientras la orden se enfría se pide en cada evaluación: se compone solo si cambia (0.0.92).
             if (d.OrderKey != null && d.OrderKeyRemedy == d.Remedy && ReferenceEquals(d.OrderKeyLine, subject) && d.OrderKeyItem == item) return d.OrderKey;
             d.OrderKey = subject == null
                 ? "fill|" + item.ToString(CultureInfo.InvariantCulture)
@@ -154,7 +154,7 @@ namespace Retaguardia.Industry.Directorate
             public ItemBundle Cost;
             public string Text;
 
-            // De qué se compone el texto (0.0.91): sin material y con el acopio en enfriamiento la obra
+            // De qué se compone el texto (0.0.92): sin material y con el acopio en enfriamiento la obra
             // se evalúa sin usarlo, y solo se compone (Describe) cuando se cursa, se acopia o se aplaza.
             public LineDiagnosis Diagnosis;
             public LineDefinition Line;

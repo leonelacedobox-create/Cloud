@@ -170,7 +170,7 @@ namespace Retaguardia.Combat.Fatigue
             Report(LogChannel.Combat, (Precedence)Math.Max(0, Math.Min(3, d.Precedence)), _text.ToString());
         }
 
-        /// <summary>El mismo texto que <see cref="Effects"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
+        /// <summary>El mismo texto que <see cref="Effects"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
         public static TextComposer AddEffects(TextComposer into, FatigueLevelDefinition d)
         {
             if (d == null || (d.Fire >= 1 - 1e-9 && d.Ammo <= 1 + 1e-9 && d.Risk <= 1 + 1e-9)) return into.Add("SIN EFECTO EN EL COMBATE");

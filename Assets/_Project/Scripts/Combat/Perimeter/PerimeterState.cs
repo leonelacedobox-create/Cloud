@@ -128,6 +128,15 @@ namespace Retaguardia.Combat.Perimeter
         /// <summary>Fuego efectivo contra acorazados (0.0.44).</summary>
         public double ArmorFire { get; internal set; }
 
+        /// <summary>
+        /// Fuego efectivo de las escuadras del acceso sin el apoyo indirecto del sector (0.0.91): el que recibe un
+        /// grupo disperso que llega sin detectar a corta distancia, al que los morteros no tiran.
+        /// </summary>
+        public double DirectFire { get; internal set; }
+
+        /// <summary>Fuego directo del acceso contra acorazados, sin el apoyo indirecto (0.0.91).</summary>
+        public double DirectArmorFire { get; internal set; }
+
         /// <summary>Grupos de la oleada en curso que ya han llegado a este acceso: saturan su fuego (0.0.44, no se guarda).</summary>
         internal int WaveHits { get; set; }
 
@@ -703,6 +712,7 @@ namespace Retaguardia.Combat.Perimeter
                     FrontApproach a = s.Approaches[k];
                     double fireGap = 1, obstacleGap = 1, watchGap = 1, lighting = 0;
                     double squadGap = indirectGap, massGap = indirectMassGap, armorGap = indirectArmorGap;
+                    double directGap = 1, directArmorGap = 1;
                     int men = 0;
                     for (int m = 0; m < a.SquadList.Count; m++)
                     {
@@ -710,6 +720,8 @@ namespace Retaguardia.Combat.Perimeter
                         squadGap *= 1 - q.Effective;
                         massGap *= 1 - q.MassEffective;
                         armorGap *= 1 - q.ArmorEffective;
+                        directGap *= 1 - q.Effective;
+                        directArmorGap *= 1 - q.ArmorEffective;
                         men += q.InPosition;
                     }
 
@@ -741,6 +753,8 @@ namespace Retaguardia.Combat.Perimeter
                     a.Fire = a.SquadFire * (1 - PositionShare + PositionShare * a.Defense);
                     a.MassFire = a.SquadMassFire * (1 - PositionShare + PositionShare * a.Defense);
                     a.ArmorFire = a.SquadArmorFire * (1 - PositionShare + PositionShare * a.Defense);
+                    a.DirectFire = (1 - directGap) * (1 - PositionShare + PositionShare * a.Defense);
+                    a.DirectArmorFire = (1 - directArmorGap) * (1 - PositionShare + PositionShare * a.Defense);
                     double watch = (0.7 - a.Definition.Cover * 0.4 + (1 - watchGap) * 0.35 + WatchBonus(s.Posture)) * watchFactor * sectorWatch;
                     a.Watch = Math.Max(0.05, Math.Min(0.95, watch));
                     a.NightWatch = Math.Max(0.03, Math.Min(0.95, a.Watch * (0.45 + 0.55 * lighting)));
@@ -1084,7 +1098,7 @@ namespace Retaguardia.Combat.Perimeter
 
         public static string Percent(double fraction) => Math.Round(Math.Max(0, Math.Min(1, fraction)) * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
 
-        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
+        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
         public static TextComposer AddPercent(TextComposer into, double fraction) => into.Add(Math.Round(Math.Max(0, Math.Min(1, fraction)) * 100), "0").Add(" %");
     }
 }

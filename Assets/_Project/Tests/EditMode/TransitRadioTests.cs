@@ -110,7 +110,7 @@ namespace Retaguardia.Tests
         [Test]
         public void ComposedClockAndKilometresSayWhatTheirStringsSay()
         {
-            // 0.0.91: el plano compone la hora de la última señal y el alcance de cada estación. Dicen lo mismo
+            // 0.0.92: el plano compone la hora de la última señal y el alcance de cada estación. Dicen lo mismo
             // que las cadenas de siempre, también detrás de lo que ya haya en el compositor.
             var into = new Core.Text.TextComposer();
             for (long minute = -90; minute <= 4 * 1440; minute++)
@@ -678,10 +678,10 @@ namespace Retaguardia.Tests
             }
         }
 
-        // ---------------------------------------------------------------- Textos compuestos (0.0.91)
+        // ---------------------------------------------------------------- Textos compuestos (0.0.92)
 
         /// <summary>
-        /// El panel de la red de tránsito (0.0.91) dice en cada paso lo mismo que un panel recién creado y que las
+        /// El panel de la red de tránsito (0.0.92) dice en cada paso lo mismo que un panel recién creado y que las
         /// concatenaciones de siempre, y lo que no cambia sigue siendo la misma cadena: oculto; sin unidades; repetidores sin
         /// instalar, sin material y con él, en instalación, en cola, en servicio, caídos, en reparación y con caídas; más y
         /// menos alcance; la cadencia; dos convoyes, en contacto, con señal débil, sin contacto con uno y con varios partes retenidos, con
@@ -850,7 +850,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// Las versiones compuestas de la red de tránsito (0.0.91) dicen lo mismo que las de cadena, también detrás de otro
+        /// Las versiones compuestas de la red de tránsito (0.0.92) dicen lo mismo que las de cadena, también detrás de otro
         /// texto: el porcentaje en sus límites y fuera de [0, 1], y cada línea de tráfico, cursada o en cola, entrante y
         /// saliente, de cada precedencia y diferida; y rechazan un búfer nulo.
         /// </summary>
@@ -911,7 +911,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// 0.0.91: con la puerta abierta y lo que dice sin cambiar (una actividad enemiga ínfima en cada refresco), el panel de
+        /// 0.0.92: con la puerta abierta y lo que dice sin cambiar (una actividad enemiga ínfima en cada refresco), el panel de
         /// la red de tránsito recompone sin asignar memoria, sin recalcular la cobertura ni los huecos, y cada texto sigue
         /// siendo la misma cadena: sin unidades, con repetidores en instalación, y con convoyes, tráfico, un repetidor en
         /// servicio, más alcance y material que falta.
@@ -966,7 +966,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// 0.0.91: refresca un panel de la red de tránsito y lo compara con uno recién creado y con lo que escribía antes de
+    /// 0.0.92: refresca un panel de la red de tránsito y lo compara con uno recién creado y con lo que escribía antes de
     /// componer en el búfer; lo que dice lo mismo que en el refresco anterior tiene que ser la misma cadena.
     /// </summary>
     internal sealed class RadioPanelCheck
@@ -1023,7 +1023,7 @@ namespace Retaguardia.Tests
 
         private static string Minutes(double minutes) => Math.Round(Math.Max(0, minutes)).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " MIN";
 
-        /// <summary>Los textos de la red de tránsito como los concatenaba la 0.0.91 antes de componerlos en el búfer.</summary>
+        /// <summary>Los textos de la red de tránsito como los concatenaba la 0.0.92 antes de componerlos en el búfer.</summary>
         private void AsBefore(GameManager game, string where)
         {
             SimulationContext context = game.Context;

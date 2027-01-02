@@ -280,7 +280,7 @@ namespace Retaguardia.Logistics.Convoys
 
         /// <summary>
         /// Las mismas escoltas que <see cref="ReadyEscorts(FleetState, double, double, RouteNodeDefinition)"/>, en el mismo orden, en
-        /// <paramref name="into"/> (0.0.91): el panel las lee en cada recomposición sin crear la lista ni el comparador. El orden es
+        /// <paramref name="into"/> (0.0.92): el panel las lee en cada recomposición sin crear la lista ni el comparador. El orden es
         /// total (el número desempata), así que cualquier ordenación da el mismo.
         /// </summary>
         public static List<FleetUnit> ReadyEscorts(FleetState fleet, double minRangeKm, double factor, RouteNodeDefinition home, List<FleetUnit> into)
@@ -315,7 +315,7 @@ namespace Retaguardia.Logistics.Convoys
 
         /// <summary>
         /// Probabilidad de algún contacto por el itinerario que daría <see cref="RoutePlanner.Plan(RouteNetworkState, RouteNodeDefinition, RouteNodeDefinition, double)"/>
-        /// (0 sin ruta), con los tramos en el mismo orden y sin componerlo (0.0.91).
+        /// (0 sin ruta), con los tramos en el mismo orden y sin componerlo (0.0.92).
         /// </summary>
         public static double PlannedRisk(RouteNetworkState network, RouteNodeDefinition from, RouteNodeDefinition to, double speedKmh)
         {

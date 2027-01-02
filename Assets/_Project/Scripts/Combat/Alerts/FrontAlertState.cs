@@ -79,7 +79,7 @@ namespace Retaguardia.Combat.Alerts
         public string Sector => Front.Sector.Id;
 
         /// <summary>
-        /// "PN · SECTOR EN ROJO". Desde la 0.0.91 se compone una vez por regla (el sector y la regla no cambian por dentro):
+        /// "PN · SECTOR EN ROJO". Desde la 0.0.92 se compone una vez por regla (el sector y la regla no cambian por dentro):
         /// el tablero de alertas la lee en cada refresco, y cada lectura concatenaba una cadena nueva.
         /// </summary>
         public string Title => _title ?? (_title = Front.Callsign + " · " + (_rule != null ? _rule.Name : "ALERTA"));

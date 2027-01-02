@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using Retaguardia.Combat.Ammunition;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Perimeter;
@@ -7,6 +8,7 @@ using Retaguardia.Core;
 using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy;
+using Retaguardia.Economy.Costing;
 
 namespace Retaguardia.Presentation
 {
@@ -35,6 +37,39 @@ namespace Retaguardia.Presentation
         public bool Warning { get; internal set; }
     }
 
+    /// <summary>Escuadra pesada en la tabla RENDIMIENTO POR CALIBRE del panel de munición (0.0.91).</summary>
+    public sealed class ArmamentLine
+    {
+        internal ArmamentRow Source;
+        internal FrontSector SpendSector;
+        internal long SpendFired = -1;
+        internal int SpendSquads = -1;
+
+        /// <summary>"PIEZA DE AMETRALLADORA PESADA (AMP) · 12.7X99MM".</summary>
+        public string Title { get; internal set; } = string.Empty;
+
+        /// <summary>"FABRICACIÓN 1.32 MIN DE MÁQUINA POR DISPARO · CAJA DE 100 EN 132 MIN · FORMACIÓN 2.140 MIN".</summary>
+        public string CostText { get; internal set; } = string.Empty;
+
+        /// <summary>"MATERIAS POR CAJA: 3,2 CHATARRA, 1,1 LATÓN, 0,8 PÓLVORA".</summary>
+        public string RawText { get; internal set; } = string.Empty;
+
+        /// <summary>"FUEGO AÑADIDO Y MIN DE MÁQUINA POR CONTACTO: GRUPOS +26 % 91 · MASAS +51 % 88 · …".</summary>
+        public string ClassText { get; internal set; } = string.Empty;
+
+        /// <summary>"EMPLEO: MEJOR RENDIMIENTO CONTRA MASAS Y OLEADAS · MÁS FUEGO POR PUESTO CONTRA GRUPOS Y CORREDORES".</summary>
+        public string RoleText { get; internal set; } = string.Empty;
+
+        /// <summary>"EN EL SECTOR: 1 ESCUADRA · DESDE EL ENLACE 1.240 DISPAROS, 1.637 MIN DE MÁQUINA".</summary>
+        public string SpendText { get; internal set; } = string.Empty;
+
+        /// <summary>Tiene empleo preferente y ninguna otra la supera en todo.</summary>
+        public bool Useful { get; internal set; }
+
+        /// <summary>Hay escuadras de este tipo en el sector seleccionado.</summary>
+        public bool InSector { get; internal set; }
+    }
+
     /// <summary>
     /// Panel "MUNICIÓN DEL SECTOR" de la pestaña FRENTE (0.0.45): munición a mano de las escuadras por
     /// calibre, gasto de 24 h frente al previsto, existencias del depósito del puesto y días de fuego,
@@ -45,6 +80,8 @@ namespace Retaguardia.Presentation
         private readonly List<AmmoCaliberRow> _rows = new List<AmmoCaliberRow>();
         private readonly List<AmmoCaliber> _used = new List<AmmoCaliber>();
         private readonly TextComposer _text = new TextComposer(192);
+        private readonly List<ArmamentLine> _armament = new List<ArmamentLine>();
+        private ArmamentAppraisal _appraisal;
 
         public bool Visible { get; private set; }
 
@@ -62,10 +99,19 @@ namespace Retaguardia.Presentation
 
         public IReadOnlyList<AmmoCaliberRow> Rows => _rows;
 
-        internal string Shape() => Visible ? "A" + _rows.Count : "-";
+        /// <summary>"RENDIMIENTO POR CALIBRE: FUEGO AÑADIDO A UN ACCESO CON UNA ESCUADRA DE FUSILEROS …" (0.0.91).</summary>
+        public string ArmamentText { get; private set; } = string.Empty;
 
-        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
-        internal TextComposer AddShape(TextComposer into) => Visible ? into.Add('A').Add(_rows.Count) : into.Add('-');
+        /// <summary>"CONTACTOS DE REFERENCIA: GRUPO DE 8 CAMINANTES · 5 CORREDORES · MASA DE 17 · OLEADA DE 29 · 3 ACORAZADOS".</summary>
+        public string ProfileText { get; private set; } = string.Empty;
+
+        /// <summary>Escuadras pesadas del catálogo con su tasación, en orden de catálogo (0.0.91).</summary>
+        public IReadOnlyList<ArmamentLine> Armament => _armament;
+
+        internal string Shape() => Visible ? "A" + _rows.Count + "." + _armament.Count : "-";
+
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
+        internal TextComposer AddShape(TextComposer into) => Visible ? into.Add('A').Add(_rows.Count).Add('.').Add(_armament.Count) : into.Add('-');
 
         internal void Refresh(GameManager game, FrontSector s)
         {
@@ -95,7 +141,7 @@ namespace Retaguardia.Presentation
             }
 
             _used.Sort((a, b) => a.Index.CompareTo(b.Index));
-            // 0.0.91: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            // 0.0.92: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
             TextComposer t = _text;
             if (posted == 0) StatusText = "SIN ESCUADRAS EN POSICIÓN";
             else
@@ -125,6 +171,7 @@ namespace Retaguardia.Presentation
                 fired += state.Calibers[i].FiredIn(s);
             }
 
+            BindArmament(game, state, s);
             AmmunitionState.AddNum(t.Begin().Add("DESDE EL ENLACE: "), state.TotalResupplies).Add(" REPOSICIONES · ");
             AmmunitionState.AddNum(t, drawn).Add(" CAJAS DE LOS DEPÓSITOS · ");
             AmmunitionState.AddNum(t, highCommand).Add(" DEL ALTO MANDO · ").Add(state.TotalScarce).Add(" VECES MUNICIÓN ESCASA · ").Add(state.TotalDry).Add(" ESCUADRAS SIN MUNICIÓN (")
@@ -135,6 +182,87 @@ namespace Retaguardia.Presentation
         private static readonly string SourceDepot = "REPOSICIÓN CADA " + AmmunitionState.ResupplyMinutes + " MIN POR CAJAS ENTERAS DEL DEPÓSITO DEL PUESTO DEL SECTOR";
         private static readonly string SourceHighCommand = "REPOSICIÓN CADA " + AmmunitionState.ResupplyMinutes
             + " MIN POR CAJAS ENTERAS QUE ENTREGA EL ALTO MANDO (SIN SOSTENIMIENTO DE LOS PUESTOS)";
+
+        /// <summary>
+        /// Tabla de rendimiento (0.0.91): los textos de la tasación se componen una vez por partida; el gasto de
+        /// campaña del sector, solo cuando cambia el sector, el número de escuadras o los disparos.
+        /// </summary>
+        private void BindArmament(GameManager game, AmmunitionState state, FrontSector s)
+        {
+            ArmamentAppraisal appraisal;
+            if (!game.Context.Services.TryGet(out appraisal)) appraisal = null;
+            if (!ReferenceEquals(appraisal, _appraisal))
+            {
+                _appraisal = appraisal;
+                _armament.Clear();
+                if (appraisal != null) Compose(appraisal, game);
+            }
+
+            for (int i = 0; i < _armament.Count; i++)
+            {
+                ArmamentLine line = _armament[i];
+                SquadDefinition d = line.Source.Squad;
+                int squads = 0;
+                for (int k = 0; k < s.Squads.Count; k++)
+                {
+                    if (s.Squads[k].Definition == d) squads++;
+                }
+
+                AmmoCaliber c = state.Of(d.Caliber);
+                long fired = c != null ? c.FiredIn(s) : 0;
+                if (ReferenceEquals(line.SpendSector, s) && line.SpendFired == fired && line.SpendSquads == squads) continue;
+                line.SpendSector = s;
+                line.SpendFired = fired;
+                line.SpendSquads = squads;
+                line.InSector = squads > 0;
+                line.SpendText = "EN EL SECTOR: " + (squads == 0 ? "NINGUNA" : squads + (squads == 1 ? " ESCUADRA" : " ESCUADRAS")) + " · DESDE EL ENLACE "
+                    + AmmunitionState.Num(fired) + " DISPAROS DE " + d.Caliber.ShortName + ", " + AmmunitionState.Num(fired * line.Source.MinutesPerRound) + " MIN DE MÁQUINA";
+            }
+        }
+
+        private void Compose(ArmamentAppraisal appraisal, GameManager game)
+        {
+            var sb = new StringBuilder("CONTACTOS DE REFERENCIA: ");
+            for (int c = 0; c < appraisal.Classes.Count; c++)
+            {
+                EngagementProfile p = appraisal.Classes[c];
+                if (c > 0) sb.Append(" · ");
+                string name = ArmamentAppraisal.NameOf(p.Class);
+                string noun = p.Infected != null ? p.Infected.Noun : "INFECTADOS";
+                sb.Append(name).Append(": ").Append(p.Size);
+                if (noun != name) sb.Append(' ').Append(noun);
+            }
+
+            ProfileText = sb.ToString();
+            ArmamentText = "RENDIMIENTO POR CALIBRE: FUEGO QUE AÑADE CADA ESCUADRA A UN ACCESO CON UNA " + (appraisal.Reference != null ? appraisal.Reference.Name : "ESCUADRA DE FUSILEROS")
+                + " Y MINUTOS DE MÁQUINA QUE CUESTA FABRICAR LA MUNICIÓN DE CADA CONTACTO";
+            EconomyState economy;
+            game.Context.Services.TryGet(out economy);
+            for (int i = 0; i < appraisal.Rows.Count; i++)
+            {
+                ArmamentRow row = appraisal.Rows[i];
+                SquadDefinition d = row.Squad;
+                var line = new ArmamentLine { Source = row };
+                line.Title = d.Name + " (" + d.Short + ") · " + d.Caliber.Name;
+                line.CostText = "FABRICACIÓN " + ArmamentAppraisal.Number(row.MinutesPerRound) + " MIN DE MÁQUINA POR DISPARO · CAJA DE " + AmmunitionState.Num(d.Caliber.RoundsPerBox)
+                    + " EN " + AmmunitionState.Num(row.MinutesPerBox) + " MIN · MATERIAL DE FORMACIÓN " + AmmunitionState.Num(row.FormMinutes) + " MIN";
+                line.RawText = "MATERIAS POR CAJA: " + (economy != null ? appraisal.Cost.RawOf(d.Caliber.BoxItem).Describe(economy.Catalog) : "—");
+                sb.Clear().Append("FUEGO AÑADIDO Y MIN DE MÁQUINA POR CONTACTO: ");
+                for (int c = 0; c < appraisal.Classes.Count; c++)
+                {
+                    ArmamentCell cell = row.Cells[c];
+                    if (c > 0) sb.Append(" · ");
+                    sb.Append(ArmamentAppraisal.NameOf(appraisal.Classes[c].Class)).Append(" +").Append(PerimeterState.Percent(cell.Gain)).Append(' ')
+                        .Append(AmmunitionState.Num(cell.Minutes));
+                    if (cell.LeadsEfficiency || cell.LeadsSlot) sb.Append(cell.LeadsEfficiency && cell.LeadsSlot ? " (R·P)" : cell.LeadsEfficiency ? " (R)" : " (P)");
+                }
+
+                line.ClassText = sb.ToString();
+                line.RoleText = row.RoleText + (row.DominatedBy != null ? " · SUPERADA EN TODO POR " + row.DominatedBy.Name : string.Empty);
+                line.Useful = row.Useful && row.DominatedBy == null;
+                _armament.Add(line);
+            }
+        }
 
         private void Use(AmmoCaliber c)
         {

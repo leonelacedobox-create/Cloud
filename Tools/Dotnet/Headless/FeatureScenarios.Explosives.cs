@@ -58,7 +58,8 @@ namespace Retaguardia.Headless
                 ops.Decide(game);
                 twinOps.Decide(twin);
                 controlOps.Decide(control);
-                if (minute > 110 * 60 && minute <= 111 * 60)
+                // Seis horas medidas (0.0.91): una ráfaga de partes del frente no decide el coste por ciclo.
+                if (minute > 105 * 60 && minute <= 111 * 60)
                 {
                     long before = GC.GetAllocatedBytesForCurrentThread();
                     var sw = System.Diagnostics.Stopwatch.StartNew();

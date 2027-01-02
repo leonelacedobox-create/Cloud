@@ -1115,11 +1115,11 @@
         },
         {
           "item": "res.explosive",
-          "amount": 0.9
+          "amount": 0.8
         },
         {
           "item": "res.powder",
-          "amount": 0.8
+          "amount": 0.5
         },
         {
           "item": "cmp.primer",
@@ -1146,7 +1146,7 @@
       "inputs": [
         {
           "item": "res.scrap",
-          "amount": 2.4
+          "amount": 2.8
         },
         {
           "item": "res.brass",

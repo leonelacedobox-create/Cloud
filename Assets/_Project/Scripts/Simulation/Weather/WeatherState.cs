@@ -272,17 +272,17 @@ namespace Retaguardia.Simulation.Weather
             return h.ToString(CultureInfo.InvariantCulture) + " H" + (m > 0 ? " " + m.ToString(CultureInfo.InvariantCulture) + " MIN" : string.Empty);
         }
 
-        /// <summary>El mismo texto que <see cref="Clock"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
+        /// <summary>El mismo texto que <see cref="Clock"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
         public static Core.Text.TextComposer AddClock(Core.Text.TextComposer into, long minute)
         {
             long m = ((minute % 1440) + 1440) % 1440;
             return into.Add(m / 60, "00").Add(':').Add(m % 60, "00");
         }
 
-        /// <summary>El mismo texto que <see cref="Stamp"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
+        /// <summary>El mismo texto que <see cref="Stamp"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
         public static Core.Text.TextComposer AddStamp(Core.Text.TextComposer into, long minute) => AddClock(into.Add("D+").Add(minute / 1440, "0").Add(' '), minute);
 
-        /// <summary>El mismo texto que <see cref="Span"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
+        /// <summary>El mismo texto que <see cref="Span"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
         public static Core.Text.TextComposer AddSpan(Core.Text.TextComposer into, long minutes)
         {
             minutes = Math.Max(0, minutes);

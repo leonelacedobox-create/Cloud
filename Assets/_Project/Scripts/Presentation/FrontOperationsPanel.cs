@@ -166,19 +166,19 @@ namespace Retaguardia.Presentation
         /// <summary>Propuesta grave pendiente o frente CRÍTICO o peor.</summary>
         public bool Alert { get; private set; }
 
-        /// <summary>Forma del panel para la vista; se guarda hasta el siguiente refresco (0.0.91).</summary>
+        /// <summary>Forma del panel para la vista; se guarda hasta el siguiente refresco (0.0.92).</summary>
         public string Shape()
         {
             if (_shapeText != null) return _shapeText;
 
-            // La misma cadena mientras la forma no cambia (0.0.91).
+            // La misma cadena mientras la forma no cambia (0.0.92).
             _text.Begin().Add(Visible ? bool.TrueString : bool.FalseString).Add(':').Add(_sectors.Count).Add(':').Add(_delegations.Count).Add(':').Add(_proposals.Count).Add(':')
                 .Add(_balance.Count).Add(':').Add(_history.Count).Add(':').Add(_journal.Count);
             return _shapeText = _shapeLast = _text.Text(_shapeLast);
         }
 
         /// <summary>
-        /// Puerta de la parte (0.0.91): la jefatura cambia con su revisión, pero la tensión de los sectores y sus factores,
+        /// Puerta de la parte (0.0.92): la jefatura cambia con su revisión, pero la tensión de los sectores y sus factores,
         /// la postura, el tiempo en cada valoración, el índice de hace 24 h y la edad de las propuestas cambian en el minuto
         /// sin ella. Entran por su valor; el minuto, solo mientras haya un veto o una propuesta abierta que lo muestre.
         /// </summary>
@@ -259,7 +259,7 @@ namespace Retaguardia.Presentation
             Assessment = state.Assessment;
             int previous = state.IndexAgo(24, now / 60);
 
-            // 0.0.91: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            // 0.0.92: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
             TextComposer t = _text;
             state.AddAssessmentName(t.Begin().Add("FRENTE "), state.Assessment).Add(" · ÍNDICE ").Add(state.Index, "0");
             if (previous >= 0) t.Add(" · HACE 24 H ").Add(previous, "0").Add(", ").Add(FrontOperationsState.Trend(state.Index, previous));
@@ -362,7 +362,7 @@ namespace Retaguardia.Presentation
                 _history[i - 1] = t.Text(_history[i - 1]);
             }
 
-            // Cada entrada del diario conserva su línea aunque entren otras por delante (0.0.91).
+            // Cada entrada del diario conserva su línea aunque entren otras por delante (0.0.92).
             TextLines journal = _journalLines;
             journal.Begin();
             for (int i = 0; i < state.Journal.Count; i++)

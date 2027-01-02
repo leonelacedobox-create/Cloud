@@ -996,7 +996,7 @@ Reglas:
 - **Estilo**: una hoja `Resources/Retaguardia/UI/CommandCenter.uss` (variables en `.cc-root`)
   importada por el tema `CommandCenterTheme.tss` junto al tema por defecto de Unity. La
   fábrica `Ui` quita las clases `unity-label`/`unity-button`/`unity-text-element` para que la
-  hoja propia no compita en especificidad. Tema Core (0.0.92): azul marino sobre cuadrícula,
+  hoja propia no compita en especificidad. Tema Core (0.0.93): azul marino sobre cuadrícula,
   tarjetas redondeadas, acento cian (`--c-accent`) para títulos, selección y progreso, lima
   (`--c-lime`) para la orden principal; ámbar, rojo y verde solo para avisos y estados. Fuentes
   en `Resources/Retaguardia/UI/Fonts` (OFL 1.1): IBM Plex Mono para el texto y Rajdhani para
@@ -1031,6 +1031,42 @@ Reglas:
   hace aparecer y desvanecerse en 0,6 s y cambia los tonos de ruta y la trama del tiempo en 0,8 s; la vista
   da un paso por cuadro solo mientras algo se mueve. Trama fija del tiempo sobre el plano (velo, lluvia,
   niebla, temporal, escarcha, rachas). Ajuste TRANSICIONES SUAVES (`set.display.motion`).
+- BALANCE DE ESCUADRAS PESADAS Y CALIBRES (0.0.91, `Economy.Costing.ProductionCost`;
+  `Combat.Ammunition.ArmamentAppraisal`, `AmmunitionState.Bursts`; `FrontApproach.DirectFire`;
+  `Presentation.AmmunitionPanel.Armament`; escenario `Calibers`): la munición se tasa por su receta hasta las materias
+  primas y cada escuadra pesada por el fuego que añade a un acceso de fusileros y lo que cuesta; el gasto por contacto
+  depende del área del calibre y el catálogo queda con un empleo para cada calibre, confirmado en ensayos de campo con
+  el motor real.
+  - Coste: la receta canónica de cada artículo (la primera automática que lo da como producto principal; si no, la
+    manual) se descompone hasta las materias primas con corte de ciclos; da minutos de máquina y materias por unidad,
+    por disparo y por caja. Servicio puro del módulo Economía, calculado una vez.
+  - Tasación: contactos de referencia con la tirada de tamaño del motor (3 a 12 por el nivel de amenaza medio y el
+    tamaño de la clase, ×1,5 de noche; pesos de día y de noche; vigilancia de referencia 0,6 y 0,35) y oleadas del
+    tamaño medio de horda. Por escuadra y clase: fuego añadido con `PerimeterSystem.FireAgainst`, disparos con
+    `AmmunitionState.Bursts`, minutos de máquina, rendimiento (fuego por infectado cada 100 min) y fuego por puesto (el
+    mortero, todos los accesos; las de acceso, el más expuesto). Empleo R (mejor rendimiento con al menos un 15 % de
+    fuego) y P (más fuego por puesto con al menos la mitad del mejor rendimiento); dominancia si otra es igual o mejor
+    en todo.
+  - Gasto: una ráfaga por infectado de un grupo disperso (×1,5 a corta, ×(1 + 2·blindaje) contra acorazados) y, contra
+    una masa, una por cada tantos infectados como el área del calibre (12.7: 3, cohete: 5, granada: 12). El contracarro
+    solo tira cohetes contra acorazados y masas; el mortero tira granada a granada y no sobre grupos dispersos en la
+    alambrada: esos contactos se resuelven con el fuego directo del acceso.
+  - Catálogo: 7.62 en ráfagas de 15 (R contra grupos y corredores); 12.7 de área 3 (R contra masas); contracarro con
+    fuego 0,12 y contra masas 0,4, nueve cohetes de área 5 (R y P contra acorazados); mortero con fuego 0,16, contra
+    masas 0,7 y contra acorazados 0,2 y granada más barata en explosivo y pólvora (P contra grupos y masas, R y P contra
+    oleadas).
+  - Presentación: panel RENDIMIENTO POR CALIBRE en la munición del FRENTE (coste, materias, fuego y minutos por clase
+    con R/P, empleo y gasto del sector, rehecho solo al cambiar sector, escuadras o disparos) y empleo en las formas
+    pesadas al formar escuadras.
+  - Escenario `Calibers`: 60 partidas de 6 días en la Estación de Ferrocarril (4 clases × sin pesada y 4 pesadas × 3
+    semillas), amenaza de una sola clase sin hordas y sin vigilancia; desgaste ahorrado en el acceso por contacto (el
+    mortero, en el sector). Cada líder de la tasación es el mejor ensayo de su clase; 10 verificaciones.
+  - Efectos laterales: el parte de CRÍTICO del Tiempo Restante de Combate da también la hora del perfil de 24 h cuando
+    la adelanta en una hora o más; `StatKeys.StorageCapacity` con claves precalculadas y `ModifierRegistry.SetSource`
+    sin copia si la fuente se repite (la contabilidad deja de asignar en cada revisión de modificadores). La 12.7 de
+    área 3 sostiene el frente tardío: sin repliegue la campaña 1 se estanca bajo su máximo en lugar de caer, y el árbol
+    fabrica menos que el archivo (87 % a la jornada 7 con la semilla por defecto); `LatePhase` mide la trampa del árbol
+    por la valoración.
 - PRUEBAS DE ESTRÉS DE SIMULACIÓN LARGA (0.0.90, `Core.Diagnostics.HeapWatch`, `HeapTrend`,
   `PerformanceMonitor.HeapProbe`, `FullCollectionProbe`, `Heap`; `Core.Text.TextCompose`; escenario `Stress`): diez
   horas de juego aceleradas x100 en una sola sesión, con repliegues, consola y guardados, miden la estabilidad de
@@ -1461,7 +1497,7 @@ duración de cada subsistema y, si la herramienta fija `SystemScheduler.Allocati
 (la simulación sin cabeza usa `GC.GetAllocatedBytesForCurrentThread`), la memoria asignada.
 Norma: un subsistema no asigna memoria en un ciclo sin cambios (claves de alerta
 precalculadas, recorridos por índice en lugar de `foreach` sobre interfaces, textos solo al
-cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.91, los
+cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.92, los
 textos de estado que se recalculan cada pocos minutos (motivos de espera de las órdenes, estado
 logístico) se componen con `Core.Text.TextComposer`. Este escribe en un búfer reutilizado los números
 igual que `ToString` y devuelve la cadena que ya se tenía si el texto no cambia. Las revisiones

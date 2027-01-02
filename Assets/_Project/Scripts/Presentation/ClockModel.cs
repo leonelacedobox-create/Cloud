@@ -25,12 +25,12 @@ namespace Retaguardia.Presentation
         /// <summary>Recomposiciones de los textos del reloj (0.0.79: solo al cambiar el minuto, la cadencia o el estado).</summary>
         public long Rebuilds { get; private set; }
 
-        // Lo último compuesto (0.0.91): la hora y la fase del día solo muestran el minuto de campaña.
+        // Lo último compuesto (0.0.92): la hora y la fase del día solo muestran el minuto de campaña.
         private long _shownMinute = long.MinValue;
         private SimSpeed _shownSpeed;
         private bool _shownFaulted, _statusSet;
 
-        // 0.0.91: la hora se compone en un búfer; en cada minuto solo asigna su cadena, que siempre es otra.
+        // 0.0.92: la hora se compone en un búfer; en cada minuto solo asigna su cadena, que siempre es otra.
         private readonly TextComposer _text = new TextComposer(16);
 
         public void Refresh(GameManager game)

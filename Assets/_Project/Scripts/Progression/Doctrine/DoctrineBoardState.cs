@@ -714,7 +714,7 @@ namespace Retaguardia.Progression.Doctrine
             return string.Empty;
         }
 
-        /// <summary>El mismo texto que <see cref="RecommendationTitle"/>, compuesto en <paramref name="into"/>; nada sin recomendación (0.0.91).</summary>
+        /// <summary>El mismo texto que <see cref="RecommendationTitle"/>, compuesto en <paramref name="into"/>; nada sin recomendación (0.0.92).</summary>
         public TextComposer AddRecommendationTitle(TextComposer into)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -739,7 +739,7 @@ namespace Retaguardia.Progression.Doctrine
             return text;
         }
 
-        /// <summary>El mismo texto que <see cref="RecommendationReason"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        /// <summary>El mismo texto que <see cref="RecommendationReason"/>, compuesto en <paramref name="into"/> (0.0.92).</summary>
         public TextComposer AddRecommendationReason(TextComposer into)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -791,21 +791,21 @@ namespace Retaguardia.Progression.Doctrine
             return sign + (v * 100).ToString("0.0", CultureInfo.InvariantCulture) + " %";
         }
 
-        /// <summary>El mismo texto que <see cref="Points"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        /// <summary>El mismo texto que <see cref="Points"/>, compuesto en <paramref name="into"/> (0.0.92).</summary>
         public static TextComposer AddPoints(TextComposer into, double v)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
             return into.Add(Math.Round(v), "0");
         }
 
-        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> (0.0.92).</summary>
         public static TextComposer AddPercent(TextComposer into, double share)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
             return into.Add(Math.Round(share * 100), "0").Add(" %");
         }
 
-        /// <summary>El mismo texto que <see cref="Gain"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        /// <summary>El mismo texto que <see cref="Gain"/>, compuesto en <paramref name="into"/> (0.0.92).</summary>
         public static TextComposer AddGain(TextComposer into, DoctrineBoardDefinition d, double g)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));

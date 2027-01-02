@@ -436,7 +436,7 @@ namespace Retaguardia.Tests
         [Test]
         public void ThePersonnelTabWritesAsBeforeAndKeepsWhatItSays()
         {
-            // 0.0.91: al recomponer, la pestaña reutiliza sus filas y compone sus textos. Dice lo mismo que una recién
+            // 0.0.92: al recomponer, la pestaña reutiliza sus filas y compone sus textos. Dice lo mismo que una recién
             // creada y que la concatenación de antes, y lo que no cambia sigue siendo la misma cadena.
             Create();
             var model = new PersonnelModel();
@@ -581,7 +581,7 @@ namespace Retaguardia.Tests
             _rear = game.Context.Services.Get<RearPersonnelState>();
         }
 
-        /// <summary>Los textos del panel MORAL OPERATIVA tal como se escribían antes de 0.0.91.</summary>
+        /// <summary>Los textos del panel MORAL OPERATIVA tal como se escribían antes de 0.0.92.</summary>
         private void MoraleAsBefore(MoraleModel p, string where)
         {
             MoraleState s = _game.Context.Services.Get<MoraleState>();
@@ -683,7 +683,7 @@ namespace Retaguardia.Tests
                 + " (" + RearPersonnelState.Amount(s.TotalRations) + " RACIONES) · HORAS-ESCUADRA EN MORAL BAJA " + s.LowHours, p.Totals, where);
         }
 
-        /// <summary>Los textos de la pestaña PERSONAL tal como se escribían antes de 0.0.91.</summary>
+        /// <summary>Los textos de la pestaña PERSONAL tal como se escribían antes de 0.0.92.</summary>
         private void PersonnelAsBefore(PersonnelModel p, string where)
         {
             RearPersonnelState s = _rear;

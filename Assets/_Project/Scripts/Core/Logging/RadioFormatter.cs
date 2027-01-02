@@ -22,7 +22,7 @@ namespace Retaguardia.Core.Logging
 
         public static void Append(in LogEntry entry, StringBuilder sb)
         {
-            entry.Time.AppendTo(sb); // 0.0.91: sin la cadena de la hora
+            entry.Time.AppendTo(sb); // 0.0.92: sin la cadena de la hora
             sb.Append(' ');
             sb.Append(entry.Precedence.ToProsign());
             sb.Append(' ');

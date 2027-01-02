@@ -18,6 +18,7 @@ using Retaguardia.Combat.Threat;
 using Retaguardia.Core;
 using Retaguardia.Data;
 using Retaguardia.Economy;
+using Retaguardia.Economy.Costing;
 
 namespace Retaguardia.Combat
 {
@@ -64,6 +65,9 @@ namespace Retaguardia.Combat
             game.RegisterSystem(new PerimeterSystem());
             game.RegisterSystem(new GarrisonSystem());
             AmmunitionState ammo = game.Context.Services.Register(new AmmunitionState(catalog, perimeter, garrison, game.Context.Modifiers));
+            // Tasación de armamento (0.0.91): rendimiento y empleo de cada escuadra pesada, del catálogo.
+            ProductionCost cost;
+            game.Context.Services.Register(new ArmamentAppraisal(catalog, game.Context.Services.TryGet(out cost) ? cost : null));
             game.Context.Services.Alias<ISectorExpenditure>(ammo);
             game.RegisterSystem(new AmmunitionSystem());
             SectorIntegrityState integrity = game.Context.Services.Register(new SectorIntegrityState(catalog, perimeter));

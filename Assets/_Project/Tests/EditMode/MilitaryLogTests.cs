@@ -215,7 +215,7 @@ namespace Retaguardia.Tests
                 RadioFormatter.Format(repeated));
         }
 
-        /// <summary>La línea de teletipo como la escribía el formato hasta la 0.0.91: la hora con <c>string.Format</c>.</summary>
+        /// <summary>La línea de teletipo como la escribía el formato hasta la 0.0.92: la hora con <c>string.Format</c>.</summary>
         private static string FormatBefore(in LogEntry e)
         {
             var sb = new System.Text.StringBuilder();
@@ -228,7 +228,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// La radio (0.0.91) escribe la hora y las repeticiones sin crear cadenas: la línea es la de siempre a cualquier
+        /// La radio (0.0.92) escribe la hora y las repeticiones sin crear cadenas: la línea es la de siempre a cualquier
         /// hora, día y número de repeticiones, en cualquier cultura, y escribirla en un constructor con sitio no asigna;
         /// <see cref="RadioFormatter.Format"/> solo asigna la línea.
         /// </summary>

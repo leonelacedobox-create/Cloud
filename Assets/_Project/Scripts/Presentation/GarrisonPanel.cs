@@ -154,6 +154,9 @@ namespace Retaguardia.Presentation
         /// <summary>"MATERIAL: 40 REPUESTOS, 160 CHATARRA · INSTRUCCIÓN 14 H · MARCHA 64 MIN".</summary>
         public string CostText { get; internal set; } = string.Empty;
 
+        /// <summary>"EMPLEO: MEJOR RENDIMIENTO CONTRA MASAS Y OLEADAS · …" de la tasación de armamento (0.0.91); vacío en fusileros.</summary>
+        public string RoleText { get; internal set; } = string.Empty;
+
         /// <summary>"PUESTO PREVISTO: PARQUE DEL PABELLÓN ESTE".</summary>
         public string PostText { get; internal set; } = string.Empty;
 
@@ -236,7 +239,7 @@ namespace Retaguardia.Presentation
             bool running = game.State == GameState.Running;
             int reserve = state.ReserveCount, wounded = state.WoundedCount, inTransit = state.InTransitCount;
 
-            // 0.0.91: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            // 0.0.92: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
             TextComposer t = _text;
             GarrisonState.AddMinutes(t.Begin().Add("RESERVA DE REEMPLAZOS: ").Add(reserve).Add(" DE ").Add(state.ReserveCap).Add(" HOMBRES · LLEGAN ").Add(state.DailyReplacements)
                 .Add(" DIARIOS A LAS 0600 · ").Add(wounded).Add(" EN EL PUESTO DE SOCORRO (ALTA EN "), state.RecoveryMinutes).Add(") · ").Add(inTransit).Add(" EN CAMINO");
@@ -273,6 +276,8 @@ namespace Retaguardia.Presentation
             IUnlockQuery unlocks;
             game.Context.Services.TryGet(out unlocks);
             var types = state.Catalog.Squads;
+            ArmamentAppraisal appraisal;
+            if (!game.Context.Services.TryGet(out appraisal)) appraisal = null;
             while (_forms.Count < types.Count) _forms.Add(new GarrisonFormRow());
             while (_forms.Count > types.Count) _forms.RemoveAt(_forms.Count - 1);
             FrontApproach post = GarrisonState.DefaultPost(s);
@@ -290,8 +295,10 @@ namespace Retaguardia.Presentation
                     row.SpecText = d.Men + (d.Men == 1 ? " HOMBRE: " : " HOMBRES: ") + Crew(d) + " · " + d.Weapon;
                     row.FireText = "EFICACIA " + PerimeterState.Percent(d.Firepower) + " · CONTRA MASAS " + PerimeterState.Percent(d.MassFire)
                         + (d.WeaponTeam ? " · SIN TIRADOR O CARGADOR " + PerimeterState.Percent(d.CrewPenalty) : string.Empty) + (d.Indirect ? " · FUEGO INDIRECTO SOBRE TODOS LOS ACCESOS" : string.Empty)
-                        + " · DOTACIÓN " + AmmunitionState.Num(d.AmmoLoad) + " DE " + d.Caliber.ShortName + ", " + (d.Burst == 1 ? "DISPARO A DISPARO" : (d.Indirect ? "SALVAS DE " : "RÁFAGAS DE ") + d.Burst)
+                        + " · DOTACIÓN " + AmmunitionState.Num(d.AmmoLoad) + " DE " + d.Caliber.ShortName + ", " + (d.Burst == 1 ? (d.Indirect ? "GRANADA A GRANADA" : "DISPARO A DISPARO") : (d.Indirect ? "SALVAS DE " : "RÁFAGAS DE ") + d.Burst)
                         + (d.Sidearm != null ? " · SIN ELLA, ARMAS CORTAS " + PerimeterState.Percent(d.DryFire) : string.Empty);
+                    ArmamentRow appraised = appraisal != null ? appraisal.Of(d) : null;
+                    row.RoleText = appraised != null ? appraised.RoleText : string.Empty;
                     row.CostSector = null;
                     row.PostSector = null;
                 }
@@ -461,7 +468,7 @@ namespace Retaguardia.Presentation
             if (list.Count > count) list.RemoveRange(count, list.Count - count);
         }
 
-        /// <summary>El mismo texto que <see cref="AmmoText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
+        /// <summary>El mismo texto que <see cref="AmmoText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
         public static TextComposer AddAmmoText(TextComposer into, Squad q)
         {
             SquadDefinition d = q.Definition;
@@ -507,7 +514,7 @@ namespace Retaguardia.Presentation
                 + (m.Engagements == 1 ? " COMBATE" : " COMBATES") + (slot.Rank != null ? " · PLAZA DE " + slot.Rank.Name : string.Empty) + " · " + SlotLabel(st);
         }
 
-        /// <summary>El mismo texto que <see cref="SlotHint"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
+        /// <summary>El mismo texto que <see cref="SlotHint"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
         public static TextComposer AddSlotHint(TextComposer into, CrewSlotDefinition slot, Soldier m, CrewSlotState st)
         {
             if (m == null)
@@ -522,7 +529,7 @@ namespace Retaguardia.Presentation
             return into.Add(" · ").Add(SlotLabel(st));
         }
 
-        /// <summary>El mismo texto que <c>ReserveMen</c>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
+        /// <summary>El mismo texto que <c>ReserveMen</c>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
         private static TextComposer AddReserveMen(TextComposer into, GarrisonState state)
         {
             int ncos = 0, men = 0, novices = 0, seasoned = 0, veterans = 0;
@@ -618,7 +625,7 @@ namespace Retaguardia.Presentation
             return sb.ToString();
         }
 
-        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
         internal TextComposer AddShape(TextComposer into)
         {
             into.Add(SectorId).Add('|').Add(_forms.Count).Add('|').Add(_register.Count);

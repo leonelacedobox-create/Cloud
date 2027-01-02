@@ -112,6 +112,7 @@ namespace Retaguardia.Headless
                 (nameof(LatePhase), LatePhase),
                 (nameof(Exploits), Exploits),
                 (nameof(Stress), Stress),
+                (nameof(Calibers), Calibers),
             };
             foreach (var s in scenarios)
             {

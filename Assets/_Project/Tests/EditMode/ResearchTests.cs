@@ -664,7 +664,7 @@ namespace Retaguardia.Tests
             Assert.Greater(compared, 150);
         }
 
-        // ---------------------------------------------------------------- Textos compuestos (0.0.91)
+        // ---------------------------------------------------------------- Textos compuestos (0.0.92)
 
         private readonly HashSet<string> _seen = new HashSet<string>();
 
@@ -676,7 +676,7 @@ namespace Retaguardia.Tests
         private static string OldPercent(double factor) => Math.Round(factor * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
 
         /// <summary>
-        /// Compara lo que dice el panel con lo que decían las concatenaciones de la 0.0.91 (el mismo cálculo, con
+        /// Compara lo que dice el panel con lo que decían las concatenaciones de la 0.0.92 (el mismo cálculo, con
         /// cadenas) y devuelve cuántos textos comparó; anota en <see cref="_seen"/> los casos por los que pasa.
         /// </summary>
         private int OldAndNow(ResearchModel m, string where)
@@ -903,7 +903,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// El panel de investigación (0.0.91) dice lo mismo que las concatenaciones de siempre y que un panel recién creado,
+        /// El panel de investigación (0.0.92) dice lo mismo que las concatenaciones de siempre y que un panel recién creado,
         /// conserva la cadena de lo que no cambia, cuenta lo que recompone y no recompone sin ciclo de por medio: antes de
         /// constituirse la sección, con uno y con varios expedientes disponibles, en estudio, en cola, priorizados, sin
         /// ritmo, a días de cerrar, cerrados con sus medidas, anulados, con la cola llena, sin material, con un solo
@@ -1095,7 +1095,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// El ritmo del panel de investigación (0.0.91) dice lo mismo que siempre con una moral de la retaguardia que enseña
+        /// El ritmo del panel de investigación (0.0.92) dice lo mismo que siempre con una moral de la retaguardia que enseña
         /// con dos decimales (catálogo de prueba), con salas de análisis y con una velocidad de estudio con decimales, que
         /// el texto redondea al entero; y un expediente sin material lo dice en su coste.
         /// </summary>
@@ -1149,7 +1149,7 @@ namespace Retaguardia.Tests
         /// <summary>
         /// Las versiones compuestas de <see cref="ResearchState.Number"/>, <see cref="ResearchState.Hours"/>, los
         /// requisitos sin cerrar y el motivo por el que no se abre un expediente dicen lo mismo que con cadena, también
-        /// detrás de otro texto (0.0.91). El título del expediente es siempre la misma cadena.
+        /// detrás de otro texto (0.0.92). El título del expediente es siempre la misma cadena.
         /// </summary>
         [Test]
         public void TheComposedResearchTextsSayWhatTheStringsSay()
@@ -1230,7 +1230,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// El panel de investigación (0.0.91) no asigna memoria al recomponer si no cambia nada de lo que dice: con pruebas
+        /// El panel de investigación (0.0.92) no asigna memoria al recomponer si no cambia nada de lo que dice: con pruebas
         /// que suben sin cambiar su cifra y minuto a minuto, con expedientes en estudio y en cola.
         /// </summary>
         [Test]

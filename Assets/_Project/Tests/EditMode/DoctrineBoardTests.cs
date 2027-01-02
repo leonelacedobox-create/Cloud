@@ -583,7 +583,7 @@ namespace Retaguardia.Tests
             Minutes(1);
             model.Refresh(_game);
             Assert.AreEqual(compositions + 1, model.Compositions, "Con el minuto, el panel recompone.");
-            Assert.AreSame(header, model.HeaderText, "Lo que dice lo mismo sigue siendo la misma cadena (0.0.91).");
+            Assert.AreSame(header, model.HeaderText, "Lo que dice lo mismo sigue siendo la misma cadena (0.0.92).");
 
             // Un cambio en un indicador se anota con el corte: la forma lo sigue.
             Source("doc:test", "ind.speed", ModifierKind.Percent, 0.06);
@@ -596,12 +596,12 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("False:", model.Shape());
         }
 
-        // ---------------------------------------------------------------- Textos compuestos (0.0.91)
+        // ---------------------------------------------------------------- Textos compuestos (0.0.92)
 
         private void NextReport() => Minutes((480 - Now % 1440 + 1440) % 1440 + 1);
 
         /// <summary>
-        /// El panel del cuadro (0.0.91) dice en cada paso lo mismo que un panel recién creado y que las concatenaciones de
+        /// El panel del cuadro (0.0.92) dice en cada paso lo mismo que un panel recién creado y que las concatenaciones de
         /// siempre, y lo que no cambia sigue siendo la misma cadena: oculto; con la oficina sin constituir y constituida; cada
         /// recomendación (ninguna, sin medida al alcance, redactar, reanudar, adoptar); ganancias en porcentaje y en puntos,
         /// enteras y con decimales, negativas; indicadores sin modificadores, con uno y con más de tres orígenes; cada aviso;
@@ -710,7 +710,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// Las versiones compuestas del cuadro (0.0.91) dicen lo mismo que las de cadena, también detrás de otro texto: puntos,
+        /// Las versiones compuestas del cuadro (0.0.92) dicen lo mismo que las de cadena, también detrás de otro texto: puntos,
         /// porcentajes y ganancias en los límites del redondeo y del signo, cifras y horas de la doctrina, y el título y el
         /// motivo de cada recomendación; y rechazan un búfer nulo.
         /// </summary>
@@ -801,7 +801,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// 0.0.91: con la puerta abierta y lo que dice sin cambiar (una revisión más del cuadro en cada refresco), el panel del cuadro
+        /// 0.0.92: con la puerta abierta y lo que dice sin cambiar (una revisión más del cuadro en cada refresco), el panel del cuadro
         /// recompone sin asignar memoria y cada texto sigue siendo la misma cadena: con la oficina sin constituir, con el
         /// primer corte y un expediente al alcance, y con fuentes de cada clase, pérdidas, dependencia, cambios, serie, parte y
         /// una norma al alcance.
@@ -866,7 +866,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// 0.0.91: refresca un panel del cuadro y lo compara con uno recién creado y con lo que escribía antes de componer en el
+    /// 0.0.92: refresca un panel del cuadro y lo compara con uno recién creado y con lo que escribía antes de componer en el
     /// búfer; lo que dice lo mismo que en el refresco anterior tiene que ser la misma cadena.
     /// </summary>
     internal sealed class BoardPanelCheck
@@ -915,7 +915,7 @@ namespace Retaguardia.Tests
             return DoctrineBoardState.Gain(d, g);
         }
 
-        /// <summary>Los textos del cuadro como los concatenaba la 0.0.91 antes de componerlos en el búfer.</summary>
+        /// <summary>Los textos del cuadro como los concatenaba la 0.0.92 antes de componerlos en el búfer.</summary>
         private void AsBefore(GameManager game, string where)
         {
             DoctrineBoardState s = game.Context.Services.Get<DoctrineBoardState>();

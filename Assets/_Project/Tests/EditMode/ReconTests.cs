@@ -574,7 +574,7 @@ namespace Retaguardia.Tests
             .Set("woundsMin", 1).Set("woundsMax", 2).Set("lethality", 0.5)));
 
         /// <summary>
-        /// El reconocimiento (0.0.91: compuesto en un búfer, con sus filas reutilizadas) dice lo que decía la concatenación de
+        /// El reconocimiento (0.0.92: compuesto en un búfer, con sus filas reutilizadas) dice lo que decía la concatenación de
         /// antes, con el sector seleccionado, otro y ninguno: equipos en base, en misión, con heridos, vacantes y sin hombres;
         /// la información en cada escalón, con su efecto y su plan; cada motivo por el que una misión no sale; misiones con y
         /// sin equipo, con contactos y del plan; el diario y los totales. Lo que dice lo mismo conserva su cadena.
@@ -681,7 +681,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// Recompuesto sin que cambie lo que dice (0.0.91), el reconocimiento no asigna más que los motivos que compone la
+        /// Recompuesto sin que cambie lo que dice (0.0.92), el reconocimiento no asigna más que los motivos que compone la
         /// comprobación de cada misión (la que dice por qué no sale), y sus textos siguen siendo las mismas cadenas.
         /// </summary>
         [Test]
@@ -821,7 +821,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// El reconocimiento frente a uno recién creado y a la concatenación de siempre (0.0.91): cada texto dice lo mismo, lo
+    /// El reconocimiento frente a uno recién creado y a la concatenación de siempre (0.0.92): cada texto dice lo mismo, lo
     /// que no cambia es la misma cadena y, recompuesto sin que pase nada, devuelve las mismas.
     /// </summary>
     internal sealed class ReconPanelCheck

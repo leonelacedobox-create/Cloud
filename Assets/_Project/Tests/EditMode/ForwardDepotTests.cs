@@ -489,7 +489,7 @@ namespace Retaguardia.Tests
             SetStock(ItemKeys.Fuel, keep + tanker - 0.5);
             model.Refresh(_game);
             Assert.AreEqual(++compositions, model.Compositions, "Una cisterna saldría con un litro menos.");
-            Assert.AreSame(block, model.Depots[0].BuildBlock, "Lo que dice lo mismo conserva su cadena (0.0.91).");
+            Assert.AreSame(block, model.Depots[0].BuildBlock, "Lo que dice lo mismo conserva su cadena (0.0.92).");
             SetStock(ItemKeys.Fuel, keep + tanker - 0.75);
             model.Refresh(_game);
             Assert.AreEqual(compositions, model.Compositions, "El mismo litro entero de carga.");
@@ -501,7 +501,7 @@ namespace Retaguardia.Tests
         [Test]
         public void TheDashboardWritesTheLogisticsLinesAsTheirPanelsAndKeepsWhatSaysTheSame()
         {
-            // 0.0.91: el tablero compone sus líneas sin crear cadenas y solo crea la que dice otra cosa.
+            // 0.0.92: el tablero compone sus líneas sin crear cadenas y solo crea la que dice otra cosa.
             var d = new ProductionDashboardModel();
             Dictionary<string, string> before = null;
             int kept = 0, changed = 0, cycles = 0;
@@ -725,7 +725,7 @@ namespace Retaguardia.Tests
         }
     
 
-        // ---------------------------------------------------------------- 0.0.91: el panel de convoyes compuesto en un búfer
+        // ---------------------------------------------------------------- 0.0.92: el panel de convoyes compuesto en un búfer
 
         private int _checks;
         private int _kept;
@@ -804,7 +804,7 @@ namespace Retaguardia.Tests
         private static string Callsigns(FleetState fleet, List<int> serials) =>
             string.Join(", ", serials.Select(s => fleet.Unit(s) != null ? fleet.Unit(s).Callsign : "#" + s));
 
-        /// <summary>Los textos del panel como los concatenaba la 0.0.91 antes de componerlos en el búfer.</summary>
+        /// <summary>Los textos del panel como los concatenaba la 0.0.92 antes de componerlos en el búfer.</summary>
         private void AsBefore(ConvoyModel m, string where)
         {
             RouteNetworkState network = _game.Context.Services.Get<RouteNetworkState>();
@@ -1508,7 +1508,7 @@ namespace Retaguardia.Tests
             CheckDepots(model, "después");
         }
 
-        // ---------------------------------------------------------------- 0.0.91: composición de convoyes sin asignar
+        // ---------------------------------------------------------------- 0.0.92: composición de convoyes sin asignar
 
         private static readonly MethodInfo FillPlan = typeof(ConvoyPlanner).GetMethod("Fill", BindingFlags.Static | BindingFlags.NonPublic);
         private static readonly MethodInfo ReusePlan = typeof(LoadPlan).GetMethod("Reuse", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -1537,7 +1537,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// El plan de trabajo con el que la composición mira si la carga cabe (0.0.91), reiniciado una y otra vez para
+        /// El plan de trabajo con el que la composición mira si la carga cabe (0.0.92), reiniciado una y otra vez para
         /// repartos de todos los tamaños, dice lo mismo que un plan recién creado, aunque lo que queda de cada línea traiga
         /// lo de otro reparto.
         /// </summary>
@@ -1588,7 +1588,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// La composición de palés y la de cajas sueltas (0.0.91, con sus listas de trabajo) dan los mismos vehículos y la
+        /// La composición de palés y la de cajas sueltas (0.0.92, con sus listas de trabajo) dan los mismos vehículos y la
         /// misma carga que la de siempre, en cientos de situaciones: existencias, cupos, carga suelta, parque, vehículos en
         /// misión o en el taller, y cuántos palés o cajas se piden, una tras otra sobre las mismas listas.
         /// </summary>
@@ -1688,7 +1688,7 @@ namespace Retaguardia.Tests
 
         /// <summary>
         /// Con palés en el muelle de Base Central y de DIN, el panel de depósitos compone sus convoyes en cada recomposición
-        /// (0.0.91): ya no asigna, porque la composición trabaja con sus listas, y componer un convoy de palés o de cajas
+        /// (0.0.92): ya no asigna, porque la composición trabaja con sus listas, y componer un convoy de palés o de cajas
         /// sueltas, una vez caliente, tampoco.
         /// </summary>
         [Test]
@@ -1759,7 +1759,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// El panel del taller (0.0.91) no calcula el plan de un vehículo destacado, que no puede ir al taller: aunque su
+        /// El panel del taller (0.0.92) no calcula el plan de un vehículo destacado, que no puede ir al taller: aunque su
         /// chasis cambie un pelo en cada refresco, recompone sin asignar memoria.
         /// </summary>
         [Test]
@@ -1795,7 +1795,7 @@ namespace Retaguardia.Tests
             check.Check(_game, "después");
         }
 
-        // ---------------------------------------------------------------- 0.0.91: el panel de depósitos compuesto en un búfer
+        // ---------------------------------------------------------------- 0.0.92: el panel de depósitos compuesto en un búfer
 
         private int _depotChecks;
         private int _depotKept;
@@ -1844,7 +1844,7 @@ namespace Retaguardia.Tests
                 _fleetCheck = new FleetPanelCheck();
             }
 
-            // El parque, con las unidades destacadas en los depósitos (0.0.91).
+            // El parque, con las unidades destacadas en los depósitos (0.0.92).
             _fleetCheck.Check(_game, where + " (parque)");
             model.Refresh(_game);
             var fresh = new DepotModel();
@@ -1901,7 +1901,7 @@ namespace Retaguardia.Tests
             return text;
         }
 
-        /// <summary>Los textos del panel de depósitos como los concatenaba la 0.0.91 antes de componerlos en el búfer.</summary>
+        /// <summary>Los textos del panel de depósitos como los concatenaba la 0.0.92 antes de componerlos en el búfer.</summary>
         private void DepotsAsBefore(DepotModel m, string where)
         {
             SimulationContext context = _game.Context;
@@ -2140,7 +2140,7 @@ namespace Retaguardia.Tests
         }
     }
 
-    /// <summary>La composición de palés y de cajas sueltas de la 0.0.91 antes de sus listas de trabajo, tal cual.</summary>
+    /// <summary>La composición de palés y de cajas sueltas de la 0.0.92 antes de sus listas de trabajo, tal cual.</summary>
     internal static class ConvoyCompositionBefore
     {
         public static int ComposePallets(GameCatalog catalog, FleetState fleet, Stockpile stock, DockState dock, int wanted, List<int> serials, List<ConvoyLoad> cargo,
@@ -2163,7 +2163,7 @@ namespace Retaguardia.Tests
             }
 
             // Sin carga suelta hace falta al menos un palé y una posición de carga: si no, no hay convoy y
-            // se sale sin crear listas (las órdenes permanentes reintentan con el muelle vacío; 0.0.91).
+            // se sale sin crear listas (las órdenes permanentes reintentan con el muelle vacío; 0.0.92).
             if (loose == null && (TotalAvailable(stock, dock, quota) < 1 || Lift(fleet, home) < 1)) return 0;
 
             var candidates = new List<FleetUnit>();

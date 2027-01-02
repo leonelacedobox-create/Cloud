@@ -168,7 +168,7 @@ namespace Retaguardia.Combat.Cadre
         private readonly List<CadreEntry> _journal = new List<CadreEntry>();
         private readonly int[] _perTrade = new int[16];
 
-        // Orden de mérito y destino de cada candidato sin asignar (0.0.91): el delegado se crea una vez y el destino se
+        // Orden de mérito y destino de cada candidato sin asignar (0.0.92): el delegado se crea una vez y el destino se
         // compone en un búfer.
         private static readonly Comparison<CadreCandidate> MeritOrder = Merit;
         private readonly TextComposer _detail = new TextComposer(64);
@@ -292,7 +292,7 @@ namespace Retaguardia.Combat.Cadre
         public void Proposal(CadreKind kind, List<CadreCandidate> into) => Fill(kind, into, null);
 
         /// <summary>
-        /// La misma propuesta con los candidatos de <paramref name="pool"/> (0.0.91): cada hombre reutiliza el candidato que
+        /// La misma propuesta con los candidatos de <paramref name="pool"/> (0.0.92): cada hombre reutiliza el candidato que
         /// tuvo la vez anterior, que conserva la cadena de su destino si dice lo mismo; el que no lo tenía toma uno libre, y solo
         /// se crean candidatos cuando no queda ninguno. Los candidatos siguen siendo de la reserva: la próxima llamada con ella
         /// los reescribe.
@@ -424,7 +424,7 @@ namespace Retaguardia.Combat.Cadre
         }
 
         /// <summary>
-        /// Hombres de la propuesta que pasarían ahora con el repliegue. Los cuenta sin componer la propuesta (0.0.91): la
+        /// Hombres de la propuesta que pasarían ahora con el repliegue. Los cuenta sin componer la propuesta (0.0.92): la
         /// propuesta toma, por orden de mérito, a cada uno que alcanza el mínimo mientras queden plazas y, en la retaguardia,
         /// mientras su oficio no tenga ya sus plazas. Cuántos toma no depende del orden: en el frente, los que alcanzan el
         /// mínimo hasta llenar las plazas; en la retaguardia, lo que cabe de cada oficio hasta llenarlas.
@@ -460,7 +460,7 @@ namespace Retaguardia.Combat.Cadre
             return n;
         }
 
-        /// <summary>El mismo texto que <see cref="PostOf"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        /// <summary>El mismo texto que <see cref="PostOf"/>, compuesto en <paramref name="into"/> (0.0.92).</summary>
         public TextComposer AddPostOf(TextComposer into, Soldier s)
         {
             if (s == null) return into;
@@ -575,7 +575,7 @@ namespace Retaguardia.Combat.Cadre
 
         /// <summary>
         /// El mismo resultado que <see cref="CanDesignate(CadreKind, int, out string, out string)"/>, con el motivo
-        /// compuesto en <paramref name="detail"/> cuando no se puede designar (0.0.91). Si se puede, no escribe nada.
+        /// compuesto en <paramref name="detail"/> cuando no se puede designar (0.0.92). Si se puede, no escribe nada.
         /// </summary>
         public CadreResult CanDesignate(CadreKind kind, int serial, TextComposer detail)
         {
@@ -1174,10 +1174,10 @@ namespace Retaguardia.Combat.Cadre
 
         public static string ServiceText(int campaigns) => campaigns <= 1 ? "PRIMERA CAMPAÑA" : campaigns + " CAMPAÑAS";
 
-        /// <summary>El mismo texto que <see cref="Number"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
+        /// <summary>El mismo texto que <see cref="Number"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
         public static TextComposer AddNumber(TextComposer into, double v) => into.Add(Math.Round(v, 1), "0.#");
 
-        /// <summary>El mismo texto que <see cref="ServiceText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
+        /// <summary>El mismo texto que <see cref="ServiceText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
         public static TextComposer AddServiceText(TextComposer into, int campaigns) => campaigns <= 1 ? into.Add("PRIMERA CAMPAÑA") : into.Add(campaigns).Add(" CAMPAÑAS");
 
         /// <summary>Nombres de los incorporados de una clase con su plaza, separados por "; ".</summary>

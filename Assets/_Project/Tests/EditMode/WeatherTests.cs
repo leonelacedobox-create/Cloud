@@ -150,7 +150,7 @@ namespace Retaguardia.Tests.EditMode
         [Test]
         public void ComposedClocksSpansPercentsLabelsAndEffectsSayWhatTheirStringsSay()
         {
-            // 0.0.91: el plano compone la hora, la duración, los porcentajes y los efectos del tiempo. Dicen lo mismo
+            // 0.0.92: el plano compone la hora, la duración, los porcentajes y los efectos del tiempo. Dicen lo mismo
             // que las cadenas de siempre, también detrás de lo que ya haya en el compositor.
             var into = new Core.Text.TextComposer();
             for (long minute = -3000; minute <= 12000; minute++)

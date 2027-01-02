@@ -3,7 +3,7 @@ using System;
 namespace Retaguardia.Presentation
 {
     /// <summary>
-    /// Firma de un texto de panel (0.0.91): los datos de los que sale. Si coinciden con los de la vez anterior, el
+    /// Firma de un texto de panel (0.0.92): los datos de los que sale. Si coinciden con los de la vez anterior, el
     /// texto ya compuesto sigue valiendo y no se vuelve a componer.
     /// </summary>
     /// <remarks>

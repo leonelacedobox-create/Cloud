@@ -690,7 +690,7 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("RUTAS: 17/17 TRANSITABLES", RouteMapModel.DashboardText(_game));
         }
 
-        // ---------------------------------------------------------------- Textos compuestos (0.0.91)
+        // ---------------------------------------------------------------- Textos compuestos (0.0.92)
 
         private readonly Dictionary<string, string> _last = new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly HashSet<string> _seen = new HashSet<string>(StringComparer.Ordinal);
@@ -713,7 +713,7 @@ namespace Retaguardia.Tests
             return sb.ToString();
         }
 
-        /// <summary>Lo que el panel dice hoy es lo que decía la 0.0.92; si dice lo mismo que en la vuelta anterior, es la misma cadena.</summary>
+        /// <summary>Lo que el panel dice hoy es lo que decía antes de la 0.0.92; si dice lo mismo que en la vuelta anterior, es la misma cadena.</summary>
         private void Same(string key, string expected, string actual, string where)
         {
             Assert.AreEqual(expected, actual, where + " · " + key);
@@ -729,7 +729,7 @@ namespace Retaguardia.Tests
             _last[key] = actual;
         }
 
-        /// <summary>El impacto de las obras pendientes, con el código de la 0.0.92.</summary>
+        /// <summary>El impacto de las obras pendientes, con el código de antes de la 0.0.92.</summary>
         private void OldImpacts(List<RouteWeakPoint> weak, List<RouteNodeDefinition> exposed)
         {
             RouteNetworkState network = _network;
@@ -791,7 +791,7 @@ namespace Retaguardia.Tests
             }
         }
 
-        /// <summary>Cada texto y campo del panel de obras de vías frente a lo que decían las concatenaciones de la 0.0.92.</summary>
+        /// <summary>Cada texto y campo del panel de obras de vías frente a lo que decían las concatenaciones de antes de la 0.0.92.</summary>
         private void OldAndNow(RoadWorksModel model, string where)
         {
             SimulationContext context = _game.Context;
@@ -923,7 +923,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// El panel de obras de vías (0.0.91) dice en cada paso lo mismo que las concatenaciones de la 0.0.92, conserva la
+        /// El panel de obras de vías (0.0.92) dice en cada paso lo mismo que las concatenaciones de antes de la 0.0.92, conserva la
         /// cadena de lo que no cambia y recalcula los puntos únicos de fallo solo cuando cambia algún tramo transitable.
         /// Pasa por cada situación de una obra: sin autorizar, sin material, disponible, pendiente de otra, sin
         /// autorización propia, con la cola llena, en reconocimiento y en obra, esperando sección, con la ruta cortada, en
@@ -1076,7 +1076,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// Las versiones compuestas de la situación de una obra, del motivo por el que no se ordena y de su efecto (0.0.91)
+        /// Las versiones compuestas de la situación de una obra, del motivo por el que no se ordena y de su efecto (0.0.92)
         /// dicen lo mismo que con cadena, también detrás de otro texto, en cada situación de la campaña y para cada clase
         /// de obra; el motivo no escribe nada si la obra se puede ordenar.
         /// </summary>

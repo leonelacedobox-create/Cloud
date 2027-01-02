@@ -218,7 +218,7 @@ namespace Retaguardia.Logistics.Repair
         /// </summary>
         private void Defer(RepairJob job, FleetUnit unit)
         {
-            // Sin reparación de chasis o sin material para ella no hay aplazamiento: se ve sin componer el plan (0.0.91).
+            // Sin reparación de chasis o sin material para ella no hay aplazamiento: se ve sin componer el plan (0.0.92).
             RepairOps.Needs(unit, true, false, out double deficit, out bool repair, out _);
             if (!repair || !RepairOps.Covers(_economy.Base, unit.Definition.RepairCost, true, deficit)) return;
             RepairPlan chassis = RepairOps.Plan(unit, true, false);
@@ -254,7 +254,7 @@ namespace Retaguardia.Logistics.Repair
             }
         }
 
-        /// <summary>Motivo de espera: compuesto en un búfer, solo crea la cadena si cambia (0.0.91).</summary>
+        /// <summary>Motivo de espera: compuesto en un búfer, solo crea la cadena si cambia (0.0.92).</summary>
         private void SetHold(RepairJob job, TextComposer hold)
         {
             if (hold.Matches(job.Hold)) return;
@@ -286,7 +286,7 @@ namespace Retaguardia.Logistics.Repair
                 FleetUnit u = _candidates[i];
                 if (!u.Unserviceable && u.Ready && LastReady(u)) continue;
                 // Sin trabajo (daño bajo el mínimo y revisión al día) o solo revisión sin material: se descarta
-                // sin componer el plan, como lo descartarían las comprobaciones de abajo (0.0.91).
+                // sin componer el plan, como lo descartarían las comprobaciones de abajo (0.0.92).
                 RepairOps.Needs(u, true, true, out _, out bool repair, out bool service);
                 if (!repair && !service) continue;
                 if (!repair && !Worn(u, threshold) && !RepairOps.Covers(_economy.Base, u.Definition.ServiceCost, false, 1)) continue;
@@ -320,7 +320,7 @@ namespace Retaguardia.Logistics.Repair
         {
             int overdue = 0, down = 0, units = 0;
             double sum = 0;
-            // Solo con alguna unidad fuera de servicio (0.0.91): sin parte que dar no se crea nada.
+            // Solo con alguna unidad fuera de servicio (0.0.92): sin parte que dar no se crea nada.
             StringBuilder downList = null;
             for (int i = 0; i < _fleet.Units.Count; i++)
             {

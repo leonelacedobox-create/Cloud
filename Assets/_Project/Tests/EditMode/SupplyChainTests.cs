@@ -185,7 +185,7 @@ namespace Retaguardia.Tests
         [Test]
         public void ReadinessTextKeepsItsStringWhileTheReasonIsUnchanged()
         {
-            // 0.0.91: el motivo se recalcula cada 10 minutos, pero solo se crea una cadena nueva si cambia.
+            // 0.0.92: el motivo se recalcula cada 10 minutos, pero solo se crea una cadena nueva si cambia.
             Form();
             Assert.AreEqual(LogisticsReadiness.Green, _chain.Readiness);
             int kept = 0, changed = 0;
@@ -451,7 +451,7 @@ namespace Retaguardia.Tests
             Assert.IsTrue(model.StaffVisible);
         }
 
-        // ---------------------------------------------------------------- Textos compuestos (0.0.91)
+        // ---------------------------------------------------------------- Textos compuestos (0.0.92)
 
         [Test]
         public void TheComposedChainPanelTextsSayWhatTheStringsSaid()
@@ -685,7 +685,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// Comprobación del panel de la cadena de suministro al recomponer (0.0.91): dice lo mismo que un panel recién creado y que
+    /// Comprobación del panel de la cadena de suministro al recomponer (0.0.92): dice lo mismo que un panel recién creado y que
     /// las cadenas de antes, conserva la cadena de lo que dice lo mismo, reutiliza las filas, y el parte o la anotación que baja
     /// de fila sigue siendo la misma cadena. La forma cambia cuando cambia la de antes.
     /// </summary>

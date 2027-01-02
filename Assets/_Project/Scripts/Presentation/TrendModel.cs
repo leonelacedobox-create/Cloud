@@ -190,7 +190,7 @@ namespace Retaguardia.Presentation
         private readonly List<TrendBlock> _blocks = new List<TrendBlock>();
         private readonly List<TrendRow> _rows = new List<TrendRow>();
 
-        // 0.0.91: los textos se componen en el búfer y conservan su cadena mientras dicen lo mismo; las marcas de los ejes,
+        // 0.0.92: los textos se componen en el búfer y conservan su cadena mientras dicen lo mismo; las marcas de los ejes,
         // la suya en la misma posición.
         private readonly TextComposer _text = new TextComposer();
         private readonly List<string> _valueLabels = new List<string>(16);
@@ -849,7 +849,7 @@ namespace Retaguardia.Presentation
 
         private static string FixedOf(int decimals) => decimals >= 0 && decimals < Fixed.Length ? Fixed[decimals] : "F" + decimals;
 
-        /// <summary>El texto de <see cref="Value"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        /// <summary>El texto de <see cref="Value"/>, compuesto en <paramref name="into"/> (0.0.92).</summary>
         public static TextComposer AddValue(TextComposer into, TrendDefinition d, double v, bool unit)
         {
             if (double.IsNaN(v) || double.IsInfinity(v)) return into.Add(NoData);
@@ -859,7 +859,7 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>
-        /// El texto de <see cref="Signed"/>, compuesto en <paramref name="into"/> (0.0.91): «±» si el valor se escribe como el cero de
+        /// El texto de <see cref="Signed"/>, compuesto en <paramref name="into"/> (0.0.92): «±» si el valor se escribe como el cero de
         /// la serie, el signo si no.
         /// </summary>
         public static TextComposer AddSigned(TextComposer into, TrendDefinition d, double v)
@@ -882,11 +882,11 @@ namespace Retaguardia.Presentation
             return true;
         }
 
-        /// <summary>El texto de <see cref="Interval"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        /// <summary>El texto de <see cref="Interval"/>, compuesto en <paramref name="into"/> (0.0.92).</summary>
         public static TextComposer AddInterval(TextComposer into, int minutes) =>
             minutes % 1440 == 0 ? into.Add(minutes / 1440).Add(" D") : minutes % 60 == 0 ? into.Add(minutes / 60).Add(" H") : into.Add(minutes).Add(" MIN");
 
-        /// <summary>El texto de <see cref="Hours"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        /// <summary>El texto de <see cref="Hours"/>, compuesto en <paramref name="into"/> (0.0.92).</summary>
         public static TextComposer AddHours(TextComposer into, double hours)
         {
             if (hours < 1) return into.Add((long)Math.Max(1, (int)Math.Ceiling(hours * 60)), "0").Add(" MIN");

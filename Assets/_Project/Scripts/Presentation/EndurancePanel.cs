@@ -91,7 +91,7 @@ namespace Retaguardia.Presentation
         private readonly int[] _levels = new int[5];
         private readonly TextComposer _text = new TextComposer(256);
 
-        /// <summary>Cómo se mide el consumo: solo constantes, se compone una vez (0.0.91).</summary>
+        /// <summary>Cómo se mide el consumo: solo constantes, se compone una vez (0.0.92).</summary>
         private static readonly string Method = "CONSUMO MEDIDO EN TRAMOS DE " + EnduranceState.BucketMinutes + " MIN DE LAS ÚLTIMAS " + EnduranceState.WindowMinutes / 60
             + " H; COMO MÍNIMO EL FUEGO DE POSICIÓN DE LAS ESCUADRAS (NOCHE ×" + Num1(AmmunitionState.NightWatch) + "). EL NIVEL EMPEORA AL MOMENTO Y MEJORA TRAS "
             + EnduranceState.ImproveMinutes + " MIN POR ENCIMA DEL MARGEN";
@@ -160,7 +160,7 @@ namespace Retaguardia.Presentation
 
         internal string Shape() => Visible ? "E" + (Tracked ? "T" : "-") + _calibers.Count + "." + _squads.Count + "." + _front.Count : "-";
 
-        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
         internal TextComposer AddShape(TextComposer into) => Visible ? into.Add('E').Add(Tracked ? 'T' : '-').Add(_calibers.Count).Add('.').Add(_squads.Count).Add('.').Add(_front.Count) : into.Add('-');
 
         internal void Refresh(GameManager game, FrontSector front)
@@ -185,7 +185,7 @@ namespace Retaguardia.Presentation
             TightMark = state.LevelDefinition(EnduranceLevel.Tight).FloorHours / horizon;
             LowMark = state.LevelDefinition(EnduranceLevel.Low).FloorHours / horizon;
             CriticalMark = state.LevelDefinition(EnduranceLevel.Critical).FloorHours / horizon;
-            // 0.0.91: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            // 0.0.92: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
             TextComposer t = _text;
             ThresholdText = AddThresholds(t.Begin(), state).Text(ThresholdText);
             MethodText = Method;
@@ -376,7 +376,7 @@ namespace Retaguardia.Presentation
             FrontText = t.Text(FrontText);
         }
 
-        /// <summary>"SIN CONSUMO EN LAS ÚLTIMAS 3 H": solo constantes (0.0.91).</summary>
+        /// <summary>"SIN CONSUMO EN LAS ÚLTIMAS 3 H": solo constantes (0.0.92).</summary>
         private static readonly string Unused = "SIN CONSUMO EN LAS ÚLTIMAS " + EnduranceState.WindowMinutes / 60 + " H";
 
         private static TextComposer AddThresholds(TextComposer into, EnduranceState state)

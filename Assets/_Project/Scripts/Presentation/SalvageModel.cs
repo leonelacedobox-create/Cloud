@@ -134,7 +134,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.91): la firma común de la logística.
+            // Puerta de refresco (0.0.92): la firma común de la logística.
             _gate.Begin(game);
             LogisticsSignature.Add(_gate, context);
             if (!_gate.End()) return;
@@ -148,7 +148,7 @@ namespace Retaguardia.Presentation
             }
 
             int teams = Math.Max(state.Teams.Count, SalvageSites.TeamCount(context));
-            // Al recomponer, los textos se componen en un búfer y conservan la cadena que dice lo mismo (0.0.91).
+            // Al recomponer, los textos se componen en un búfer y conservan la cadena que dice lo mismo (0.0.92).
             TextComposer t = _text.Begin().Add("EQUIPOS DE RECUPERACIÓN ").Add(teams).Add(" · FUERA ").Add(away).Add(" · EN BASE ").Add(state.IdleTeams);
             if (recovering > 0) t.Add(" · REPONIENDO BAJAS ").Add(recovering);
             FleetSystem.AddTonnes(t.Add(" · CARGA "), SalvageSites.CapacityKg(context)).Add(" POR EQUIPO · LOCALIZACIÓN DE TRAMPAS ");
@@ -232,7 +232,7 @@ namespace Retaguardia.Presentation
                 if (s.Defused) t.Add(" · TRAMPA DESACTIVADA");
                 row.StateText = t.Text(row.StateText);
                 row.Assigned = s.Team != 0;
-                // El itinerario estimado da sus km, horas, acceso y riesgo sin componerlo (0.0.91).
+                // El itinerario estimado da sus km, horas, acceso y riesgo sin componerlo (0.0.92).
                 bool reachable = SalvageSites.Estimate(network, s, out double hours, out double maxRisk, out double km, out RouteNodeDefinition approach);
                 double risk = network.Risk(s.Edge);
                 row.HighRisk = risk > SalvageState.ValuableMaxRisk || (reachable && maxRisk > SalvageState.ValuableMaxRisk);

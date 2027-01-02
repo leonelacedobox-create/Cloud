@@ -136,7 +136,7 @@ namespace Retaguardia.Logistics.Repair
 
         /// <summary>
         /// Qué trabajo daría <see cref="Plan(FleetUnit, bool, bool)"/> (daño, reparación y revisión) sin
-        /// componer su material (0.0.91): el taller automático descarta así a las unidades sin trabajo.
+        /// componer su material (0.0.92): el taller automático descarta así a las unidades sin trabajo.
         /// </summary>
         public static void Needs(FleetUnit unit, bool auto, bool withService, out double deficit, out bool repair, out bool service)
         {
@@ -147,7 +147,7 @@ namespace Retaguardia.Logistics.Repair
         }
 
         /// <summary>
-        /// Si Base Central cubre el material de un trabajo de una sola parte, sin componerlo (0.0.91):
+        /// Si Base Central cubre el material de un trabajo de una sola parte, sin componerlo (0.0.92):
         /// <paramref name="cost"/> escalado por <paramref name="scale"/> (reparación de chasis por el daño)
         /// o tal cual (revisión), con el mismo redondeo que el plan. Equivale a
         /// <c>plan.Cost.IsEmpty || stock.CanAfford(plan.Cost)</c>.
@@ -192,7 +192,7 @@ namespace Retaguardia.Logistics.Repair
         /// <summary>Material del trabajo para partes: "11 REPUESTOS, 115 CHATARRA".</summary>
         public static string CostText(EconomyState economy, ItemBundle cost) => cost == null || cost.IsEmpty ? "SIN MATERIAL" : cost.Describe(economy.Catalog);
 
-        /// <summary>El mismo texto que <see cref="WorkText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
+        /// <summary>El mismo texto que <see cref="WorkText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
         public static TextComposer AddWorkText(TextComposer into, bool repair, bool service, double fromCondition, FleetUnit unit)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -208,7 +208,7 @@ namespace Retaguardia.Logistics.Repair
             return into.Length > start ? into : into.Add("SIN TRABAJO");
         }
 
-        /// <summary>El mismo texto que <see cref="ServiceText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
+        /// <summary>El mismo texto que <see cref="ServiceText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
         public static TextComposer AddServiceText(TextComposer into, FleetUnit unit)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -216,10 +216,10 @@ namespace Retaguardia.Logistics.Repair
             return AddKm(AddKm(into, unit.SinceService).Add('/'), unit.Definition.ServiceKm).Add(" KM");
         }
 
-        /// <summary>El mismo texto que <see cref="Km"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        /// <summary>El mismo texto que <see cref="Km"/>, compuesto en <paramref name="into"/> (0.0.92).</summary>
         public static TextComposer AddKm(TextComposer into, double km) => into.Add(Math.Max(0, km), "0");
 
-        /// <summary>El mismo texto que <see cref="CostText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
+        /// <summary>El mismo texto que <see cref="CostText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.92).</summary>
         public static TextComposer AddCostText(TextComposer into, EconomyState economy, ItemBundle cost)
         {
             if (into == null) throw new ArgumentNullException(nameof(into));
@@ -233,7 +233,7 @@ namespace Retaguardia.Logistics.Repair
             return BuildDepotCommand.Missing(economy, cost);
         }
 
-        /// <summary><see cref="Missing"/> compuesto en <paramref name="into"/> (0.0.91).</summary>
+        /// <summary><see cref="Missing"/> compuesto en <paramref name="into"/> (0.0.92).</summary>
         public static TextComposer AddMissing(TextComposer into, EconomyState economy, ItemBundle cost)
         {
             if (cost == null || cost.IsEmpty || economy.Base.CanAfford(cost)) return into;

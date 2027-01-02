@@ -269,7 +269,7 @@ namespace Retaguardia.Tests.EditMode
         }
 
         /// <summary>
-        /// La hora compuesta (0.0.91) dice lo mismo que <c>CampaignTime.ToString</c>: en cada hora y minuto de un día, en días
+        /// La hora compuesta (0.0.92) dice lo mismo que <c>CampaignTime.ToString</c>: en cada hora y minuto de un día, en días
         /// de una a siete cifras y en segundos sueltos, también detrás de otro texto y con otras culturas activas.
         /// </summary>
         [Test]
@@ -306,7 +306,7 @@ namespace Retaguardia.Tests.EditMode
         }
 
         /// <summary>
-        /// El reloj (0.0.91) compone la hora en un búfer: ciclo a ciclo durante dos horas, dice lo mismo que la hora de la
+        /// El reloj (0.0.92) compone la hora en un búfer: ciclo a ciclo durante dos horas, dice lo mismo que la hora de la
         /// partida, en cada minuto nuevo solo asigna la cadena de su texto y dentro del minuto conserva la suya, también al
         /// cambiar la cadencia.
         /// </summary>
