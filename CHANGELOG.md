@@ -809,6 +809,16 @@ anterior, el panel conserva lo que ya mostraba.
   los dos modelos de convoyes (el del panel y el del plano) pasa de 13,5 KB a 8,5, y sus cadenas, de
   7,8 KB a 3,4; lo que queda es la primera vez que sale cada artículo y lo que hay en Base Central
   cuando cambia. El panel de convoyes baja de 71,1 KB a 67,6 en sus 24 recomposiciones.
+- **Registro militar: el parte ya redactado no se copia** (`MilitaryLog`): al normalizar cada parte,
+  el registro lo copiaba dos o tres veces (la línea sin blancos de más y, con tildes o `·`, otra vez al
+  pasarlo a mayúsculas aunque ya lo estuviera), y el origen una. Ahora el texto que la normalización
+  dejaría igual (una línea sin blancos en los extremos ni seguidos, sin `!` ni `¡`, en mayúsculas y
+  sin pares sustitutos) se guarda tal cual, y solo se copia para añadirle el punto final si le falta;
+  el resto sigue el camino de siempre. Los partes y sus orígenes son los mismos. En tres horas del
+  escenario de estrés, lo que asignan los sistemas en los minutos en que dan parte baja de 7,85 MB a
+  6,25 con los mismos partes: los convoyes, de 1,60 MB a 1,29; las órdenes, de 1,06 a 0,89; las
+  líneas, de 602 KB a 458. La simulación del estrés baja un 19 % en cada hora, y la partida completa
+  de la suite, de 46,6 a 37,7 B por ciclo.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1171,55 +1181,65 @@ cambio de al menos 5 B:
 
 | Línea de coste | 0.0.91 | 0.0.92 |
 |---|---|---|
-| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 123,3 | 46,6 |
-| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,6 | 36,3 |
-| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,4 | 35,4 |
-| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 92,8 | 37,3 |
-| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 56,4 | 19,1 |
-| CON LA SECCIÓN TÉCNICA | 50,6 | 18,7 |
-| EN OFENSIVA GENERAL | 56,8 | 30,2 |
-| CON MUNICIONAMIENTO | 53,5 | 28,3 |
-| CON LA SECCIÓN DE RECONOCIMIENTO | 51,5 | 27,4 |
-| CON MORAL Y RANCHO | 41,3 | 18,2 |
-| CON RIESGO EN RUTA | 50,6 | 27,7 |
-| CON CONVOYES EN MARCHA | 44,6 | 22,6 |
-| CON EL CUADRO DE MANDO | 40,5 | 18,9 |
-| CON EL ESTADO DE LOS SECTORES | 53,6 | 32,2 |
-| CON CONVOYES MIXTOS EN MARCHA | 60,5 | 39,2 |
-| CON ESCOLTAS | 46,3 | 26,6 |
-| CON EL ENLACE DEL ALTO MANDO | 42,4 | 24,0 |
-| CON LA JUNTA DE RECOMPENSAS | 35,0 | 16,9 |
-| CON SECTORES CAÍDOS Y RECAPTURAS | 45,7 | 28,1 |
-| CON EL MONITOR | 35,6 | 18,3 |
-| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 39,4 | 23,1 |
-| CON DEPÓSITO AVANZADO | 48,8 | 32,8 |
-| CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 27,1 | 11,3 |
-| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,9 | 36,3 |
-| CON 17 LÍNEAS Y 3 COLAS | 51,1 | 38,7 |
-| CON LA JEFATURA DE ESTADO MAYOR | 34,4 | 22,4 |
-| CON RED DE RUTAS | 18,8 | 7,0 |
-| CON FATIGA Y ROTACIÓN AUTOMÁTICA | 24,0 | 12,5 |
-| CON 17 LÍNEAS CON DESGASTE | 55,3 | 44,0 |
-| CON EL GABINETE DEL MANDO | 30,7 | 20,5 |
-| CON LA FILIACIÓN Y AMENAZA ×2 | 40,1 | 30,2 |
-| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 20,9 | 11,4 |
-| CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 26,6 | 17,9 |
-| `RearVeterancy` (ESTABLE) | 10,1 | 2,7 |
-| CON SECTORES SOSTENIDOS | 24,5 | 17,3 |
-| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,8 | 25,7 |
-| CON EL CENTRO DE OPERACIONES TÁCTICAS | 23,5 | 17,0 |
-| CON 17 LÍNEAS | 54,4 | 48,8 |
-| DE LA CAMPAÑA (JEFATURA) | 39,0 | 33,6 |
-| CON EL CUADRO DE VETERANOS | 18,5 | 13,2 |
+| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 123,3 | 37,7 |
+| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,6 | 30,1 |
+| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,4 | 29,1 |
+| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 92,8 | 30,2 |
+| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 56,4 | 15,4 |
+| CON LA SECCIÓN TÉCNICA | 50,6 | 15,1 |
+| EN OFENSIVA GENERAL | 56,8 | 24,0 |
+| CON MUNICIONAMIENTO | 53,5 | 22,9 |
+| CON LA SECCIÓN DE RECONOCIMIENTO | 51,5 | 22,1 |
+| CON CONVOYES MIXTOS EN MARCHA | 60,5 | 31,6 |
+| CON EL ESTADO DE LOS SECTORES | 53,6 | 25,5 |
+| CON RIESGO EN RUTA | 50,6 | 23,0 |
+| CON MORAL Y RANCHO | 41,3 | 14,1 |
+| CON CONVOYES EN MARCHA | 44,6 | 18,4 |
+| CON EL CUADRO DE MANDO | 40,5 | 15,0 |
+| CON ESCOLTAS | 46,3 | 21,7 |
+| CON SECTORES CAÍDOS Y RECAPTURAS | 45,7 | 22,6 |
+| CON DEPÓSITO AVANZADO | 48,8 | 25,7 |
+| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,9 | 28,9 |
+| CON EL ENLACE DEL ALTO MANDO | 42,4 | 19,4 |
+| CON LA JUNTA DE RECOMPENSAS | 35,0 | 13,2 |
+| CON EL MONITOR | 35,6 | 14,6 |
+| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 39,4 | 19,2 |
+| CON 17 LÍNEAS Y 3 COLAS | 51,1 | 31,0 |
+| CON 17 LÍNEAS CON DESGASTE | 55,3 | 35,2 |
+| DURANTE LA EVACUACIÓN TOTAL | 81,1 | 62,9 |
+| CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 27,1 | 9,2 |
+| CON LA FILIACIÓN Y AMENAZA ×2 | 40,1 | 23,6 |
+| CON LA JEFATURA DE ESTADO MAYOR | 34,4 | 17,9 |
+| CON MUELLE DE EXPEDICIÓN | 61,0 | 46,1 |
+| CON EL GABINETE DEL MANDO | 30,7 | 16,4 |
+| CON 17 LÍNEAS | 54,4 | 40,2 |
+| CON FATIGA Y ROTACIÓN AUTOMÁTICA | 24,0 | 10,2 |
+| CON 11 LÍNEAS | 52,3 | 39,3 |
+| CON 18 LÍNEAS Y PROGRAMA DE RECICLAJE | 47,5 | 34,5 |
+| CON RED DE RUTAS | 18,8 | 6,0 |
+| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,8 | 21,0 |
+| CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 26,6 | 14,9 |
+| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 20,9 | 9,3 |
+| DE LA CAMPAÑA (JEFATURA) | 39,0 | 27,6 |
+| CON SECTORES SOSTENIDOS | 24,5 | 14,3 |
+| CON EL CENTRO DE OPERACIONES TÁCTICAS | 23,5 | 13,6 |
+| CON LÍNEAS | 35,7 | 25,9 |
+| CON EL CUADRO DE VETERANOS | 18,5 | 9,9 |
+| CON LA CENTRAL DE FUEGOS Y EL PLAN AUTOMÁTICO | 23,7 | 15,2 |
+| CON PARQUE MÓVIL | 24,6 | 16,5 |
+| `RearVeterancy` (ESTABLE) | 10,1 | 2,2 |
+| CON 17 LÍNEAS Y 3 FUENTES | 24,8 | 17,7 |
+| CON ALERTAS ABIERTAS | 17,6 | 11,6 |
+| CON 7 LÍNEAS | 21,6 | 15,9 |
 
-Otras 14 líneas bajan entre 1,4 y 4,8 B; ninguna sube.
+Otras 4 líneas bajan entre 2,1 y 3,5 B; ninguna sube.
 
 En el escenario de estrés de la 0.0.91 (diez horas de juego a x100, sin sondas), la simulación pasa
-de 59–264 B por ciclo según la hora a 46–139, y la consola entera, de 6,0–17,8 KB por cuadro a
+de 59–264 B por ciclo según la hora a 37–112, y la consola entera, de 6,0–17,8 KB por cuadro a
 1,1–1,8; el refresco rápido (el reloj, la radio y las alertas) pasa de 1,0–7,6 KB a 0,3–0,6. El
-parte de rendimiento del juego pasa de 1.034 a 320 KB/s asignados, y el pico de un cuadro, de 301 a
-48 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
-guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.171 a 6.424 KB, sin
+parte de rendimiento del juego pasa de 1.034 a 296 KB/s asignados, y el pico de un cuadro, de 301 a
+43 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
+guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.171 a 6.339 KB, sin
 deriva (vigilancia estable).
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
@@ -1232,10 +1252,10 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   corre dentro del ciclo medido. Para buscar la línea de la refinería usaba una lambda sobre la
   receta, y C# creaba el cierre al entrar en el suscriptor, en cada entrega de cualquier línea
   (24 B). Ahora busca con un bucle (`LineWith`), que encuentra la misma línea. La línea de coste
-  del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.91 a 29,4. No
+  del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.91 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1398/1398, de ellas 231 nuevas:
+**Pruebas:** 1399/1399, de ellas 232 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1973,6 +1993,10 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   artículo dentro y fuera. En el recorrido del panel de convoyes hay tantas filas de convoy como
   convoyes a la vez y una por artículo del manifiesto, y la prueba del panel que conserva lo que dice
   compara ya cada artículo y cada convoy consigo mismo, no con el que ocupa su posición;
+- el registro normaliza como siempre decenas de miles de partes y orígenes al azar, con blancos,
+  saltos y controles, `!` y `¡`, minúsculas con y sin tilde, pares sustitutos y textos que quedan
+  vacíos; el ya redactado es la misma cadena (o esa cadena con el punto final), y emitirlo, también
+  repetido, no asigna;
 - el búfer busca lo último compuesto en un tramo de lo anterior igual que `IndexOf` ordinal sobre la
   cadena de antes, en listas vacías, con una parte, con varias, con mayúsculas y acentos, y con
   trozos que solo encajan a medias; y rechaza cada argumento fuera de rango con su nombre;

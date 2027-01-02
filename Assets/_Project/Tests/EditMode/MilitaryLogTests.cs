@@ -284,6 +284,176 @@ namespace Retaguardia.Tests
             Assert.AreEqual(lines, spent, "Format asigna solo la línea.");
         }
 
+        /// <summary>
+        /// La normalización (0.0.92) usa tal cual el texto ya redactado en estilo de radio: el parte y el origen son los de
+        /// siempre para cualquier texto (blancos, controles, '!' y '¡', minúsculas con y sin tilde, pares sustitutos,
+        /// vacíos), el ya normalizado es la misma cadena (o esa cadena con el punto final) y emitirlo no asigna memoria.
+        /// </summary>
+        [Test]
+        public void ARadioStyleReportIsKeptAsWrittenAndEveryOtherIsNormalizedAsBefore()
+        {
+            string[] pieces =
+            {
+                "A", "B", "Z", "0", "9", "a", "z", "é", "É", "ñ", "Ñ", "ı", "ß", "ü", "·", "›", "→", "-", ".", "?", ":", ",", " ", " ", " ", "  ",
+                "\t", "\n", "\r", "\u00A0", "\u2003", "\u200B", "\u0001", "!", "¡", "\U00010428", "\U0001D400", "\uD800",
+            };
+            var rng = new Random(920);
+            var log = new MilitaryLog(64, coalesceWindowTicks: 0);
+            var sb = new System.Text.StringBuilder();
+            System.Globalization.CultureInfo before = System.Globalization.CultureInfo.CurrentCulture;
+            int compared = 0, kept = 0, closed = 0, rejected = 0, keptOrigins = 0;
+            try
+            {
+                System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+                for (int n = 0; n < 40000; n++)
+                {
+                    string origin = Random(rng, sb, pieces, n % 7 == 0 ? 0 : 1 + rng.Next(4), n % 3 == 0);
+                    string message = Random(rng, sb, pieces, 1 + rng.Next(n % 5 == 0 ? 3 : 9), n % 2 == 0);
+                    string expectedOrigin = OriginBefore(origin);
+                    string expectedMessage = MessageBefore(message);
+                    if (expectedMessage == null)
+                    {
+                        Assert.Throws<ArgumentException>(() => log.Routine(LogChannel.Command, origin, message), "Vacío: " + message);
+                        rejected++;
+                        continue;
+                    }
+
+                    LogEntry e = log.Routine(LogChannel.Command, origin, message);
+                    Assert.AreEqual(expectedMessage, e.Message, "Parte: " + message);
+                    Assert.AreEqual(expectedOrigin, e.Origin, "Origen: " + origin);
+                    // Los que llevan sustitutos siguen el camino completo: dicen lo mismo, en otra cadena.
+                    if (expectedMessage == message && !HasSurrogate(message))
+                    {
+                        Assert.AreSame(message, e.Message, "El parte ya redactado no se copia: " + message);
+                        kept++;
+                    }
+                    else if (expectedMessage == message + "." && !HasSurrogate(message))
+                    {
+                        closed++;
+                    }
+
+                    if (origin != null && expectedOrigin == origin && !HasSurrogate(origin))
+                    {
+                        Assert.AreSame(origin, e.Origin, "El origen ya redactado no se copia: " + origin);
+                        keptOrigins++;
+                    }
+
+                    compared++;
+                }
+            }
+            finally
+            {
+                System.Globalization.CultureInfo.CurrentCulture = before;
+            }
+
+            // Sin asignar: partes redactados, con punto final o con su signo, y repetidos (que se consolidan).
+            string[] ready = { "CONVOY 3 SALE DE BC HACIA PN · ETA D+1 06:05.", "¿ESTADO DEL SECTOR 3?", "INVENTARIO:", "PASO POR DIN › PN → BC.", "ÑANDÚ ÍÓÚ É."};
+            var quiet = new MilitaryLog(64, coalesceWindowTicks: 50);
+            quiet.AttachClock(_clock);
+            for (int i = 0; i < ready.Length; i++) quiet.Routine(LogChannel.Logistics, "LOG-CONV", ready[i]);
+            quiet.Routine(LogChannel.Logistics, "LOG-CONV", ready[ready.Length - 1]);
+            long b0 = GC.GetAllocatedBytesForCurrentThread();
+            for (int r = 0; r < 3; r++)
+            {
+                for (int i = 0; i < ready.Length; i++)
+                {
+                    quiet.Routine(LogChannel.Logistics, "LOG-CONV", ready[i]);
+                    quiet.Routine(LogChannel.Logistics, "LOG-CONV", ready[i]);
+                }
+            }
+
+            long spent = GC.GetAllocatedBytesForCurrentThread() - b0;
+            Assert.AreEqual(ready.Length * 4, quiet.Count);
+            for (int i = 0; i < quiet.Count; i++)
+            {
+                Assert.AreSame(ready[i % ready.Length], quiet[i].Message);
+                Assert.AreEqual("LOG-CONV", quiet[i].Origin);
+                Assert.AreEqual(i < ready.Length - 1 ? 1 : 2, quiet[i].Repeat);
+            }
+
+            long copy0 = GC.GetAllocatedBytesForCurrentThread();
+            quiet.Routine(LogChannel.Logistics, "log-conv", "paso por din");
+            long copied = GC.GetAllocatedBytesForCurrentThread() - copy0;
+
+            Assert.AreEqual("PASO POR DIN.", quiet.Latest.Message);
+            Assert.AreEqual("LOG-CONV", quiet.Latest.Origin);
+            TestContext.WriteLine("NORMALIZACIÓN: " + compared + " partes comparados · " + rejected + " vacíos · " + kept + " sin copiar · " + closed
+                + " con el punto final · " + keptOrigins + " orígenes sin copiar · REDACTADOS " + spent + " B · POR REDACTAR " + copied + " B");
+            Assert.Greater(kept, 1000);
+            Assert.Greater(closed, 1000);
+            Assert.Greater(keptOrigins, 1000);
+            Assert.Greater(rejected, 100);
+            Assert.Greater(compared - kept - closed, 10000);
+            Assert.AreEqual(0, spent, "Emitir un parte ya redactado no asigna.");
+            Assert.Greater(copied, 0);
+        }
+
+        private static bool HasSurrogate(string text)
+        {
+            foreach (char c in text)
+            {
+                if (char.IsSurrogate(c)) return true;
+            }
+
+            return false;
+        }
+
+        private static string Random(Random rng, System.Text.StringBuilder sb, string[] pieces, int count, bool plain)
+        {
+            sb.Clear();
+            for (int i = 0; i < count; i++)
+            {
+                // La mitad, de letras, cifras, signos y espacios sueltos: así abundan los textos ya redactados.
+                string p = pieces[rng.Next(plain ? 24 : pieces.Length)];
+                if (plain && p == " " && (sb.Length == 0 || sb[sb.Length - 1] == ' ')) continue;
+                sb.Append(p);
+            }
+
+            return sb.ToString();
+        }
+
+        /// <summary>La normalización de siempre: <c>Collapse</c> sin '!' ni '¡', mayúsculas invariantes y punto final.</summary>
+        private static string MessageBefore(string message)
+        {
+            if (string.IsNullOrWhiteSpace(message)) return null;
+            string text = CollapseBefore(message).ToUpperInvariant();
+            if (text.Length == 0) return null;
+            char last = text[text.Length - 1];
+            return last != '.' && last != '?' && last != ':' ? text + "." : text;
+        }
+
+        private static string OriginBefore(string origin)
+        {
+            if (string.IsNullOrWhiteSpace(origin)) return Callsigns.Command;
+            string text = CollapseBefore(origin).ToUpperInvariant();
+            return text.Length == 0 ? Callsigns.Command : text;
+        }
+
+        private static string CollapseBefore(string text)
+        {
+            var sb = new System.Text.StringBuilder();
+            bool pendingSpace = false;
+            foreach (char c in text)
+            {
+                if (c == '!' || c == '¡') continue;
+                if (char.IsWhiteSpace(c) || char.IsControl(c))
+                {
+                    pendingSpace = sb.Length > 0;
+                    continue;
+                }
+
+                if (pendingSpace)
+                {
+                    sb.Append(' ');
+                    pendingSpace = false;
+                }
+
+                sb.Append(c);
+            }
+
+            return sb.ToString();
+        }
+
         [Test]
         public void TextWriterSinkWritesFormattedLinesAboveThreshold()
         {
