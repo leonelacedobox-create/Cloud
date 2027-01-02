@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
@@ -115,6 +116,12 @@ namespace Retaguardia.Logistics.Routes
 
         /// <summary>Avance del despeje [0, 1].</summary>
         public double ClearFraction => ClearTotal <= 0 ? 0 : Math.Max(0, Math.Min(1, 1 - ClearMinutes / ClearTotal));
+
+        /// <summary>
+        /// Rótulo de sus avistamientos en el plano, "AVISTAMIENTO EN NACIONAL NORTE (BC–DIN)" (0.0.96): no cambia, se crea con
+        /// el primero y lo comparten todos. No se guarda.
+        /// </summary>
+        internal string SightingText;
     }
 
     /// <summary>Enlace terrestre de un puesto avanzado con Base Central.</summary>
@@ -482,6 +489,12 @@ namespace Retaguardia.Logistics.Routes
         }
 
         internal void Touch() => Revision++;
+
+        // Búfer de los partes y rótulos de las incidencias en ruta (0.0.96).
+        private TextComposer _draft;
+
+        /// <summary>El búfer vacío en que <see cref="RouteIncidents"/> compone cada parte y cada rótulo (0.0.96).</summary>
+        internal TextComposer Draft() => (_draft ??= new TextComposer(160)).Begin();
 
         public string SaveKey => "log.routes";
 

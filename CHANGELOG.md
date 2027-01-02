@@ -949,6 +949,24 @@ anterior, el panel conserva lo que ya mostraba.
   por ciclo, la del perímetro fortificado con amenaza ×2 de 19,7 a 14,9 y la de la guarnición
   gestionada con amenaza ×2 de 25,6 a 18,3; las demás bajan hasta 0,2 B, dos quedan igual y ninguna
   sube.
+- **Red de rutas: avistamientos, incidencias y partes compuestos en un búfer** (`RouteNetworkSystem`
+  y `RouteIncidents`): cada avistamiento creaba el nombre de la ruta y lo concatenaba en su rótulo del
+  plano; los bloqueos, los daños del firme y la alerta de actividad hostil concatenaban su parte y su
+  rótulo, con el nombre de la ruta, las horas y el porcentaje en cadenas propias; los demás partes
+  del centro de control se concatenaban, y el parte de rutas se escribía en dos `StringBuilder`
+  nuevos y creaba el plan de cada puesto avanzado, con sus listas y su camino, para quedarse con el
+  de mayor riesgo. Ahora el rótulo del avistamiento se compone una vez por ruta y lo comparten todos
+  sus avistamientos; el parte y el rótulo de cada incidencia se componen en un búfer de la red (el
+  rótulo es el principio del parte), los del centro de control en el suyo, y el parte de rutas
+  calcula cada itinerario sin crear el plan (`PlanInto`, con las mismas sumas en el mismo orden) y
+  copia el de mayor riesgo para decir su camino. Los textos son los mismos, letra a letra: las
+  huellas no cambian, y el registro entero de la suite sin cabeza (618.814 partes, 19.252 del centro
+  de control) y el de las pruebas (271.970) son los de antes, parte a parte. En los 600 minutos
+  medidos de la partida completa, con los mismos 7 ciclos, el avistamiento pasa de 328–376 B a 80 (la
+  incidencia del plano), el parte de rutas de 4,2 KB a 856–864 B y la red entera, de 14,7 KB a 6,5;
+  la línea de coste de la partida completa pasa de 42,9 a 41,5 B por ciclo, la de la red de rutas de
+  5,1 a 3,8 y la del escenario `LogisticsMap` de 14,7 a 13,4; las demás bajan hasta 0,1 B, dos quedan
+  igual y ninguna sube.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1311,65 +1329,65 @@ cambio de al menos 5 B:
 
 | Línea de coste | 0.0.95 | 0.0.96 |
 |---|---|---|
-| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 182,9 | 42,9 |
-| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,7 | 19,1 |
-| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 92,9 | 18,7 |
-| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,4 | 20,8 |
-| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 56,4 | 10,8 |
-| CON LA SECCIÓN TÉCNICA | 50,6 | 10,4 |
-| EN OFENSIVA GENERAL | 56,8 | 17,1 |
-| CON MUNICIONAMIENTO | 53,5 | 17,2 |
-| CON EL ESTADO DE LOS SECTORES | 53,6 | 18,9 |
-| CON RIESGO EN RUTA | 50,4 | 16,1 |
-| CON LA SECCIÓN DE RECONOCIMIENTO | 51,5 | 17,2 |
-| CON CONVOYES MIXTOS EN MARCHA | 62,6 | 28,5 |
-| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,9 | 18,3 |
-| CON MORAL Y RANCHO | 41,3 | 9,2 |
-| CON CONVOYES EN MARCHA | 45,7 | 14,5 |
-| CON ESCOLTAS | 46,4 | 16,0 |
-| CON SECTORES CAÍDOS Y RECAPTURAS | 45,7 | 17,1 |
-| CON DEPÓSITO AVANZADO | 48,8 | 20,4 |
-| DURANTE LA EVACUACIÓN TOTAL | 81,1 | 53,3 |
-| CON EL CUADRO DE MANDO | 39,8 | 12,5 |
-| CON EL ENLACE DEL ALTO MANDO | 42,7 | 17,5 |
-| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 39,4 | 14,7 |
-| CON LA FILIACIÓN Y AMENAZA ×2 | 40,1 | 15,7 |
-| CON 11 LÍNEAS | 52,3 | 28,1 |
-| CON LA JUNTA DE RECOMPENSAS | 35,0 | 10,9 |
-| CON MUELLE DE EXPEDICIÓN | 61,0 | 37,0 |
-| CON 17 LÍNEAS | 54,5 | 31,5 |
-| CON EL MONITOR | 35,6 | 13,0 |
-| CON 17 LÍNEAS CON DESGASTE | 55,4 | 33,3 |
-| CON 17 LÍNEAS Y 3 COLAS | 50,8 | 29,1 |
-| CON LA JEFATURA DE ESTADO MAYOR | 34,4 | 15,1 |
-| CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 27,1 | 7,9 |
-| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,8 | 14,9 |
-| CON 18 LÍNEAS Y PROGRAMA DE RECICLAJE | 47,6 | 30,3 |
-| CON FATIGA Y ROTACIÓN AUTOMÁTICA | 24,0 | 6,9 |
-| DE LA CAMPAÑA (JEFATURA) | 39,0 | 22,9 |
-| CON EL GABINETE DEL MANDO | 30,6 | 14,8 |
-| CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 26,6 | 12,0 |
-| CON RED DE RUTAS | 18,8 | 5,1 |
-| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 20,9 | 7,7 |
-| CON PARQUE MÓVIL | 24,6 | 11,9 |
-| CON SECTORES SOSTENIDOS | 24,5 | 11,8 |
-| CON EL CENTRO DE OPERACIONES TÁCTICAS | 23,5 | 11,8 |
-| CON LA CENTRAL DE FUEGOS Y EL PLAN AUTOMÁTICO | 23,7 | 12,9 |
-| CON LÍNEAS | 35,6 | 25,0 |
+| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 182,9 | 41,5 |
+| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 95,7 | 18,4 |
+| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 92,9 | 18,0 |
+| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,4 | 19,8 |
+| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 56,4 | 9,9 |
+| CON LA SECCIÓN TÉCNICA | 50,6 | 8,8 |
+| EN OFENSIVA GENERAL | 56,8 | 15,9 |
+| CON MUNICIONAMIENTO | 53,5 | 16,0 |
+| CON EL ESTADO DE LOS SECTORES | 53,6 | 17,5 |
+| CON CONVOYES MIXTOS EN MARCHA | 62,6 | 27,2 |
+| CON LA SECCIÓN DE RECONOCIMIENTO | 51,5 | 16,1 |
+| CON RIESGO EN RUTA | 50,4 | 15,3 |
+| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,9 | 17,2 |
+| CON MORAL Y RANCHO | 41,3 | 7,7 |
+| CON CONVOYES EN MARCHA | 45,7 | 13,1 |
+| CON ESCOLTAS | 46,4 | 15,3 |
+| CON SECTORES CAÍDOS Y RECAPTURAS | 45,7 | 15,9 |
+| CON DEPÓSITO AVANZADO | 48,8 | 19,6 |
+| CON EL CUADRO DE MANDO | 39,8 | 11,1 |
+| DURANTE LA EVACUACIÓN TOTAL | 81,1 | 52,6 |
+| CON EL ENLACE DEL ALTO MANDO | 42,7 | 16,1 |
+| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 39,4 | 13,4 |
+| CON LA FILIACIÓN Y AMENAZA ×2 | 40,1 | 14,5 |
+| CON 11 LÍNEAS | 52,3 | 26,8 |
+| CON MUELLE DE EXPEDICIÓN | 61,0 | 35,7 |
+| CON LA JUNTA DE RECOMPENSAS | 35,0 | 9,9 |
+| CON 17 LÍNEAS | 54,5 | 30,0 |
+| CON EL MONITOR | 35,6 | 12,1 |
+| CON 17 LÍNEAS CON DESGASTE | 55,4 | 32,0 |
+| CON 17 LÍNEAS Y 3 COLAS | 50,8 | 27,8 |
+| CON LA JEFATURA DE ESTADO MAYOR | 34,4 | 13,9 |
+| CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 27,1 | 7,2 |
+| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,8 | 13,5 |
+| CON FATIGA Y ROTACIÓN AUTOMÁTICA | 24,0 | 5,5 |
+| CON 18 LÍNEAS Y PROGRAMA DE RECICLAJE | 47,6 | 29,2 |
+| CON EL GABINETE DEL MANDO | 30,6 | 13,0 |
+| DE LA CAMPAÑA (JEFATURA) | 39,0 | 21,6 |
+| CON RED DE RUTAS | 18,8 | 3,8 |
+| CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 26,6 | 11,9 |
+| CON SECTORES SOSTENIDOS | 24,5 | 9,9 |
+| CON PARQUE MÓVIL | 24,6 | 10,6 |
+| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 20,9 | 7,0 |
+| CON EL CENTRO DE OPERACIONES TÁCTICAS | 23,5 | 10,8 |
+| CON LÍNEAS | 35,6 | 23,2 |
+| CON LA CENTRAL DE FUEGOS Y EL PLAN AUTOMÁTICO | 23,7 | 12,8 |
 | CON 17 LÍNEAS Y 3 FUENTES | 24,8 | 14,9 |
-| CON EL CUADRO DE VETERANOS | 18,5 | 9,7 |
-| CON ALERTAS ABIERTAS | 17,6 | 9,2 |
+| CON EL CUADRO DE VETERANOS | 18,5 | 8,7 |
+| CON ALERTAS ABIERTAS | 17,6 | 9,0 |
 | `RearVeterancy` (ESTABLE) | 10,1 | 2,2 |
-| CON 7 LÍNEAS | 21,6 | 16,0 |
+| CON 7 LÍNEAS | 21,6 | 15,6 |
 
 Otras 4 líneas bajan entre 2,1 y 3,4 B; ninguna sube.
 
 En el escenario de estrés de la 0.0.95 (diez horas de juego a x100, sin sondas), la simulación pasa
-de 59–227 B por ciclo según la hora a 30–66, y la consola entera, de 6,7–18,3 KB por cuadro a
+de 59–227 B por ciclo según la hora a 29–64, y la consola entera, de 6,7–18,3 KB por cuadro a
 1,0–1,6; el refresco rápido (el reloj, la radio y las alertas) pasa de 1,0–8,0 KB a 0,3–0,5. El
-parte de rendimiento del juego pasa de 1.188 a 252 KB/s asignados, y el pico de un cuadro, de 271 a
+parte de rendimiento del juego pasa de 1.188 a 251 KB/s asignados, y el pico de un cuadro, de 271 a
 42 KB. La memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que
-guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 5.899 a 6.548 KB, sin
+guardan los paneles para no rehacerlos: el máximo de la segunda mitad pasa de 5.899 a 6.550 KB, sin
 deriva (vigilancia estable).
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
@@ -1382,10 +1400,10 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   corre dentro del ciclo medido. Para buscar la línea de la refinería usaba una lambda sobre la
   receta, y C# creaba el cierre al entrar en el suscriptor, en cada entrega de cualquier línea
   (24 B). Ahora busca con un bucle (`LineWith`), que encuentra la misma línea. La línea de coste
-  del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.95 a 23,6. No
+  del escenario mide ya solo la simulación: pasa de 45,4 B por ciclo en la 0.0.95 a 21,7. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1503/1503, de ellas 267 nuevas:
+**Pruebas:** 1506/1506, de ellas 270 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -2301,7 +2319,17 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   código anterior, cada uno la suya), y una décima, que `AddGroupText`, `AddNumber` y `TextComposer.Add(StringBuilder)` dan el
   mismo texto que `GroupText`, `Number` y la cadena del `StringBuilder`, con cada clase de infectado y
   sin clase en tamaños de −1 a 300, con cifras con medios y negativas, y con un búfer vacío, nulo, de
-  varios trozos y recortado.
+  varios trozos y recortado;
+- los partes del centro de control de rutas y los rótulos que deja en el plano dicen palabra por
+  palabra lo que decía su concatenación: en tres días de red, con dos bloqueos en cola de los
+  zapadores y el segundo priorizado por el mando, las tres rutas de PN y las dos de AD cerradas hasta
+  aislarlos, un bloqueo despejado en una ruta que sigue cerrada, la reapertura del puente de PN y
+  avistamientos en la carretera de contención hasta la alerta de actividad hostil, los tres primeros
+  de cada clase (el parte de rutas con rutas cerradas y puestos sin ruta terrestre, «PN, AD»,
+  aparte) y cuántos hay de cada una; con el riesgo logístico a cero, todos los puestos empatan a
+  0 % y el parte da como mayor riesgo el primero, PN, con su camino, también con AD aislado. Las dos
+  pruebas pasan también con el código anterior, y una tercera comprueba que los avistamientos de una
+  misma ruta comparten su rótulo (con el código anterior, cada uno el suyo).
 
 En las cuatro de investigación y doctrina, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
 
